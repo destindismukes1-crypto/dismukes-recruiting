@@ -13,12 +13,12 @@
   video#vid { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; display:none; }
   #art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
   .shade { position:absolute; inset:0; background:linear-gradient(to top, rgba(0,0,0,.72) 0%, rgba(0,0,0,0) 34%, rgba(0,0,0,0) 70%, rgba(0,0,0,.45) 100%); pointer-events:none; display:none; }
-  #progress { position:absolute; top:0; left:0; right:0; display:flex; gap:3px; padding:8px 10px; z-index:30; }
+  #progress { position:absolute; top:0; left:0; right:0; display:flex; gap:3px; padding:8px 10px; z-index:30; pointer-events:none; }
   #progress .seg { flex:1; height:6px; border-radius:3px; background:rgba(255,255,255,.22); }
   #progress .seg.done { background:#e8b73a; box-shadow:0 0 8px rgba(232,183,58,.8); }
   #progress.shake { animation:shk .3s; }
   @keyframes shk { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
-  #crew { position:absolute; top:24px; left:10px; z-index:30; display:flex; gap:6px; }
+  #crew { position:absolute; top:24px; left:10px; z-index:30; display:flex; gap:6px; pointer-events:none; }
   .chip { font-size:13px; letter-spacing:1px; padding:5px 10px; border:1px solid #e8b73a; border-radius:20px;
     background:rgba(0,0,0,.55); color:#e8b73a; display:none; }
   .chip.on { display:block; }
@@ -31,6 +31,10 @@
   #bridgeText { position:absolute; left:0; right:0; bottom:26%; z-index:20; text-align:center; pointer-events:none; display:none;
     font-size:clamp(18px, 3.8vw, 30px); font-style:italic; line-height:1.35; padding:0 9vw;
     text-shadow:0 2px 12px #000, 0 0 26px rgba(0,0,0,.95); }
+  #loading { position:absolute; left:0; right:0; top:42%; z-index:35; text-align:center; pointer-events:none; display:none;
+    font-size:clamp(19px, 4.2vw, 30px); letter-spacing:3px; color:#ffe9a8;
+    text-shadow:0 2px 12px #000, 0 0 26px rgba(0,0,0,.95); animation:loadpulse 1s ease-in-out infinite; }
+  @keyframes loadpulse { 0%,100%{opacity:.55} 50%{opacity:1} }
   .tap { position:absolute; z-index:40; border:3px solid #e8b73a; color:#ffe9a8; background:rgba(20,14,0,.72);
     border-radius:60px; padding:18px 38px; font-family:Georgia,serif; font-size:clamp(19px, 4vw, 30px);
     letter-spacing:2px; cursor:pointer; display:none; text-align:center;
@@ -39,6 +43,7 @@
   .tap.show { display:block; }
   .tap.center { left:50%; bottom:7%; transform:translateX(-50%); }
   .tap.hit { animation:none; background:#e8b73a; color:#1a1200; }
+  #retryBtn { z-index:45; background:rgba(60,10,0,.88); border-color:#ff9a5a; color:#ffd9a8; min-width:70vw; }
   @keyframes pulse { 0%,100%{ box-shadow:0 0 18px rgba(232,183,58,.35), inset 0 0 10px rgba(232,183,58,.2);} 50%{ box-shadow:0 0 38px rgba(232,183,58,.75), inset 0 0 18px rgba(232,183,58,.4);} }
   .pearl { position:absolute; z-index:40; width:84px; height:84px; border-radius:50%; cursor:pointer; display:none;
     background:radial-gradient(circle at 35% 32%, #ffffff 0%, #ffeeb0 34%, #e8b73a 68%, #9a7414 100%);
@@ -59,18 +64,19 @@
   .screen h1 { font-size:clamp(26px, 6vw, 52px); letter-spacing:3px; color:#ffe9a8; text-shadow:0 3px 16px #000; }
   .screen p { font-size:clamp(15px, 2.8vw, 22px); margin-top:8px; color:#f5eeda; text-shadow:0 2px 8px #000; }
   .bigbtn { position:relative; margin-top:20px; display:inline-block; border:3px solid #e8b73a; color:#ffe9a8;
-    background:rgba(20,14,0,.8); border-radius:60px; padding:18px 46px; font-size:clamp(20px, 4.4vw, 32px);
-    letter-spacing:2px; cursor:pointer; animation:pulse 1.15s ease-in-out infinite; font-family:Georgia,serif; }
+    background:rgba(20,14,0,.8); border-radius:60px; padding:22px 52px; min-width:78vw; min-height:76px;
+    font-size:clamp(22px, 5vw, 34px); letter-spacing:2px; cursor:pointer; animation:pulse 1.15s ease-in-out infinite; font-family:Georgia,serif; }
   .bigbtn.hit { background:#e8b73a; color:#1a1200; transform:scale(.94); animation:none; }
-  #rotate { position:fixed; inset:0; z-index:99; background:#000; display:none; align-items:center; justify-content:center;
-    text-align:center; padding:8vw; font-size:clamp(19px,5vw,28px); letter-spacing:1px; color:#ffe9a8; }
+  /* The rotate hint is a MESSAGE ONLY — it must never intercept a tap. */
+  #rotate { position:fixed; inset:0; z-index:99; background:rgba(0,0,0,.88); display:none; align-items:center; justify-content:center;
+    text-align:center; padding:8vw; font-size:clamp(19px,5vw,28px); letter-spacing:1px; color:#ffe9a8; pointer-events:none; }
   @media (orientation: portrait) { #rotate.on { display:flex; } }
 </style>
 </head>
 <body>
 <div id="stage">
   <img id="art" alt="">
-  <video id="vid" playsinline preload="auto"></video>
+  <video id="vid" playsinline preload="auto" poster="img/poster.jpg"></video>
   <video id="preload" playsinline preload="auto" muted style="display:none"></video>
   <div class="shade" id="shade"></div>
   <div id="progress"></div>
@@ -81,7 +87,9 @@
   <div id="pearls">PEARLS &#9675; &#9675; &#9675; &#9675; &#9675; &#9675; &#9675; &#9675;</div>
   <div id="caption"></div>
   <div id="bridgeText"></div>
+  <div id="loading"></div>
   <button class="tap center" id="tapBtn"></button>
+  <button class="tap center" id="retryBtn"></button>
   <div class="pearl" id="pearlBtn"></div>
   <div id="ankhBtn"><img src="img/ankh.png" alt="ANKH"><span class="lbl" id="ankhLbl"></span></div>
   <div class="screen show" id="menu">
@@ -106,39 +114,74 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const vid = $('vid'), pre = $('preload'), art = $('art'), shade = $('shade');
-const tapBtn = $('tapBtn'), pearlBtn = $('pearlBtn'), ankhBtn = $('ankhBtn');
-const caption = $('caption'), bridgeText = $('bridgeText'), progress = $('progress');
+const tapBtn = $('tapBtn'), pearlBtn = $('pearlBtn'), ankhBtn = $('ankhBtn'), retryBtn = $('retryBtn');
+const caption = $('caption'), bridgeText = $('bridgeText'), progress = $('progress'), loadingEl = $('loading');
+window.__gameErrors = [];
+function logErr(where, err){
+  const msg = where + ': ' + (err && err.name ? err.name + ' ' : '') + (err && err.message ? err.message : String(err || ''));
+  window.__gameErrors.push(msg);
+  console.error('[tapgame] ' + msg);
+}
 const BEATS = [
   { type:'bridge', audio:'audio/tts-whitehouse.mp3', tap:'TAP TO ENTER THE KINGDOM',
     text:'It starts at the White House — DD\u2019s seat. From his seat, to the crown, to the whole kingdom.' },
-  { type:'video', src:'vid/crown.mp4',   cap:'THE CROWN — DD, king at his castle', tap:'TAP TO RIDE OUT' },
-  { type:'video', src:'vid/drive.mp4',   cap:'THE DRIVE — up to the shipyard', tap:'TAP TO PULL UP' },
-  { type:'video', src:'vid/krampus.mp4', cap:'KRAMPUS — the fight, then the turn', tap:'TAP — KRAMPUS JOINS YOU', crew:'chipKrampus' },
+  { type:'video', src:'vid/crown.mp4',   name:'THE CROWN', cap:'THE CROWN — DD, king at his castle', tap:'TAP TO RIDE OUT' },
+  { type:'video', src:'vid/drive.mp4',   name:'THE DRIVE', cap:'THE DRIVE — up to the shipyard', tap:'TAP TO PULL UP' },
+  { type:'video', src:'vid/krampus.mp4', name:'KRAMPUS', cap:'KRAMPUS — the fight, then the turn', tap:'TAP — KRAMPUS JOINS YOU', crew:'chipKrampus' },
   { type:'bridge', audio:'audio/tts-grinch.mp3', tap:'TAP — THE GRINCH JOINS YOU', crew:'chipGrinch',
     text:'The mall, Halloween night. The Grinch is waiting on his bench — and he rides with DD now.' },
-  { type:'video', src:'vid/carrier.mp4', cap:'THE CARRIER — the fleet is his', tap:'TAP TO TAKE THE YARD' },
-  { type:'video', src:'vid/yard.mp4',    cap:'THE YARD — the takeover', tap:'TAP TO BOARD THE SUB' },
-  { type:'video', src:'vid/dive.mp4',    cap:'THE DIVE — down through the portal', tap:'TAP TO GO DEEP' },
-  { type:'video', src:'vid/deep.mp4',    cap:'THE DEEP — tap each pearl as it glows', tap:'TAP TO FIND MIKE', pearls:true },
-  { type:'video', src:'vid/mike.mp4',    cap:'MIKE — out the blowhole, reins in both hands', tap:'TAP TO RIDE ON' },
+  { type:'video', src:'vid/carrier.mp4', name:'THE CARRIER', cap:'THE CARRIER — the fleet is his', tap:'TAP TO TAKE THE YARD' },
+  { type:'video', src:'vid/yard.mp4',    name:'THE YARD', cap:'THE YARD — the takeover', tap:'TAP TO BOARD THE SUB' },
+  { type:'video', src:'vid/dive.mp4',    name:'THE DIVE', cap:'THE DIVE — down through the portal', tap:'TAP TO GO DEEP' },
+  { type:'video', src:'vid/deep.mp4',    name:'THE DEEP', cap:'THE DEEP — tap each pearl as it glows', tap:'TAP TO FIND MIKE', pearls:true },
+  { type:'video', src:'vid/mike.mp4',    name:'MIKE', cap:'MIKE — out the blowhole, reins in both hands', tap:'TAP TO RIDE ON' },
   { type:'bridge', audio:'audio/tts-octopus.mp3', tap:'TAP THE TRIDENT — STRIKE!',
     text:'The giant octopus rises. DD calls the sharks in — and puts the trident through it.' },
-  { type:'video', src:'vid/divine.mp4',  cap:'THE DIVINE THREAD — Jonah, Leviathan, the light from above', tap:'TAP TO ENTER ATLANTIS' },
-  { type:'video', src:'vid/tomb.mp4',    cap:'THE HEART TOMB — at the bottom of the ocean', ankh:'TAP ANKH TO UNLOCK THE TOMB' },
-  { type:'video', src:'vid/space.mp4',   cap:'AS ABOVE, SO BELOW — up to the stars', tap:'TAP TO FACE THE THRONE' },
-  { type:'video', src:'vid/throne.mp4',  cap:'THE THRONE ROOM — the light from above', ankh:'TAP ANKH TO OPEN THE THRONE' },
+  { type:'video', src:'vid/divine.mp4',  name:'THE DIVINE THREAD', cap:'THE DIVINE THREAD — Jonah, Leviathan, the light from above', tap:'TAP TO ENTER ATLANTIS' },
+  { type:'video', src:'vid/tomb.mp4',    name:'THE HEART TOMB', cap:'THE HEART TOMB — at the bottom of the ocean', ankh:'TAP ANKH TO UNLOCK THE TOMB' },
+  { type:'video', src:'vid/space.mp4',   name:'AS ABOVE, SO BELOW', cap:'AS ABOVE, SO BELOW — up to the stars', tap:'TAP TO FACE THE THRONE' },
+  { type:'video', src:'vid/throne.mp4',  name:'THE THRONE ROOM', cap:'THE THRONE ROOM — the light from above', ankh:'TAP ANKH TO OPEN THE THRONE' },
   { type:'bridge', audio:'audio/tts-switch.mp3', tap:'TAP TO FINISH',
     text:'Krampus is unlocked. From here, the kingdom is yours to play — as DD, or as Krampus.' }
 ];
 BEATS.forEach(() => { const s = document.createElement('div'); s.className = 'seg'; progress.appendChild(s); });
 const segs = [...progress.children];
-let idx = -1, bridgeAudio = null, pearlState = null, advanceTimer = null;
+let idx = -1, bridgeAudio = null, pearlState = null;
+let watchTimer = null, lastTime = -1, lastProgressAt = 0;
 function hitFx(el){ el.classList.add('hit'); setTimeout(()=>{ el.classList.remove('hit'); }, 190); }
 function showTap(label){ tapBtn.textContent = label; tapBtn.classList.add('show'); }
-function hideAllTargets(){ tapBtn.classList.remove('show'); pearlBtn.classList.remove('show'); ankhBtn.classList.remove('show'); }
+function hideAllTargets(){ tapBtn.classList.remove('show'); pearlBtn.classList.remove('show'); ankhBtn.classList.remove('show'); retryBtn.classList.remove('show'); }
+function showLoading(name){ loadingEl.textContent = 'LOADING — ' + name + '\u2026'; loadingEl.style.display = 'block'; }
+function hideLoading(){ loadingEl.style.display = 'none'; }
 function preloadNext(i){ const n = BEATS[i+1]; if (n && n.type === 'video'){ pre.src = n.src; pre.load(); } }
+function beatWaitingOnUser(){
+  return tapBtn.classList.contains('show') || ankhBtn.classList.contains('show') ||
+         pearlBtn.classList.contains('show') || retryBtn.classList.contains('show');
+}
+function stopWatch(){ if (watchTimer){ clearInterval(watchTimer); watchTimer = null; } }
+function startWatch(b){
+  stopWatch();
+  lastTime = -1; lastProgressAt = Date.now();
+  watchTimer = setInterval(() => {
+    if (idx !== BEATS.indexOf(b) || vid.style.display !== 'block'){ stopWatch(); return; }
+    if (vid.error){ failBeat(b, 'video error ' + vid.error.code); return; }
+    if (beatWaitingOnUser()){ lastProgressAt = Date.now(); return; }
+    if (vid.currentTime !== lastTime){ lastTime = vid.currentTime; lastProgressAt = Date.now(); hideLoading(); }
+    else if (Date.now() - lastProgressAt > 8000){ failBeat(b, 'stalled — no playback progress for 8s (readyState ' + vid.readyState + ', paused ' + vid.paused + ')'); }
+  }, 500);
+}
+function failBeat(b, err){
+  stopWatch(); hideLoading();
+  logErr('beat ' + (b.name || b.tap || idx), err);
+  retryBtn.textContent = 'TAP TO TRY AGAIN — ' + (b.name || 'THIS BEAT');
+  retryBtn.classList.add('show');
+}
+function tryPlayVideo(b){
+  const p = vid.play();
+  if (p) p.catch(err => { if (idx === BEATS.indexOf(b)) failBeat(b, err); });
+}
 function startBeat(i){
-  idx = i; hideAllTargets();
+  idx = i; hideAllTargets(); hideLoading(); stopWatch();
   caption.style.display = 'none'; bridgeText.style.display = 'none';
   $('pearls').classList.remove('on');
   const b = BEATS[i];
@@ -150,21 +193,22 @@ function playVideoBeat(b){
   art.style.display = 'none';
   vid.style.display = 'block'; shade.style.display = 'block';
   caption.textContent = b.cap; caption.style.display = 'block';
-  vid.src = b.src; vid.currentTime = 0;
+  showLoading(b.name);
+  vid.src = b.src;
   pearlState = null;
   if (b.pearls){
     $('pearls').classList.add('on');
     pearlState = { count:0, times:[], shown:false };
     vid.addEventListener('loadedmetadata', initPearls, { once:true });
   }
-  const p = vid.play(); if (p) p.catch(()=>{});
-  clearTimeout(advanceTimer);
-  advanceTimer = setTimeout(()=>{ if (idx === BEATS.indexOf(b) && vid.style.display === 'block' && !tapBtn.classList.contains('show') && !ankhBtn.classList.contains('show') && !pearlState) onVideoEnd(b); }, 45000);
-  vid.onended = () => onVideoEnd(b);
+  vid.onended = () => { stopWatch(); hideLoading(); onVideoEnd(b); };
+  vid.onerror = () => { if (idx === BEATS.indexOf(b) && vid.style.display === 'block') failBeat(b, 'video error ' + (vid.error ? vid.error.code : '?')); };
+  tryPlayVideo(b);
+  startWatch(b);
 }
 function onVideoEnd(b){
   if (pearlState && pearlState.count < 8){
-    vid.currentTime = 0; const p = vid.play(); if (p) p.catch(()=>{});
+    vid.currentTime = 0; tryPlayVideo(b); startWatch(b);
     return;
   }
   pearlState = null;
@@ -193,7 +237,8 @@ pearlBtn.addEventListener('pointerdown', e => {
   if (!pearlState) return;
   pearlState.count++; pearlState.shown = false;
   $('pearls').textContent = 'PEARLS ' + '\u25CF '.repeat(pearlState.count).trim() + ' ' + '\u25CB '.repeat(8 - pearlState.count).trim();
-  const p = vid.play(); if (p) p.catch(()=>{});
+  lastProgressAt = Date.now();
+  tryPlayVideo(BEATS[idx]);
 });
 function playBridgeBeat(b){
   vid.style.display = 'none'; vid.pause();
@@ -201,50 +246,68 @@ function playBridgeBeat(b){
   bridgeText.textContent = b.text; bridgeText.style.display = 'block';
   if (bridgeAudio){ bridgeAudio.pause(); bridgeAudio = null; }
   bridgeAudio = new Audio(b.audio);
+  bridgeAudio.preload = 'auto';
   const showIt = () => { if (idx === BEATS.indexOf(b)) showTap(b.tap); };
   bridgeAudio.addEventListener('ended', showIt, { once:true });
-  bridgeAudio.addEventListener('error', () => setTimeout(showIt, 1200), { once:true });
-  const p = bridgeAudio.play(); if (p) p.catch(()=> setTimeout(showIt, 1500));
-  setTimeout(()=>{ if (idx === BEATS.indexOf(b) && !tapBtn.classList.contains('show')) showIt(); }, 16000);
+  bridgeAudio.addEventListener('error', () => { logErr('bridge audio', b.audio); setTimeout(showIt, 600); }, { once:true });
+  const p = bridgeAudio.play();
+  if (p) p.catch(err => { logErr('bridge audio play', err); setTimeout(showIt, 600); });
+  setTimeout(() => { if (idx === BEATS.indexOf(b) && !tapBtn.classList.contains('show')) showIt(); }, 14000);
 }
 function advance(){
   const b = BEATS[idx];
   if (b) segs[idx].classList.add('done');
   if (b && b.crew) $(b.crew).classList.add('on');
-  hideAllTargets();
+  hideAllTargets(); stopWatch(); hideLoading();
   if (bridgeAudio){ bridgeAudio.pause(); bridgeAudio = null; }
   startBeat(idx + 1);
 }
-tapBtn.addEventListener('pointerdown', e => { e.preventDefault(); hitFx(tapBtn); setTimeout(advance, 150); });
-ankhBtn.addEventListener('pointerdown', e => { e.preventDefault(); hitFx(ankhBtn); setTimeout(advance, 150); });
+/* Advance SYNCHRONOUSLY inside the tap handler, so the next beat's play()
+   call stays inside the phone's user-gesture window. No setTimeout hops. */
+tapBtn.addEventListener('pointerdown', e => { e.preventDefault(); hitFx(tapBtn); advance(); });
+ankhBtn.addEventListener('pointerdown', e => { e.preventDefault(); hitFx(ankhBtn); advance(); });
+retryBtn.addEventListener('pointerdown', e => {
+  e.preventDefault(); hitFx(retryBtn);
+  retryBtn.classList.remove('show');
+  const b = BEATS[idx];
+  showLoading(b && b.name ? b.name : 'THIS BEAT');
+  vid.load();
+  tryPlayVideo(b);
+  startWatch(b);
+});
 $('stage').addEventListener('pointerdown', e => {
   if (e.target.closest('.tap, .pearl, #ankhBtn, .bigbtn, .screen')) return;
-  if (idx >= 0 && !tapBtn.classList.contains('show') && !ankhBtn.classList.contains('show') && !pearlBtn.classList.contains('show')){
+  if (idx >= 0 && !beatWaitingOnUser()){
     progress.classList.remove('shake'); void progress.offsetWidth; progress.classList.add('shake');
-    if (vid.style.display === 'block' && vid.paused && !pearlState){ const p = vid.play(); if (p) p.catch(()=>{}); }
+    if (vid.style.display === 'block' && vid.paused && !pearlState){ tryPlayVideo(BEATS[idx]); }
   }
 });
 function showEnd(){
+  stopWatch(); hideLoading();
   vid.style.display = 'none'; art.style.display = 'none'; shade.style.display = 'none';
   caption.style.display = 'none'; bridgeText.style.display = 'none';
   $('end').classList.add('show');
 }
 $('startBtn').addEventListener('pointerdown', e => {
   e.preventDefault(); hitFx(e.currentTarget);
-  const el = document.documentElement;
-  if (el.requestFullscreen) el.requestFullscreen().catch(()=>{});
-  if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{});
+  try {
+    const el = document.documentElement;
+    if (el.requestFullscreen) { const fp = el.requestFullscreen(); if (fp && fp.catch) fp.catch(()=>{}); }
+    if (screen.orientation && screen.orientation.lock) { const lp = screen.orientation.lock('landscape'); if (lp && lp.catch) lp.catch(()=>{}); }
+  } catch (err) { /* fullscreen/orientation are a bonus, never a gate */ }
   $('rotate').classList.add('on');
-  setTimeout(() => { $('menu').classList.remove('show'); startBeat(0); }, 160);
+  $('menu').classList.remove('show');
+  startBeat(0); /* synchronously — first play() happens inside this tap */
 });
 $('againBtn').addEventListener('pointerdown', e => {
   e.preventDefault(); hitFx(e.currentTarget);
   segs.forEach(s => s.classList.remove('done'));
   $('chipKrampus').classList.remove('on'); $('chipGrinch').classList.remove('on');
   $('pearls').textContent = 'PEARLS \u25CB \u25CB \u25CB \u25CB \u25CB \u25CB \u25CB \u25CB';
-  setTimeout(() => { $('end').classList.remove('show'); startBeat(0); }, 160);
+  $('end').classList.remove('show');
+  startBeat(0);
 });
-window.__tapGame = { beats: BEATS, get idx(){ return idx; } };
+window.__tapGame = { beats: BEATS, get idx(){ return idx; }, get errors(){ return window.__gameErrors; } };
 </script>
 </body>
 </html>
