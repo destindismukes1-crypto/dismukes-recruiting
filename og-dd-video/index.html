@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OG DD — Kingdom Folklore: The Video Game</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; background:#000; overflow:hidden; font-family:Georgia,'Times New Roman',serif; }
+  #wrap { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:#000; }
+  #stage { position:relative; background:#06121f; overflow:hidden; box-shadow:0 0 60px rgba(0,0,0,.9); }
+  #bg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:1; transition:opacity .45s ease; }
+  #bg.fade { opacity:0; }
+  #vignette { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+  #topbar { position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:8px; padding:8px 12px; background:linear-gradient(180deg, rgba(0,0,0,.75), transparent); z-index:30; }
+  #beatTitle { color:#f5c542; font-size:clamp(13px,2.4vw,22px); letter-spacing:2px; text-shadow:0 2px 6px #000; white-space:nowrap; }
+  #dots { display:flex; gap:4px; flex:1; justify-content:center; flex-wrap:nowrap; overflow:hidden; }
+  .dot { width:9px; height:9px; border-radius:50%; background:rgba(255,255,255,.25); border:1px solid rgba(245,197,66,.5); flex:none; }
+  .dot.on { background:#f5c542; box-shadow:0 0 8px #f5c542; }
+  #life { color:#fff; font-size:clamp(12px,2.2vw,20px); text-shadow:0 2px 4px #000; white-space:nowrap; }
+  #muteBtn { background:rgba(0,0,0,.5); color:#f5c542; border:1px solid #f5c542; border-radius:8px; font-size:16px; padding:4px 10px; cursor:pointer; }
+  #crew { position:absolute; top:52px; left:12px; display:flex; gap:6px; z-index:25; }
+  .chip { background:rgba(0,0,0,.65); border:1px solid #f5c542; color:#ffe9a8; border-radius:20px; padding:4px 12px; font-size:clamp(11px,2vw,16px); letter-spacing:1px; animation:pop .4s ease; }
+  @keyframes pop { 0%{transform:scale(.4)} 60%{transform:scale(1.25)} 100%{transform:scale(1)} }
+  #caption { position:absolute; left:0; right:0; bottom:0; padding:10px 16px 86px; background:linear-gradient(0deg, rgba(0,0,0,.85) 55%, transparent); color:#fff; z-index:20; pointer-events:none; }
+  #capText { font-size:clamp(15px,2.9vw,26px); line-height:1.35; text-shadow:0 2px 6px #000; max-width:900px; }
+  #capSub { font-size:clamp(12px,2.2vw,19px); color:#f5c542; font-style:italic; margin-top:4px; text-shadow:0 2px 4px #000; }
+  .btn { position:absolute; z-index:40; background:linear-gradient(180deg,#ffe9a8,#f5c542 55%,#c9930a); color:#231a00; border:2px solid #fff2c4; border-radius:14px; font-family:Georgia,serif; font-weight:bold; letter-spacing:1px; cursor:pointer; box-shadow:0 6px 22px rgba(0,0,0,.6), 0 0 18px rgba(245,197,66,.35); transition:transform .06s ease, filter .06s ease; touch-action:manipulation; user-select:none; }
+  .btn:active, .btn.hit { transform:scale(.93); filter:brightness(1.65); }
+  #actionBtn { right:16px; bottom:16px; padding:16px 26px; font-size:clamp(16px,3.2vw,26px); }
+  #actionBtn:disabled { filter:grayscale(.8) brightness(.6); box-shadow:none; }
+  .hot { position:absolute; z-index:22; border:3px solid rgba(245,197,66,.95); background:rgba(245,197,66,.18); cursor:pointer; animation:pulse 1.1s infinite; transition:transform .06s ease, filter .06s ease; touch-action:manipulation; }
+  .hot:active, .hot.hit { transform:scale(.9); filter:brightness(1.8); }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(245,197,66,.55)} 100%{box-shadow:0 0 0 26px rgba(245,197,66,0)} }
+  .pearl { position:absolute; z-index:22; width:54px; height:54px; border-radius:50%; cursor:pointer; background:radial-gradient(circle at 35% 30%, #fff, #ffe9f6 30%, #f7a8d8 62%, #b8549e); box-shadow:0 0 22px 6px rgba(255,190,230,.75); animation:bob 2.2s ease-in-out infinite; transition:transform .06s ease, filter .06s ease; touch-action:manipulation; }
+  .pearl:active, .pearl.hit { transform:scale(.85); filter:brightness(1.7); }
+  @keyframes bob { 0%,100%{margin-top:0} 50%{margin-top:-10px} }
+  #counter { position:absolute; top:52px; right:12px; z-index:26; background:rgba(0,0,0,.65); border:1px solid #f7a8d8; color:#ffe9f6; border-radius:12px; padding:6px 14px; font-size:clamp(14px,2.6vw,22px); display:none; }
+  .charImg { position:absolute; z-index:21; filter:drop-shadow(0 8px 18px rgba(0,0,0,.7)); pointer-events:none; }
+  #ankhBtn { position:absolute; z-index:35; background:none; border:none; cursor:pointer; animation:ankhGlow 1.2s ease-in-out infinite; transition:transform .06s ease, filter .06s ease; touch-action:manipulation; }
+  #ankhBtn:active, #ankhBtn.hit { transform:scale(.92); filter:brightness(1.8); }
+  @keyframes ankhGlow { 0%,100%{filter:drop-shadow(0 0 8px rgba(245,197,66,.7))} 50%{filter:drop-shadow(0 0 30px rgba(245,197,66,1))} }
+  #fightHud { position:absolute; top:52px; left:50%; transform:translateX(-50%); width:min(620px,80%); z-index:26; display:none; }
+  .barWrap { background:rgba(0,0,0,.65); border:1px solid #f5c542; border-radius:10px; padding:5px 10px; margin-bottom:6px; color:#fff; font-size:clamp(12px,2.2vw,17px); }
+  .bar { height:14px; border-radius:7px; background:#3a0d0d; overflow:hidden; margin-top:3px; }
+  .bar > div { height:100%; transition:width .15s ease; }
+  #octoHp { background:linear-gradient(90deg,#b03ae0,#7a1fa2); width:100%; }
+  #gripBar { background:linear-gradient(90deg,#e03a3a,#a21f1f); width:0%; }
+  #tridentBtn { left:50%; transform:translateX(-50%); bottom:96px; padding:16px 34px; font-size:clamp(18px,3.6vw,30px); display:none; }
+  #tridentBtn:active, #tridentBtn.hit { transform:translateX(-50%) scale(.93); filter:brightness(1.65); }
+  .shake { animation:shake .3s ease; }
+  @keyframes shake { 0%,100%{transform:translate(0,0)} 25%{transform:translate(-9px,4px)} 50%{transform:translate(8px,-5px)} 75%{transform:translate(-5px,-3px)} }
+  #flash { position:absolute; inset:0; background:radial-gradient(circle, rgba(255,240,190,.85), transparent 65%); opacity:0; pointer-events:none; z-index:28; }
+  #driveCanvas { position:absolute; inset:0; width:100%; height:100%; display:none; z-index:15; }
+  .dbtn { position:absolute; z-index:40; width:86px; height:86px; border-radius:50%; background:rgba(10,20,35,.55); border:2px solid #f5c542; color:#f5c542; font-size:34px; display:none; align-items:center; justify-content:center; cursor:pointer; user-select:none; touch-action:none; transition:transform .06s ease, background .06s ease; }
+  .dbtn:active, .dbtn.hit { transform:scale(.92); background:rgba(245,197,66,.85); color:#000; }
+  #btnL { left:18px; bottom:110px; } #btnR { left:122px; bottom:110px; }
+  #btnGas { right:18px; bottom:110px; } #btnBrk { right:122px; bottom:110px; font-size:19px; }
+  .overlay { position:absolute; inset:0; z-index:50; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:rgba(0,0,0,.38); padding:20px; }
+  .overlay h1 { color:#f5c542; font-size:clamp(30px,6.5vw,64px); letter-spacing:3px; text-shadow:0 4px 18px #000, 0 0 34px rgba(245,197,66,.4); }
+  .overlay h2 { color:#fff; font-size:clamp(16px,3.4vw,30px); letter-spacing:4px; margin-top:6px; text-shadow:0 2px 10px #000; font-weight:normal; }
+  .bigBtn { position:relative; margin-top:34px; padding:20px 44px; font-size:clamp(20px,4vw,34px); }
+  #endOverlay { display:none; background:rgba(0,0,0,.55); }
+  #endOverlay .unlock { color:#ffe9a8; font-size:clamp(19px,4vw,36px); margin-top:14px; text-shadow:0 2px 12px #000; letter-spacing:1px; }
+  #rotate { position:fixed; inset:0; z-index:99; background:#000; color:#f5c542; display:none; align-items:center; justify-content:center; text-align:center; font-size:22px; padding:30px; }
+  @media (orientation:portrait) and (max-width:700px) { #rotate { display:flex; } }
+  #autolog { display:none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <img id="bg" alt="">
+    <canvas id="driveCanvas" width="1280" height="720"></canvas>
+    <div id="vignette"></div>
+    <div id="flash"></div>
+    <div id="topbar">
+      <div id="beatTitle">OG DD</div>
+      <div id="dots"></div>
+      <div id="life">❤ 100</div>
+      <button id="muteBtn" title="Sound on/off">🔊</button>
+    </div>
+    <div id="crew"></div>
+    <div id="counter">🤍 Pearls 0 / 8</div>
+    <div id="fightHud">
+      <div class="barWrap">🐙 OCTOPUS <div class="bar"><div id="octoHp"></div></div></div>
+      <div class="barWrap">GRIP <div class="bar"><div id="gripBar"></div></div></div>
+    </div>
+    <div id="caption"><div id="capText"></div><div id="capSub"></div></div>
+    <button class="btn" id="actionBtn"></button>
+    <button class="btn" id="tridentBtn">🔱 TRIDENT STRIKE</button>
+    <div class="dbtn" id="btnL">◀</div><div class="dbtn" id="btnR">▶</div>
+    <div class="dbtn" id="btnGas">▲</div><div class="dbtn" id="btnBrk">STOP</div>
+    <div class="overlay" id="titleOverlay">
+      <h1>OG DD</h1>
+      <h2>KINGDOM FOLKLORE</h2>
+      <h2 style="letter-spacing:2px; font-size:clamp(13px,2.6vw,22px); color:#ffe9a8;">THE GAME BUILT FROM THE VIDEOS</h2>
+      <button class="btn bigBtn" id="startBtn">▶ &nbsp;TAP TO START</button>
+    </div>
+    <div class="overlay" id="endOverlay">
+      <h1>👑 THE KINGDOM IS YOURS</h1>
+      <div class="unlock">⚔️ CHARACTER UNLOCKED: KRAMPUS ⚔️</div>
+      <div class="unlock" style="font-size:clamp(14px,2.8vw,24px);">You can now play as Krampus — the switch is yours.</div>
+      <div class="unlock" style="font-style:italic; color:#fff;">"The kingdom of God is within you." — Luke 17:21</div>
+      <button class="btn bigBtn" id="againBtn">↻ &nbsp;PLAY AGAIN</button>
+    </div>
+    <pre id="autolog"></pre>
+  </div>
+</div>
+<div id="rotate">📱↻<br><br>Turn your phone sideways —<br>the kingdom plays in LANDSCAPE.</div>
+<audio id="narr" preload="auto"></audio>
+
+<script>
+"use strict";
+const stage = document.getElementById('stage');
+function fit(){ const w=innerWidth,h=innerHeight; let sw=w, sh=w*9/16; if(sh>h){ sh=h; sw=h*16/9; } stage.style.width=sw+'px'; stage.style.height=sh+'px'; }
+addEventListener('resize',fit); fit();
+
+const $ = id => document.getElementById(id);
+const bg=$('bg'), narr=$('narr'), capText=$('capText'), capSub=$('capSub'), actionBtn=$('actionBtn');
+const params=new URLSearchParams(location.search);
+let muted=false, life=100, crew=[], idx=-1, autoMode=params.has('auto');
+const LOG=[]; function log(s){ LOG.push(s); const el=$('autolog'); if(el) el.textContent=LOG.join('\n'); if(autoMode) console.log('[beat] '+s); }
+function setLife(v){ life=Math.max(0,Math.min(100,v)); $('life').textContent='❤ '+life; }
+function addCrew(name){ if(crew.includes(name))return; crew.push(name); const c=document.createElement('div'); c.className='chip'; c.textContent='⚔ '+name; $('crew').appendChild(c); }
+function flash(){ const f=$('flash'); f.style.transition='none'; f.style.opacity=.9; requestAnimationFrame(()=>{ f.style.transition='opacity .5s'; f.style.opacity=0; }); }
+function shake(){ stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+
+document.addEventListener('pointerdown', e=>{ const t=e.target.closest('.btn,.hot,.pearl,.dbtn,#ankhBtn,#muteBtn'); if(t){ t.classList.add('hit'); setTimeout(()=>t.classList.remove('hit'),130); } }, true);
+$('muteBtn').addEventListener('click', ()=>{ muted=!muted; narr.muted=muted; $('muteBtn').textContent = muted?'🔇':'🔊'; });
+
+const SCENES=[
+ {id:'whitehouse', img:'whitehouse.jpg', title:'THE WHITE HOUSE', audio:'tts-whitehouse.mp3', chars:['ankh','cross'],
+  cap:'This is where it starts — the White House. My seat. Before the castle, before the crown, everything flows from here.',
+  sub:'ANKH the Living Key and the Cross Dude stand with the King.', btn:'TAKE THE SEAT 👑'},
+ {id:'crown', img:'crown.jpg', title:'THE CROWN', audio:'ref-7.mp3',
+  cap:'Under the sea, the crown was already his. DD — King of the underwater castle, Krampus at his side.',
+  sub:'The crown is worn over the snapback. He was a king before anybody handed him anything.', btn:'CLAIM THE CROWN 👑'},
+ {id:'driveintro', img:'drive-intro.jpg', title:'THE DRIVE', audio:'ref-2.mp3',
+  cap:'Golden hour. Hands on the wheel. The road runs up the coast to the shipyard gate — drive it.',
+  sub:'Steer with ◀ ▶ · Speed with ▲ and STOP · Dodge the cones and trucks.', btn:'START THE ENGINE 🚗'},
+ {id:'drive', type:'drive', title:'THE DRIVE — TO THE YARD'},
+ {id:'krampus', img:'krampus.jpg', title:'PICK UP: KRAMPUS', audio:'ref-3.mp3', type:'pickup', who:'KRAMPUS', hot:{x:56,y:26,w:26,h:52},
+  cap:'First pickup of the run — Krampus, horns, chains and all, waiting where the road meets the yard. Tap him to bring him in.',
+  sub:'Every legend rides with the King — once he earns it.', btn:'KRAMPUS JOINS ⚔'},
+ {id:'grinch', img:'grinch.jpg', title:'PICK UP: THE GRINCH', audio:'tts-grinch.mp3', type:'pickup', who:'THE GRINCH', hot:{x:33,y:22,w:32,h:62},
+  cap:'The mall Halloween event — and there he is on his bench, green and grinning, bag of tricks beside him. Tap him to pick him up.',
+  sub:'The crew is growing. Two legends in the car now.', btn:'THE GRINCH JOINS ⚔'},
+ {id:'carrier', img:'carrier.jpg', title:'THE FLIGHT CARRIER', audio:'ref-13.mp3',
+  cap:'The fleet is his — carriers, submarines, every yard on the coast. DISMUKES RECRUITING painted on the hull for the whole harbor to read.',
+  sub:'Machines carry the name. Animals never do.', btn:'BOARD THE CARRIER ⚓'},
+ {id:'yard', img:'yard.jpg', title:'THE YARD TAKEOVER', audio:'ref-3.mp3',
+  cap:'The yard is taken. Cranes, containers, the carrier at the dock — and the submarine waiting below. That is the next door down.',
+  sub:'From the yard, the only way is down.', btn:'TO THE SUBMARINE 🌊'},
+ {id:'dive', img:'dive.jpg', title:'THE DIVE', audio:'ref-4.mp3',
+  cap:'Down through the whirlpool portal — and the underwater kingdom opens. Fins grown, trident in hand. This is his water now.',
+  sub:'The submarine dives. The King swims free.', btn:'DIVE! 🌀'},
+ {id:'store', img:'store.jpg', title:'THE KINGDOM STORE', audio:'ref-8.mp3', heal:true,
+  cap:'The kingdom store — coral and pearl. The glowing jellyfish drift in close, and their light pours his life back into him.',
+  sub:'Jellyfish light = life. Back to full.', btn:'FEEL THE LIGHT ✨'},
+ {id:'pearls', img:'deep.jpg', title:'THE DEEP — 8 PEARLS', audio:'ref-10.mp3', type:'pearls',
+  cap:'Below submarine range, where the lantern fish fight — eight pearls of the kingdom lie scattered in the dark. Tap every one.',
+  sub:'Collect all 8 pearls to open the way.', btn:'ALL 8 PEARLS 🤍'},
+ {id:'mike', img:'mike.jpg', title:'MIKE THE WHALE', audio:'ref-5.mp3',
+  cap:'Swallowed whole — and out the blowhole, half in, half out, rope reins in BOTH hands. He steers Mike like a horse across the golden water.',
+  sub:'Nothing painted on Mike. Clean skin, rope reins, respect.', btn:'TAKE THE REINS 🐋'},
+ {id:'divine', img:'divine.jpg', title:'THE DIVINE THREAD', audio:'ref-16.mp3',
+  cap:'Jonah rode beside the great fish. Leviathan moves in the deep below. And over it all, the light breaks down from above.',
+  sub:'"The kingdom of God is within you." — Luke 17:21', btn:'CARRY THE LIGHT ☀️'},
+ {id:'octopus', img:'octopus.jpg', title:'THE GIANT OCTOPUS', audio:'tts-octopus.mp3', type:'fight',
+  cap:'THE GIANT OCTOPUS. It wants the kingdom — but the sharks answer when the King calls. Strike with the trident, fast, and do not let its grip fill!',
+  sub:'Tap 🔱 TRIDENT STRIKE — or tap the octopus itself.', btn:'THE KINGDOM HOLDS 👑'},
+ {id:'atlantis', img:'atlantis.jpg', title:'ATLANTIS', audio:'ref-4.mp3',
+  cap:'Atlantis. The drowned city opens its gates to its King — and deep beneath it, in the quiet dark, something of his is waiting.',
+  sub:'The tomb is below. The heart is below.', btn:'ENTER ATLANTIS 🏛️'},
+ {id:'tomb', img:'tomb.jpg', title:'THE HEART TOMB', audio:'ref-11.mp3', type:'ankh', chars:['ankh'],
+  cap:'At the bottom of the ocean, his broken heart lies in the tomb — locked. No hand opens it. Only the Living Key. Tap ANKH.',
+  sub:'ANKH is his key. The cross is not the key — ANKH is.', btn:'THE HEART RESTS ❤️'},
+ {id:'space', img:'space.jpg', title:'AS ABOVE, SO BELOW', audio:'ref-12.mp3',
+  cap:'From the deepest deep, the road turns up — through the portal, past the surface, to the stars. The sleigh rides, the orcas escort, the kingdom reaches the sky.',
+  sub:'As above, so below.', btn:'RISE TO SPACE 🚀'},
+ {id:'throne', img:'throne.jpg', title:'THE THRONE ROOM', audio:'ref-17.mp3', type:'ankh', chars:['ankh'],
+  cap:'The throne room. Cathedral pillars, the crown above the throne, and one shaft of light breaking down through the water onto it. The door is sealed — tap ANKH to open it.',
+  sub:'"The kingdom of God is within you." — Luke 17:21', btn:'TAKE THE THRONE 👑'},
+ {id:'switch', img:'poster.jpg', title:'CHARACTER UNLOCKED', audio:'tts-switch.mp3',
+  cap:'The war of the holidays is won, the throne is his, and the kingdom stands. And now — the switch. Krampus is unlocked.',
+  sub:'OG DD · KING OF THE DARK HOLIDAYS', btn:'FINISH 🏁'},
+];
+const dotsEl=$('dots'); SCENES.forEach(()=>{ const d=document.createElement('div'); d.className='dot'; dotsEl.appendChild(d); });
+
+function playAudio(file){ if(!file) return; narr.src='assets/audio/'+file; narr.muted=muted; const p=narr.play(); if(p) p.catch(()=>{}); }
+function clearFx(){ document.querySelectorAll('.hot,.pearl,.charImg,#ankhBtn').forEach(e=>e.remove()); $('counter').style.display='none'; $('fightHud').style.display='none'; $('tridentBtn').style.display='none'; bg.onclick=null; if(fightTimer){ clearInterval(fightTimer); fightTimer=null; } }
+
+function go(i){
+  idx=i; clearFx();
+  [...dotsEl.children].forEach((d,j)=>d.classList.toggle('on', j<=i));
+  const s=SCENES[i];
+  $('beatTitle').textContent=s.title;
+  if(s.type==='drive'){ startDrive(); return; }
+  bg.style.display='block'; $('driveCanvas').style.display='none';
+  bg.classList.add('fade');
+  const im=new Image(); im.onload=()=>{ bg.src=im.src; bg.classList.remove('fade'); }; im.src='assets/img/'+s.img;
+  capText.textContent=s.cap; capSub.textContent=s.sub||'';
+  playAudio(s.audio);
+  if(s.heal) setLife(100);
+  actionBtn.style.display='block'; actionBtn.textContent=s.btn; actionBtn.disabled=true;
+  if(s.type==='pickup'){
+    const h=document.createElement('div'); h.className='hot';
+    h.style.left=s.hot.x+'%'; h.style.top=s.hot.y+'%'; h.style.width=s.hot.w+'%'; h.style.height=s.hot.h+'%'; h.style.borderRadius='18px';
+    h.addEventListener('click',()=>{ addCrew(s.who); flash(); h.remove(); actionBtn.disabled=false; capSub.textContent='✔ '+s.who+' is in the crew. Roll on.'; log('pickup:'+s.id); });
+    stage.appendChild(h);
+  } else if(s.type==='pearls'){
+    $('counter').style.display='block'; let got=0; $('counter').textContent='🤍 Pearls 0 / 8';
+    const spots=[[8,58],[22,34],[38,64],[52,30],[64,56],[76,36],[86,62],[46,44]];
+    spots.forEach(sp=>{ const p=document.createElement('div'); p.className='pearl'; p.style.left=sp[0]+'%'; p.style.top=sp[1]+'%';
+      p.addEventListener('click',()=>{ p.remove(); got++; flash(); $('counter').textContent='🤍 Pearls '+got+' / 8'; log('pearl:'+got);
+        if(got>=8){ actionBtn.disabled=false; capSub.textContent='✔ All 8 pearls. The deep bows to its King.'; } });
+      stage.appendChild(p); });
+  } else if(s.type==='fight'){
+    startFight();
+  } else if(s.type==='ankh'){
+    const b=document.createElement('button'); b.id='ankhBtn';
+    const ai=document.createElement('img'); ai.src='assets/img/ankh.png'; ai.style.height='25%'; ai.alt='ANKH the Living Key';
+    b.style.right='4%'; b.style.bottom='24%'; b.appendChild(ai);
+    b.addEventListener('click',()=>{ flash(); shake(); b.remove(); actionBtn.disabled=false; capSub.textContent='✔ ANKH turns in the lock. It opens for the King.'; log('ankh:'+s.id); });
+    stage.appendChild(b);
+  } else {
+    actionBtn.disabled=false;
+  }
+  if(s.chars){
+    if(s.chars.includes('ankh') && s.type!=='ankh'){ const im2=document.createElement('img'); im2.src='assets/img/ankh.png'; im2.className='charImg'; im2.style.left='3%'; im2.style.bottom='23%'; im2.style.height='27%'; stage.appendChild(im2); }
+    if(s.chars.includes('cross')){ const im3=document.createElement('img'); im3.src='assets/img/crossdude.png'; im3.className='charImg'; im3.style.right='3%'; im3.style.bottom='23%'; im3.style.height='27%'; stage.appendChild(im3); }
+  }
+  log('scene:'+s.id);
+  if(autoMode) autoStep();
+}
+actionBtn.addEventListener('click',()=>{ if(actionBtn.disabled) return; if(idx>=SCENES.length-1){ endGame(); } else go(idx+1); });
+
+let fightTimer=null;
+function startFight(){
+  $('fightHud').style.display='block'; $('tridentBtn').style.display='block'; actionBtn.style.display='none';
+  let hp=100, grip=0;
+  const hpEl=$('octoHp'), gripEl=$('gripBar');
+  function strike(){ if(hp<=0)return; hp-=7; grip=Math.max(0,grip-9); hpEl.style.width=Math.max(0,hp)+'%'; gripEl.style.width=grip+'%'; flash(); shake();
+    if(hp<=0){ if(fightTimer) clearInterval(fightTimer); fightTimer=null; $('tridentBtn').style.display='none'; $('fightHud').style.display='none'; bg.onclick=null; actionBtn.style.display='block'; actionBtn.disabled=false; capSub.textContent='✔ Trident through it. The sharks feast. The kingdom holds.'; log('fight:win'); if(autoMode) setTimeout(()=>{ if(!actionBtn.disabled) actionBtn.click(); },400); } }
+  $('tridentBtn').onclick=strike; bg.onclick=strike;
+  if(autoMode){ const autoHit=setInterval(()=>{ if(hp<=0){ clearInterval(autoHit); return; } strike(); },110); }
+  fightTimer=setInterval(()=>{ grip+=4; gripEl.style.width=Math.min(100,grip)+'%';
+    if(grip>=100){ grip=0; gripEl.style.width='0%'; setLife(life-25); shake(); capSub.textContent='Its grip crushed in — life down! Strike faster!'; log('fight:grip'); if(life<=0){ setLife(35); capSub.textContent='The jellyfish light pulls you back — life restored to 35. Fight on!'; } } },400);
+  log('fight:start');
+}
+
+const cv=$('driveCanvas'), ctx=cv.getContext('2d');
+const keys={}; let drive=null;
+addEventListener('keydown',e=>{ keys[e.key]=true; }); addEventListener('keyup',e=>{ keys[e.key]=false; });
+function bindHold(el,on,off){ const dn=e=>{e.preventDefault(); on();}; const up=e=>{e.preventDefault(); off();};
+  el.addEventListener('pointerdown',dn); el.addEventListener('pointerup',up); el.addEventListener('pointerleave',up); el.addEventListener('pointercancel',up); }
+let holdL=false,holdR=false,holdG=false,holdB=false;
+bindHold($('btnL'),()=>holdL=true,()=>holdL=false); bindHold($('btnR'),()=>holdR=true,()=>holdR=false);
+bindHold($('btnGas'),()=>holdG=true,()=>holdG=false); bindHold($('btnBrk'),()=>holdB=true,()=>holdB=false);
+
+function startDrive(){
+  bg.style.display='none'; cv.style.display='block';
+  const capEl=$('caption'); capEl.style.bottom='auto'; capEl.style.top='104px'; capEl.style.padding='8px 16px'; capEl.style.background='linear-gradient(180deg, rgba(0,0,0,.72) 60%, transparent)';
+  capText.textContent='Drive to the shipyard gate — 1,200 m. Steer ◀ ▶, speed ▲ / STOP. Dodge cones and trucks!';
+  capSub.textContent='Golden-hour coast road — just like the video.';
+  actionBtn.style.display='none';
+  ['btnL','btnR','btnGas','btnBrk'].forEach(id=>$(id).style.display='flex');
+  playAudio('ref-2.mp3');
+  drive={ x:0, speed:0, dist:0, goal:1200, obs:[], spawn:0, done:false, t0:performance.now() };
+  log('drive:start');
+  requestAnimationFrame(driveFrame);
+}
+function endDrive(){
+  if(!drive||drive.done) return; drive.done=true;
+  const capEl=$('caption'); capEl.style.bottom='0'; capEl.style.top='auto'; capEl.style.padding='10px 16px 86px'; capEl.style.background='linear-gradient(0deg, rgba(0,0,0,.85) 55%, transparent)';
+  ['btnL','btnR','btnGas','btnBrk'].forEach(id=>$(id).style.display='none');
+  cv.style.display='none'; bg.style.display='block';
+  log('drive:finish dist='+Math.round(drive.dist)+'m time='+((performance.now()-drive.t0)/1000).toFixed(1)+'s');
+  go(idx+1);
+}
+function autoSteer(){ if(!drive) return 0; const near=drive.obs.filter(o=>o.z>0.05&&o.z<0.45).sort((a,b)=>a.z-b.z)[0];
+  if(!near) return -drive.x*0.6; const away = near.lane>=drive.x ? -1 : 1; return away*0.9; }
+function driveFrame(){
+  if(!drive||drive.done) return;
+  const W=1280,H=720, horizon=250;
+  const sky=ctx.createLinearGradient(0,0,0,horizon); sky.addColorStop(0,'#2b4a7a'); sky.addColorStop(.6,'#e8905a'); sky.addColorStop(1,'#ffd98a');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,horizon);
+  ctx.fillStyle='#f7b733'; ctx.beginPath(); ctx.arc(1050,120,52,0,7); ctx.fill();
+  ctx.fillStyle='rgba(20,30,50,.85)';
+  for(let i=0;i<7;i++){ const x=60+i*175; ctx.fillRect(x,horizon-95-(i%3)*22,14,95+(i%3)*22); ctx.fillRect(x-24,horizon-100-(i%3)*22,62,10); ctx.fillRect(x+2,horizon-128-(i%3)*22,4,34); }
+  ctx.fillStyle='#173a5e'; ctx.fillRect(0,horizon,W,26);
+  ctx.fillStyle='#3d3d46'; ctx.fillRect(0,horizon+26,W,H-horizon-26);
+  const cx=W/2 + drive.x*160, topW=130, botW=980;
+  ctx.fillStyle='#55555f'; ctx.beginPath(); ctx.moveTo(cx-topW/2,horizon+26); ctx.lineTo(cx+topW/2,horizon+26); ctx.lineTo(cx+botW/2,H); ctx.lineTo(cx-botW/2,H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ffe9a8';
+  const off=(drive.dist*14)%90;
+  for(let i=0;i<8;i++){ const t=((i*90+off)%720)/720; const y=horizon+26+Math.pow(t,1.7)*(H-horizon-26); const wdt=3+t*13; const lx=cx - (botW/6)*(0.15+t*0.85);
+    ctx.fillRect(lx-wdt/2,y,wdt,8+t*22); ctx.fillRect(cx+(botW/6)*(0.15+t*0.85)-wdt/2,y,wdt,8+t*22); }
+  const remain=Math.max(0,drive.goal-drive.dist);
+  ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(W/2-210,54,420,54);
+  ctx.fillStyle='#f5c542'; ctx.font='bold 30px Georgia'; ctx.textAlign='center';
+  ctx.fillText(remain>0 ? 'SHIPYARD GATE — '+Math.ceil(remain)+' m' : '🏁 THE YARD GATE!', W/2, 92);
+  drive.spawn-=drive.speed*0.016;
+  if(drive.spawn<=0 && remain>120){ drive.spawn=46+Math.random()*40; const lane=[-0.62,0,0.62][Math.floor(Math.random()*3)];
+    drive.obs.push({lane:lane, z:1, kind:Math.random()<0.55?'cone':'truck'}); }
+  drive.obs.forEach(o=>{ o.z-= drive.speed*0.0035; });
+  drive.obs=drive.obs.filter(o=>o.z>-0.1);
+  drive.obs.slice().sort((a,b)=>a.z-b.z).forEach(o=>{ if(o.z<0||o.z>1)return; const t=1-o.z; const y=horizon+30+Math.pow(t,1.6)*(H-horizon-90); const roadHalf=(topW+(botW-topW)*Math.pow(t,1.6))/2;
+    const ox=cx+o.lane*roadHalf*0.82, sc=0.25+t*1.5;
+    if(o.kind==='cone'){ ctx.fillStyle='#ff7b1c'; ctx.beginPath(); ctx.moveTo(ox,y-44*sc); ctx.lineTo(ox-20*sc,y); ctx.lineTo(ox+20*sc,y); ctx.closePath(); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(ox-11*sc,y-22*sc,22*sc,7*sc); }
+    else { ctx.fillStyle='#28418c'; ctx.fillRect(ox-52*sc,y-86*sc,104*sc,86*sc); ctx.fillStyle='#9fd4ff'; ctx.fillRect(ox-42*sc,y-76*sc,84*sc,26*sc); ctx.fillStyle='#111'; ctx.fillRect(ox-52*sc,y-10*sc,22*sc,10*sc); ctx.fillRect(ox+30*sc,y-10*sc,22*sc,10*sc); }
+    if(o.z<0.09 && Math.abs(drive.x-o.lane)<0.34 && !o.hit){ o.hit=true; drive.speed*=0.35; setLife(life-5); shake(); flash(); log('drive:hit'); }
+  });
+  const carX=cx+drive.x*330, carY=H-38;
+  ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(carX,carY-6,118,18,0,0,7); ctx.fill();
+  ctx.fillStyle='#20242e'; ctx.beginPath(); ctx.moveTo(carX-105,carY-12); ctx.lineTo(carX-88,carY-64); ctx.lineTo(carX-58,carY-102); ctx.lineTo(carX+58,carY-102); ctx.lineTo(carX+88,carY-64); ctx.lineTo(carX+105,carY-12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#8fc6ff'; ctx.fillRect(carX-52,carY-98,104,30);
+  ctx.fillStyle='#f5c542'; ctx.font='bold 17px Georgia'; ctx.fillText('DISMUKES',carX,carY-34);
+  ctx.fillStyle='#ff4444'; ctx.fillRect(carX-96,carY-30,26,10); ctx.fillRect(carX+70,carY-30,26,10);
+  ctx.fillStyle='#ffd76a'; ctx.fillRect(carX-96,carY-52,20,8); ctx.fillRect(carX+76,carY-52,20,8);
+  ctx.fillStyle='rgba(0,0,0,.6)'; ctx.fillRect(18,54,252,86);
+  ctx.fillStyle='#fff'; ctx.font='bold 30px Georgia'; ctx.textAlign='left'; ctx.fillText(Math.round(drive.speed*3.6)+' km/h',34,92);
+  ctx.fillStyle='#3a3a44'; ctx.fillRect(34,106,220,14); ctx.fillStyle='#f5c542'; ctx.fillRect(34,106,220*Math.min(1,drive.dist/drive.goal),14);
+  const steer=(holdR||keys['ArrowRight']?1:0)-(holdL||keys['ArrowLeft']?1:0) + (autoMode? autoSteer() : 0);
+  drive.x=Math.max(-0.95,Math.min(0.95, drive.x + steer*0.016*(0.4+drive.speed/22) ));
+  if(holdG||keys['ArrowUp']||autoMode) drive.speed=Math.min(31,drive.speed+0.14);
+  else if(holdB||keys['ArrowDown']) drive.speed=Math.max(0,drive.speed-0.4);
+  else drive.speed=Math.max(9,drive.speed-0.03);
+  drive.dist+=drive.speed*0.055;
+  if(drive.dist>=drive.goal){ endDrive(); return; }
+  requestAnimationFrame(driveFrame);
+}
+
+function endGame(){ narr.pause(); $('endOverlay').style.display='flex'; actionBtn.style.display='none'; capText.textContent=''; capSub.textContent=''; log('game:complete'); document.title='AUTOPLAY COMPLETE'; }
+$('againBtn').addEventListener('click',()=>{ $('endOverlay').style.display='none'; setLife(100); crew=[]; $('crew').innerHTML=''; go(0); });
+
+const shotParam=params.get('shot');
+$('startBtn').addEventListener('click',()=>{ $('titleOverlay').style.display='none'; go(0); });
+if(shotParam!==null){ $('titleOverlay').style.display='none'; const t=parseInt(shotParam,10)||0; go(Math.min(t,SCENES.length-1)); }
+if(autoMode){ $('titleOverlay').style.display='none'; go(0); }
+
+function autoStep(){
+  const s=SCENES[idx];
+  setTimeout(()=>{
+    if(s.type==='pickup'){ const h=document.querySelector('.hot'); if(h) h.click(); setTimeout(()=>{ if(!actionBtn.disabled) actionBtn.click(); },450); }
+    else if(s.type==='pearls'){ document.querySelectorAll('.pearl').forEach((p,i)=>setTimeout(()=>p.click(), i*130)); setTimeout(()=>{ if(!actionBtn.disabled) actionBtn.click(); },1500); }
+    else if(s.type==='fight'){ /* fight auto-advances itself on win */ }
+    else if(s.type==='ankh'){ const b=$('ankhBtn'); if(b) b.click(); setTimeout(()=>{ if(!actionBtn.disabled) actionBtn.click(); },450); }
+    else if(s.type==='drive'){ /* drive runs itself in autoMode */ }
+    else { setTimeout(()=>{ if(!actionBtn.disabled) actionBtn.click(); },500); }
+  },350);
+}
+</script>
+</body>
+</html>
