@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Watchdog">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Watchdog — Is this email door alive?</title>
 <style>
   body { font-family: Georgia, 'Times New Roman', serif; margin: 0; background: #f7f5ef; color: #1c1c1c; }
@@ -28,10 +31,86 @@
   .small { font-size: 14px; color: #444; }
   footer { margin-top: 36px; border-top: 1px solid #bbb; padding-top: 14px; font-size: 15px; }
   a { color: #0b3d2e; }
+  /* Tap-answers: every control visibly responds the instant it is tapped. */
+  button:active, .paybtn:active, a:active { transform: scale(0.96); }
+  button, .paybtn { transition: transform 0.08s ease, box-shadow 0.08s ease; }
+  button:active { box-shadow: inset 0 2px 6px rgba(0,0,0,0.35); }
+  /* Destin's door lights — always the first thing on this page. */
+  .doors { margin: 0 0 26px; }
+  .doors h2 { margin: 0 0 4px; font-size: 26px; }
+  .doors .sub { margin: 0 0 14px; font-size: 15px; color: #444; line-height: 1.45; }
+  .door { display: block; width: 100%; text-align: left; background: #fff; border: 2px solid #0b3d2e; border-radius: 14px; padding: 14px 16px; margin: 0 0 12px; cursor: pointer; font-family: inherit; color: #1c1c1c; transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.08s ease; }
+  .door:active { transform: scale(0.97); background: #eef6f0; box-shadow: inset 0 2px 8px rgba(0,0,0,0.18); }
+  .door .row { display: flex; align-items: center; gap: 16px; }
+  .lamp { flex: 0 0 auto; width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgba(0,0,0,0.25); }
+  .lamp.green { background: #2ecc71; box-shadow: 0 0 22px 4px rgba(46,204,113,0.65); }
+  .lamp.yellow { background: #f2c41c; box-shadow: 0 0 22px 4px rgba(242,196,28,0.55); }
+  .lamp.red { background: #d43a31; box-shadow: 0 0 22px 4px rgba(212,58,49,0.55); }
+  .door .who { flex: 1; min-width: 0; }
+  .door .dname { font-size: 21px; font-weight: bold; display: block; }
+  .door .daddr { font-size: 14px; color: #444; display: block; overflow-wrap: anywhere; }
+  .door .dword { font-size: 19px; font-weight: bold; letter-spacing: 0.5px; display: block; margin-top: 2px; }
+  .door .dword.green { color: #1e7a34; }
+  .door .dword.yellow { color: #8a6d0b; }
+  .door .dword.red { color: #a12622; }
+  .door .dwhen { font-size: 14px; color: #444; display: block; margin-top: 2px; }
+  .door .dbasis { display: none; font-size: 14px; line-height: 1.5; color: #333; margin-top: 10px; border-top: 1px solid #ddd; padding-top: 10px; }
+  .door.open .dbasis { display: block; }
+  .door .tap-hint { font-size: 12px; color: #888; display: block; margin-top: 6px; }
+  .pin { background: #0b3d2e; color: #fff; border-radius: 10px; padding: 14px 16px; font-size: 16px; line-height: 1.5; margin: 4px 0 0; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <section class="doors" id="my-doors">
+    <h2>My doors</h2>
+    <p class="sub">Your three email doors, watched from the outside. <strong>Green</strong> means confirmed alive. <strong>Yellow</strong> means we can't tell yet — a light only turns green on a real answer, never on silence. Tap a door to see how we know.</p>
+
+    <button type="button" class="door" data-door="main" aria-expanded="false">
+      <span class="row">
+        <span class="lamp green"></span>
+        <span class="who">
+          <span class="dname">Main door</span>
+          <span class="daddr">destindismukes1@gmail.com</span>
+          <span class="dword green">ALIVE</span>
+          <span class="dwhen">Last confirmed: Sunday, Nov 29, 2026</span>
+        </span>
+      </span>
+      <span class="dbasis">Google restored this mailbox on Nov 28, and on Nov 29 mail was read from it with new mail arriving. That is a real answer from the door itself — not silence. (Watchdog's Nov 27 ping test read this door as alive while Google had it disabled; that test is not used for this light.)</span>
+      <span class="tap-hint">Tap for how we know</span>
+    </button>
+
+    <button type="button" class="door" data-door="backup" aria-expanded="false">
+      <span class="row">
+        <span class="lamp green"></span>
+        <span class="who">
+          <span class="dname">Backup door</span>
+          <span class="daddr">destindismukes2@gmail.com</span>
+          <span class="dword green">ALIVE</span>
+          <span class="dwhen">Last confirmed: Sunday, Nov 29, 2026</span>
+        </span>
+      </span>
+      <span class="dbasis">This mailbox sent mail on the morning of Nov 29 — a door that sends is a door that answers. Watchdog also confirmed it taking mail on Nov 27.</span>
+      <span class="tap-hint">Tap for how we know</span>
+    </button>
+
+    <button type="button" class="door" data-door="business" aria-expanded="false">
+      <span class="row">
+        <span class="lamp yellow"></span>
+        <span class="who">
+          <span class="dname">Business door</span>
+          <span class="daddr">dismukesreqag369@gmail.com</span>
+          <span class="dword yellow">CAN'T TELL YET</span>
+          <span class="dwhen">Not confirmed yet — went on the watch Nov 29, 2026</span>
+        </span>
+      </span>
+      <span class="dbasis">This door has not answered either way yet. Muse's own plug into this mailbox is unplugged — that is Muse's key, not the mailbox. A knock from outside on Nov 29 got no clear answer, so the light stays yellow until the door truly answers.</span>
+      <span class="tap-hint">Tap for how we know</span>
+    </button>
+
+    <p class="pin"><strong>Keep these lights on your phone:</strong> open this page in Chrome, tap the three-dot menu, then <strong>&ldquo;Add to Home screen&rdquo;</strong> (or &ldquo;Install app&rdquo;). Watchdog then opens full-screen like an app — your lights first, every time.</p>
+  </section>
+
   <h1>Watchdog</h1>
   <p class="tag">The watch on your email door.</p>
 
@@ -113,6 +192,44 @@ function check() {
     document.getElementById('v-unknown').style.display = 'block';
   }
 }
+</script>
+<script>
+// Destin's door lights: the cards above are baked in with the last
+// established states, so they show instantly. When doors.json loads,
+// it refreshes them — that file is what the Watchdog engine updates.
+(function () {
+  var cards = document.querySelectorAll(".door");
+  for (var i = 0; i < cards.length; i++) {
+    cards[i].addEventListener("click", function () {
+      var open = this.classList.toggle("open");
+      this.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  function paint(d) {
+    var card = document.querySelector('.door[data-door="' + d.id + '"]');
+    if (!card) return;
+    var lamp = card.querySelector(".lamp");
+    lamp.className = "lamp " + d.light;
+    var word = card.querySelector(".dword");
+    word.className = "dword " + d.light;
+    word.textContent = d.word;
+    card.querySelector(".dwhen").textContent = d.last_confirmed
+      ? "Last confirmed: " + d.last_confirmed
+      : "Not confirmed yet — went on the watch Nov 29, 2026";
+    card.querySelector(".dbasis").textContent = d.basis;
+  }
+  if (window.fetch) {
+    fetch("doors.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (data && data.doors) data.doors.forEach(paint);
+      })
+      .catch(function () { /* baked-in lights stay */ });
+  }
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+})();
 </script>
 </body>
 </html>
