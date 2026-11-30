@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>OG DD — THE TAP GAME</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>OG DD — KINGDOM FOLKLORE</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { height:100%; background:#000; overflow:hidden; }
-  body { font-family: Georgia, 'Times New Roman', serif; color:#f3d98a; }
-  #stage { position:fixed; inset:0; background:#000; overflow:hidden; }
+  html,body { height:100%; height:100dvh; background:#000; overflow:hidden; overscroll-behavior:none; }
+  body { font-family: Georgia, 'Times New Roman', serif; color:#f3d98a; position:fixed; inset:0; width:100%; }
+  #stage { position:fixed; inset:0; background:#000; overflow:hidden; touch-action:none; }
+  #choice, #roster, #roamHub, #world { touch-action:auto; }
   #vid, #vid2, #art { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; }
   #vid2 { opacity:0; }
   #art { display:none; }
@@ -215,6 +220,32 @@
     background:rgba(0,0,0,.55); border:2.5px solid rgba(255,217,104,.85); color:#ffd968; font-family:inherit; font-size:13px;
     letter-spacing:1.5px; cursor:pointer; touch-action:manipulation; box-shadow:0 2px 10px rgba(0,0,0,.5); }
   #dashBtn:active { background:rgba(90,64,4,.92); transform:scale(.9); }
+  /* ===== GTA REBUILD — CHARACTER SELECT → WORLD HUB → GET IN THE CAR → MISSIONS =====
+     The linear tap queue is gone as the game's shape: you pick who you play,
+     spawn in the world at the White House seat, walk it with the stick,
+     get in the car and drive, and launch the story missions from the map. */
+  #world { position:absolute; inset:0; z-index:17; display:none; overflow:hidden; }
+  #world.show { display:block; }
+  #worldBg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  #worldShade { position:absolute; inset:0; background:linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0) 45%, rgba(0,0,0,0) 60%, rgba(0,0,0,.45)); pointer-events:none; }
+  #worldTitle { position:absolute; top:60px; left:0; right:0; text-align:center; z-index:3; font-size:clamp(17px, 4vh, 26px); letter-spacing:3px; color:#ffd968; text-shadow:0 3px 12px #000; pointer-events:none; }
+  #worldCap { position:absolute; left:0; right:0; bottom:172px; text-align:center; padding:0 178px; font-size:clamp(15px, 3vh, 21px); line-height:1.3; color:#fff3cf; text-shadow:0 2px 10px #000, 0 0 22px rgba(0,0,0,.9); z-index:3; pointer-events:none; }
+  .pin { position:absolute; transform:translate(-50%,-50%); z-index:4; display:flex; flex-direction:column; align-items:center; cursor:pointer; touch-action:manipulation; }
+  .pin .pnum { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:bold; background:rgba(8,6,2,.85); border:2.5px solid rgba(255,255,255,.4); color:#cfd6dd; box-shadow:0 2px 10px rgba(0,0,0,.7); }
+  .pin .pname2 { margin-top:2px; font-size:10.5px; letter-spacing:1.5px; color:#fff3cf; text-shadow:0 2px 6px #000; background:rgba(0,0,0,.55); padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .pin.next .pnum { border-color:#ffd968; color:#ffd968; box-shadow:0 0 20px 4px rgba(255,217,104,.75); animation:bpulse .55s ease-in-out infinite alternate; }
+  .pin.done .pnum { border-color:#57d95e; color:#b6ff7a; }
+  .pin:active { transform:translate(-50%,-50%) scale(.92); }
+  #carProp { position:absolute; left:80%; top:70%; transform:translate(-50%,-50%); z-index:3; width:118px; border:3px solid rgba(255,217,104,.9); border-radius:12px; overflow:hidden; box-shadow:0 0 22px rgba(255,217,104,.5); pointer-events:none; background:#000; }
+  #carProp img { width:100%; height:64px; object-fit:cover; display:block; }
+  #carProp .carlab { background:rgba(0,0,0,.85); color:#ffe9a8; text-align:center; font-size:11px; letter-spacing:1.5px; padding:3px 2px; }
+  #getInBtn { position:absolute; left:80%; top:52%; transform:translate(-50%,-50%); z-index:26; padding:14px 24px; border-radius:999px; border:3px solid #ffd968; background:rgba(10,8,2,.9); color:#ffe9a8; font-family:inherit; font-size:clamp(16px, 3.2vh, 22px); letter-spacing:2px; cursor:pointer; display:none; box-shadow:0 0 26px rgba(232,185,62,.5); touch-action:manipulation; }
+  #getInBtn:active { transform:translate(-50%,-50%) scale(.93); background:rgba(90,64,4,.95); }
+  #hubBar { position:absolute; top:52px; right:10px; z-index:26; display:flex; flex-direction:column; gap:8px; }
+  .hbtn { background:rgba(0,0,0,.7); border:2px solid rgba(255,217,104,.85); border-radius:999px; padding:8px 15px; font-size:13.5px; letter-spacing:1.5px; color:#ffe9a8; font-family:inherit; cursor:pointer; touch-action:manipulation; }
+  .hbtn:active { transform:scale(.93); background:rgba(90,64,4,.95); }
+  #getOutBtn { position:absolute; left:50%; transform:translateX(-50%); bottom:26px; z-index:27; padding:14px 26px; border-radius:999px; border:3px solid #ffd968; background:rgba(10,8,2,.88); color:#ffe9a8; font-family:inherit; font-size:clamp(16px, 3.2vh, 22px); letter-spacing:2px; cursor:pointer; display:none; box-shadow:0 0 26px rgba(232,185,62,.4); touch-action:manipulation; }
+  #getOutBtn:active { transform:translateX(-50%) scale(.94); background:rgba(90,64,4,.95); }
 </style>
 </head>
 <body>
@@ -312,10 +343,25 @@
   <button class="bigbtn" id="tapBtn" type="button"></button>
   <button class="bigbtn" id="retryBtn" type="button" style="border-color:#ff9d5c; color:#ffd9a0;">TAP TO TRY AGAIN<small>the video stalled — one tap brings it back</small></button>
 
+  <div id="world">
+    <img id="worldBg" src="img/poster.jpg" alt="">
+    <div id="worldShade"></div>
+    <div id="worldTitle">DD'S WORLD — THE WHITE HOUSE SEAT</div>
+    <div id="worldPins"></div>
+    <div id="carProp"><img src="img/card-sedan.jpg" alt=""><div class="carlab">DD'S CAR</div></div>
+    <button id="getInBtn" type="button">&#128663; GET IN THE CAR</button>
+    <div id="hubBar">
+      <button class="hbtn" id="hubPlaces" type="button">&#9873; THE EMPIRE — PLACES</button>
+      <button class="hbtn" id="hubSwitch" type="button">&#8646; SWITCH CHARACTER</button>
+    </div>
+    <div id="worldCap"></div>
+  </div>
+  <button id="getOutBtn" type="button">GET OUT OF THE CAR</button>
+
   <div class="screen show" id="menu">
-    <h1>OG DD<br>THE TAP GAME</h1>
-    <p>The whole story — the real videos, one tap at a time. Take the crown, steal the car, pick your weapon, take over the yard, the sea, Atlantis, the galaxy — the whole world.</p>
-    <button class="bigbtn" id="startBtn" type="button">&#9654; TAP TO START</button>
+    <h1>OG DD<br>KINGDOM FOLKLORE</h1>
+    <p>Pick who you play. Spawn at the White House seat. Walk the world, get in the car and drive it, and run the whole story — the crown, the crew, the carrier, the yard, the sub, the deep, Mike, the tomb, the sky war, the throne.</p>
+    <button class="bigbtn" id="startBtn" type="button">&#9654; TAP TO PLAY</button>
   </div>
 
   <div class="screen" id="end">
@@ -516,7 +562,7 @@ function armWatchdog(){ clearWatchdog(); watchdog=setTimeout(function(){
   if (roamVideoMode) return;
   if (idx>=0 && !beatDone && b() && b().type==="video" && (vid.paused || vid.readyState<3)) showRetry();
 }, 8000); }
-function showRetry(){ if (beatDone || roamVideoMode) return; retryBtn.style.display="block"; }
+function showRetry(){ if (beatDone || roamVideoMode) return; if (typeof vid!=="undefined" && vid.ended) return; retryBtn.style.display="block"; }
 function hideRetry(){ retryBtn.style.display="none"; }
 function setLoading(on, label){ loadingEl.textContent = label || "LOADING\u2026"; loadingEl.style.display = on ? "block" : "none"; }
 function beatWaitingOnUser(){ if (idx<0 || beatDone) return true; var t=b().type;
@@ -721,7 +767,8 @@ function setRoamTokenVisual(kind){ if (kind==="dd"){ roamTokenIn.innerHTML="<img
   else roamTokenIn.innerHTML="<span class=\"rtg\">"+r.icon+"</span>"; }
 function padsOn(mode){ padState.mode=mode; padsEl.classList.add("on"); stage.classList.add("padson");
   retPos={ x:50, y:40 }; applyReticle(); reticleEl.style.display="block";
-  if (mode==="roam" || mode==="fight") roamToken.style.display="flex"; }
+  if (mode==="hub") reticleEl.style.display="none";
+  if (mode==="roam" || mode==="fight" || mode==="hub") roamToken.style.display="flex"; }
 function padsOff(){ padState.mode=null; padsEl.classList.remove("on"); stage.classList.remove("padson");
   reticleEl.style.display="none"; roamToken.style.display="none"; }
 function padStep(dir){ if (!padState.mode) return; flashFx();
@@ -798,7 +845,8 @@ function stickRelease(e){ if (stick.id!==null && e.pointerId!==stick.id) return;
 stickBase.addEventListener("pointerup", stickRelease);
 stickBase.addEventListener("pointercancel", stickRelease);
 function stickLoopStart(){ if (stick.raf) return;
-  var step= function(){ stick.raf= requestAnimationFrame(step); if (!stick.on) { stick.raf=0; return; }
+  var step= function(){ stick.raf= requestAnimationFrame(step); if (!stick.on) { stick.raf=0; stick.lastT=0; return; }
+    var nowT=performance.now(); var dtK=Math.min(50, nowT-(stick.lastT||nowT))/16.7; stick.lastT=nowT;
     if (stick.id===null || (stick.x===0 && stick.y===0)) return;
     var m=stick.mode; if (!m) return;
     if (m==="drive"){ var bn=bonusState.active;
@@ -807,8 +855,8 @@ function stickLoopStart(){ if (stick.raf) return;
           bonusEl.dispatchEvent(new PointerEvent("pointerdown", { bubbles:true })); }
       return; }
     if (m==="fight") padState.lastDodge=Date.now();
-    tokenPos.x += stick.x*0.85; tokenPos.y += stick.y*0.62;
-    if (stick.y<-0.15) tokenPos.s*=0.998; else if (stick.y>0.15) tokenPos.s*=1.002;
+    tokenPos.x += stick.x*0.85*dtK; tokenPos.y += stick.y*0.62*dtK;
+    if (stick.y<-0.15) tokenPos.s*=Math.pow(0.998, dtK); else if (stick.y>0.15) tokenPos.s*=Math.pow(1.002, dtK);
     tokenPos.x=Math.max(6, Math.min(94, tokenPos.x)); tokenPos.y=Math.max(28, Math.min(88, tokenPos.y));
     tokenPos.s=Math.max(0.55, Math.min(1.4, tokenPos.s));
     applyToken();
@@ -833,7 +881,7 @@ dashBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); flashF
 });
 /* ================= PLAYERS ================= */
 function hideAllTap(){ tapBtn.style.display="none"; }
-function showTap(label, fn){ tapBtn.innerHTML=label; tapBtn.style.display="block"; tapBtn._fn=fn; }
+function showTap(label, fn){ hideRetry(); tapBtn.innerHTML=label; tapBtn.style.display="block"; tapBtn._fn=fn; }
 tapBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(tapBtn); var fn=tapBtn._fn; hideAllTap(); if (fn) fn(); });
 retryBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(retryBtn); hideRetry();
   if (roamVideoMode){ try{ vid.play(); }catch(err){} return; }
@@ -888,6 +936,8 @@ function startStrikes(){ strikes=0; var wid=fightWeaponId();
 var rosterPicked=null;
 function showRoster(){ stopAudio(); rosterEl.classList.add("show"); var grid=$("rosterGrid"); grid.innerHTML="";
   rosterPicked=null; $("rosterLine").textContent=""; $("rosterFinish").style.display="none";
+  var rh=rosterEl.querySelector("h2"); if (rh) rh.textContent = (typeof rosterMode!=="undefined" && rosterMode==="start") ? "WHO DO YOU PLAY AS?" : "CHOOSE YOUR CHARACTER";
+  $("rosterFinish").textContent = (typeof rosterMode!=="undefined" && rosterMode==="start") ? "ENTER THE KINGDOM \u25B8" : "TAP TO FINISH";
   ROSTER.forEach(function(r){ var d=document.createElement("div"); d.className="rcard";
     var top = r.img ? "<img src=\""+r.img+"\" alt=\"\">" : "<div class=\"ric\">"+r.icon+"</div>";
     d.innerHTML=top+"<div class=\"rname\">"+r.name+"</div><div class=\"rweap\">"+r.weapon+"</div>";
@@ -897,7 +947,11 @@ function showRoster(){ stopAudio(); rosterEl.classList.add("show"); var grid=$("
       $("rosterFinish").style.display="block"; });
     grid.appendChild(d); }); }
 $("rosterFinish").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("rosterFinish"));
-  rosterEl.classList.remove("show"); advance(); });
+  rosterEl.classList.remove("show");
+  if (typeof rosterMode!=="undefined" && rosterMode==="start"){ rosterMode="beat";
+    for (var ri=0;ri<ROSTER.length;ri++) if (ROSTER[ri].name===rosterPicked) playerCharIdx=ri;
+    roamCharIdx=playerCharIdx; enterWorld(true); return; }
+  advance(); });
 /* ================= FLOW ================= */
 function advance(){ if (beatDone) return; beatDone=true; padsOff(); hideBonus(); hideAllTap(); hideRetry(); clearWatchdog();
   stopAudio(); pearlsCleanup(); fightCleanup(); if (rsActive) rsCleanup();
@@ -905,7 +959,9 @@ function advance(){ if (beatDone) return; beatDone=true; padsOff(); hideBonus();
   addRespect(10); missionPassed(bt && bt.endLine ? bt.endLine : "");
   if (bt && bt.stamp && !empire[bt.stamp]){ empire[bt.stamp]=true; updateHUD();
     var en=""; EMPIRE.forEach(function(x){ if (x.id===bt.stamp) en=x.name; }); takeoverBanner(en); }
-  idx++; if (idx>=BEATN){ showEnd(); return; } startBeat(); }
+  idx++;
+  if (typeof curMission!=="undefined" && curMission>=0 && MISSIONS[curMission].beats.indexOf(idx)<0){ completeMission(); return; }
+  if (idx>=BEATN){ showEnd(); return; } startBeat(); }
 function startBeat(){ beatDone=false; markSeg(); hideChoice(); hideAllTap(); hideRetry();
   var bt=b(); showMission(bt.mission||""); updateRide(); caption.textContent="";
   setLoading(false); bonusState.list=[]; bonusState.n=0; bonusState.active=null;
@@ -927,13 +983,15 @@ function showEnd(){ idx=BEATN; markSeg(); padsOff(); vid.pause(); stopAudio(); s
 function resetGame(){ padsOff(); idx=-1; beatDone=false; respect=0; cash=0; life=80; owned={}; equipped=null; strikes=0;
   carPicked=null; subPicked=null; fightWeapon="trident"; decisionsMade=0; questionsAnswered=0; empire={};
   fightWon=false; fightRound=1; rosterPicked=null; roamCharIdx=0; roamVisited={};
+  curMission=-1; nextMission=0; missionDone={}; inWorld=false; inDrive=false; droveCar=false; playerCharIdx=0; rosterMode="beat";
+  if (typeof worldEl!=="undefined" && worldEl) worldEl.classList.remove("show");
   weaponsEl.innerHTML=""; updateHUD(); endEl.classList.remove("show"); roamHubEl.classList.remove("show");
   hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex"; }
 $("startBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("startBtn"));
-  if (started) return; started=true; menuEl.classList.remove("show");
+  if (started) return; started=true; goFullscreen(); menuEl.classList.remove("show");
   hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex"; updateHUD();
-  idx=0; startBeat(); });
-$("againBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("againBtn")); resetGame(); idx=0; startBeat(); });
+  showSelect(); });
+$("againBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("againBtn")); resetGame(); showSelect(); });
 stage.addEventListener("pointerdown", function(e){
   if (e.target.closest("button") || e.target.closest(".ccard") || e.target.closest(".rcard") || e.target.closest(".placeCard") ||
       e.target.closest(".pearl") || e.target.closest("#bonus") || e.target.closest("#enemyCard") || e.target.closest(".rsCrate") ||
@@ -957,7 +1015,7 @@ $("roamSwitch").addEventListener("pointerdown", function(e){ e.stopPropagation()
   roamCharIdx=(roamCharIdx+1)%ROSTER.length; refreshHub(); });
 $("freeBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("freeBtn"));
   endEl.classList.remove("show"); hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex";
-  refreshHub(); roamHubEl.classList.add("show"); });
+  enterWorld(false); });
 function enterPlace(p){ roamPlace=p; roamVisited[p.id]=true; roamHubEl.classList.remove("show");
   $("roamBtn").style.display="block";
   if (p.act==="yard"){ playRunShoot(true); showMission("ROAM: THE YARD \u2014 AS "+roamChar().name); return; }
@@ -1001,6 +1059,105 @@ $("roamBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); h
   hideChoice(); try{ vid.pause(); }catch(err){} $("roamSkip").style.display="none"; $("roamBtn").style.display="none";
   caption.textContent=""; showMission(""); art.style.display="none"; vid.style.display="block";
   refreshHub(); roamHubEl.classList.add("show"); });
+/* ================= GTA REBUILD — SELECT → WORLD → CAR → MISSIONS =================
+   Destin's order 2026-11-29 ~21:07 EST: "you pick [your character] when you
+   start out and you play with the [character] you want and get in the car
+   and all that like GTA — fucking rebuild that shit and do it right."
+   The story beats are unchanged; the SHAPE is: character select at start,
+   spawn in the world at the White House seat, missions launched from the
+   map in canon order, the car is a real drive mode, free roam from spawn. */
+var MISSIONS = [
+  { short:"WHITE HOUSE", name:"THE WHITE HOUSE — TAKE THE SEAT", pin:[50,27], beats:[0,1,2] },
+  { short:"THE CREW",    name:"GET THE CAR — PICK UP THE CREW",  pin:[26,52], beats:[3,4,5,6,7,8] },
+  { short:"CARRIER",     name:"THE CARRIER — DECK FIGHT",        pin:[60,33], beats:[9,10] },
+  { short:"THE YARD",    name:"TAKE THE YARD — STEAL THE SUB",   pin:[85,55], beats:[11,12,13] },
+  { short:"THE DIVE",    name:"THE DIVE — THE EIGHT PEARLS",     pin:[66,84], beats:[14,15,16] },
+  { short:"MIKE",        name:"RIDE MIKE THE WHALE",             pin:[42,86], beats:[17,18] },
+  { short:"OCTOPUS",     name:"THE OCTOPUS",                     pin:[25,68], beats:[19,20] },
+  { short:"DIVINE",      name:"THE DIVINE THREAD",               pin:[61,58], beats:[21] },
+  { short:"THE TOMB",    name:"THE HEART TOMB — ATLANTIS",       pin:[30,26], beats:[22,23] },
+  { short:"SKY WAR",     name:"THE SKY WAR",                     pin:[70,44], beats:[24] },
+  { short:"THRONE",      name:"THE THRONE",                      pin:[50,40], beats:[25,26] }
+];
+var worldEl=$("world"), worldCapEl=$("worldCap"), getInBtn=$("getInBtn"), getOutBtn=$("getOutBtn");
+var curMission=-1, nextMission=0, missionDone={}, inWorld=false, inDrive=false, droveCar=false;
+var playerCharIdx=0, rosterMode="beat", driveTimer=null;
+var CAR_POS={ x:80, y:70 };
+function goFullscreen(){ var el=document.documentElement;
+  try{ if (el.requestFullscreen){ var p=el.requestFullscreen(); if (p && p.catch) p.catch(function(){}); }
+    else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen(); }catch(e){}
+  try{ if (screen.orientation && screen.orientation.lock){ var q=screen.orientation.lock("landscape"); if (q && q.catch) q.catch(function(){}); } }catch(e){} }
+function showSelect(){ rosterMode="start";
+  hudEl.style.display="none"; empireTag.style.display="none"; weaponsEl.style.display="none";
+  if (driveTimer){ clearInterval(driveTimer); driveTimer=null; }
+  getOutBtn.style.display="none"; getInBtn.style.display="none"; worldEl.classList.remove("show");
+  try{ vid.pause(); }catch(e){} vid.loop=false; stickHide();
+  showRoster(); }
+function worldSay(t){ worldCapEl.textContent=t; }
+function buildPins(){ var wp=$("worldPins"); wp.innerHTML="";
+  MISSIONS.forEach(function(m, mi){ var d=document.createElement("div");
+    d.className="pin"+(missionDone[mi] ? " done" : (mi===nextMission ? " next" : " lock"));
+    d.style.left=m.pin[0]+"%"; d.style.top=m.pin[1]+"%";
+    d.innerHTML="<span class=\"pnum\">"+(missionDone[mi] ? "\u2605" : (mi+1))+"</span><span class=\"pname2\">"+m.short+"</span>";
+    d.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(d); onPin(mi); });
+    wp.appendChild(d); }); }
+function enterWorld(first){ inWorld=true; curMission=-1;
+  hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex";
+  endEl.classList.remove("show"); rosterEl.classList.remove("show"); roamHubEl.classList.remove("show"); hideChoice();
+  hideAllTap(); hideRetry(); hideBonus(); stopAudio();
+  try{ vid.pause(); }catch(e){} vid.style.display="none"; vid2.style.display="none"; art.style.display="none";
+  $("roamBtn").style.display="none"; $("roamSkip").style.display="none"; getOutBtn.style.display="none"; getInBtn.style.display="none";
+  worldEl.classList.add("show"); buildPins();
+  tokenPos={ x:50, y:74, s:1.05 }; setRoamTokenVisual("char"); padsOn("hub"); applyToken();
+  showMission(""); caption.textContent=""; updateHUD();
+  if (first){ worldSay("THE WHITE HOUSE — your seat, "+roamChar().name+". Walk with the STICK (bottom left). The GOLD PIN is your next mission — walk the kingdom, or tap a pin to start it. Your car waits on the right — walk to it and GET IN.");
+    stopAudio(); audio=new Audio("audio/tts-whitehouse.mp3"); audio.play().catch(function(){}); }
+  else worldSay("THE WORLD — "+empireCount()+"/5 taken. "+(nextMission<MISSIONS.length ? "Gold pin: "+MISSIONS[nextMission].name+"." : "Every mission is done, king. The world is yours — roam it.")); }
+function leaveWorld(){ inWorld=false; worldEl.classList.remove("show"); getInBtn.style.display="none"; padsOff(); }
+function onPin(mi){ if (missionDone[mi]){ worldSay("Back again — "+MISSIONS[mi].name+"."); launchMission(mi); return; }
+  if (mi!==nextMission){ worldSay("Locked, king. Mission "+(nextMission+1)+" — "+MISSIONS[nextMission].name+" — comes first."); return; }
+  launchMission(mi); }
+function launchMission(mi){ leaveWorld(); curMission=mi; idx=MISSIONS[mi].beats[0]; startBeat(); }
+function completeMission(){ var mi=curMission; if (mi>=0) missionDone[mi]=true;
+  if (mi===nextMission) nextMission++;
+  curMission=-1;
+  var all=true; for (var i=0;i<MISSIONS.length;i++) if (!missionDone[i]) all=false;
+  setTimeout(function(){ if (all){ idx=BEATN; showEnd(); } else enterWorld(false); }, 1000); }
+function hubNear(){ if (!inWorld || inDrive){ return; }
+  var near=Math.abs(tokenPos.x-CAR_POS.x)<=13 && Math.abs(tokenPos.y-CAR_POS.y)<=17;
+  getInBtn.style.display = near ? "block" : "none"; }
+setInterval(hubNear, 300);
+getInBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(getInBtn); startFreeDrive(); });
+function startFreeDrive(){ if (!inWorld || inDrive) return; inDrive=true; droveCar=true;
+  getInBtn.style.display="none"; worldEl.classList.remove("show"); padsOff(); stopAudio();
+  vid.style.display="block"; vid2.style.display="none"; art.style.display="none";
+  vid.loop=true; vid.src="vid/drive.mp4"; vid.currentTime=0;
+  var p=vid.play(); if (p && p.catch) p.catch(function(){});
+  bonusState.list=(BONUSES.drive||[]).slice(); bonusState.n=0; bonusState.active=null;
+  stickShow("drive"); getOutBtn.style.display="block";
+  caption.textContent="YOU'RE DRIVING — the stick is your steering wheel. Lean into the DODGE rings. GET OUT when you're done.";
+  showMission("DRIVING — FREE CRUISE");
+  if (driveTimer) clearInterval(driveTimer);
+  driveTimer=setInterval(function(){ if (!inDrive) return;
+    if (!bonusState.list.length || bonusState.active) return;
+    var nxt=bonusState.list[bonusState.n]; if (!nxt) return;
+    if (vid.duration && vid.currentTime >= nxt.at*vid.duration) showBonus(nxt); }, 250); }
+function stopFreeDrive(){ if (!inDrive) return; inDrive=false;
+  if (driveTimer){ clearInterval(driveTimer); driveTimer=null; }
+  hideBonus(); stickHide(); getOutBtn.style.display="none";
+  try{ vid.pause(); }catch(e){} vid.loop=false; showMission("");
+  enterWorld(false); worldSay("Parked at the seat. The kingdom's still yours to walk, king."); }
+getOutBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(getOutBtn); stopFreeDrive(); });
+$("hubSwitch").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("hubSwitch"));
+  playerCharIdx=(playerCharIdx+1)%ROSTER.length; roamCharIdx=playerCharIdx; setRoamTokenVisual("char"); applyToken();
+  worldSay("You are "+ROSTER[playerCharIdx].name+" now — "+ROSTER[playerCharIdx].weapon+"."); addRespect(5); });
+$("hubPlaces").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("hubPlaces"));
+  leaveWorld(); refreshHub(); roamHubEl.classList.add("show"); });
+(function(){ var wb=document.createElement("button"); wb.className="cbtn"; wb.type="button";
+  wb.textContent="\u2302 BACK TO THE WORLD"; wb.style.marginTop="1.6vh";
+  wb.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(wb);
+    roamHubEl.classList.remove("show"); enterWorld(false); });
+  roamHubEl.appendChild(wb); })();
 /* ================= DEBUG ================= */
 window.__tapGame={ get idx(){return idx;}, get respect(){return respect;}, get cash(){return cash;}, get life(){return life;},
   get owned(){return Object.keys(owned).filter(function(k){return owned[k];});}, get equipped(){return equipped;},
@@ -1025,6 +1182,19 @@ window.__tapGame={ get idx(){return idx;}, get respect(){return respect;}, get c
   get tap(){return tapBtn.style.display==="block";}, get retry(){return retryBtn.style.display==="block";},
   get end(){return endEl.classList.contains("show");}, get hub(){return roamHubEl.classList.contains("show");} };
 window.__errs=[]; window.addEventListener("error", function(e){ window.__errs.push(String(e.message||e)); });
+/* GTA-rebuild debug getters (attached last, once __tapGame exists) */
+try{ var TG2=window.__tapGame;
+  Object.defineProperty(TG2, "player", { get:function(){ return ROSTER[playerCharIdx].name; } });
+  Object.defineProperty(TG2, "inWorld", { get:function(){ return inWorld; } });
+  Object.defineProperty(TG2, "worldShown", { get:function(){ return worldEl.classList.contains("show"); } });
+  Object.defineProperty(TG2, "selectShown", { get:function(){ return rosterMode==="start" && rosterEl.classList.contains("show"); } });
+  Object.defineProperty(TG2, "nextMission", { get:function(){ return nextMission; } });
+  Object.defineProperty(TG2, "missionsDone", { get:function(){ var n=0; for (var k in missionDone) if (missionDone[k]) n++; return n; } });
+  Object.defineProperty(TG2, "curMission", { get:function(){ return curMission; } });
+  Object.defineProperty(TG2, "inDrive", { get:function(){ return inDrive; } });
+  Object.defineProperty(TG2, "droveCar", { get:function(){ return droveCar; } });
+  Object.defineProperty(TG2, "getInShown", { get:function(){ return getInBtn.style.display==="block"; } });
+}catch(e){}
 </script>
 
 </body>
