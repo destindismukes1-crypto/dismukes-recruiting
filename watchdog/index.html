@@ -155,6 +155,8 @@
   .nest .rmbtn { margin-left: auto; flex: none; font-size: 14px; padding: 6px 10px; background: #f3f3f3; color: #a12622; border: 1px solid #ccc; border-radius: 999px; cursor: pointer; }
   .nest .rmbtn:active { transform: scale(0.93); }
   #taxihawk { position: fixed; left: 0; top: 0; width: 110px; z-index: 90; pointer-events: none; opacity: 0; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35)); }
+  /* The emblem: tri-color hawk on the golden ankh, his nest on one side, DD holding the golden egg on the other (Destin, 2026-11-30). */
+  .emblem { display: block; width: 100%; max-width: 380px; height: auto; margin: 4px auto 18px; border-radius: 12px; border: 2px solid #0b3d2e; }
 </style>
 </head>
 <body>
@@ -169,6 +171,7 @@
     </span>
     <span class="listenlabel" id="listenlabel">Listen — hear how Watch Hawk works</span>
   </button>
+  <img class="emblem" src="watch-hawk-ankh-emblem.png" alt="The Watch Hawk emblem: the golden ankh in the middle, DD seated on one side holding the golden egg, the red, yellow and green hawk sitting in his nest on the other side, and DD's dog at the base with little DD riding him">
   <div class="perchrow">
     <img class="perch" src="hawk-tricolor.png" alt="Watch Hawk — green, yellow and red — perched and watching">
     <div>
@@ -181,7 +184,7 @@
 
   <div class="searchbox" id="searchbox">
     <h2>Search Dismukes</h2>
-    <p>Looking for something in the kingdom? Type it here — <strong>the hawk flies you there.</strong> This searches Dismukes' own pages: the watch, the jobs, the games, the club, the book.</p>
+    <p>Looking for something? Type it here — <strong>the hawk flies you there.</strong> Kingdom things come up first: the watch, the jobs, the games, the club, the book. Anything else — a truck, a town, parts for a 2015 Silverado — and he flies you out to search the whole web for it.</p>
     <div class="box">
       <input type="text" id="siteq" placeholder="try: jobs, games, the book, free watch" autocomplete="off" aria-label="Search Dismukes">
       <button type="button" id="sitego">Search</button>
@@ -714,8 +717,15 @@ function check() {
   }
   // The hawk flies you there: flight feathers across the screen,
   // then the ride. Reduced motion: plain jump, no flight.
+  // Kingdom pages ride in this tab; anything else on the web flies
+  // out into a new tab.
+  function isOutside(u) {
+    return u.indexOf("http") === 0 && u.indexOf("dismukesrecruiting.com") < 0;
+  }
   function flyTo(u) {
-    if (reduced || !taxi || !taxi.animate) { goTo(u); return; }
+    var out = isOutside(u);
+    function ride() { if (out) { window.open(u, "_blank"); } else { goTo(u); } }
+    if (reduced || !taxi || !taxi.animate) { ride(); return; }
     taxi.style.opacity = 1;
     var anim = taxi.animate([
       { transform: "translate(6vw, 78vh) rotate(-6deg)", opacity: 0 },
@@ -723,7 +733,7 @@ function check() {
       { transform: "translate(58vw, 26vh) rotate(6deg)", opacity: 1, offset: 0.75 },
       { transform: "translate(92vw, 6vh) rotate(10deg)", opacity: 0 }
     ], { duration: 750, easing: "ease-in-out", fill: "forwards" });
-    setTimeout(function () { goTo(u); }, 330);
+    setTimeout(ride, 330);
     if (anim.finished && anim.finished.then) anim.finished.then(function () { taxi.style.opacity = 0; }, function () {});
   }
 
@@ -794,9 +804,8 @@ function check() {
     if (!hits.length) {
       var p = document.createElement("p");
       p.className = "small";
-      p.textContent = "The hawk couldn't find that in the kingdom. Try: jobs, games, the book, free watch.";
+      p.textContent = "That's not in the kingdom — but the hawk can fly you out to the web for it:";
       results.appendChild(p);
-      return;
     }
     hits.forEach(function (e) {
       var row = document.createElement("div");
@@ -817,6 +826,30 @@ function check() {
       row.appendChild(main); row.appendChild(sv);
       results.appendChild(row);
     });
+    // Fly out: any words at all can ride out to the web's own results.
+    // That search lives out there (DuckDuckGo), not on this page —
+    // the hawk just flies you to it, and the nest can keep it too.
+    var raw = q.value.trim();
+    var flyUrl = "https://duckduckgo.com/?q=" + encodeURIComponent(raw);
+    var frow = document.createElement("div");
+    frow.className = "sresult flyout";
+    var fmain = document.createElement("div");
+    var fa = document.createElement("a");
+    fa.href = flyUrl; fa.target = "_blank"; fa.rel = "noopener";
+    fa.textContent = "Fly out and search the web for \u201C" + raw + "\u201D";
+    fa.addEventListener("click", function (ev) { ev.preventDefault(); flyTo(flyUrl); });
+    var fd = document.createElement("span");
+    fd.className = "sdesc";
+    fd.textContent = "The hawk takes off and lands you on the web's results for those words — trucks, towns, parts, anything.";
+    fmain.appendChild(fa); fmain.appendChild(fd);
+    var fsv = document.createElement("button");
+    fsv.type = "button"; fsv.className = "savebtn";
+    fsv.setAttribute("data-save-u", flyUrl);
+    fsv.textContent = inNest(flyUrl) ? "✓ In the nest" : "Save";
+    if (inNest(flyUrl)) fsv.classList.add("saved");
+    fsv.addEventListener("click", function () { saveItem("Web search: " + raw, flyUrl, fsv); });
+    frow.appendChild(fmain); frow.appendChild(fsv);
+    results.appendChild(frow);
   }
   q.addEventListener("input", runSearch);
   q.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); runSearch(); } });
