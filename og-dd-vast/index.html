@@ -204,6 +204,23 @@
   @keyframes hawkCircle { 0%{ transform:translate(0,0) rotate(-3deg); } 25%{ transform:translate(52vw,3vh) rotate(3deg); }
     50%{ transform:translate(24vw,9vh) rotate(-3deg); } 75%{ transform:translate(-4vw,3vh) rotate(2deg); } 100%{ transform:translate(0,0) rotate(-3deg); } }
   @media (prefers-reduced-motion: reduce){ #hawkFly.on { animation:none; } }
+  #hawkFly.above { animation:none; }
+  /* THE LOYAL DOG (2026-11-30): DD's dog companion — trails him, guards him,
+     barks at danger. Chucky the doll rides his back (homage-parody archetype). */
+  #dogToken { position:absolute; width:104px; height:92px; display:none; z-index:21; pointer-events:none; will-change:left,top;
+    filter:drop-shadow(0 8px 8px rgba(0,0,0,.6)); }
+  #dogToken img { width:100%; height:100%; object-fit:cover; object-position:50% 26%; display:block;
+    -webkit-mask-image:radial-gradient(ellipse 84% 96% at 50% 50%, #000 74%, transparent 98%); mask-image:radial-gradient(ellipse 84% 96% at 50% 50%, #000 74%, transparent 98%); }
+  #dogBark { position:absolute; left:58%; top:-18px; background:#fff3cf; color:#231a00; font-weight:bold; font-size:13px;
+    padding:3px 9px; border-radius:999px; border:2px solid #b98a1c; display:none; white-space:nowrap; box-shadow:0 3px 8px rgba(0,0,0,.5); }
+  #dogBark.on { display:block; animation:barkpop .3s ease-out; }
+  @keyframes barkpop { 0%{ transform:scale(.6); } 100%{ transform:scale(1); } }
+  #hawkBomb { position:absolute; width:30px; height:30px; font-size:26px; line-height:30px; text-align:center; display:none; z-index:26; pointer-events:none; }
+  #hawkWarn { position:absolute; top:11%; left:0; right:0; text-align:center; z-index:27; display:none; pointer-events:none;
+    font-size:clamp(16px, 3.4vh, 24px); letter-spacing:2px; color:#ffb03a; font-weight:bold;
+    text-shadow:0 2px 10px #000, 0 0 22px rgba(255,60,30,.55); }
+  #hawkWarn.on { display:block; animation:hawkWarnPulse .5s ease-in-out infinite alternate; }
+  @keyframes hawkWarnPulse { from{ transform:scale(1); } to{ transform:scale(1.05); } }
   /* WISDOM & SCRIPTURE mission cards (2026-11-30) */
   #wisdomMenu { overflow-y:auto; justify-content:flex-start; padding:4vh 0 6vh; }
   .wcard { background:rgba(10,14,24,.85); border:1.5px solid rgba(232,185,62,.55); border-radius:14px;
@@ -344,6 +361,9 @@
   <div id="reticle"></div>
   <div id="roamToken"><span id="roamTokenIn"></span></div>
   <div id="hawkFly"><img src="img/hawk-flight.png" alt=""></div>
+  <div id="dogToken"><img src="img/dog.jpg" alt=""><div id="dogBark">WOOF! WOOF!</div></div>
+  <div id="hawkBomb">&#128163;</div>
+  <div id="hawkWarn"></div>
   <div id="stickLayer">
     <div id="stickBase"><div id="stickWheel">&#8984; STEER</div><div id="stickKnob">WALK</div></div>
     <div id="stickBaseR"><div class="fireLbl">&#9673; SHOOT</div><div id="stickKnobR">SHOOT</div></div>
@@ -431,7 +451,8 @@
       <p><b>WALK TO THE CAR</b> — tap GET IN to drive it</p>
       <p><b>GOLD PIN</b> on the map — your next mission</p>
       <p><b>&#128214; WISDOM &amp; SCRIPTURE</b> (in the menu) — missions from the Bible and the Book of Wisdom</p>
-      <p><b>WATCH HAWK</b> — DD's own hawk rides his shoulder, and flies with him on every mission</p>
+      <p><b>WATCH HAWK</b> — DD's own hawk. On your shoulder in the world; above you on missions — he cries BEFORE the danger, and drops bombs on your enemies</p>
+      <p><b>THE DOG</b> — DD's loyal dog walks with him and guards him (the little doll rides his back)</p>
     </div>
     <button class="menubtn" id="howBack" type="button">&#9664; BACK TO THE MENU</button>
   </div>
@@ -823,8 +844,8 @@ $("buyBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hi
   $("choiceLine").textContent="DD: \u201CBuy it? With what money \u2014 the kingdom is broke. Steal it, king.\u201D"; });
 /* ================= FIGHT ================= */
 var fightLayer=$("fightLayer"), enemyCard=$("enemyCard"), enemyHpFill=$("enemyHpFill"), fightMsg=$("fightMsg");
-function fightCleanup(){ fightActive=false; padsOff(); if (fightTimer){ clearInterval(fightTimer); fightTimer=null; } fightLayer.classList.remove("on"); }
-function enemyHitBack(){ if (!fightActive) return;
+function fightCleanup(){ fightActive=false; stopHawkBombs(); padsOff(); if (fightTimer){ clearInterval(fightTimer); fightTimer=null; } fightLayer.classList.remove("on"); }
+function enemyHitBack(){ if (!fightActive) return; dogBark();
   if (Date.now()-padState.lastDodge<1300){ fightMsg.textContent="DD DODGES \u2014 no damage! Keep hitting him!"; return; }
   addLife(-4);
   fightMsg.textContent="HE HITS BACK! LIFE \u20134 \u2014 hit him faster!";
@@ -836,7 +857,8 @@ function playFightBeat(){ art.src="img/carrier-deck.jpg"; art.style.display="blo
   fightHp=12; fightHits=0; enemyHpFill.style.width="100%";
   tokenPos={x:16,y:80,s:1}; padsOn("fight"); setRoamTokenVisual("char"); applyToken();
   fightMsg.textContent="The bright captain wants the deck back. RIGHT STICK \u2014 push it at him to SHOOT. LEFT STICK walks you and turns your look \u2014 keep moving to DODGE his hits. Tapping him hits him too. He hits back every few seconds.";
-  if (fightTimer) clearInterval(fightTimer); fightTimer=setInterval(enemyHitBack, 2800); }
+  if (fightTimer) clearInterval(fightTimer); fightTimer=setInterval(enemyHitBack, 2800);
+  showHawkWarning("fight"); dogBark(); startHawkBombs(); }
 enemyCard.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (!fightActive || fightWon) return;
   fightHp--; fightHits++; flashFx();
   enemyCard.classList.remove("shake"); enemyCard.classList.remove("hitflash"); void enemyCard.offsetWidth; enemyCard.classList.add("shake"); enemyCard.classList.add("hitflash");
@@ -893,12 +915,81 @@ function playRunShoot(free){ rsActive=true; rsFree=!!free; rsWalkIdx=0; rsHits=0
   padsOn(free ? "rsfree" : "rs");
   if (free){ rsSpawnTimer=setInterval(function(){ if (rsActive && rsDrones.filter(function(d){return !d.dead;}).length<2) spawnDrone(); }, 2400); spawnDrone(); }
   else { spawnDrone(); spawnCrate("cash", 30, 58); spawnCrate("life", 64, 56);
-    rsSpawnTimer=setInterval(function(){ if (rsActive && !rsFree && rsSpawned<6 && rsDrones.filter(function(d){return !d.dead;}).length<3) spawnDrone(); }, 2100); } }
-function rsCleanup(){ rsActive=false; padsOff(); rsTimers.forEach(clearTimeout); rsTimers=[];
+    rsSpawnTimer=setInterval(function(){ if (rsActive && !rsFree && rsSpawned<6 && rsDrones.filter(function(d){return !d.dead;}).length<3) spawnDrone(); }, 2100); }
+  if (roamChar().name==="OG DD") setHawkFly(true);
+  applyToken();
+  showHawkWarning("yard"); startHawkBombs(); }
+function rsCleanup(){ rsActive=false; stopHawkBombs(); padsOff(); rsTimers.forEach(clearTimeout); rsTimers=[];
   if (rsSpawnTimer){ clearInterval(rsSpawnTimer); rsSpawnTimer=null; }
   rsDrones.forEach(function(d){ if (d.el.parentNode) d.el.parentNode.removeChild(d.el); }); rsDrones=[];
   var crates=rsLayer.querySelectorAll(".rsCrate"); for (var i=0;i<crates.length;i++) crates[i].parentNode.removeChild(crates[i]);
   hatchBtn.style.display="none"; rsLayer.classList.remove("on"); stage.classList.remove("rson"); }
+/* ================= COMPANIONS — THE DOG + THE HAWK'S JOB (2026-11-30) =================
+   Destin's orders: a big loyal dog follows DD and PROTECTS him (a homage-
+   parody companion archetype — the dog Destin named for the cartoon hound;
+   never Destin's IP), and the little doll rides the dog's back. And the
+   hawk's job, his words: he flies above DD, scouts the sky before DD walks
+   into danger, cries a warning — and drops bombs on the enemies.
+   Wiring, honestly: the dog trails DD's figure and in a fight puts himself
+   between DD and the enemy; he barks (visible) when a fight starts, when
+   the enemy hits back, and when a yard drone gets close. The warning is the
+   hawk's real cry (audio/hawk-cry.mp3) + a DD-voice line + the warning
+   banner, fired when a fight or the yard run starts — before DD engages.
+   The bombs fall from the hawk's position onto the enemy and strike through
+   the game's own damage paths (the enemy card's hit handler in a fight; a
+   drone's own tap handler in the yard) — the hawk's attack, not DD's shot. */
+var dogToken=$("dogToken"), dogBarkEl=$("dogBark"), hawkBombEl=$("hawkBomb"), hawkWarnEl=$("hawkWarn");
+var dogPos={ x:38, y:78 }, dogBarkTimer=null, hawkBombTimer=null, hawkBombs=0, hawkWarnedFlag=false, lastDroneBark=0;
+function dogIsOut(){ return dogToken.style.display==="block"; }
+function dogBark(){ if (!dogIsOut()) return; dogBarkEl.classList.add("on");
+  if (dogBarkTimer) clearTimeout(dogBarkTimer);
+  dogBarkTimer=setTimeout(function(){ dogBarkEl.classList.remove("on"); }, 950); }
+function showDog(on){ var show = on && roamChar().name==="OG DD";
+  if (show && !dogIsOut()){ dogPos={ x:tokenPos.x-9, y:tokenPos.y+4 }; }
+  dogToken.style.display = show ? "block" : "none"; }
+function stagePct(el){ var sr=stage.getBoundingClientRect(), r=el.getBoundingClientRect();
+  return { x:(r.left+r.width/2-sr.left)/sr.width*100, y:(r.top+r.height/2-sr.top)/sr.height*100 }; }
+function updateCompanions(){
+  if (dogIsOut()){ var tx, ty;
+    if (fightActive){ var ep=stagePct(enemyCard); tx=(tokenPos.x+ep.x)/2; ty=(tokenPos.y+ep.y)/2 + 4; }
+    else { tx=tokenPos.x - Math.cos(faceAng)*11; ty=tokenPos.y + 4; }
+    dogPos.x += (tx-dogPos.x)*0.12; dogPos.y += (ty-dogPos.y)*0.12;
+    dogToken.style.left=dogPos.x+"%"; dogToken.style.top=dogPos.y+"%";
+    dogToken.style.transform="translate(-50%,-88%) scaleX("+(figFlip>=0 ? 1 : -1)+")";
+    if (rsActive && Date.now()-lastDroneBark>2600){ for (var i=0;i<rsDrones.length;i++){ var d=rsDrones[i];
+      if (!d.dead && Math.abs(d.x-tokenPos.x)<26 && Math.abs(d.y-tokenPos.y)<26){ lastDroneBark=Date.now(); dogBark(); break; } } } }
+  var hf=$("hawkFly");
+  if (hf && hf.className){ var above = (padState.mode==="fight" || padState.mode==="roam" || padState.mode==="rs" || padState.mode==="rsfree");
+    if (above && hf.className.indexOf("above")<0) hf.className="on above";
+    else if (!above && hf.className.indexOf("above")>=0) hf.className="on";
+    if (above){ hf.style.left=(tokenPos.x-4)+"%"; hf.style.top=Math.max(2, tokenPos.y-36)+"%"; } } }
+setInterval(updateCompanions, 60);
+function showHawkWarning(kind){ if (roamChar().name!=="OG DD") return; hawkWarnedFlag=true;
+  try{ var cry=new Audio("audio/hawk-cry.mp3"); cry.play().catch(function(){}); }catch(e){}
+  stopAudio(); audio=new Audio(kind==="yard" ? "audio/tts-hawk-warn-yard.mp3" : "audio/tts-hawk-warn-fight.mp3");
+  audio.play().catch(function(){});
+  hawkWarnEl.textContent = kind==="yard" ? "\u26A0 WATCH HAWK CRIES \u2014 DANGER AHEAD IN THE YARD" : "\u26A0 WATCH HAWK CRIES \u2014 DANGER AHEAD";
+  hawkWarnEl.classList.add("on");
+  setTimeout(function(){ hawkWarnEl.classList.remove("on"); }, 2800); }
+function startHawkBombs(){ if (hawkBombTimer) return;
+  hawkBombTimer=setInterval(function(){
+    if (fightActive && !fightWon) dropHawkBomb("fight", null);
+    else if (rsActive){ var best=null, bd=1e9;
+      for (var i=0;i<rsDrones.length;i++){ var d=rsDrones[i]; if (d.dead) continue;
+        var dist=Math.abs(d.x-tokenPos.x)+Math.abs(d.y-tokenPos.y); if (dist<bd){ bd=dist; best=d; } }
+      if (best) dropHawkBomb("rs", best); } }, 2400); }
+function stopHawkBombs(){ if (hawkBombTimer){ clearInterval(hawkBombTimer); hawkBombTimer=null; } }
+function dropHawkBomb(kind, rec){ if (roamChar().name!=="OG DD") return;
+  var target = kind==="fight" ? enemyCard : (rec ? rec.el : null); if (!target) return;
+  var sr=stage.getBoundingClientRect();
+  var from={ x:(tokenPos.x/100)*sr.width, y:Math.max(10, (tokenPos.y-36)/100*sr.height) };
+  var tp=stagePct(target); var to={ x:(tp.x/100)*sr.width, y:(tp.y/100)*sr.height };
+  hawkBombEl.style.display="block"; hawkBombEl.style.left=from.x+"px"; hawkBombEl.style.top=from.y+"px";
+  var anim=hawkBombEl.animate([ { transform:"translate(0,0)", opacity:1 },
+    { transform:"translate("+((to.x-from.x)*0.5)+"px,"+((to.y-from.y)*0.45)+"px)", opacity:1, offset:0.55 },
+    { transform:"translate("+(to.x-from.x)+"px,"+(to.y-from.y)+"px) scale(1.5)", opacity:1 } ], { duration:560, easing:"ease-in" });
+  anim.onfinish=function(){ hawkBombEl.style.display="none"; hawkBombs++; flashFx();
+    target.dispatchEvent(new PointerEvent("pointerdown", { bubbles:true })); }; }
 /* ================= TWIN STICKS — THE WHOLE CONTROL SET (2026-11-30 FINAL SPEC) =================
    Destin's division, his words: "Two controls: one to look around with and
    walk with, and one to shoot with. And then the menu one to switch
@@ -927,7 +1018,8 @@ function applyToken(){ var bobY=Math.sin(tokBob)*2.4;
   if (padState.mode==="rs" || padState.mode==="rsfree"){ rsToken.style.left=tokenPos.x+"%"; rsToken.style.top=tokenPos.y+"%";
     rsToken.style.transform=tr; }
   else { roamToken.style.left=tokenPos.x+"%"; roamToken.style.top=tokenPos.y+"%";
-    roamToken.style.transform="translate(-50%,-88%) "+tr; } }
+    roamToken.style.transform="translate(-50%,-88%) "+tr; }
+  updateCompanions(); }
 /* Third-person figures: DD's is a dedicated back-view full figure cut from
    the locked look; the rest of the cast stands in the same figure frame
    with their own roster art. Glyph-only characters (Grinch, Cross Dude,
@@ -945,9 +1037,10 @@ function padsOn(mode){ padState.mode=mode;
   retPos={ x:50, y:40 }; applyReticle(); reticleEl.style.display="block";
   if (mode==="hub") reticleEl.style.display="none";
   if (mode==="roam" || mode==="fight" || mode==="hub") roamToken.style.display="block";
+  showDog(true);
   stickShow(mode); }
 function padsOff(){ padState.mode=null;
-  reticleEl.style.display="none"; roamToken.style.display="none";
+  reticleEl.style.display="none"; roamToken.style.display="none"; dogToken.style.display="none";
   stickHide(); tokVel.x=0; tokVel.y=0; clearParallax(); }
 /* Velocity — Godot player.gd mirrored: velocity moves TOWARD the stick's
    target at 3.08 x full speed per second (move_toward), so starts and
@@ -1570,6 +1663,12 @@ try{ var TG2=window.__tapGame;
   Object.defineProperty(TG2, "kingdomCards", { get:function(){ return document.querySelectorAll("#kingdomList .wcard").length; } });
   TG2.launchKingdom=function(i){ launchKingdom(i); };
   TG2.showKingdom=function(){ showKingdom(); };
+  Object.defineProperty(TG2, "dogShown", { get:function(){ return dogToken.style.display==="block"; } });
+  Object.defineProperty(TG2, "dogBarkOn", { get:function(){ return dogBarkEl.classList.contains("on"); } });
+  Object.defineProperty(TG2, "hawkWarned", { get:function(){ return hawkWarnedFlag; } });
+  Object.defineProperty(TG2, "hawkWarnShown", { get:function(){ return hawkWarnEl.classList.contains("on"); } });
+  Object.defineProperty(TG2, "hawkBombsN", { get:function(){ return hawkBombs; } });
+  Object.defineProperty(TG2, "hawkAbove", { get:function(){ var hf=$("hawkFly"); return !!(hf && hf.className.indexOf("above")>=0); } });
 }catch(e){}
 </script>
 
