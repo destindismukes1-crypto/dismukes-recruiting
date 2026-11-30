@@ -189,6 +189,32 @@
   #roamToken img { width:100%; height:100%; object-fit:cover; object-position:50% 18%; display:block;
     -webkit-mask-image:radial-gradient(ellipse 80% 96% at 50% 50%, #000 72%, transparent 98%); mask-image:radial-gradient(ellipse 80% 96% at 50% 50%, #000 72%, transparent 98%); }
   #roamToken .rtg { font-size:64px; color:#ffd968; line-height:138px; text-align:center; display:block; text-shadow:0 4px 14px #000; }
+  /* WATCH HAWK (2026-11-30 — Destin: "The Hawk could be in the game now."):
+     DD's own hawk. Perched on DD's shoulder wherever DD's figure stands;
+     flying alongside, circling above, while a mission runs. Art from the
+     Watch Hawk page (watchdog/hawk-perched.png + hawk-flight.png). */
+  #roamToken #tokenHawk, #rsToken #rsHawk { position:absolute; left:1px; top:5px; width:35px; height:auto; z-index:3;
+    pointer-events:none; object-fit:contain; -webkit-mask-image:none; mask-image:none;
+    filter:drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
+  #rsToken #rsHawk { left:0; top:4px; width:33px; }
+  #hawkFly { position:absolute; left:6%; top:8%; width:84px; z-index:21; display:none; pointer-events:none;
+    filter:drop-shadow(0 6px 10px rgba(0,0,0,.6)); }
+  #hawkFly.on { display:block; animation:hawkCircle 9s linear infinite; }
+  #hawkFly img { width:100%; height:auto; display:block; }
+  @keyframes hawkCircle { 0%{ transform:translate(0,0) rotate(-3deg); } 25%{ transform:translate(52vw,3vh) rotate(3deg); }
+    50%{ transform:translate(24vw,9vh) rotate(-3deg); } 75%{ transform:translate(-4vw,3vh) rotate(2deg); } 100%{ transform:translate(0,0) rotate(-3deg); } }
+  @media (prefers-reduced-motion: reduce){ #hawkFly.on { animation:none; } }
+  /* WISDOM & SCRIPTURE mission cards (2026-11-30) */
+  #wisdomMenu { overflow-y:auto; justify-content:flex-start; padding:4vh 0 6vh; }
+  .wcard { background:rgba(10,14,24,.85); border:1.5px solid rgba(232,185,62,.55); border-radius:14px;
+    padding:12px 16px; margin:8px auto; max-width:540px; width:92%; text-align:left; color:#fff3cf; box-sizing:border-box; }
+  .wcard .wt { font-size:19px; letter-spacing:1.5px; color:#ffd968; font-weight:bold; }
+  .wcard .wv { font-size:14.5px; color:#ffe9a8; margin-top:3px; }
+  .wcard .wo { font-size:14px; color:#e8e2d2; margin-top:3px; }
+  .wcard .wplay { width:100%; margin-top:9px; }
+  #kingdomMenu { overflow-y:auto; justify-content:flex-start; padding:4vh 0 6vh; }
+  .kstat { font-size:13.5px; letter-spacing:1px; margin-top:5px; color:#ffe9a8; }
+  .kgap { color:#ff9d7a; }
   /* ===== JOYSTICK (merged from the Path B / Vast build — walk stick LEFT, DASH RIGHT) =====
      Port of the Godot TouchStick: analog drag, gold light the instant it is grabbed
      (tap-answers), knob travel clamped to the base ring. Steering chain numbers were
@@ -301,7 +327,7 @@
 
   <div id="rsLayer">
     <img id="rsBg" alt="" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover;">
-    <div id="rsToken"><img src="img/fig-dd.jpg" alt="DD"></div>
+    <div id="rsToken"><img src="img/fig-dd.jpg" alt="DD"><img id="rsHawk" src="img/hawk-perched.png" alt=""></div>
     <div id="rsCount">TARGETS 0/6</div>
     <div id="rsHitText"></div>
     <div class="rsLbl" id="walkLbl">LEFT STICK &#8212; WALK + LOOK</div>
@@ -317,6 +343,7 @@
 
   <div id="reticle"></div>
   <div id="roamToken"><span id="roamTokenIn"></span></div>
+  <div id="hawkFly"><img src="img/hawk-flight.png" alt=""></div>
   <div id="stickLayer">
     <div id="stickBase"><div id="stickWheel">&#8984; STEER</div><div id="stickKnob">WALK</div></div>
     <div id="stickBaseR"><div class="fireLbl">&#9673; SHOOT</div><div id="stickKnobR">SHOOT</div></div>
@@ -374,8 +401,24 @@
     <p class="mmSub">Pick, king.</p>
     <button class="menubtn" id="mmPlay" type="button">&#9654; PLAY AS<small>pick your character</small></button>
     <button class="menubtn" id="mmMissions" type="button">&#9654; MISSIONS<small>the map — run the story</small></button>
+    <button class="menubtn" id="mmWisdom" type="button">&#128214; WISDOM &amp; SCRIPTURE<small>missions from the Bible + the Book of Wisdom</small></button>
+    <button class="menubtn" id="mmKingdom" type="button">&#9819; THE KINGDOM CHAIN<small>the whole story — beat by beat</small></button>
     <button class="menubtn" id="mmFree" type="button">&#9654; FREE PLAY<small>roam the empire</small></button>
     <button class="menubtn" id="mmHow" type="button">&#9654; HOW TO PLAY<small>the controls — big and plain</small></button>
+  </div>
+
+  <div class="screen" id="wisdomMenu">
+    <h1 class="mmTitle">WISDOM &amp; SCRIPTURE</h1>
+    <p class="mmSub">Missions from the Bible and the Book of Wisdom. Pick one, king.</p>
+    <div id="wisdomList"></div>
+    <button class="menubtn" id="wisdomBack" type="button">&#9664; BACK TO THE MENU</button>
+  </div>
+
+  <div class="screen" id="kingdomMenu">
+    <h1 class="mmTitle">THE KINGDOM CHAIN</h1>
+    <p class="mmSub">The whole story, beat by beat — the book to the throne.</p>
+    <div id="kingdomList"></div>
+    <button class="menubtn" id="kingdomBack" type="button">&#9664; BACK TO THE MENU</button>
   </div>
 
   <div class="screen" id="howto">
@@ -387,6 +430,8 @@
       <p><b>IN THE CAR:</b> left stick up = FASTER, down = SLOWER, left / right = STEER</p>
       <p><b>WALK TO THE CAR</b> — tap GET IN to drive it</p>
       <p><b>GOLD PIN</b> on the map — your next mission</p>
+      <p><b>&#128214; WISDOM &amp; SCRIPTURE</b> (in the menu) — missions from the Bible and the Book of Wisdom</p>
+      <p><b>WATCH HAWK</b> — DD's own hawk rides his shoulder, and flies with him on every mission</p>
     </div>
     <button class="menubtn" id="howBack" type="button">&#9664; BACK TO THE MENU</button>
   </div>
@@ -489,7 +534,78 @@ var BEATS = [
   { type:"bridge", id:"jester", art:"img/jester-wide.jpg", audio:"audio/tts-jester.mp3", ride:"sub",
     text:"Then the war got a wild card. The Jester King came grinning out of the chaos \u2014 purple and green, bells ringing, laughing at both armies. Nobody owns him. And that is what makes him dangerous.",
     tap:"TAP \u2014 THE JESTER KING", mission:"THE JESTER KING" },
-  { type:"ask", askId:"harley", mission:"THE JESTER QUEEN \u2014 TWO FACES" }
+  { type:"ask", askId:"harley", mission:"THE JESTER QUEEN \u2014 TWO FACES" },
+  { type:"bridge", id:"wis-sea", art:"img/place-deep.jpg", audio:"audio/tts-wisdom-sea.mp3", ride:"sub",
+    text:"WISDOM 10:17 \u2014 \u201CShe guided them along a marvelous way.\u201D Wisdom herself led the righteous straight through the sea. Now she guides the king. THE OBJECTIVE: dive into the deep and gather the 8 pearls.",
+    tap:"TAP \u2014 WISDOM GUIDES THE WAY", mission:"WISDOM \u2014 THROUGH THE SEA",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"wis-sea-done", art:"img/place-deep.jpg", ride:"sub",
+    text:"Through the sea and out the other side \u2014 pearls gathered, and Wisdom never let go of the king.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"WISDOM \u2014 THROUGH THE SEA", endLine:"WISDOM MISSION COMPLETE \u2014 THROUGH THE SEA (WISDOM 10:17)" },
+  { type:"bridge", id:"wis-hand", art:"img/watchers.jpg", audio:"audio/tts-wisdom-hand.mp3", ride:"sub",
+    text:"WISDOM 3:1 \u2014 \u201CThe souls of the righteous are in the hand of God, and no torment will ever touch them.\u201D THE OBJECTIVE: ride the divine thread \u2014 tap the light from above, and tap Jonah riding with Mike.",
+    tap:"TAP \u2014 INTO THE HAND OF GOD", mission:"WISDOM \u2014 THE HAND OF GOD",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"wis-hand-done", art:"img/watchers.jpg", ride:"sub",
+    text:"In the hand of God the whole way \u2014 the light above, Jonah beside Mike, Leviathan below. Nothing touched the king.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"WISDOM \u2014 THE HAND OF GOD", endLine:"WISDOM MISSION COMPLETE \u2014 THE HAND OF GOD (WISDOM 3:1)" },
+  { type:"bridge", id:"wis-jonah", art:"img/place-deep.jpg", audio:"audio/tts-wisdom-jonah.mp3", ride:"sub",
+    text:"JONAH 2:9 \u2014 \u201CSalvation is of the Lord.\u201D Jonah rode out of the deep on God's own mercy, and he sits beside Mike still carrying the word. THE OBJECTIVE: answer Jonah \u2014 then ride Mike with him set free.",
+    tap:"TAP \u2014 GO TO JONAH", mission:"WISDOM \u2014 FREE JONAH",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"ask", askId:"jonah", mission:"JONAH SPEAKS" },
+  { type:"bridge", id:"wis-jonah-done", art:"img/place-deep.jpg", ride:"sub",
+    text:"Jonah's word is carried to the surface, and Mike carries them both. Salvation is of the Lord \u2014 and the king brought it up.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"WISDOM \u2014 FREE JONAH", endLine:"WISDOM MISSION COMPLETE \u2014 FREE JONAH (JONAH 2:9)" },
+  { type:"bridge", id:"wis-enoch", art:"img/enoch.jpg", audio:"audio/tts-wisdom-enoch.mp3", ride:"sub",
+    text:"GENESIS 5:24 \u2014 \u201CAnd Enoch walked with God: and he was not; for God took him.\u201D THE OBJECTIVE: walk the light road with Enoch and Azrael \u2014 the ones who watch.",
+    tap:"TAP \u2014 WALK WITH ENOCH", mission:"WISDOM \u2014 WALK WITH ENOCH",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"wis-enoch-done", art:"img/watchers.jpg", ride:"sub",
+    text:"One road, walked with God \u2014 Enoch on one side, Azrael on the other, the light coming down the whole way.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"WISDOM \u2014 WALK WITH ENOCH", endLine:"WISDOM MISSION COMPLETE \u2014 WALK WITH ENOCH (GENESIS 5:24)" },
+  { type:"bridge", id:"wis-crown", art:"img/place-castle.jpg", audio:"audio/tts-wisdom-crown.mp3",
+    text:"SIRACH 1:18 \u2014 \u201CThe fear of the Lord is a crown of wisdom.\u201D Before there was a gold crown, Wisdom named her own. THE OBJECTIVE: take the crown \u2014 the way Wisdom said.",
+    tap:"TAP \u2014 TO THE CROWN OF WISDOM", mission:"WISDOM \u2014 THE CROWN OF WISDOM",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"wis-crown-done", art:"img/poster.jpg",
+    text:"The crown sits where Wisdom said it would \u2014 on the king who feared the Lord first and reached second.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"WISDOM \u2014 THE CROWN OF WISDOM", endLine:"WISDOM MISSION COMPLETE \u2014 THE CROWN OF WISDOM (SIRACH 1:18)" },
+  { type:"bridge", id:"wis-stand", art:"img/poster.jpg", audio:"audio/tts-wisdom-stand.mp3", ride:"car",
+    text:"WISDOM 5:1 \u2014 \u201CThe righteous man shall stand in great boldness.\u201D They afflicted him, they counted him as nothing \u2014 and he stands anyway. THE OBJECTIVE: stand on the deck and fight \u2014 bold, the way Wisdom wrote it.",
+    tap:"TAP \u2014 STAND BOLD", mission:"WISDOM \u2014 STAND IN GREAT BOLDNESS",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"wis-stand-done", art:"img/poster.jpg", ride:"car",
+    text:"He stood. Great boldness, just like the book said \u2014 and the deck is his.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"WISDOM \u2014 STAND IN GREAT BOLDNESS", endLine:"WISDOM MISSION COMPLETE \u2014 STAND IN GREAT BOLDNESS (WISDOM 5:1)" },
+  { type:"bridge", id:"canon-prologue", art:"img/poster.jpg", audio:"audio/tts-canon-prologue.mp3",
+    text:"PROLOGUE \u2014 THE BOOK. Before the White House, before the crown \u2014 there was a man and a story. Destin: Destined to Stand. He survived a sinking boat and a Mack truck, and he's still standing. THE OBJECTIVE: open the book \u2014 the kingdom starts here.",
+    tap:"TAP \u2014 OPEN THE BOOK", mission:"PROLOGUE \u2014 THE BOOK",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"canon-prologue-done", art:"img/poster.jpg",
+    text:"The book is open. A man who should not be here \u2014 standing. Now the seat, the crown, and everything after.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"PROLOGUE \u2014 THE BOOK", endLine:"CHAIN MISSION COMPLETE \u2014 PROLOGUE: THE BOOK" },
+  { type:"bridge", id:"canon-jelly", art:"img/place-deep.jpg", audio:"audio/tts-canon-jelly.mp3", ride:"sub",
+    text:"THE JELLYFISH GIVE LIFE. In the dive, the glowing jellyfish drift through the dark \u2014 and their light is DD's life in the deep. THE OBJECTIVE: ride the dive and tap the jellyfish glow \u2014 every touch is +LIFE.",
+    tap:"TAP \u2014 INTO THE GLOW", mission:"THE JELLYFISH GIVE LIFE",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"canon-jelly-done", art:"img/place-deep.jpg", ride:"sub",
+    text:"Lit up and breathing easy \u2014 the jellyfish gave their light, and the king swims on at full life.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"THE JELLYFISH GIVE LIFE", endLine:"CHAIN MISSION COMPLETE \u2014 THE JELLYFISH GIVE LIFE" },
+  { type:"bridge", id:"canon-angler", art:"img/place-deep.jpg", audio:"audio/tts-canon-angler.mp3", ride:"sub",
+    text:"THE ANGLERFISH. In the black of the deep, one light moves \u2014 the anglerfish hunts with the lantern on its head. It swims in the deep itself, with the pearls and the lantern fish. THE OBJECTIVE: swim the deep under its light \u2014 gather the 8 pearls and come out the other side.",
+    tap:"TAP \u2014 FACE ITS LIGHT", mission:"THE ANGLERFISH",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"canon-angler-done", art:"img/place-deep.jpg", ride:"sub",
+    text:"Past the lantern, pearls in hand. The deep's hunter keeps its light \u2014 the king keeps his road.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"THE ANGLERFISH", endLine:"CHAIN MISSION COMPLETE \u2014 THE ANGLERFISH" },
+  { type:"bridge", id:"canon-war", art:"img/place-space.jpg", audio:"audio/tts-canon-war.mp3", ride:"sub",
+    text:"THE WAR OF THE HOLIDAYS. As above, so below \u2014 the bright versions come for the kingdom with the weapons they have always carried: the sack and bells, the bow, the shillelagh and gold, the egg basket. THE OBJECTIVE: stand on the deck, win the fight, then ride the sky war.",
+    tap:"TAP \u2014 TO WAR", mission:"THE WAR OF THE HOLIDAYS",
+    bridgeBonus:{ label:"TAP THE OPEN BOOK", icon:"\u2726", kind:"respect", amt:15, pos:[50,30] } },
+  { type:"bridge", id:"canon-war-done", art:"img/place-space.jpg", ride:"sub",
+    text:"The bright army came with everything tradition gave them \u2014 and the king is still standing in the sky. As above, so below.",
+    tap:"TAP \u2014 BACK TO THE WORLD", mission:"THE WAR OF THE HOLIDAYS", endLine:"CHAIN MISSION COMPLETE \u2014 THE WAR OF THE HOLIDAYS" }
 ];
 var TAKE_CHOICES = {
   crown:  { title:"THE CROWN SITS WAITING", sub:"Take the crown, and the kingdom starts.", take:"TAKE THE CROWN", icon:"\u265B", art:"img/poster.jpg",
@@ -520,6 +636,9 @@ var ASKS = {
   mike: { who:"MIKE THE WHALE", img:null, icon:"\u27B0", q:"\u201CCLIMB ON AND STEER ME?\u201D", a1:"RIDE HIM", a2:"SWIM",
     line1:"Rope reins on. Out the blowhole, steering him like a horse.",
     line2:"DD: \u201CSwim it is.\u201D Mike swims alongside \u2014 and the reins come out in the deep anyway.", loop:false, art:"img/look.jpg" },
+  jonah: { who:"JONAH", img:null, icon:"\u2726", q:"\u201CI SAT IN THE DEEP AND PRAYED \u2014 AND HE HEARD ME. WILL YOU CARRY MY WORD BACK TO THE SURFACE, KING?\u201D", a1:"CARRY IT", a2:"NOT YET",
+    line1:"Jonah climbs up beside Mike, free and dripping light. \u201CSalvation is of the Lord.\u201D The word rides up with the king.",
+    line2:"Jonah: \u201CThe deep taught me patience, king. I can wait a little longer.\u201D \u2014 he rides with Mike anyway, and the word comes with him.", loop:false, art:"img/look.jpg" },
   ankh: { who:"ANKH \u2014 THE LIVING KEY", img:"img/ankh.png", icon:"", q:"\u201CUSE THE KEY?\u201D", a1:"UNLOCK IT", a2:"NOT YET",
     line1:"The key turns. The tomb of the heart can open.",
     line2:"ANKH: \u201CThe key waits, king. It has waited a thousand years. Ask again.\u201D", loop:true, art:"img/look.jpg" },
@@ -766,6 +885,7 @@ function playRunShoot(free){ rsActive=true; rsFree=!!free; rsWalkIdx=0; rsHits=0
   stage.classList.add("rson"); $("rsBg").src = free ? "img/yard-field.jpg" : "img/yard-field.jpg";
   vid.style.display="none"; vid2.style.display="none"; art.style.display="none";
   rsLayer.classList.add("on"); tokenPos={x:10,y:70,s:1}; rsSetToken(10, 70); rsToken.querySelector("img").src = FIGIMG[roamChar().name] || "img/fig-dd.jpg";
+  $("rsHawk").style.display = (roamChar().name==="OG DD") ? "block" : "none";
   hatchBtn.style.display="none";
   rsCount.textContent = free ? "FREE ROAM \u2014 WALK LEFT \u00B7 SHOOT RIGHT" : "TARGETS 0/6";
   caption.textContent = free ? "Free roam the yard. LEFT STICK walks and looks, RIGHT STICK shoots. ROAM button takes you back."
@@ -819,7 +939,8 @@ var FIGIMG={ "OG DD":"img/fig-dd.jpg", "KRAMPUS":"img/card-krampusw.jpg", "ANKH"
 function setRoamTokenVisual(kind){ var r = kind==="dd" ? ROSTER[0] : roamChar();
   var src = FIGIMG[r.name] || r.img || null;
   if (src) roamTokenIn.innerHTML="<img src=\""+src+"\" alt=\"\">";
-  else roamTokenIn.innerHTML="<span class=\"rtg\">"+r.icon+"</span>"; }
+  else roamTokenIn.innerHTML="<span class=\"rtg\">"+r.icon+"</span>";
+  if (r.name==="OG DD") roamTokenIn.innerHTML += "<img id=\"tokenHawk\" src=\"img/hawk-perched.png\" alt=\"\">"; }
 function padsOn(mode){ padState.mode=mode;
   retPos={ x:50, y:40 }; applyReticle(); reticleEl.style.display="block";
   if (mode==="hub") reticleEl.style.display="none";
@@ -1042,7 +1163,15 @@ function advance(){ if (beatDone) return; beatDone=true; padsOff(); hideBonus();
   addRespect(10); missionPassed(bt && bt.endLine ? bt.endLine : "");
   if (bt && bt.stamp && !empire[bt.stamp]){ empire[bt.stamp]=true; updateHUD();
     var en=""; EMPIRE.forEach(function(x){ if (x.id===bt.stamp) en=x.name; }); takeoverBanner(en); }
-  if (typeof curMission!=="undefined" && curMission>=0){ var bl=MISSIONS[curMission].beats, pos=bl.indexOf(idx);
+  if (typeof curKingdom!=="undefined" && curKingdom>=0){ var blk=KINGDOM[curKingdom].beats, posk=blk.indexOf(idx);
+    if (posk>=0 && posk<blk.length-1){ idx=blk[posk+1]; }
+    else if (posk>=0){ completeKingdom(); return; }
+    else idx++; }
+  else if (typeof curWisdom!=="undefined" && curWisdom>=0){ var blw=WISDOM[curWisdom].beats, posw=blw.indexOf(idx);
+    if (posw>=0 && posw<blw.length-1){ idx=blw[posw+1]; }
+    else if (posw>=0){ completeWisdom(); return; }
+    else idx++; }
+  else if (typeof curMission!=="undefined" && curMission>=0){ var bl=MISSIONS[curMission].beats, pos=bl.indexOf(idx);
     if (pos>=0 && pos<bl.length-1){ idx=bl[pos+1]; }
     else if (pos>=0){ completeMission(); return; }
     else idx++; }
@@ -1050,6 +1179,7 @@ function advance(){ if (beatDone) return; beatDone=true; padsOff(); hideBonus();
   if (idx>=BEATN){ showEnd(); return; } startBeat(); }
 function startBeat(){ beatDone=false; markSeg(); hideChoice(); hideAllTap(); hideRetry();
   var bt=b(); showMission(bt.mission||""); updateRide(); caption.textContent="";
+  setHawkFly((typeof curMission!=="undefined" && curMission>=0) || (typeof curWisdom!=="undefined" && curWisdom>=0) || (typeof curKingdom!=="undefined" && curKingdom>=0));
   setLoading(false); bonusState.list=[]; bonusState.n=0; bonusState.active=null;
   if (bt.type!=="video"){ try{ vid.pause(); }catch(e){} vid.style.display="none"; }
   if (bt.type==="video") playVideoBeat(bt);
@@ -1058,7 +1188,7 @@ function startBeat(){ beatDone=false; markSeg(); hideChoice(); hideAllTap(); hid
   else if (bt.type==="ask") openChoice("ask", bt.askId, "beat");
   else if (bt.type==="fight") playFightBeat();
   else if (bt.type==="runshoot") playRunShoot(false); }
-function showEnd(){ idx=BEATN; markSeg(); padsOff(); vid.pause(); stopAudio(); showMission("");
+function showEnd(){ idx=BEATN; markSeg(); padsOff(); vid.pause(); stopAudio(); showMission(""); setHawkFly(false);
   caption.textContent=""; empireTag.style.display="none"; weaponsEl.style.display="none"; hudEl.style.display="none";
   var picks=[]; if (carPicked) picks.push("RIDE: "+carPicked); if (subPicked) picks.push("SUB: "+subPicked);
   picks.push("FIGHT WEAPON: "+WEAPONS[fightWeaponId()].label);
@@ -1069,7 +1199,7 @@ function showEnd(){ idx=BEATN; markSeg(); padsOff(); vid.pause(); stopAudio(); s
 function resetGame(){ padsOff(); idx=-1; beatDone=false; respect=0; cash=0; life=80; owned={}; equipped=null; strikes=0;
   carPicked=null; subPicked=null; fightWeapon="trident"; decisionsMade=0; questionsAnswered=0; empire={};
   fightWon=false; fightRound=1; rosterPicked=null; roamCharIdx=0; roamVisited={};
-  curMission=-1; nextMission=0; missionDone={}; inWorld=false; inDrive=false; droveCar=false; playerCharIdx=0; rosterMode="beat";
+  curMission=-1; nextMission=0; missionDone={}; curWisdom=-1; wisdomDone={}; curKingdom=-1; kingdomDone={}; inWorld=false; inDrive=false; droveCar=false; playerCharIdx=0; rosterMode="beat";
   if (typeof worldEl!=="undefined" && worldEl) worldEl.classList.remove("show");
   weaponsEl.innerHTML=""; updateHUD(); endEl.classList.remove("show"); roamHubEl.classList.remove("show");
   hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex"; }
@@ -1086,7 +1216,7 @@ var worldSeen=false, flowEpoch=0;
 function showMainMenu(){ stopAudio();
   mainMenuEl.classList.add("show"); menuEl.classList.remove("show"); endEl.classList.remove("show");
   howtoEl.classList.remove("show"); rosterEl.classList.remove("show"); roamHubEl.classList.remove("show");
-  worldEl.classList.remove("show"); inWorld=false;
+  worldEl.classList.remove("show"); document.getElementById("wisdomMenu").classList.remove("show"); document.getElementById("kingdomMenu").classList.remove("show"); inWorld=false;
   hudEl.style.display="none"; empireTag.style.display="none"; weaponsEl.style.display="none";
   getInBtn.style.display="none"; getOutBtn.style.display="none";
   $("roamBtn").style.display="none"; $("roamSkip").style.display="none";
@@ -1100,7 +1230,7 @@ function quitToMenu(){ flowEpoch++;
   hideChoice(); rosterEl.classList.remove("show"); roamHubEl.classList.remove("show");
   if (driveTimer){ clearInterval(driveTimer); driveTimer=null; }
   if (roamTimer){ clearInterval(roamTimer); roamTimer=null; }
-  roamVideoMode=false; roamActOn=false; inDrive=false; inWorld=false; curMission=-1;
+  roamVideoMode=false; roamActOn=false; inDrive=false; inWorld=false; curMission=-1; curWisdom=-1; curKingdom=-1; setHawkFly(false);
   worldEl.classList.remove("show"); getInBtn.style.display="none"; getOutBtn.style.display="none";
   $("roamBtn").style.display="none"; $("roamSkip").style.display="none";
   try{ vid.pause(); }catch(e){} vid.loop=false; vid.style.display="none"; art.style.display="none";
@@ -1108,7 +1238,7 @@ function quitToMenu(){ flowEpoch++;
   showMainMenu(); }
 function refreshMenuBtn(){ var show = started
   && !menuEl.classList.contains("show") && !mainMenuEl.classList.contains("show")
-  && !endEl.classList.contains("show");
+  && !endEl.classList.contains("show") && !$("wisdomMenu").classList.contains("show") && !$("kingdomMenu").classList.contains("show");
   menuBtnEl.style.display = show ? "block" : "none"; }
 menuBtnEl.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(menuBtnEl); quitToMenu(); });
 $("mmPlay").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("mmPlay"));
@@ -1121,6 +1251,14 @@ $("mmFree").addEventListener("pointerdown", function(e){ e.stopPropagation(); hi
   refreshHub(); roamHubEl.classList.add("show"); refreshMenuBtn(); });
 $("mmHow").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("mmHow"));
   mainMenuEl.classList.remove("show"); howtoEl.classList.add("show"); refreshMenuBtn(); });
+$("mmWisdom").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("mmWisdom"));
+  mainMenuEl.classList.remove("show"); stopAudio(); showWisdom(); refreshMenuBtn(); });
+$("wisdomBack").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("wisdomBack"));
+  hideWisdom(); showMainMenu(); });
+$("mmKingdom").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("mmKingdom"));
+  mainMenuEl.classList.remove("show"); stopAudio(); showKingdom(); refreshMenuBtn(); });
+$("kingdomBack").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("kingdomBack"));
+  hideKingdom(); showMainMenu(); });
 $("howBack").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("howBack"));
   howtoEl.classList.remove("show"); showMainMenu(); });
 stage.addEventListener("pointerdown", function(e){
@@ -1210,6 +1348,90 @@ var MISSIONS = [
 ];
 var worldEl=$("world"), worldCapEl=$("worldCap"), getInBtn=$("getInBtn"), getOutBtn=$("getOutBtn");
 var curMission=-1, nextMission=0, missionDone={}, inWorld=false, inDrive=false, droveCar=false;
+/* ================= WISDOM & SCRIPTURE MISSIONS (2026-11-30 — Destin's order:
+   "create some missions in the game from the Bible, from the Book of Wisdom
+   and stuff like that too") =================
+   A parallel set beside the 11 story missions: NOT gated by story order,
+   never counted toward the story's end screen. Each mission = a verse
+   bridge (real verse anchor + DD-voice line) -> an action beat that already
+   exists in the build -> a closing bridge carrying the completion line. */
+var WISDOM = [
+  { name:"THROUGH THE SEA", verse:"WISDOM 10:17", quote:"\u201CShe guided them along a marvelous way.\u201D", obj:"Dive into the deep with Wisdom guiding \u2014 gather the 8 pearls.", beats:[31,16,32] },
+  { name:"THE HAND OF GOD", verse:"WISDOM 3:1", quote:"\u201CThe souls of the righteous are in the hand of God, and no torment will ever touch them.\u201D", obj:"Ride the divine thread \u2014 tap the light from above, and tap Jonah beside Mike.", beats:[33,21,34] },
+  { name:"FREE JONAH", verse:"JONAH 2:9", quote:"\u201CSalvation is of the Lord.\u201D", obj:"Answer Jonah beside Mike \u2014 then ride Mike and carry his word to the surface.", beats:[35,36,18,37] },
+  { name:"WALK WITH ENOCH", verse:"GENESIS 5:24", quote:"\u201CAnd Enoch walked with God: and he was not; for God took him.\u201D", obj:"Walk the light road with Enoch and Azrael \u2014 the ones who watch.", beats:[38,28,39] },
+  { name:"THE CROWN OF WISDOM", verse:"SIRACH 1:18", quote:"\u201CThe fear of the Lord is a crown of wisdom.\u201D", obj:"Take the crown the way Wisdom named it \u2014 fear of the Lord first.", beats:[40,1,2,41] },
+  { name:"STAND IN GREAT BOLDNESS", verse:"WISDOM 5:1", quote:"\u201CThe righteous man shall stand in great boldness.\u201D", obj:"Stand on the carrier deck and win the fight \u2014 bold, like the book says.", beats:[42,10,43] }
+];
+var curWisdom=-1, wisdomDone={};
+var wisdomEl=$("wisdomMenu");
+function setHawkFly(on){ var hf=$("hawkFly"); if (hf) hf.className = on ? "on" : ""; }
+function buildWisdomCards(){ var list=$("wisdomList"); list.innerHTML="";
+  WISDOM.forEach(function(w, wi){ var d=document.createElement("div"); d.className="wcard";
+    d.innerHTML="<div class=\"wt\">"+(wisdomDone[wi] ? "\u2605 " : "")+w.name+"</div><div class=\"wv\">"+w.verse+" \u2014 "+w.quote+"</div><div class=\"wo\">"+w.obj+"</div>";
+    var btn=document.createElement("button"); btn.className="menubtn wplay"; btn.type="button";
+    btn.textContent = wisdomDone[wi] ? "\u25B6 PLAY AGAIN" : "\u25B6 PLAY THIS MISSION";
+    btn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(btn); launchWisdom(wi); });
+    d.appendChild(btn); list.appendChild(d); }); }
+function showWisdom(){ buildWisdomCards(); wisdomEl.classList.add("show"); }
+function hideWisdom(){ wisdomEl.classList.remove("show"); }
+function launchWisdom(wi){ hideWisdom(); mainMenuEl.classList.remove("show"); leaveWorld(); curMission=-1; curKingdom=-1; curWisdom=wi;
+  hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex";
+  idx=WISDOM[wi].beats[0]; startBeat(); }
+function completeWisdom(){ var wi=curWisdom; if (wi>=0) wisdomDone[wi]=true; curWisdom=-1; setHawkFly(false);
+  var ep=flowEpoch;
+  setTimeout(function(){ if (ep!==flowEpoch) return; enterWorld(false);
+    if (wi>=0) worldSay("WISDOM MISSION DONE \u2014 "+WISDOM[wi].name+" ("+WISDOM[wi].verse+"). The book is in the kingdom now, king."); }, 1000); }
+/* ================= THE KINGDOM CHAIN (2026-11-30 \u2014 Destin: "We can put the
+   right missions in there too") =================
+   The whole canon chain in one list, in canon order. The 11 story missions
+   play from the MISSIONS map (marked MAP below). The chain-only missions
+   stage canon beats the story chain had no mission of their own for, using
+   beats that already exist in the build. MER STRIP is listed as a GAP: no
+   Mer Strip location or art exists anywhere in this build \u2014 named in the
+   chain so the chain is whole, never faked. */
+var KINGDOM = [
+  { name:"PROLOGUE \u2014 THE BOOK", note:"The book prologue \u2014 Destin: Destined to Stand. The story before the seat.", beats:[44,45] },
+  { name:"THE WHITE HOUSE \u2014 TAKE THE SEAT", note:"His seat, then the crown at the castle.", story:0 },
+  { name:"GET THE CAR \u2014 PICK UP THE CREW", note:"The car outside the yard, Krampus picked up, the Grinch at the mall Halloween event.", story:1 },
+  { name:"THE CARRIER \u2014 DECK FIGHT", note:"The flight carrier \u2014 DISMUKES on the hull.", story:2 },
+  { name:"TAKE THE YARD \u2014 STEAL THE SUB", note:"The yard takeover, then the submarine \u2014 DD drives the sub.", story:3 },
+  { name:"THE DIVE \u2014 THE EIGHT PEARLS", note:"The dive: two fins grown off each leg, feet ending in fins, the trident in his hand \u2014 then the 8 pearls.", story:4 },
+  { name:"THE JELLYFISH GIVE LIFE", note:"The glowing jellyfish of the dive \u2014 their light is DD's life in the deep.", beats:[46,14,47] },
+  { name:"THE ANGLERFISH", note:"The deep's hunter and its lantern light \u2014 it swims in the deep footage itself, not a separate fight.", beats:[48,16,49] },
+  { name:"MER STRIP", note:"The strip in the sea world.", gap:"NOT STAGED YET \u2014 no Mer Strip location or art exists in this build. Named here so the chain is whole; nothing faked in its place." },
+  { name:"RIDE MIKE THE WHALE", note:"Swallowed, and out the blowhole \u2014 rope reins in DD's hands.", story:5 },
+  { name:"THE OCTOPUS", note:"The giant octopus \u2014 sharks called in, the trident through it. (Told in narration and fought by strikes; the octopus himself is not shown \u2014 no octopus footage exists.)", story:6 },
+  { name:"THE DIVINE THREAD", note:"Jonah beside Mike. Leviathan in the deep. The light from above.", story:7 },
+  { name:"THE HEART TOMB \u2014 ATLANTIS", note:"Atlantis, and the tomb where DD's heart lies \u2014 ANKH, the Living Key, unlocks it.", story:8 },
+  { name:"THE SKY WAR", note:"Through the portal to space \u2014 as above, so below.", story:9 },
+  { name:"THE WAR OF THE HOLIDAYS", note:"The war against the bright versions, fought with the weapons tradition gave them. Staged as the deck fight against Saint Nicholas and the sky-war ride \u2014 a full army battle is not in this build.", beats:[50,10,24,51] },
+  { name:"THE THRONE", note:"ANKH opens the throne room. The crown, the light from above.", story:10 },
+  { name:"FREE PLAY \u2014 THE KINGDOM IS HIS", note:"After the throne: the world is his \u2014 roam it, and play as any character. Already in the build (the end screen opens free play; the menu switches characters).", free:true }
+];
+var curKingdom=-1, kingdomDone={};
+var kingdomEl=$("kingdomMenu");
+function buildKingdomCards(){ var list=$("kingdomList"); list.innerHTML="";
+  KINGDOM.forEach(function(k, ki){ var d=document.createElement("div"); d.className="wcard";
+    var head=(ki+1)+". "+((k.beats && kingdomDone[ki]) ? "\u2605 " : "")+k.name;
+    d.innerHTML="<div class=\"wt\">"+head+"</div><div class=\"wo\">"+k.note+"</div>";
+    if (k.gap){ var g=document.createElement("div"); g.className="kstat kgap"; g.textContent=k.gap; d.appendChild(g); }
+    else if (k.free){ var f=document.createElement("div"); f.className="kstat"; f.textContent="\u2713 IN THE BUILD \u2014 FREE PLAY"; d.appendChild(f); }
+    else if (k.story!==undefined){ var sm=document.createElement("div"); sm.className="kstat"; sm.textContent="PLAY IT FROM THE MISSIONS MAP \u2014 MISSION "+(k.story+1); d.appendChild(sm); }
+    else { var btn=document.createElement("button"); btn.className="menubtn wplay"; btn.type="button";
+      btn.textContent = kingdomDone[ki] ? "\u25B6 PLAY AGAIN" : "\u25B6 PLAY THIS MISSION";
+      btn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(btn); launchKingdom(ki); });
+      d.appendChild(btn); }
+    list.appendChild(d); }); }
+function showKingdom(){ buildKingdomCards(); kingdomEl.classList.add("show"); }
+function hideKingdom(){ kingdomEl.classList.remove("show"); }
+function launchKingdom(ki){ hideKingdom(); mainMenuEl.classList.remove("show"); leaveWorld(); curMission=-1; curWisdom=-1; curKingdom=ki;
+  hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex";
+  idx=KINGDOM[ki].beats[0]; startBeat(); }
+function completeKingdom(){ var ki=curKingdom; if (ki>=0) kingdomDone[ki]=true; curKingdom=-1; setHawkFly(false);
+  var ep=flowEpoch;
+  setTimeout(function(){ if (ep!==flowEpoch) return; enterWorld(false);
+    if (ki>=0) worldSay("CHAIN MISSION DONE \u2014 "+KINGDOM[ki].name+". The chain holds, king."); }, 1000); }
 var playerCharIdx=0, rosterMode="beat", driveTimer=null;
 var CAR_POS={ x:80, y:70 };
 function goFullscreen(){ var el=document.documentElement;
@@ -1230,7 +1452,7 @@ function buildPins(){ var wp=$("worldPins"); wp.innerHTML="";
     d.innerHTML="<span class=\"pnum\">"+(missionDone[mi] ? "\u2605" : (mi+1))+"</span><span class=\"pname2\">"+m.short+"</span>";
     d.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(d); onPin(mi); });
     wp.appendChild(d); }); }
-function enterWorld(first){ inWorld=true; worldSeen=true; curMission=-1;
+function enterWorld(first){ inWorld=true; worldSeen=true; curMission=-1; curWisdom=-1; curKingdom=-1; setHawkFly(false);
   hudEl.style.display="flex"; empireTag.style.display="block"; weaponsEl.style.display="flex";
   endEl.classList.remove("show"); rosterEl.classList.remove("show"); roamHubEl.classList.remove("show"); hideChoice();
   hideAllTap(); hideRetry(); hideBonus(); stopAudio();
@@ -1246,7 +1468,7 @@ function leaveWorld(){ inWorld=false; worldEl.classList.remove("show"); getInBtn
 function onPin(mi){ if (missionDone[mi]){ worldSay("Back again — "+MISSIONS[mi].name+"."); launchMission(mi); return; }
   if (mi!==nextMission){ worldSay("Locked, king. Mission "+(nextMission+1)+" — "+MISSIONS[nextMission].name+" — comes first."); return; }
   launchMission(mi); }
-function launchMission(mi){ leaveWorld(); curMission=mi; idx=MISSIONS[mi].beats[0]; startBeat(); }
+function launchMission(mi){ leaveWorld(); curMission=mi; curWisdom=-1; curKingdom=-1; idx=MISSIONS[mi].beats[0]; startBeat(); }
 function completeMission(){ var mi=curMission; if (mi>=0) missionDone[mi]=true;
   if (mi===nextMission) nextMission++;
   curMission=-1;
@@ -1259,7 +1481,7 @@ function hubNear(){ if (!inWorld || inDrive){ return; }
   getInBtn.style.display = near ? "block" : "none"; }
 setInterval(function(){ hubNear(); refreshMenuBtn(); }, 300);
 getInBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx(getInBtn); startFreeDrive(); });
-function startFreeDrive(){ if (!inWorld || inDrive) return; inDrive=true; droveCar=true;
+function startFreeDrive(){ if (!inWorld || inDrive) return; inDrive=true; droveCar=true; setHawkFly(false);
   getInBtn.style.display="none"; worldEl.classList.remove("show"); padsOff(); stopAudio();
   vid.style.display="block"; vid2.style.display="none"; art.style.display="none";
   vid.loop=true; vid.src="vid/drive.mp4"; vid.currentTime=0;
@@ -1334,6 +1556,20 @@ try{ var TG2=window.__tapGame;
   Object.defineProperty(TG2, "figOn", { get:function(){ return roamToken.style.display==="block"; } });
   Object.defineProperty(TG2, "figImg", { get:function(){ var im=roamTokenIn.querySelector("img"); return im ? im.getAttribute("src") : null; } });
   TG2.quitToMenu=function(){ quitToMenu(); };
+  Object.defineProperty(TG2, "wisdomDoneN", { get:function(){ var n=0; for (var k in wisdomDone) if (wisdomDone[k]) n++; return n; } });
+  Object.defineProperty(TG2, "curWisdom", { get:function(){ return curWisdom; } });
+  Object.defineProperty(TG2, "wisdomShown", { get:function(){ return wisdomEl.classList.contains("show"); } });
+  Object.defineProperty(TG2, "wisdomCards", { get:function(){ return document.querySelectorAll("#wisdomList .wcard").length; } });
+  Object.defineProperty(TG2, "hawkShoulder", { get:function(){ var h=document.getElementById("tokenHawk"); return !!(h && roamToken.style.display==="block"); } });
+  Object.defineProperty(TG2, "hawkFlying", { get:function(){ var hf=$("hawkFly"); return !!(hf && hf.className==="on"); } });
+  TG2.launchWisdom=function(i){ launchWisdom(i); };
+  TG2.showWisdom=function(){ showWisdom(); };
+  Object.defineProperty(TG2, "kingdomDoneN", { get:function(){ var n=0; for (var k in kingdomDone) if (kingdomDone[k]) n++; return n; } });
+  Object.defineProperty(TG2, "curKingdom", { get:function(){ return curKingdom; } });
+  Object.defineProperty(TG2, "kingdomShown", { get:function(){ return kingdomEl.classList.contains("show"); } });
+  Object.defineProperty(TG2, "kingdomCards", { get:function(){ return document.querySelectorAll("#kingdomList .wcard").length; } });
+  TG2.launchKingdom=function(i){ launchKingdom(i); };
+  TG2.showKingdom=function(){ showKingdom(); };
 }catch(e){}
 </script>
 
