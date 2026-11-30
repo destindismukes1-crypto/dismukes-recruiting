@@ -172,9 +172,9 @@
   <div id="hud">
     <div id="hudName" class="plate">OG DD</div>
     <div id="hudWisps" class="plate">SHADOW WISPS POPPED: 0</div>
-    <div id="missionBar" class="plate">MISSION 1 — REACH THE WHITE HOUSE STEPS</div>
+    <div id="missionBar" class="plate">MISSION 1 — THE WHITE HOUSE · CROWN ON THE STEPS</div>
     <div id="menuBtn">☰</div>
-    <div id="wayArrow">THE WHITE HOUSE — THIS WAY &#10148;</div>
+    <div id="wayArrow">THE CROWN — ON THE STEPS &#10148;</div>
   </div>
   <div id="stickL" class="stick"><div class="knob"></div><div class="lbl">WALK</div></div>
   <div id="stickR" class="stick"><div class="knob"></div><div class="lbl">SHOOT</div></div>
@@ -186,7 +186,7 @@
       <h4>PLAY AS</h4>
       <div id="charList"></div>
       <h4>MISSIONS</h4>
-      <p id="missionText">Mission 1 — Reach the White House steps and take the crown.</p>
+      <p id="missionText">Mission 1 — You start in the White House. Walk out the front door and take the crown on the steps.</p>
       <h4>HOW TO PLAY</h4>
       <p>LEFT stick — walk and look around.<br>RIGHT stick — aim and shoot golden bolts. Pop the shadow wisps.<br>Your crew walks with you. The dog and little DD stay at your side, and Watch Hawk rides the sky.</p>
       <div id="closeMenu" class="bigBtn">BACK TO THE KINGDOM</div>
@@ -197,7 +197,7 @@
     <div class="inner">
       <h1>OG DD</h1>
       <h2>KINGDOM FOLKLORE</h2>
-      <p>The kingdom is alive — your crew is with you, cars are rolling, people are walking.<br>Mission 1: reach the White House steps and take the crown.</p>
+      <p>You start in the White House — your whole crew with you, the kingdom alive outside.<br>Mission 1: walk out the front door and take the crown on the steps.</p>
       <div id="startBtn" class="bigBtn">START</div>
       <p style="font-size:12.5px; opacity:.85; margin-top:10px;">LEFT STICK walks &nbsp;•&nbsp; RIGHT STICK shoots &nbsp;•&nbsp; ☰ switches your character</p>
     </div>
@@ -214,7 +214,7 @@
 const $ = s => document.querySelector(s);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp = (a,b,t)=>a+(b-a)*t;
-const WORLD_W = 4600;
+const WORLD_W = 6100;
 const stage = $('#stage'), mainL = $('#mainL'), farL = $('#farL'), skyL = $('#skyL'), fgL = $('#fgL');
 let W = 960, H = 540;
 function measure(){
@@ -223,6 +223,8 @@ function measure(){
   farL.style.width = (WORLD_W*0.45 + W + 300)+'px';
   fgL.style.width = (WORLD_W*1.3 + W)+'px';
   fgL.querySelector('#fgGrass').style.width = '100%';
+  const fgGrass = fgL.querySelector('#fgGrass');
+  fgGrass.style.left = '2100px'; fgGrass.style.width = 'calc(100% - 2100px)';
   skyL.style.width = (W + 320)+'px';
   layoutFar();
 }
@@ -252,10 +254,10 @@ function layoutFar(){
   }
   // lawn + fence in front of the White House grounds
   const lawn = document.createElement('div'); lawn.id='lawn';
-  lawn.style.left = fx(3560)+'px'; lawn.style.width = (1040*FAR_F+160)+'px'; lawn.style.top = (H*0.545)+'px'; lawn.style.height = (H*0.085)+'px';
+  lawn.style.left = fx(1740)+'px'; lawn.style.width = (1040*FAR_F+160)+'px'; lawn.style.top = (H*0.545)+'px'; lawn.style.height = (H*0.085)+'px';
   farL.appendChild(lawn);
   const fence = document.createElement('div'); fence.className='fence';
-  fence.style.left = fx(3520)+'px'; fence.style.width = (1120*FAR_F+160)+'px'; fence.style.top = (H*0.60)+'px';
+  fence.style.left = fx(1700)+'px'; fence.style.width = (1120*FAR_F+160)+'px'; fence.style.top = (H*0.60)+'px';
   farL.appendChild(fence);
   // THE WHITE HOUSE (drawn in his poster style)
   const wh = document.createElement('div'); wh.id='whitehouse';
@@ -279,13 +281,72 @@ function layoutFar(){
 }
 function positionWH(){
   const wh = $('#whitehouse'); if (!wh) return;
-  wh.style.left = (fx(4050)-380)+'px';
+  wh.style.left = (fx(2275)-380)+'px';
   wh.style.bottom = (H*0.386)+'px';
   wh.style.transform = `scale(${clamp(H/540,0.6,1.25)})`;
   wh.style.transformOrigin = '50% 100%';
   const cv = $('#castleVista');
   cv.style.left = 'auto'; cv.style.right = '1.5%';
 }
+
+/* ---------------- THE WHITE HOUSE INTERIOR (the start) ---------------- */
+(function buildInterior(){
+  const hall = document.createElement('div');
+  hall.style.cssText = 'position:absolute; left:0; top:0; width:1600px; height:100%; z-index:1;';
+  const win = x => `<g>
+      <path d="M${x} 190 L${x} 84 Q${x+65} 22 ${x+130} 84 L${x+130} 190 Z" fill="url(#winG)" stroke="#b9974f" stroke-width="5"/>
+      <line x1="${x+65}" y1="30" x2="${x+65}" y2="190" stroke="#b9974f" stroke-width="4"/>
+      <line x1="${x}" y1="118" x2="${x+130}" y2="118" stroke="#b9974f" stroke-width="4"/>
+      <circle cx="${x+34}" cy="66" r="12" fill="#e8ecf5" opacity=".85"/>
+    </g>`;
+  const portrait = (x, glyph) => `<g>
+      <rect x="${x}" y="46" width="86" height="112" fill="#4a2c1c" stroke="#b9974f" stroke-width="4"/>
+      <rect x="${x+9}" y="55" width="68" height="94" fill="#241c2e"/>
+      ${glyph === 'crown'
+        ? `<path d="M${x+24} 108 L${x+30} 78 L${x+43} 94 L${x+52} 74 L${x+62} 94 L${x+68} 78 L${x+66} 108 Z" fill="#f7c948" stroke="#a8741a" stroke-width="2"/>`
+        : `<circle cx="${x+43}" cy="80" r="11" fill="none" stroke="#f7c948" stroke-width="5"/><line x1="${x+43}" y1="91" x2="${x+43}" y2="128" stroke="#f7c948" stroke-width="5"/><line x1="${x+29}" y1="102" x2="${x+57}" y2="102" stroke="#f7c948" stroke-width="5"/>`}
+    </g>`;
+  const column = x => `<g>
+      <rect x="${x}" y="30" width="34" height="208" fill="#f7f3e8" stroke="#cfc7b2" stroke-width="2"/>
+      <rect x="${x-6}" y="18" width="46" height="14" fill="#e8e2d0"/>
+      <rect x="${x-6}" y="232" width="46" height="12" fill="#e8e2d0"/>
+    </g>`;
+  const chandelier = cx => `<g>
+      <line x1="${cx}" y1="0" x2="${cx}" y2="34" stroke="#8a6d2f" stroke-width="3"/>
+      <ellipse cx="${cx}" cy="58" rx="86" ry="30" fill="#ffd76e" opacity=".16"/>
+      <path d="M${cx-52} 62 Q${cx} 92 ${cx+52} 62" fill="none" stroke="#b9974f" stroke-width="5"/>
+      ${[-44,-22,0,22,44].map(o=>`<circle cx="${cx+o}" cy="${o===0?44:56}" r="5" fill="#ffe9a8"/><circle cx="${cx+o}" cy="${o===0?44:56}" r="10" fill="#ffd76e" opacity=".35"/>`).join('')}
+      <circle cx="${cx}" cy="70" r="7" fill="#f7c948"/>
+    </g>`;
+  hall.innerHTML = `<svg width="1600" height="100%" viewBox="0 0 1600 400" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="wallG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ecd9"/><stop offset="1" stop-color="#ddd0b4"/></linearGradient>
+      <linearGradient id="winG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a52"/><stop offset="1" stop-color="#46598c"/></linearGradient>
+      <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d2c2"/><stop offset="1" stop-color="#a89e88"/></linearGradient>
+      <linearGradient id="carpetG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8c2432"/><stop offset="1" stop-color="#5d1420"/></linearGradient>
+      <linearGradient id="doorG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8dc"/><stop offset="1" stop-color="#f2c14e"/></linearGradient>
+    </defs>
+    <rect x="0" y="0" width="1600" height="240" fill="url(#wallG)"/>
+    <rect x="0" y="196" width="1600" height="44" fill="#c9ba9c"/>
+    <rect x="0" y="192" width="1600" height="5" fill="#b9974f"/>
+    ${win(205)}${win(555)}${win(905)}
+    ${portrait(408,'crown')}${portrait(758,'ankh')}
+    ${column(56)}${column(376)}${column(726)}${column(1076)}${column(1336)}
+    ${chandelier(280)}${chandelier(990)}
+    <rect x="0" y="240" width="1600" height="160" fill="url(#floorG)"/>
+    ${[180,480,780,1080,1380].map(x=>`<line x1="${x}" y1="240" x2="${x-70}" y2="400" stroke="#b3a98f" stroke-width="3"/>`).join('')}
+    <polygon points="0,318 1600,318 1600,400 0,400" fill="url(#carpetG)"/>
+    <line x1="0" y1="318" x2="1600" y2="318" stroke="#f7c948" stroke-width="4"/>
+    <ellipse cx="700" cy="366" rx="120" ry="17" fill="none" stroke="#f7c948" stroke-width="3" opacity=".7"/>
+    <polygon points="1476,300 1600,300 1600,400 1396,400" fill="#ffedb5" opacity=".38"/>
+    <rect x="1456" y="26" width="144" height="276" fill="#4a3826"/>
+    <rect x="1472" y="42" width="114" height="260" fill="url(#doorG)"/>
+    <polygon points="1472,42 1440,66 1440,318 1472,302" fill="#5d4630"/>
+    <polygon points="1586,42 1600,58 1600,318 1586,302" fill="#5d4630"/>
+    <text x="1528" y="18" text-anchor="middle" font-family="Georgia,serif" font-size="16" letter-spacing="3" fill="#8a6d2f">THE FRONT DOOR</text>
+  </svg>`;
+  mainL.appendChild(hall);
+})();
 
 /* ---------------- DD RIG ---------------- */
 const RIG_SRC = 'img/rig/dd.webp', RIG_W = 326, RIG_H = 976;
@@ -349,7 +410,7 @@ function shadowEl(w){ const s=document.createElement('div'); s.className='shadow
 function makeEntity(key, x, d){
   return { key, x, d, vx:0, vy:0, facing:1, phase:Math.random()*6, gaitAmp:0, pose:{}, seed:Math.random()*10 };
 }
-const dd = makeEntity('dd', 420, 0.62);
+const dd = makeEntity('dd', 330, 0.62);
 const rig = buildRig(); mainL.appendChild(rig.char); dd.el = rig.char; dd.shadow = shadowEl(120);
 
 function makeSprite(src, ratio){
@@ -358,11 +419,11 @@ function makeSprite(src, ratio){
   mainL.appendChild(el);
   return { el, ratio };
 }
-const ankh = makeEntity('ankh', 300, 0.55);
+const ankh = makeEntity('ankh', 215, 0.55);
 Object.assign(ankh, makeSprite('img/rig/ankh.webp', 320/318)); ankh.shadow = shadowEl(70);
-const cross = makeEntity('cross', 560, 0.66);
+const cross = makeEntity('cross', 470, 0.66);
 Object.assign(cross, makeSprite('img/rig/cross.webp', 419/307)); cross.shadow = shadowEl(90);
-const dog = makeEntity('dog', 350, 0.74);
+const dog = makeEntity('dog', 395, 0.74);
 Object.assign(dog, makeSprite('img/rig/dog.webp', 720/975)); dog.shadow = shadowEl(110);
 
 const CHARS = {
@@ -373,7 +434,7 @@ const CHARS = {
 let leader = dd;
 
 /* Watch Hawk */
-const hawk = { mode:'perch', t:0, x:4230, y:0, el:null, dir:-1 };
+const hawk = { mode:'perch', t:0, x:2275, y:0, el:null, dir:-1 };
 hawk.el = document.createElement('div'); hawk.el.className='sprite';
 hawk.el.innerHTML = '<img src="img/rig/hawk-perched.webp" alt="">';
 hawk.el.style.zIndex = 5; mainL.appendChild(hawk.el);
@@ -432,15 +493,15 @@ function buildCar(i, lane, x, dir, color, type){
   cars.push({ el, lane, x, dir, speed: 235 + Math.random()*130, rot:0,
               wheels: el.querySelectorAll('.wheel') });
 }
-buildCar(0, 0, 700, 1, '#7a4a8c', 'sedan');
-buildCar(1, 0, 2400, 1, '#31577d', 'pickup');
-buildCar(2, 1, 1500, -1, '#8c2f35', 'sedan');
-buildCar(3, 1, 3300, -1, '#e8e4da', 'cruiser');
-buildCar(4, 0, 3900, 1, '#3f6b4f', 'sedan');
+buildCar(0, 0, 3200, 1, '#7a4a8c', 'sedan');
+buildCar(1, 0, 4700, 1, '#31577d', 'pickup');
+buildCar(2, 1, 3600, -1, '#8c2f35', 'sedan');
+buildCar(3, 1, 5400, -1, '#e8e4da', 'cruiser');
+buildCar(4, 0, 5900, 1, '#3f6b4f', 'sedan');
 
 /* ---------------- WISPS (targets) ---------------- */
 const wisps = [];
-for (const [wx, wd] of [[950,0.3],[1500,0.78],[2150,0.25],[2700,0.82],[3350,0.35],[3900,0.72]]){
+for (const [wx, wd] of [[2450,0.3],[3100,0.78],[3700,0.25],[4400,0.82],[5100,0.35],[5700,0.72]]){
   const el = document.createElement('div'); el.className='wisp';
   el.innerHTML = '<div class="body"></div><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div>';
   mainL.appendChild(el);
@@ -685,8 +746,8 @@ function updatePeds(dt){
 function updateCars(dt){
   for (const c of cars){
     c.x += c.dir * c.speed * dt;
-    if (c.dir > 0 && c.x > WORLD_W + 280) c.x = -280;
-    if (c.dir < 0 && c.x < -280) c.x = WORLD_W + 280;
+    if (c.dir > 0 && c.x > WORLD_W + 280) c.x = 2670;
+    if (c.dir < 0 && c.x < 2670) c.x = WORLD_W + 280;
     c.rot += c.speed * dt / 17 * 57.3;
     const feet = c.lane===0 ? H*0.738 : H*0.826;
     const h = c.lane===0 ? 60 : 78, w = h * (220/96);
@@ -745,12 +806,12 @@ function updateBolts(dt){
 }
 function updateHawk(dt){
   hawk.t += dt;
-  const perchX = 4230, perchY = H*0.295;
+  const perchX = 2275, perchY = H*0.26;
   if (hawk.mode === 'perch' && hawk.t > 9){ hawk.mode = 'out'; hawk.t = 0; hawk.from = hawk.x; hawk.img = 'img/rig/hawk-flight.webp'; hawk.el.querySelector('img').src = hawk.img; }
   else if (hawk.mode === 'out' && hawk.t > 6.5){ hawk.mode = 'back'; hawk.t = 0; hawk.from = hawk.x; }
   else if (hawk.mode === 'back' && hawk.t > 6.5){ hawk.mode = 'perch'; hawk.t = 0; hawk.el.querySelector('img').src = 'img/rig/hawk-perched.webp'; }
   let x = perchX, y = perchY, flying = false;
-  if (hawk.mode === 'out'){ const k = hawk.t/6.5, e = k*k*(3-2*k); x = lerp(hawk.from, 900, e); y = perchY - Math.sin(k*Math.PI)*H*0.13 + Math.sin(state.t*19)*3.5; flying = true; }
+  if (hawk.mode === 'out'){ const k = hawk.t/6.5, e = k*k*(3-2*k); x = lerp(hawk.from, 3600, e); y = perchY - Math.sin(k*Math.PI)*H*0.13 + Math.sin(state.t*19)*3.5; flying = true; }
   if (hawk.mode === 'back'){ const k = hawk.t/6.5, e = k*k*(3-2*k); x = lerp(hawk.from, perchX, e); y = perchY - Math.sin(k*Math.PI)*H*0.13 + Math.sin(state.t*19)*3.5; flying = true; }
   hawk.x = x;
   const w = flying ? 118 : 92, h = w * (flying ? 735/675 : 479/550);
@@ -772,7 +833,7 @@ function showBanner(b1, b2, ms){
 function completeMission(){
   state.missionDone = true; crownT = 0;
   $('#missionBar').textContent = 'FREE PLAY — THE KINGDOM IS YOURS';
-  $('#missionText').textContent = 'Mission 1 — COMPLETE. You reached the White House steps and took the crown. Free play: roam the kingdom, pop shadow wisps, switch your character any time.';
+  $('#missionText').textContent = 'Mission 1 — COMPLETE. You walked out of the White House and took the crown on the steps. Free play: roam the kingdom, pop shadow wisps, switch your character any time.';
   $('#wayArrow').style.display = 'none';
   showBanner('THE CROWN IS YOURS', 'Mission 1 complete — free play in the kingdom.', 3400);
   sfx('fanfare');
@@ -783,13 +844,13 @@ function updateCrown(dt){
   crownT = Math.min(1, crownT + dt/1.7);
   const e = 1 - Math.pow(1-crownT, 3);
   const lh = charH(leader.d) * (leader===ankh?0.8 : leader===cross?0.86 : 1);
-  const landTop = feetY(leader.d) - lh - 96;
+  const landTop = feetY(leader.d) - lh - 68;
   const top = lerp(H*0.03, landTop, e) + (crownT>=1 ? Math.sin(state.t*1.4)*5 : 0);
-  crown.style.left = (4050 - camX - 42)+'px';
+  crown.style.left = (2225 - camX - 42)+'px';
   crown.style.top = top+'px';
   crown.style.opacity = Math.min(1, crownT*1.6);
   crown.style.transform = `rotate(${Math.sin(state.t*0.9)*4}deg)`;
-  beam.style.left = (4050 - camX - 70)+'px';
+  beam.style.left = (2225 - camX - 70)+'px';
   beam.style.top = (top + 40)+'px';
   beam.style.height = (H*0.90 - top - 40)+'px';
   beam.style.opacity = crownT * 0.8;
@@ -838,7 +899,7 @@ function startGame(){
   $('#splash').style.display = 'none';
   initAudio();
   try { const v = new Audio('audio/tts-whitehouse.mp3'); v.volume = 0.9; v.play().catch(()=>{}); } catch(e){}
-  showBanner('MISSION 1', 'Reach the White House steps — take the crown.', 2800);
+  showBanner('THE WHITE HOUSE', 'Walk out the front door — take the crown on the steps.', 2800);
 }
 $('#startBtn').addEventListener('click', startGame);
 pressFx($('#startBtn'));
@@ -865,7 +926,8 @@ function loop(now){
   poseDD(dt); animAnkh(dt); animCross(dt); animDog(dt);
   updatePeds(dt); updateCars(dt); updateWisps(dt); updateBolts(dt); updateHawk(dt);
   // mission
-  if (state.started && !state.missionDone && L.x > 3940 && L.x < 4280) completeMission();
+  if (state.started && !state.missionDone && L.x > 2000 && L.x < 2430) completeMission();
+  if (state.started && !state.leftHouse && L.x > 1580){ state.leftHouse = true; showBanner('PENNSYLVANIA AVENUE', 'The kingdom is alive — the crown waits on the steps.', 2400); }
   updateCrown(dt);
   // camera
   const lookX = iv.x * 120;
@@ -881,8 +943,8 @@ function loop(now){
 window.addEventListener('resize', measure);
 measure();
 buildMenu();
-$('#steps').style.left = '3915px';
-$('#stepsGlow').style.left = '3880px';
+$('#steps').style.left = '2060px';
+$('#stepsGlow').style.left = '2025px';
 requestAnimationFrame(loop);
 window.OGDD_TEST = {
   start: startGame,
