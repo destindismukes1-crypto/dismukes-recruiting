@@ -74,6 +74,9 @@
   .door .hawkimg { transition: transform 0.25s ease, filter 0.25s ease; }
   .door .hawkimg.lit { transform: scale(1.22); filter: drop-shadow(0 0 12px rgba(201, 162, 39, 0.95)); }
   .flynote { font-size: 14px; color: #444; margin: 0 0 12px; }
+  .door .onwatch { display: none; font-size: 15px; font-weight: bold; color: #8a6d0b; margin-top: 4px; }
+  .door .onwatch.show { display: block; }
+  .door.down-attn .onwatch { color: #a12622; }
 </style>
 </head>
 <body>
@@ -88,9 +91,9 @@
   <p class="oneliner">We watch your business email door so you never lose a customer to a dead mailbox — no password, ever.</p>
 
   <section class="doors" id="my-doors">
-    <img id="flyhawk" src="hawk-green.png" alt="" aria-hidden="true">
+    <img id="flyhawk" src="hawk-flight.png" alt="" aria-hidden="true">
     <h2>My doors</h2>
-    <p class="flynote">When a check runs, the hawk flies your doors, one by one — that's his check, shown.</p>
+    <p class="flynote">When a check runs, the hawk flies your doors, one by one — that's his check, shown. If a door needs attention, he stops and perches on it.</p>
     <p class="sub">Your three email doors, watched from the outside. A <strong>green hawk</strong> means confirmed working. A <strong>yellow hawk</strong> means we can't tell yet — a hawk only turns green on a real answer, never on silence. A <strong>red hawk</strong> means the door is down — tap it and you'll hear his cry. Tap a door to see how we know.</p>
 
     <button type="button" class="door" data-door="main" data-light="green" aria-expanded="false">
@@ -106,6 +109,7 @@
             <span class="dextra">Outage clock: ARMED — if this door goes down, the clock starts, and alerts repeat at 1 hour, 4 hours, 12 hours, then daily.</span>
             <span class="dextra">Second alert person: your backup door — destindismukes2@gmail.com gets the alert.</span>
           </span>
+          <span class="onwatch">The hawk is on this one — it's being taken care of.</span>
         </span>
       </span>
       <span class="dbasis">Fresh check Mon Nov 30, 2026, about 1:13 AM: new mail arrived at this door at 12:59 AM and the inbox was read live — the door itself answered. That is a real signal from the door, not silence. (Watch Hawk's Nov 27 ping test read this door as alive while Google had it disabled; that test is not used for this hawk.)</span>
@@ -125,6 +129,7 @@
             <span class="dextra">Outage clock: ARMED — if this door goes down, the clock starts, and alerts repeat at 1 hour, 4 hours, 12 hours, then daily.</span>
             <span class="dextra">This is the door the other alerts land on — and it is checked every cycle too.</span>
           </span>
+          <span class="onwatch">The hawk is on this one — it's being taken care of.</span>
         </span>
       </span>
       <span class="dbasis">Fresh check Mon Nov 30, 2026, about 1:13 AM: this door sent mail tonight and its inbox was read live — a door that sends and answers is a working door.</span>
@@ -144,6 +149,7 @@
             <span class="dextra">Outage clock: ARMED — if this door goes down, the clock starts, and alerts repeat at 1 hour, 4 hours, 12 hours, then daily.</span>
             <span class="dextra">Second alert person: your backup door — destindismukes2@gmail.com gets the alert.</span>
           </span>
+          <span class="onwatch">The hawk is on this one — it's being taken care of.</span>
         </span>
       </span>
       <span class="dbasis">This door went on the watch on Nov 29 and has not answered either way yet. Muse's own plug into this mailbox is unplugged — that is Muse's key, not the mailbox; the mailbox itself is NOT locked. The hawk stays yellow until the door truly answers.</span>
@@ -292,42 +298,85 @@ function check() {
       });
     }
   }
-  // The flight: the hawk flies down the doors and back, and each
-  // door's hawk lights as he passes it. Transform-only, one pass,
-  // never blocks a tap. Runs on load and whenever a check is shown.
+  // The flight: the hawk flies down the doors, and each door's hawk
+  // lights as he passes it. Green doors he passes. If a door is red
+  // or yellow, he STOPS and perches on that door's card and stays —
+  // "The hawk is on this one." Transform-only, never blocks a tap.
+  // Runs on load and whenever a check is shown.
   var flying = false;
   function flyDoors() {
     var fly = document.getElementById("flyhawk");
     var section = document.getElementById("my-doors");
     if (!fly || !section || flying) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var imgs = section.querySelectorAll(".door .hawkimg");
-    if (!imgs.length || !fly.animate) return;
-    flying = true;
+    var cards = section.querySelectorAll(".door");
+    if (!cards.length) return;
+    // clear any previous perch
+    section.querySelectorAll(".onwatch.show").forEach(function (el) { el.classList.remove("show"); });
+    section.querySelectorAll(".hawkimg.lit").forEach(function (el) { el.classList.remove("lit"); });
     var sr = section.getBoundingClientRect();
-    var pts = [];
-    for (var i = 0; i < imgs.length; i++) {
-      var r = imgs[i].getBoundingClientRect();
-      pts.push({ x: r.left - sr.left + r.width / 2 - 27, y: r.top - sr.top + r.height / 2 - 27, img: imgs[i] });
+    var pts = [], attn = -1;
+    for (var i = 0; i < cards.length; i++) {
+      var img = cards[i].querySelector(".hawkimg");
+      var r = img.getBoundingClientRect();
+      var cr = cards[i].getBoundingClientRect();
+      pts.push({
+        x: r.left - sr.left + r.width / 2 - 48,
+        y: r.top - sr.top + r.height / 2 - 52,
+        perchX: r.left - sr.left + r.width / 2 - 48,
+        perchY: cr.top - sr.top - 84,
+        img: img, card: cards[i]
+      });
+      var light = cards[i].getAttribute("data-light");
+      if (attn < 0 && (light === "red" || light === "yellow")) attn = i;
     }
-    var frames = [{ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 0 }];
-    var seg = 1 / (pts.length * 2);
-    frames.push({ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 1, offset: 0.06 });
-    pts.forEach(function (p) {
-      frames.push({ transform: "translate(" + p.x + "px," + p.y + "px)", opacity: 1 });
-      frames.push({ transform: "translate(" + p.x + "px," + p.y + "px)", opacity: 1 });
-    });
-    frames.push({ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 1 });
-    frames.push({ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 0 });
-    var total = 700 + pts.length * 800;
-    pts.forEach(function (p, i) {
-      setTimeout(function () {
-        p.img.classList.add("lit");
-        setTimeout(function () { p.img.classList.remove("lit"); }, 480);
-      }, 500 + i * 800);
-    });
-    var anim = fly.animate(frames, { duration: total, easing: "ease-in-out" });
-    anim.onfinish = function () { fly.style.opacity = 0; flying = false; };
+    function landPerch(idx) {
+      var p = pts[idx];
+      fly.src = "hawk-perched.png";
+      fly.style.width = "104px";
+      fly.style.transform = "translate(" + p.perchX + "px," + p.perchY + "px)";
+      fly.style.opacity = 1;
+      p.img.classList.add("lit");
+      var ow = p.card.querySelector(".onwatch");
+      if (ow) ow.classList.add("show");
+    }
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || !fly.animate) {
+      if (attn >= 0) landPerch(attn);
+      return;
+    }
+    flying = true;
+    fly.src = "hawk-flight.png";
+    fly.style.width = "96px";
+    var visit = (attn >= 0 ? attn + 1 : pts.length);
+    var frames = [{ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 110) + "px)", opacity: 0 },
+                  { transform: "translate(" + pts[0].x + "px," + (pts[0].y - 110) + "px)", opacity: 1, offset: 0.06 }];
+    for (var j = 0; j < visit; j++) {
+      var target = (j === attn) ? { x: pts[j].perchX, y: pts[j].perchY } : pts[j];
+      frames.push({ transform: "translate(" + target.x + "px," + target.y + "px)", opacity: 1 });
+      frames.push({ transform: "translate(" + target.x + "px," + target.y + "px)", opacity: 1 });
+    }
+    if (attn < 0) {
+      frames.push({ transform: "translate(6px, 4px)", opacity: 1 });
+      frames.push({ transform: "translate(6px, 4px)", opacity: 0 });
+    }
+    var total = 700 + visit * 800 + (attn >= 0 ? 300 : 600);
+    for (var k = 0; k < visit; k++) {
+      (function (p, isAttn, delay) {
+        setTimeout(function () {
+          p.img.classList.add("lit");
+          if (!isAttn) setTimeout(function () { p.img.classList.remove("lit"); }, 480);
+        }, delay);
+      })(pts[k], k === attn, 500 + k * 800);
+    }
+    var anim = fly.animate(frames, { duration: total, easing: "ease-in-out", fill: "forwards" });
+    anim.onfinish = function () {
+      flying = false;
+      if (attn >= 0) {
+        landPerch(attn);
+      } else {
+        fly.style.opacity = 0;
+      }
+    };
     anim.oncancel = function () { flying = false; };
   }
   window.flyHawk = flyDoors;
