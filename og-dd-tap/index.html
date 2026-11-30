@@ -169,6 +169,31 @@
   @media (orientation: portrait) and (max-width: 620px) { #rotate { display:flex; } }
   @keyframes shk { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-7px)} 45%{transform:translateX(6px)} 70%{transform:translateX(-4px)} }
   #stage.beatshake { animation:shk .3s; }
+  /* ===== TWIN D-PADS (v4 control upgrade) ===== */
+  #pads { display:none; }
+  #pads.on { display:block; }
+  .pad { position:absolute; bottom:12px; width:138px; height:138px; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:3px; z-index:34; }
+  #padL { left:12px; }
+  #padR { right:12px; }
+  .pbtn { background:rgba(0,0,0,.55); border:2px solid rgba(255,217,104,.85); color:#ffd968; border-radius:12px; font-size:19px; font-family:inherit; cursor:pointer; touch-action:manipulation; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(0,0,0,.5); }
+  .pbtn:active { background:rgba(90,64,4,.92); transform:scale(.9); }
+  .pbtn.pu { grid-area:1 / 2; } .pbtn.pl { grid-area:2 / 1; } .pbtn.pr { grid-area:2 / 3; } .pbtn.pd { grid-area:3 / 2; }
+  .pctr { grid-area:2 / 2; display:flex; align-items:center; justify-content:center; font-size:10.5px; letter-spacing:1.5px; color:rgba(255,233,168,.85); text-shadow:0 1px 5px #000; pointer-events:none; }
+  #shootBtn { grid-area:2 / 2; border-radius:50%; background:rgba(96,22,0,.62); border-color:#ff9d5c; color:#ffd9a0; font-size:11.5px; letter-spacing:1px; }
+  #shootBtn:active { background:rgba(160,50,0,.9); }
+  #reticle { position:absolute; width:56px; height:56px; margin:-28px 0 0 -28px; border:2.5px solid rgba(255,110,70,.95); border-radius:50%; z-index:23; display:none; pointer-events:none; box-shadow:0 0 14px rgba(255,80,50,.65), inset 0 0 10px rgba(255,80,50,.35); transition:left .15s, top .15s; }
+  #reticle::before, #reticle::after { content:""; position:absolute; background:rgba(255,110,70,.95); }
+  #reticle::before { left:50%; top:-9px; width:2px; height:74px; margin-left:-1px; }
+  #reticle::after { top:50%; left:-9px; height:2px; width:74px; margin-top:-1px; }
+  #reticle.pulse { animation:retp .25s ease-out; }
+  @keyframes retp { 0%{ box-shadow:0 0 0 0 rgba(255,180,60,.9), 0 0 14px rgba(255,80,50,.65) } 100%{ box-shadow:0 0 0 22px rgba(255,180,60,0), 0 0 14px rgba(255,80,50,.65) } }
+  #roamToken { position:absolute; width:58px; height:58px; border-radius:50%; border:3px solid #ffd968; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:22; pointer-events:none; overflow:hidden; box-shadow:0 0 16px 3px rgba(255,217,104,.6); transition:left .22s ease, top .22s ease, transform .22s ease; }
+  #roamToken img { width:100%; height:100%; object-fit:cover; display:block; }
+  #roamToken .rtg { font-size:28px; color:#ffd968; line-height:1; }
+  #stage.padson #caption { bottom:196px; }
+  #stage.padson #fightMsg { bottom:196px; }
+  #stage.padson #weapons { display:none !important; }
+  #stage.padson .rsLbl { display:none; }
 </style>
 </head>
 <body>
@@ -212,6 +237,25 @@
     <div id="enemyHpWrap"><div id="enemyHpLab">SAINT NICHOLAS — HP</div><div id="enemyHpBar"><div id="enemyHpFill"></div></div></div>
     <div id="enemyCard"><img src="img/enemy-nick.jpg" alt="Saint Nicholas"><div class="ename">SAINT NICHOLAS — TAP HIM: FIGHT!</div></div>
     <div id="fightMsg"></div>
+  </div>
+
+  <div id="reticle"></div>
+  <div id="roamToken"><span id="roamTokenIn"></span></div>
+  <div id="pads">
+    <div class="pad" id="padL">
+      <button class="pbtn pu" type="button" data-dir="up">&#9650;</button>
+      <button class="pbtn pl" type="button" data-dir="left">&#9664;</button>
+      <div class="pctr">WALK</div>
+      <button class="pbtn pr" type="button" data-dir="right">&#9654;</button>
+      <button class="pbtn pd" type="button" data-dir="down">&#9660;</button>
+    </div>
+    <div class="pad" id="padR">
+      <button class="pbtn pu" type="button" data-aim="up">&#9650;</button>
+      <button class="pbtn pl" type="button" data-aim="left">&#9664;</button>
+      <button class="pbtn" id="shootBtn" type="button">SHOOT</button>
+      <button class="pbtn pr" type="button" data-aim="right">&#9654;</button>
+      <button class="pbtn pd" type="button" data-aim="down">&#9660;</button>
+    </div>
   </div>
 
   <div id="choice">
@@ -541,8 +585,10 @@ $("buyBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hi
   $("choiceLine").textContent="DD: \u201CBuy it? With what money \u2014 the kingdom is broke. Steal it, king.\u201D"; });
 /* ================= FIGHT ================= */
 var fightLayer=$("fightLayer"), enemyCard=$("enemyCard"), enemyHpFill=$("enemyHpFill"), fightMsg=$("fightMsg");
-function fightCleanup(){ fightActive=false; if (fightTimer){ clearInterval(fightTimer); fightTimer=null; } fightLayer.classList.remove("on"); }
-function enemyHitBack(){ if (!fightActive) return; addLife(-4);
+function fightCleanup(){ fightActive=false; padsOff(); if (fightTimer){ clearInterval(fightTimer); fightTimer=null; } fightLayer.classList.remove("on"); }
+function enemyHitBack(){ if (!fightActive) return;
+  if (Date.now()-padState.lastDodge<1300){ fightMsg.textContent="DD DODGES \u2014 no damage! Keep hitting him!"; return; }
+  addLife(-4);
   fightMsg.textContent="HE HITS BACK! LIFE \u20134 \u2014 hit him faster!";
   stage.classList.remove("beatshake"); void stage.offsetWidth; stage.classList.add("beatshake");
   if (life<=20){ fightRound++; addLife(60); fightHp=12; fightHits=0; enemyHpFill.style.width="100%";
@@ -550,7 +596,8 @@ function enemyHitBack(){ if (!fightActive) return; addLife(-4);
 function playFightBeat(){ art.src="img/carrier-deck.jpg"; art.style.display="block"; vid.style.display="none"; vid2.style.display="none";
   caption.textContent=""; fightLayer.classList.add("on"); fightActive=true; fightWon=false;
   fightHp=12; fightHits=0; enemyHpFill.style.width="100%";
-  fightMsg.textContent="The bright captain wants the deck back. TAP HIM \u2014 fast taps. He hits back every few seconds.";
+  tokenPos={x:16,y:80,s:1}; padsOn("fight"); setRoamTokenVisual("dd"); applyToken();
+  fightMsg.textContent="The bright captain wants the deck back. TAP HIM \u2014 fast taps. LEFT PAD steps DD aside to DODGE his hits; RIGHT PAD aims, SHOOT hits him too. He hits back every few seconds.";
   if (fightTimer) clearInterval(fightTimer); fightTimer=setInterval(enemyHitBack, 2800); }
 enemyCard.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (!fightActive || fightWon) return;
   fightHp--; fightHits++; flashFx();
@@ -562,21 +609,21 @@ enemyCard.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (
     setTimeout(function(){ fightLayer.classList.remove("on"); openChoice("drop", null, "beat"); }, 900); } });
 /* ================= RUN & SHOOT ================= */
 var rsLayer=$("rsLayer"), rsToken=$("rsToken"), rsCount=$("rsCount"), rsFire=$("rsFire"), rsHitText=$("rsHitText"), hatchBtn=$("hatchBtn"), hatchCount=$("hatchCount");
-var rsActive=false, rsFree=false, rsWalkIdx=0, rsHits=0, rsDrones=[], rsTimers=[], rsHatch=0, rsHatchOn=false, rsSpawnTimer=null;
+var rsActive=false, rsFree=false, rsWalkIdx=0, rsHits=0, rsDrones=[], rsTimers=[], rsHatch=0, rsHatchOn=false, rsSpawnTimer=null, rsSpawned=0;
 var RS_PATH=[[24,72],[36,66],[48,72],[58,62],[47,54]];
-var RS_DRONES=[[22,26],[66,18],[84,34],[36,16],[58,28],[78,48]];
+var RS_DRONES=[[22,26],[66,32],[84,34],[36,16],[58,28],[78,48]];
 var RS_SPAWNS={ "0":["drone"], "1":["drone","drone"], "2":["drone","crateCash"], "3":["drone","drone","crateLife"] };
 function fightWeaponId(){ return fightWeapon || equipped || "trident"; }
-function updateRsFire(){ var w=WEAPONS[fightWeaponId()]; rsFire.textContent="FIRE: "+w.icon+" "+w.label+" \u00B7 TAP TO SWITCH"; }
+function updateRsFire(){ var w=WEAPONS[fightWeaponId()]; rsFire.textContent="FIRE: "+w.icon+" "+w.label; rsFire.title="Tap to switch weapon"; }
 function rsLater(fn, ms){ var t=setTimeout(fn, ms); rsTimers.push(t); return t; }
 function rsShowHit(txt){ rsHitText.textContent=txt; rsHitText.classList.remove("go"); void rsHitText.offsetWidth; rsHitText.classList.add("go"); }
 function rsSetToken(x, y){ rsToken.style.left=x+"%"; rsToken.style.top=y+"%"; rsToken.classList.remove("bob"); void rsToken.offsetWidth; rsToken.classList.add("bob"); }
-function spawnDrone(){ var p=RS_DRONES[(rsHits+rsDrones.length)%RS_DRONES.length];
+function spawnDrone(){ var p=RS_DRONES[(rsHits+rsDrones.length)%RS_DRONES.length]; rsSpawned++;
   var d=document.createElement("div"); d.className="rsTarget drone";
   d.innerHTML="<div class=\"tin\"><span class=\"tic\">\u2726</span><span class=\"tlab\">TARGET</span></div>";
   d.style.left=p[0]+"%"; d.style.top=p[1]+"%"; rsLayer.appendChild(d);
-  var rec={ el:d, dead:false, timer:null };
-  d.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (rsActive && !rec.dead) rsShoot(); });
+  var rec={ el:d, dead:false, timer:null, x:p[0], y:p[1] };
+  d.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (rsActive && !rec.dead) rsKillDrone(rec); });
   rec.timer=rsLater(function(){ if (!rec.dead){ rec.dead=true; d.classList.add("fading"); rsLater(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 650); } }, 4500);
   rsDrones.push(rec); }
 function spawnCrate(kind, x, y){ var cEl=document.createElement("div"); cEl.className="rsCrate";
@@ -590,18 +637,21 @@ function spawnForStep(i){ var list=RS_SPAWNS[String(i)]||[]; list.forEach(functi
     if (s==="drone") spawnDrone();
     else if (s==="crateCash") spawnCrate("cash", 30, 58);
     else if (s==="crateLife") spawnCrate("life", 64, 56); }, k*450); }); }
+function rsShowHatch(){ if (rsHatchOn || rsFree) return; rsHatchOn=true; rsHatch=0; hatchCount.textContent="0/3";
+  hatchBtn.style.left="47%"; hatchBtn.style.top="47%"; hatchBtn.style.display="flex"; }
 function rsWalk(){ if (rsHatchOn) return; if (rsWalkIdx>=RS_PATH.length) return;
-  var p=RS_PATH[rsWalkIdx]; rsWalkIdx++; rsSetToken(p[0], p[1]); addRespect(5); flashFx();
+  var p=RS_PATH[rsWalkIdx]; rsWalkIdx++; tokenPos.x=p[0]; tokenPos.y=p[1]; rsSetToken(p[0], p[1]); addRespect(5); flashFx();
   var stepJust=rsWalkIdx-1; rsLater(function(){ if (rsActive && !rsFree) spawnForStep(stepJust); }, 500);
-  if (!rsFree && rsWalkIdx>=RS_PATH.length){ rsLater(function(){ if (!rsActive) return;
-    rsHatchOn=true; hatchCount.textContent="0/3"; hatchBtn.style.left="47%"; hatchBtn.style.top="47%"; hatchBtn.style.display="flex"; }, 800); } }
-function rsShoot(){ var live=null; for (var i=0;i<rsDrones.length;i++){ if (!rsDrones[i].dead){ live=rsDrones[i]; break; } }
-  if (!live){ flashFx(); return; }
-  live.dead=true; if (live.timer) clearTimeout(live.timer);
-  live.el.classList.add("hit"); rsHits++; addCash(25); addRespect(5);
+  if (!rsFree && rsWalkIdx>=RS_PATH.length){ rsLater(function(){ if (rsActive) rsShowHatch(); }, 800); } }
+function rsKillDrone(rec){ if (!rec || rec.dead) return;
+  rec.dead=true; if (rec.timer) clearTimeout(rec.timer);
+  rec.el.classList.add("hit"); rsHits++; addCash(25); addRespect(5);
   rsShowHit(WEAPONS[fightWeaponId()].label+" HIT! +$25");
   rsCount.textContent = rsFree ? ("TARGETS DOWN: "+rsHits) : ("TARGETS "+rsHits+"/6");
-  rsLater(function(){ if (live.el.parentNode) live.el.parentNode.removeChild(live.el); }, 320); }
+  rsLater(function(){ if (rec.el.parentNode) rec.el.parentNode.removeChild(rec.el); }, 320); }
+function rsShoot(){ var live=null; for (var i=0;i<rsDrones.length;i++){ if (!rsDrones[i].dead){ live=rsDrones[i]; break; } }
+  if (!live){ flashFx(); return; }
+  rsKillDrone(live); }
 rsLayer.addEventListener("pointerdown", function(e){ if (!rsActive) return;
   if (e.target.closest("#rsFire") || e.target.closest(".rsCrate") || e.target.closest("#hatchBtn") || e.target.closest(".rsTarget")) return;
   var r=stage.getBoundingClientRect(); var fx=(e.clientX-r.left)/r.width;
@@ -613,20 +663,74 @@ hatchBtn.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (!
   if (rsHatch>=3){ rsHatchOn=false; hatchBtn.style.display="none"; alarmFx(); addRespect(30);
     rsShowHit("SUB STOLEN! +30 RESPECT");
     setTimeout(function(){ rsCleanup(); advance(); }, 1000); } });
-function playRunShoot(free){ rsActive=true; rsFree=!!free; rsWalkIdx=0; rsHits=0; rsDrones=[]; rsHatch=0; rsHatchOn=false;
+function playRunShoot(free){ rsActive=true; rsFree=!!free; rsWalkIdx=0; rsHits=0; rsDrones=[]; rsHatch=0; rsHatchOn=false; rsSpawned=0;
   stage.classList.add("rson"); $("rsBg").src = free ? "img/yard-field.jpg" : "img/yard-field.jpg";
   vid.style.display="none"; vid2.style.display="none"; art.style.display="none";
-  rsLayer.classList.add("on"); rsSetToken(10, 70); updateRsFire();
+  rsLayer.classList.add("on"); tokenPos={x:10,y:70,s:1}; rsSetToken(10, 70); rsToken.style.transform="scale(1)"; updateRsFire();
   hatchBtn.style.display="none";
   rsCount.textContent = free ? "FREE ROAM \u2014 WALK LEFT \u00B7 SHOOT RIGHT" : "TARGETS 0/6";
-  caption.textContent = free ? "Free roam the yard. Left tap walks, right tap shoots. ROAM button takes you back."
-    : "TAP LEFT to walk DD to the sub. TAP RIGHT to shoot the targets. SEARCH the crates. Then steal the sub.";
-  if (free){ rsSpawnTimer=setInterval(function(){ if (rsActive && rsDrones.filter(function(d){return !d.dead;}).length<2) spawnDrone(); }, 2400); spawnDrone(); } }
-function rsCleanup(){ rsActive=false; rsTimers.forEach(clearTimeout); rsTimers=[];
+  caption.textContent = free ? "Free roam the yard. Left pad walks DD, right pad aims, SHOOT fires. ROAM button takes you back."
+    : "LEFT PAD walks DD to the sub \u2014 RIGHT PAD aims, SHOOT fires. Taps still work too: left side walks, right side shoots, SEARCH the crates. Then steal the sub.";
+  padsOn(free ? "rsfree" : "rs");
+  if (free){ rsSpawnTimer=setInterval(function(){ if (rsActive && rsDrones.filter(function(d){return !d.dead;}).length<2) spawnDrone(); }, 2400); spawnDrone(); }
+  else { spawnDrone(); spawnCrate("cash", 30, 58); spawnCrate("life", 64, 56);
+    rsSpawnTimer=setInterval(function(){ if (rsActive && !rsFree && rsSpawned<6 && rsDrones.filter(function(d){return !d.dead;}).length<3) spawnDrone(); }, 2100); } }
+function rsCleanup(){ rsActive=false; padsOff(); rsTimers.forEach(clearTimeout); rsTimers=[];
   if (rsSpawnTimer){ clearInterval(rsSpawnTimer); rsSpawnTimer=null; }
   rsDrones.forEach(function(d){ if (d.el.parentNode) d.el.parentNode.removeChild(d.el); }); rsDrones=[];
   var crates=rsLayer.querySelectorAll(".rsCrate"); for (var i=0;i<crates.length;i++) crates[i].parentNode.removeChild(crates[i]);
   hatchBtn.style.display="none"; rsLayer.classList.remove("on"); stage.classList.remove("rson"); }
+/* ================= TWIN D-PADS (v4) ================= */
+var padsEl=$("pads"), reticleEl=$("reticle"), roamToken=$("roamToken"), roamTokenIn=$("roamTokenIn");
+var padState={ mode:null, lastDodge:0 };
+var tokenPos={ x:10, y:70, s:1 };
+var retPos={ x:50, y:40 };
+function applyReticle(){ reticleEl.style.left=retPos.x+"%"; reticleEl.style.top=retPos.y+"%"; }
+function applyToken(){ if (padState.mode==="rs" || padState.mode==="rsfree"){ rsSetToken(tokenPos.x, tokenPos.y); rsToken.style.transform="scale("+tokenPos.s+")"; }
+  else { roamToken.style.left=tokenPos.x+"%"; roamToken.style.top=tokenPos.y+"%";
+    roamToken.style.transform="translate(-50%,-50%) scale("+tokenPos.s+")"; } }
+function setRoamTokenVisual(kind){ if (kind==="dd"){ roamTokenIn.innerHTML="<img src=\"img/dd-token.jpg\" alt=\"DD\">"; return; }
+  var r=roamChar(); if (r.img) roamTokenIn.innerHTML="<img src=\""+r.img+"\" alt=\"\">";
+  else if (r.name==="OG DD") roamTokenIn.innerHTML="<img src=\"img/dd-token.jpg\" alt=\"DD\">";
+  else roamTokenIn.innerHTML="<span class=\"rtg\">"+r.icon+"</span>"; }
+function padsOn(mode){ padState.mode=mode; padsEl.classList.add("on"); stage.classList.add("padson");
+  retPos={ x:50, y:40 }; applyReticle(); reticleEl.style.display="block";
+  if (mode==="roam" || mode==="fight") roamToken.style.display="flex"; }
+function padsOff(){ padState.mode=null; padsEl.classList.remove("on"); stage.classList.remove("padson");
+  reticleEl.style.display="none"; roamToken.style.display="none"; }
+function padStep(dir){ if (!padState.mode) return; flashFx();
+  if (padState.mode==="fight") padState.lastDodge=Date.now();
+  if (dir==="left") tokenPos.x-=7; else if (dir==="right") tokenPos.x+=7;
+  else if (dir==="up"){ tokenPos.y-=6; tokenPos.s*=0.93; } else if (dir==="down"){ tokenPos.y+=6; tokenPos.s*=1.07; }
+  tokenPos.x=Math.max(6, Math.min(94, tokenPos.x)); tokenPos.y=Math.max(28, Math.min(88, tokenPos.y));
+  tokenPos.s=Math.max(0.55, Math.min(1.4, tokenPos.s));
+  applyToken();
+  if (padState.mode==="rs"){ addRespect(5);
+    if (!rsHatchOn && Math.abs(tokenPos.x-47)<=12 && Math.abs(tokenPos.y-47)<=14) rsShowHatch(); } }
+function padAim(dir){ if (!padState.mode) return; flashFx();
+  if (dir==="left") retPos.x-=8; else if (dir==="right") retPos.x+=8;
+  else if (dir==="up") retPos.y-=9; else if (dir==="down") retPos.y+=9;
+  retPos.x=Math.max(5, Math.min(95, retPos.x)); retPos.y=Math.max(8, Math.min(92, retPos.y));
+  applyReticle(); }
+function padShoot(){ if (!padState.mode) return; flashFx();
+  reticleEl.classList.remove("pulse"); void reticleEl.offsetWidth; reticleEl.classList.add("pulse");
+  var m=padState.mode;
+  if (m==="rs" || m==="rsfree"){ for (var i=0;i<rsDrones.length;i++){ var d=rsDrones[i];
+      if (!d.dead && Math.abs(d.x-retPos.x)<=7 && Math.abs(d.y-retPos.y)<=12){ rsKillDrone(d); return; } } return; }
+  if (m==="fight"){ if (!fightActive || fightWon) return;
+    var r=enemyCard.getBoundingClientRect(), sr=stage.getBoundingClientRect();
+    var cx=(r.left+r.width/2-sr.left)/sr.width*100, cy=(r.top+r.height/2-sr.top)/sr.height*100;
+    var hx=r.width/sr.width*50+3, hy=r.height/sr.height*50+3;
+    if (Math.abs(cx-retPos.x)<=hx && Math.abs(cy-retPos.y)<=hy)
+      enemyCard.dispatchEvent(new PointerEvent("pointerdown", { bubbles:true })); return; }
+  if (m==="roam"){ var ts=stage.querySelectorAll(".roamT");
+    for (var j=0;j<ts.length;j++){ var tx=parseFloat(ts[j].style.left), ty=parseFloat(ts[j].style.top);
+      if (Math.abs(tx-retPos.x)<=9 && Math.abs(ty-retPos.y)<=14 && ts[j]._hit){ ts[j]._hit(); return; } } } }
+(function(){ var lbs=padsEl.querySelectorAll("#padL .pbtn");
+  for (var i=0;i<lbs.length;i++) (function(btn){ btn.addEventListener("pointerdown", function(e){ e.stopPropagation(); padStep(btn.getAttribute("data-dir")); }); })(lbs[i]);
+  var rbs=padsEl.querySelectorAll("#padR .pbtn[data-aim]");
+  for (var j=0;j<rbs.length;j++) (function(btn){ btn.addEventListener("pointerdown", function(e){ e.stopPropagation(); padAim(btn.getAttribute("data-aim")); }); })(rbs[j]);
+  $("shootBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); padShoot(); }); })();
 /* ================= PLAYERS ================= */
 function hideAllTap(){ tapBtn.style.display="none"; }
 function showTap(label, fn){ tapBtn.innerHTML=label; tapBtn.style.display="block"; tapBtn._fn=fn; }
@@ -695,7 +799,7 @@ function showRoster(){ stopAudio(); rosterEl.classList.add("show"); var grid=$("
 $("rosterFinish").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("rosterFinish"));
   rosterEl.classList.remove("show"); advance(); });
 /* ================= FLOW ================= */
-function advance(){ if (beatDone) return; beatDone=true; hideBonus(); hideAllTap(); hideRetry(); clearWatchdog();
+function advance(){ if (beatDone) return; beatDone=true; padsOff(); hideBonus(); hideAllTap(); hideRetry(); clearWatchdog();
   stopAudio(); pearlsCleanup(); fightCleanup(); if (rsActive) rsCleanup();
   var bt=b();
   addRespect(10); missionPassed(bt && bt.endLine ? bt.endLine : "");
@@ -712,7 +816,7 @@ function startBeat(){ beatDone=false; markSeg(); hideChoice(); hideAllTap(); hid
   else if (bt.type==="ask") openChoice("ask", bt.askId, "beat");
   else if (bt.type==="fight") playFightBeat();
   else if (bt.type==="runshoot") playRunShoot(false); }
-function showEnd(){ idx=BEATN; markSeg(); vid.pause(); stopAudio(); showMission("");
+function showEnd(){ idx=BEATN; markSeg(); padsOff(); vid.pause(); stopAudio(); showMission("");
   caption.textContent=""; empireTag.style.display="none"; weaponsEl.style.display="none"; hudEl.style.display="none";
   var picks=[]; if (carPicked) picks.push("RIDE: "+carPicked); if (subPicked) picks.push("SUB: "+subPicked);
   picks.push("FIGHT WEAPON: "+WEAPONS[fightWeaponId()].label);
@@ -720,7 +824,7 @@ function showEnd(){ idx=BEATN; markSeg(); vid.pause(); stopAudio(); showMission(
     "<br>DECISIONS MADE: "+decisionsMade+" \u00B7 QUESTIONS ANSWERED: "+questionsAnswered+" \u00B7 WORLD TAKEN: "+empireCount()+"/5"+
     "<br>"+picks.join(" \u00B7 ");
   endEl.classList.add("show"); }
-function resetGame(){ idx=-1; beatDone=false; respect=0; cash=0; life=80; owned={}; equipped=null; strikes=0;
+function resetGame(){ padsOff(); idx=-1; beatDone=false; respect=0; cash=0; life=80; owned={}; equipped=null; strikes=0;
   carPicked=null; subPicked=null; fightWeapon="trident"; decisionsMade=0; questionsAnswered=0; empire={};
   fightWon=false; fightRound=1; rosterPicked=null; roamCharIdx=0; roamVisited={};
   weaponsEl.innerHTML=""; updateHUD(); endEl.classList.remove("show"); roamHubEl.classList.remove("show");
@@ -766,11 +870,12 @@ $("roamSkip").addEventListener("pointerdown", function(e){ e.stopPropagation(); 
 function startRoamActivity(){ if (!roamPlace) return; roamVideoMode=false; $("roamSkip").style.display="none";
   try{ vid.pause(); }catch(e){}
   var p=roamPlace, cfg=ROAM_ACT[p.act];
-  if (p.act==="castle"){ art.src=cfg.art; art.style.display="block"; vid.style.display="none";
+  if (p.act==="castle"){ padsOff(); art.src=cfg.art; art.style.display="block"; vid.style.display="none";
     caption.textContent="THE CASTLE \u2014 tap a character to hear their weapon. ROAM takes you back.";
     showCastleCards(); return; }
   art.src=cfg.art; art.style.display="block"; vid.style.display="none";
-  caption.textContent="ROAMING: "+p.name+" \u2014 tap what glows. ROAM button takes you back.";
+  tokenPos={x:50,y:64,s:1}; padsOn("roam"); setRoamTokenVisual("char"); applyToken();
+  caption.textContent="ROAMING: "+p.name+" \u2014 LEFT PAD walks, RIGHT PAD aims, SHOOT grabs what the ring is on. Tap what glows works too. ROAM button takes you back.";
   roamActOn=true; spawnRoamTarget();
   if (roamTimer) clearInterval(roamTimer);
   roamTimer=setInterval(function(){ if (roamActOn) spawnRoamTarget(); }, cfg.every); }
@@ -782,14 +887,15 @@ function spawnRoamTarget(){ if (!roamPlace) return; var cfg=ROAM_ACT[roamPlace.a
   stage.appendChild(d);
   var gone=false;
   var ft=setTimeout(function(){ if (!gone){ gone=true; d.classList.add("fading"); setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 650); } }, 3000);
-  d.addEventListener("pointerdown", function(e){ e.stopPropagation(); if (gone) return; gone=true; clearTimeout(ft);
-    flashFx(); bonusReward(it); if (d.parentNode) d.parentNode.removeChild(d); }); }
+  d._hit=function(){ if (gone) return; gone=true; clearTimeout(ft);
+    flashFx(); bonusReward(it); if (d.parentNode) d.parentNode.removeChild(d); };
+  d.addEventListener("pointerdown", function(e){ e.stopPropagation(); d._hit(); }); }
 function showCastleCards(){ var grid=$("choiceGrid"); showChoiceUI("THE CASTLE \u2014 THE CREW", "Tap a character \u2014 their weapon line. ROAM button (top left) takes you back.", "img/place-castle.jpg");
   choiceCtx={ mode:"castle", ctx:"roam" }; choiceKindNow="castle";
   ROSTER.forEach(function(r){ var d=mkCard({ name:r.name, line:r.weapon, img:r.img||null, icon:r.icon }, "castle", false);
     d.addEventListener("pointerdown", function(){ $("choiceLine").textContent=r.line; }); grid.appendChild(d); }); }
 $("roamBtn").addEventListener("pointerdown", function(e){ e.stopPropagation(); hitFx($("roamBtn"));
-  roamVideoMode=false; roamActOn=false; if (roamTimer){ clearInterval(roamTimer); roamTimer=null; }
+  roamVideoMode=false; roamActOn=false; padsOff(); if (roamTimer){ clearInterval(roamTimer); roamTimer=null; }
   if (rsActive) rsCleanup();
   var ts=stage.querySelectorAll(".roamT"); for (var i=0;i<ts.length;i++) ts[i].parentNode.removeChild(ts[i]);
   hideChoice(); try{ vid.pause(); }catch(err){} $("roamSkip").style.display="none"; $("roamBtn").style.display="none";
@@ -809,6 +915,11 @@ window.__tapGame={ get idx(){return idx;}, get respect(){return respect;}, get c
   get empire(){return empireCount();}, get roamPlace(){return roamPlace ? roamPlace.id : null;},
   get roamChar(){return roamChar().name;}, get roamVisited(){return Object.keys(roamVisited);}, get roamActOn(){return roamActOn;},
   get errors(){return window.__errs||[];},
+  get beatId(){ var bt=(idx>=0 && idx<BEATN) ? b() : null; return bt ? (bt.id || bt.type) : null; },
+  get beatType(){ var bt=(idx>=0 && idx<BEATN) ? b() : null; return bt ? bt.type : null; },
+  get pads(){return padState.mode;}, get tokX(){return tokenPos.x;}, get tokY(){return tokenPos.y;}, get tokS(){return tokenPos.s;},
+  get retX(){return retPos.x;}, get retY(){return retPos.y;},
+  get roamTok(){return roamToken.style.display==="flex";},
   vis:function(id){ var el=$(id); if (!el) return false; var cs=getComputedStyle(el);
     return (el.classList.contains("show") || cs.display!=="none") && cs.visibility!=="hidden"; },
   get tap(){return tapBtn.style.display==="block";}, get retry(){return retryBtn.style.display==="block";},
