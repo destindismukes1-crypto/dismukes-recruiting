@@ -64,16 +64,33 @@
   .vidbox { background: #fff; border: 1px solid #ccc; border-radius: 10px; padding: 16px; margin: 18px 0; }
   .vidbox p { margin: 0 0 10px; }
   .vidbox video { width: 100%; border-radius: 10px; border: 2px solid #0b3d2e; background: #10131c; display: block; }
+  /* The perch: the hawk sits at the top, on the left, over the doors. */
+  .perchrow { display: flex; align-items: center; gap: 16px; }
+  .perch { width: 104px; height: 104px; border-radius: 16px; border: 2px solid #c9a227; flex: 0 0 auto; }
+  .perchrow h1 { margin: 0 0 2px; }
+  /* The flight: the hawk flies the doors when a check is shown. */
+  .doors { position: relative; }
+  #flyhawk { position: absolute; width: 54px; height: 54px; left: 0; top: 0; opacity: 0; pointer-events: none; z-index: 5; }
+  .door .hawkimg { transition: transform 0.25s ease, filter 0.25s ease; }
+  .door .hawkimg.lit { transform: scale(1.22); filter: drop-shadow(0 0 12px rgba(201, 162, 39, 0.95)); }
+  .flynote { font-size: 14px; color: #444; margin: 0 0 12px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Watch Hawk</h1>
-  <p class="byline">by Dismukes Recruiting</p>
+  <div class="perchrow">
+    <img class="perch" src="hawk-profile.png" alt="Watch Hawk, perched and watching">
+    <div>
+      <h1>Watch Hawk</h1>
+      <p class="byline">by Dismukes Recruiting</p>
+    </div>
+  </div>
   <p class="oneliner">We watch your business email door so you never lose a customer to a dead mailbox — no password, ever.</p>
 
   <section class="doors" id="my-doors">
+    <img id="flyhawk" src="hawk-green.png" alt="" aria-hidden="true">
     <h2>My doors</h2>
+    <p class="flynote">When a check runs, the hawk flies your doors, one by one — that's his check, shown.</p>
     <p class="sub">Your three email doors, watched from the outside. A <strong>green hawk</strong> means confirmed working. A <strong>yellow hawk</strong> means we can't tell yet — a hawk only turns green on a real answer, never on silence. A <strong>red hawk</strong> means the door is down — tap it and you'll hear his cry. Tap a door to see how we know.</p>
 
     <button type="button" class="door" data-door="main" data-light="green" aria-expanded="false">
@@ -210,6 +227,7 @@ var WATCHED = {
   "destindismukes2@gmail.com": { state: "alive", provider: "Gmail", note: "Checked by Watch Hawk and confirmed taking mail." }
 };
 function check() {
+  if (window.flyHawk) window.flyHawk();
   var a = document.getElementById('addr').value.trim().toLowerCase();
   document.getElementById('v-alive').style.display = 'none';
   document.getElementById('v-dark').style.display = 'none';
@@ -274,13 +292,55 @@ function check() {
       });
     }
   }
+  // The flight: the hawk flies down the doors and back, and each
+  // door's hawk lights as he passes it. Transform-only, one pass,
+  // never blocks a tap. Runs on load and whenever a check is shown.
+  var flying = false;
+  function flyDoors() {
+    var fly = document.getElementById("flyhawk");
+    var section = document.getElementById("my-doors");
+    if (!fly || !section || flying) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var imgs = section.querySelectorAll(".door .hawkimg");
+    if (!imgs.length || !fly.animate) return;
+    flying = true;
+    var sr = section.getBoundingClientRect();
+    var pts = [];
+    for (var i = 0; i < imgs.length; i++) {
+      var r = imgs[i].getBoundingClientRect();
+      pts.push({ x: r.left - sr.left + r.width / 2 - 27, y: r.top - sr.top + r.height / 2 - 27, img: imgs[i] });
+    }
+    var frames = [{ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 0 }];
+    var seg = 1 / (pts.length * 2);
+    frames.push({ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 1, offset: 0.06 });
+    pts.forEach(function (p) {
+      frames.push({ transform: "translate(" + p.x + "px," + p.y + "px)", opacity: 1 });
+      frames.push({ transform: "translate(" + p.x + "px," + p.y + "px)", opacity: 1 });
+    });
+    frames.push({ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 1 });
+    frames.push({ transform: "translate(" + pts[0].x + "px," + (pts[0].y - 90) + "px)", opacity: 0 });
+    var total = 700 + pts.length * 800;
+    pts.forEach(function (p, i) {
+      setTimeout(function () {
+        p.img.classList.add("lit");
+        setTimeout(function () { p.img.classList.remove("lit"); }, 480);
+      }, 500 + i * 800);
+    });
+    var anim = fly.animate(frames, { duration: total, easing: "ease-in-out" });
+    anim.onfinish = function () { fly.style.opacity = 0; flying = false; };
+    anim.oncancel = function () { flying = false; };
+  }
+  window.flyHawk = flyDoors;
   if (window.fetch) {
     fetch("doors.json", { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (data && data.doors) data.doors.forEach(paint);
       })
-      .catch(function () { /* baked-in lights stay */ });
+      .catch(function () { /* baked-in hawks stay */ })
+      .then(function () { setTimeout(flyDoors, 500); });
+  } else {
+    setTimeout(flyDoors, 500);
   }
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
