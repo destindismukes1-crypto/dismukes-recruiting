@@ -1,7 +1,7 @@
 // Watch Hawk — My Doors: tiny service worker so the page installs as a
 // web app and opens fast. Door hawks always come from the network
 // first (doors.json); the cached copy is only a fallback for offline.
-var CACHE = "watchhawk-doors-v4";
+var CACHE = "watchhawk-doors-v5";
 var SHELL = [
   "/watchdog/",
   "/watchdog/index.html",
@@ -14,7 +14,8 @@ var SHELL = [
   "/watchdog/hawk-yellow.png",
   "/watchdog/hawk-red.png",
   "/watchdog/hawk-cry.mp3",
-  "/watchdog/hawk-profile.png"
+  "/watchdog/hawk-perched.png",
+  "/watchdog/hawk-flight.png"
 ];
 
 self.addEventListener("install", function (e) {
