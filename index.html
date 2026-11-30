@@ -634,9 +634,69 @@
         .hawk-perch { transition: none; }
         .dd-shoulder-hawk { opacity: 1; visibility: visible; transition: none; }
       }
+      /* Listen bar — the very top of the page: one tap plays a short
+         pre-recorded clip in DD's voice (never device speech). */
+      .listen-top { background: #14202b; padding: 12px 14px; text-align: center; }
+      .listen-top-btn {
+        font: inherit; font-weight: 700; font-size: 1.08rem; cursor: pointer;
+        color: #fff; background: #ff6a00; border: 2px solid #ffb37a;
+        border-radius: 999px; padding: 14px 26px; width: 100%; max-width: 640px;
+        transition: transform .08s ease, background .15s ease;
+      }
+      .listen-top-btn:active { transform: scale(.97); background: #e85d00; }
+      .listen-top-btn.playing { background: #0b3d2e; border-color: #d9a441; }
+      /* Put-it-on-your-home-screen section (honest wording: a shortcut —
+         the main site ships no linked web-app manifest). */
+      .homescreen-sec { background: var(--surface); border-bottom: 1px solid var(--line); }
+      .homescreen-in { display: flex; gap: 18px; align-items: flex-start; }
+      .homescreen-hawk { width: 104px; height: auto; flex: none; margin-top: 4px; }
+      .homescreen-sec h2 { margin: 0 0 8px; }
+      .homescreen-steps { margin: 10px 0 0; padding-left: 22px; font-size: 1.05rem; }
+      .homescreen-steps li { margin: 6px 0; }
+      @media (max-width: 520px) { .homescreen-hawk { width: 84px; } }
+      /* Hot Job of the Day — presented by the hawk */
+      .hotjob-card { position: relative; margin-top: 12px; border: 2px solid #d9a441; }
+      .hotjob-hawk {
+        position: absolute; top: 6px; left: 10px; width: 76px; height: auto;
+        pointer-events: none; z-index: 2;
+      }
+      /* The world at the top of the hero — the hawk circles it on his lap */
+      .hero-globe { display: inline-block; text-align: center; margin-bottom: 10px; }
+      .hero-globe svg { width: 72px; height: 72px; display: block; filter: drop-shadow(0 0 10px rgba(217, 164, 65, .45)); }
+      .hero-globe-label { display: block; margin-top: 2px; font-size: .68rem; font-weight: 700; letter-spacing: .22em; color: #d9a441; }
+      /* The Kingdom Crew at the door — the dog with Chuck riding, and ANKH */
+      .crew-sec { background: var(--bg); border-bottom: 1px solid var(--line); }
+      .crew-h { margin: 0 0 6px; }
+      .crew-sub { margin: 0 0 16px; color: var(--ink-soft); }
+      .crew-row { display: flex; gap: 14px; }
+      .crew-card { position: relative; flex: 1 1 0; margin: 0; min-width: 0; }
+      .crew-img {
+        width: 100%; height: 230px; object-fit: cover; border-radius: 14px;
+        border: 2px solid #d9a441; cursor: pointer; display: block;
+        transition: transform .12s ease, filter .3s ease;
+      }
+      .crew-img:active { transform: scale(.97); }
+      .crew-dog { object-position: 50% 0%; }
+      .crew-dog.hop { animation: crewHop .45s ease; }
+      @keyframes crewHop { 30% { transform: translateY(-7px); } }
+      .crew-ankh.glow { filter: drop-shadow(0 0 22px rgba(255, 190, 60, .95)) brightness(1.13); }
+      .crew-card figcaption { margin-top: 8px; font-size: .95rem; color: var(--ink-soft); text-align: center; }
+      .crew-bubble {
+        position: absolute; top: 10px; left: 10px; z-index: 3; background: #fff; color: #14202b;
+        font-weight: 800; padding: 7px 12px; border-radius: 14px; border: 2px solid #14202b;
+        opacity: 0; transform: scale(.7); transition: opacity .15s ease, transform .15s ease;
+        pointer-events: none;
+      }
+      .crew-bubble.show { opacity: 1; transform: scale(1); }
+      @media (max-width: 520px) { .crew-img { height: 200px; } }
+      .hotjob-flag { color: #b35400; font-weight: 700; font-size: 1.05rem; margin: 24px 0 4px 78px; }
     </style>
   </head>
   <body>
+    <div class="listen-top">
+      <button class="listen-top-btn" id="listenTopBtn" type="button">&#9654; Listen — hear how Dismukes Recruiting works</button>
+      <audio id="listenTopAudio" src="assets/voice/listen-how-it-works.mp3" preload="none"></audio>
+    </div>
     <div class="indeed-banner" role="note">Hiring painters and blasters? Post the pay up front &mdash; workers apply free.</div>
     <header class="topbar">
       <div class="wrap topbar-in">
@@ -698,6 +758,10 @@
             <figcaption>DD — Destin himself</figcaption>
           </figure>
           <div class="hero-in">
+            <div class="hero-globe" id="topGlobe" role="img" aria-label="DD's world — a gold globe. The hawk circles it when he flies his lap.">
+              <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="#d9a441" stroke-width="2.5"/><ellipse cx="24" cy="24" rx="9" ry="20" fill="none" stroke="#d9a441" stroke-width="2"/><path d="M4.5 24h39M7.5 14.5h33M7.5 33.5h33" stroke="#d9a441" stroke-width="2" fill="none"/></svg>
+              <span class="hero-globe-label">DD'S WORLD</span>
+            </div>
             <span class="rule-line">Workers apply free — always</span>
             <h1>All workers, all fields get hired here. <em>Pay up front.</em></h1>
             <p class="lede">Where a posting prints the pay and the per diem, you see both right on the card — before you ever pick up the phone. Where it doesn't print them, the card says so. No guessing, no surprises after you travel.</p>
@@ -720,11 +784,44 @@
         </div>
       </div>
 
+      <!-- THE KINGDOM CREW AT THE DOOR — the dog with Chuck riding, and ANKH the Living Key -->
+      <section class="crew-sec" aria-label="The kingdom crew — DD's dog with Chuck riding, and ANKH the Living Key">
+        <div class="wrap">
+          <h2 class="crew-h">The kingdom crew is at the door</h2>
+          <p class="crew-sub">DD's crew greets you here like they do everywhere in his kingdom. Tap them — they answer.</p>
+          <div class="crew-row">
+            <figure class="crew-card">
+              <div class="crew-bubble" id="crewDogBubble" aria-hidden="true">WOOF! WOOF!</div>
+              <img id="crewDog" class="crew-img crew-dog" src="og-dd-vast/img/dog.jpg" alt="DD's loyal dog — a big Great Dane with a gold collar — with Chuck, the little stitched rag doll, riding on his back" role="button" tabindex="0" aria-label="Tap the dog — he barks" loading="lazy" />
+              <figcaption>The dog — Chuck rides him. Tap him, he barks.</figcaption>
+            </figure>
+            <figure class="crew-card">
+              <img id="crewAnkh" class="crew-img crew-ankh" src="og-dd-vast/img/ankh.png" alt="ANKH the Living Key — the golden ankh hero: loop head with golden eyes, hieroglyph engravings, gold armor and a white cape with gold trim" role="button" tabindex="0" aria-label="Tap ANKH — his engravings glow" loading="lazy" />
+              <figcaption>ANKH — the Living Key. Tap him, his engravings glow.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
       <section class="app-banner" style="background:#ff6a00;color:#fff;text-align:center;padding:22px 16px;">
         <div class="wrap">
           <h2 style="color:#fff;margin:0 0 6px;font-size:26px;">Open the App</h2>
           <p style="margin:0 0 14px;color:#fff;">DD walks with you, reads the jobs out loud, and tries on every work outfit — open the Dismukes Recruiting app.</p>
           <a class="btn btn-accent" href="app.html" style="display:inline-block;background:#fff;color:#ff6a00;font-weight:700;font-size:18px;padding:12px 26px;border-radius:8px;text-decoration:none;">Open the App</a>
+        </div>
+      </section>
+      <!-- PUT IT ON YOUR HOME SCREEN -->
+      <section class="homescreen-sec" aria-label="Put Dismukes Recruiting on your home screen">
+        <div class="wrap homescreen-in">
+          <img class="homescreen-hawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk — DD's hawk, the one who sits on DD's shoulder on this page" loading="lazy" />
+          <div>
+            <h2>Put this app on your home screen</h2>
+            <p style="margin:0;">One tap from your home screen and you're right back here — the jobs, the pay, and the hawk on DD's shoulder. It puts a shortcut straight to this page on your screen:</p>
+            <ol class="homescreen-steps">
+              <li>Open this site in <strong>Chrome</strong>.</li>
+              <li>Tap the <strong>three dots</strong> up top.</li>
+              <li>Tap <strong>&ldquo;Add to Home screen&rdquo;</strong> — now Dismukes Recruiting lives on your screen.</li>
+            </ol>
+          </div>
         </div>
       </section>
       <!-- DD & THE TRUCK -->
@@ -897,6 +994,34 @@
               <a class="btn btn-ghost" href="dismukes-recruiting-client-agreement.pdf" download>Download the client agreement (PDF)</a>
             </p>
           </div>
+        </div>
+      </section>
+
+      <!-- HOT JOB OF THE DAY — the hawk shows it. The job below is a real
+           posting off this page's own board, printed exactly as printed. -->
+      <section aria-label="Hot Job of the Day">
+        <div class="wrap">
+          <article class="job hotjob-card">
+            <img class="hotjob-hawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk, perched on this card, showing you the hot job of the day" loading="lazy" />
+            <p class="hotjob-flag">&#128293; Hot Job of the Day — the hawk's pick off the board</p>
+            <div class="job-top">
+              <h3>Paint Blaster — Staffmark Group</h3>
+              <span class="tag tag-list">Alabama</span>
+            </div>
+            <p class="where">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              Trussville, AL
+            </p>
+            <div class="payrow">
+              <div><span class="amt">$19.80-$24.20/hr</span><span class="lbl">Pay — as printed</span></div>
+              <div><span class="amt">Not stated</span><span class="lbl">Per diem</span></div>
+            </div>
+            <p class="note">Paint blasting work in Trussville through Staffmark Group. Rate depends on experience, exactly as the posting prints it. Pay as printed: $19.80-$24.20/hr (based on experience).</p>
+            <div class="job-actions">
+              <a class="btn btn-accent btn-sm" href="https://diversityjobs.com/career/15472661/Paint-Blaster-Alabama-Trussville" target="_blank" rel="noopener">See the original posting</a>
+              <a class="btn btn-ghost btn-sm" style="color:var(--ink)" href="tel:+14235230228">Call DD about it</a>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -2681,7 +2806,9 @@
   <img id="homeFlyHawk" src="watchdog/hawk-flight.png" alt="" aria-hidden="true" />
   <script>
     // Watch Hawk — DD's hawk. He flies down the homepage, over its sections,
-    // watching — then lands on DD's shoulder and stays there.
+    // watching — then lands on DD's shoulder. He doesn't sit forever: on a
+    // gentle loop he takes off, circles the top of the page, and lands back
+    // on the shoulder.
     (function () {
       var fly = document.getElementById("homeFlyHawk");
       var perch = document.getElementById("hawkPerch");
@@ -2697,6 +2824,8 @@
       var SHOULDER_X = 0.15, SHOULDER_Y = 0.25;
       function flyPage() {
         if (flying) return;
+        clearTimeout(lapTimer);
+        fly.style.transform = "";
         shoulder.classList.remove("landed");
         var r = perch.getBoundingClientRect();
         var dr = ddImg.getBoundingClientRect();
@@ -2726,14 +2855,252 @@
           anim.cancel();
           fly.style.opacity = 0;
           shoulder.classList.add("landed");
+          scheduleLap();
         };
         anim.oncancel = function () { flying = false; };
       }
-      perch.addEventListener("click", flyPage);
-      perch.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flyPage(); } });
-      shoulder.addEventListener("click", flyPage);
-      shoulder.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flyPage(); } });
+      // THE GUIDE LAP — on a gentle loop the hawk takes off and GUIDES:
+      // he circles DD's world (the globe at the top of the hero), then
+      // swings by the page's own stops in turn — the games, DD's Astrology
+      // Corner, the Hot Job of the Day, and the Watch Hawk strip — hovering
+      // a beat at each like he's showing it, then lands back on the
+      // shoulder. The page scrolls gently to follow him; ANY wheel,
+      // touch-drag, or tap on him stops the tour and he flies straight
+      // home. He is pointer-events:none the whole time — he never blocks a
+      // tap. The lap only starts while the hero is on screen and the tab
+      // is showing; reduced motion never reaches here (it returned above).
+      var lapTimer = null, heroVisible = true;
+      var touring = false, homing = false, tourToken = 0;
+      var curX = 0, curY = 0, tourScale = 0.72, tourAnim = null, tourTimers = [];
+      function scheduleLap() {
+        clearTimeout(lapTimer);
+        lapTimer = setTimeout(flyLap, 30000);
+      }
+      function later(fn, ms) { var t = setTimeout(fn, ms); tourTimers.push(t); return t; }
+      function clearTourTimers() { tourTimers.forEach(clearTimeout); tourTimers = []; }
+      function shoulderPos() {
+        var dr = ddImg.getBoundingClientRect();
+        return { x: dr.left + dr.width * SHOULDER_X - 46, y: dr.top + dr.height * SHOULDER_Y - 94 };
+      }
+      function flyTo(x, y, scale, ms, token, next) {
+        if (token !== tourToken) return;
+        var anim = fly.animate([
+          { transform: "translate(" + curX + "px," + curY + "px) scale(" + tourScale + ")", opacity: 1 },
+          { transform: "translate(" + x + "px," + y + "px) scale(" + scale + ")", opacity: 1 }
+        ], { duration: ms, easing: "ease-in-out", fill: "forwards" });
+        tourAnim = anim;
+        anim.onfinish = function () {
+          if (token !== tourToken) return;
+          curX = x; curY = y; tourScale = scale;
+          anim.oncancel = null;
+          anim.cancel();
+          // Hold the end pose as a static transform while he hovers.
+          fly.style.opacity = 1;
+          fly.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
+          if (next) next();
+        };
+        anim.oncancel = function () {};
+      }
+      function landHome() {
+        if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
+        clearTourTimers();
+        fly.style.opacity = 0;
+        fly.style.transform = "";
+        shoulder.classList.add("landed");
+        flying = false; touring = false; homing = false;
+        scheduleLap();
+      }
+      function flyHome(token) {
+        homing = true;
+        var heroEl = document.querySelector(".hero") || ddImg;
+        heroEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        later(function () {
+          if (token !== tourToken) return;
+          var s = shoulderPos();
+          flyTo(s.x + 34, s.y - 56, 0.85, 900, token, function () {
+            flyTo(s.x, s.y, 0.72, 700, token, function () { landHome(); });
+          });
+        }, 850);
+      }
+      function abortTour() {
+        if (!touring || homing) return;
+        tourToken++;
+        clearTourTimers();
+        if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
+        flyHome(tourToken);
+      }
+      function flyLap() {
+        if (flying || touring || !heroVisible || document.hidden) { scheduleLap(); return; }
+        var dr = ddImg.getBoundingClientRect();
+        if (!dr.width) { scheduleLap(); return; }
+        flying = true; touring = true; homing = false;
+        var token = ++tourToken;
+        var s = shoulderPos();
+        curX = s.x; curY = s.y; tourScale = 0.72;
+        shoulder.classList.remove("landed");
+        fly.style.opacity = 1;
+        fly.style.transform = "translate(" + curX + "px," + curY + "px) scale(0.72)";
+        var stops = [];
+        var globe = document.getElementById("topGlobe");
+        if (globe) stops.push({ el: globe, kind: "globe" });
+        var games = document.getElementById("games");
+        if (games) stops.push({ el: games, kind: "section" });
+        var astro = document.getElementById("astrology");
+        if (astro) stops.push({ el: astro, kind: "section" });
+        var hot = document.querySelector(".hotjob-card");
+        if (hot) stops.push({ el: hot, kind: "section" });
+        var strip = document.querySelector(".hawk-strip");
+        if (strip) stops.push({ el: strip, kind: "strip" });
+        runStop(0);
+        function runStop(i) {
+          if (token !== tourToken) return;
+          if (i >= stops.length) { flyHome(token); return; }
+          var stop = stops[i];
+          if (stop.kind === "globe") {
+            stop.el.scrollIntoView({ behavior: "smooth", block: "center" });
+            later(function () {
+              if (token !== tourToken) return;
+              var r = stop.el.getBoundingClientRect();
+              var gx = r.left + r.width / 2, gy = r.top + r.height / 2;
+              // A full circle around the world: top, right, bottom, left, top.
+              flyTo(gx - 46, gy - 62 - 84, 0.95, 700, token, function () {
+                flyTo(gx - 46 + 88, gy - 62, 0.95, 700, token, function () {
+                  flyTo(gx - 46, gy - 62 + 84, 0.95, 700, token, function () {
+                    flyTo(gx - 46 - 88, gy - 62, 0.95, 700, token, function () {
+                      flyTo(gx - 46, gy - 62 - 84, 0.95, 600, token, function () {
+                        later(function () { runStop(i + 1); }, 450);
+                      });
+                    });
+                  });
+                });
+              });
+            }, 800);
+          } else if (stop.kind === "strip") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            later(function () {
+              if (token !== tourToken) return;
+              var r = stop.el.getBoundingClientRect();
+              flyTo(r.left + r.width / 2 - 46, Math.max(6, r.top - 108), 0.9, 1100, token, function () {
+                later(function () { runStop(i + 1); }, 900);
+              });
+            }, 750);
+          } else {
+            stop.el.scrollIntoView({ behavior: "smooth", block: "center" });
+            later(function () {
+              if (token !== tourToken) return;
+              var r = stop.el.getBoundingClientRect();
+              var W = window.innerWidth, H = window.innerHeight;
+              var hx = Math.max(8, Math.min(r.left + r.width / 2 - 46, W - 100));
+              var hy = r.top > 150 ? r.top - 116 : Math.max(8, Math.min(r.top + 14, H - 150));
+              flyTo(hx, hy, 0.95, 1300, token, function () {
+                later(function () { runStop(i + 1); }, 1000);
+              });
+            }, 850);
+          }
+        }
+      }
+      if (window.IntersectionObserver) {
+        // Watch the whole hero (headline + figure), not just the figure:
+        // the figure sits below the first screen, and the lap should be
+        // allowed whenever any of the hero is on screen, page top included.
+        // The observer only gates STARTING a lap — a running tour scrolls
+        // away from the hero on purpose and is never killed by it.
+        var heroWatch = document.querySelector(".hero") || ddImg;
+        new IntersectionObserver(function (entries) {
+          heroVisible = !!entries[0].isIntersecting;
+          if (heroVisible) { if (!flying && !touring && shoulder.classList.contains("landed")) scheduleLap(); }
+          else clearTimeout(lapTimer);
+        }, { threshold: 0.05 }).observe(heroWatch);
+      }
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          clearTimeout(lapTimer);
+          if (touring) {
+            tourToken++;
+            clearTourTimers();
+            if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
+            fly.style.opacity = 0;
+            fly.style.transform = "";
+            shoulder.classList.add("landed");
+            flying = false; touring = false; homing = false;
+          }
+        }
+        else if (!flying && !touring && shoulder.classList.contains("landed")) scheduleLap();
+      });
+      // A wheel or a touch-drag while he's touring = the visitor wants the
+      // page back. He stops showing and flies straight home.
+      ["wheel", "touchmove"].forEach(function (evName) {
+        window.addEventListener(evName, function () { if (touring) abortTour(); }, { passive: true });
+      });
+      function onHawkTap() { if (touring) abortTour(); else flyPage(); }
+      perch.addEventListener("click", onHawkTap);
+      perch.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onHawkTap(); } });
+      shoulder.addEventListener("click", onHawkTap);
+      shoulder.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onHawkTap(); } });
       setTimeout(flyPage, 1200);
+    })();
+  </script>
+  <script>
+    // Listen bar at the very top: plays ONE pre-recorded clip in DD's voice
+    // (assets/voice/listen-how-it-works.mp3). Never device speech. Starting
+    // it stops the page reader through the reader's own stop switch, and the
+    // reader's stop-all in turn pauses this clip — one voice at a time.
+    (function () {
+      var btn = document.getElementById("listenTopBtn");
+      var audio = document.getElementById("listenTopAudio");
+      if (!btn || !audio) return;
+      var LABEL_PLAY = "\u25B6 Listen \u2014 hear how Dismukes Recruiting works";
+      var LABEL_PAUSE = "\u275A\u275A Listening\u2026 tap to pause";
+      var LABEL_RESUME = "\u25B6 Keep listening \u2014 hear how Dismukes Recruiting works";
+      function sync() {
+        if (!audio.paused && !audio.ended) { btn.textContent = LABEL_PAUSE; btn.classList.add("playing"); }
+        else if (audio.ended || !audio.currentTime) { btn.textContent = LABEL_PLAY; btn.classList.remove("playing"); }
+        else { btn.textContent = LABEL_RESUME; btn.classList.remove("playing"); }
+      }
+      btn.addEventListener("click", function () {
+        if (!audio.paused && !audio.ended) { audio.pause(); return; }
+        if (window.__ddStop) { try { window.__ddStop(); } catch (e) {} }
+        var pr = audio.play();
+        if (pr && pr.catch) pr.catch(function () {});
+        sync();
+      });
+      audio.addEventListener("play", sync);
+      audio.addEventListener("pause", sync);
+      audio.addEventListener("ended", sync);
+    })();
+  </script>
+  <script>
+    // The Kingdom Crew at the door — tap-answers life: the dog barks
+    // ("WOOF! WOOF!" in a speech bubble, with a little hop) and ANKH's
+    // engravings glow gold. Nothing here touches any link or form.
+    (function () {
+      var dog = document.getElementById("crewDog");
+      var bubble = document.getElementById("crewDogBubble");
+      var ankh = document.getElementById("crewAnkh");
+      var dogTimer = null, ankhTimer = null;
+      function bark() {
+        if (bubble) bubble.classList.add("show");
+        if (dog) dog.classList.add("hop");
+        clearTimeout(dogTimer);
+        dogTimer = setTimeout(function () {
+          if (bubble) bubble.classList.remove("show");
+          if (dog) dog.classList.remove("hop");
+        }, 1800);
+      }
+      function glow() {
+        if (!ankh) return;
+        ankh.classList.add("glow");
+        clearTimeout(ankhTimer);
+        ankhTimer = setTimeout(function () { ankh.classList.remove("glow"); }, 1800);
+      }
+      if (dog) {
+        dog.addEventListener("click", bark);
+        dog.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bark(); } });
+      }
+      if (ankh) {
+        ankh.addEventListener("click", glow);
+        ankh.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); glow(); } });
+      }
     })();
   </script>
 </body>
