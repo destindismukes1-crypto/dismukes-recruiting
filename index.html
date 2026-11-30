@@ -615,10 +615,13 @@
       /* DD's hawk: after the flight he lands on DD's shoulder and stays there.
          Big on purpose: the full tri-color hawk, about as tall as DD's head,
          feet (51% / 99% inside the hawk art) planted on the shoulder at
-         15% / 25% of the figure, tilted to sit on the shoulder slope. */
+         22.5% / 21.5% of the figure — the bare shoulder beside his head,
+         measured on the figure art itself (the old 15% / 25% anchor put
+         his feet at the outer upper arm, so on a phone he read as a
+         sticker on DD's cap instead of a bird standing on the shoulder). */
       .dd-fig-wrap { position: relative; display: inline-block; line-height: 0; }
       .dd-shoulder-hawk {
-        position: absolute; left: 15%; top: 25%; z-index: 3;
+        position: absolute; left: 22.5%; top: 21.5%; z-index: 3;
         transform: translate(-51%, -99%) rotate(-5deg);
         transform-origin: 51% 99%;
         opacity: 0; visibility: hidden; transition: opacity .35s ease;
@@ -629,6 +632,41 @@
       .hero-dd img.dd-shoulder-hawk { width: 41%; height: auto; }
       .dd-shoulder-hawk.landed { opacity: 1; visibility: visible; pointer-events: auto; cursor: pointer; }
       .dd-shoulder-hawk.landed:active { transform: translate(-51%, -99%) rotate(-5deg) scale(.92); }
+      /* The hawk on the BIG DD (the Career Closet figure in DD & My Truck):
+         same bird, same shoulder anchor (22.5% / 21.5% of the figure —
+         the art is the same full-body DD), head-height at this size.
+         He lives here: tap him (or his button, or any fit) and he flies
+         the next fit in, then lands back on the shoulder. */
+      .dd-closet-hawk {
+        position: absolute; left: 22.5%; top: 21.5%; z-index: 3;
+        transform: translate(-51%, -99%) rotate(-5deg);
+        transform-origin: 51% 99%;
+        cursor: pointer; pointer-events: auto;
+        filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+        transition: opacity .3s ease, transform .12s ease;
+      }
+      /* Beats the .dd-fig img sizing rule so the hawk keeps its own size. */
+      .dd-fig img.dd-closet-hawk { width: 41%; height: auto; margin: 0; }
+      .dd-closet-hawk:active { transform: translate(-51%, -99%) rotate(-5deg) scale(.92); }
+      .dd-closet-hawk.away { opacity: 0; visibility: hidden; }
+      #closetFlyHawk {
+        position: fixed; left: 0; top: 0; width: 110px; height: auto; z-index: 91;
+        opacity: 0; pointer-events: none; will-change: transform;
+      }
+      /* The hawk helps DD get dressed — his button over the closet */
+      .hawk-fit-note { color: #d7dee4; font-size: 1rem; margin: 16px 0 0; }
+      .hawk-fit-btn {
+        font: inherit; font-weight: 700; font-size: 1.05rem; cursor: pointer;
+        color: #14202b; background: #ffd75e; border: 2px solid #d4af37;
+        border-radius: 999px; padding: 13px 22px; margin-top: 10px; width: 100%;
+        transition: transform .08s ease, background .15s ease;
+      }
+      .hawk-fit-btn:hover { background: #ffdf85; }
+      .hawk-fit-btn:active { transform: scale(.96); background: #f5c93f; }
+      @media (prefers-reduced-motion: reduce) {
+        #closetFlyHawk { display: none; }
+        .dd-closet-hawk { transition: none; }
+      }
       @media (prefers-reduced-motion: reduce) {
         #homeFlyHawk { display: none; }
         .hawk-perch { transition: none; }
@@ -829,11 +867,16 @@
         <div class="wrap dd-grid">
           <div>
             <figure class="dd-fig">
-              <img id="ddMainImg" src="assets/site/dd-main.webp" alt="DD — the full-body figure of Destin Dismukes: white cap, gold sunglasses, chains, tattoos, dark cargo pants and work boots" />
+              <span class="dd-fig-wrap">
+                <img id="ddMainImg" src="assets/site/dd-main.webp" alt="DD — the full-body figure of Destin Dismukes: white cap, gold sunglasses, chains, tattoos, dark cargo pants and work boots" />
+                <img class="dd-closet-hawk" id="ddClosetHawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk — DD's hawk, perched on the big DD's shoulder. Tap him and he brings DD's next career fit." title="Watch Hawk — tap him and he helps DD get dressed in the next fit" role="button" tabindex="0" aria-label="Watch Hawk, perched on DD's shoulder — tap him and he brings DD's next career fit" />
+              </span>
               <figcaption id="ddMainCap">DD — that's Destin himself, full-body. He's on this site the whole time, bottom corner and all — and he walks with you as you scroll.</figcaption>
             </figure>
             <h3 style="font-size:1.3rem; font-weight:600; color:#fff; margin-top:22px;">DD's Career Closet — the real DD, real clothes</h3>
             <p style="color:#b9c6d0; font-size:0.95rem; margin:8px 0 0;">Same dude in every fit — same face, same grey cap, same gold shades, same chains, same tattoos. Only the career clothes change. Tap a fit and DD changes right here and down in his corner at the same time — and DD reads that fit's description out loud in a voice in Destin's style.</p>
+            <p class="hawk-fit-note">The hawk helps DD get dressed — tap a fit and he flies it in, then lands back on DD's shoulder. Or tap his button and he brings the next fit himself.</p>
+            <button type="button" class="hawk-fit-btn" id="hawkFitBtn">&#129413; Hawk — bring DD's next fit</button>
             <div class="outfit-btns" role="group" aria-label="Change DD's clothes — career closet">
               <button type="button" data-outfit="street" aria-pressed="true">Everyday DD</button>
               <button type="button" data-outfit="blaster" aria-pressed="false">Blast suit + hood</button>
@@ -2722,7 +2765,17 @@
           // at a time, anything else playing stops first), and the words
           // show in DD's corner bubble while it plays.
           if (speakIt && window.__ddPlay) window.__ddPlay("assets/voice/outfit-" + key + ".mp3", o.label + ". " + o.cap, "DD is reading his fit…");
+          // The hawk helps him get dressed: any fit change, from any
+          // tap, sends the closet hawk flying with the fit (the hawk
+          // script at the end of the page). Guarded — the closet works
+          // exactly the same if that script is absent.
+          if (window.__ddHawkHelp) window.__ddHawkHelp(key);
         }
+        // The hawk's dressing script drives the same one path: the next
+        // fit goes through setOutfit, so voice, caption, corner dock and
+        // the pressed button all stay in step.
+        window.__ddSetOutfit = setOutfit;
+        window.__ddOutfitOrder = Object.keys(OUTFITS);
         outfitBtns.forEach(function (b) {
           b.addEventListener("click", function () { setOutfit(b.getAttribute("data-outfit"), true); });
         });
@@ -2804,6 +2857,7 @@
     </script>
   <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <img id="homeFlyHawk" src="watchdog/hawk-flight.png" alt="" aria-hidden="true" />
+  <img id="closetFlyHawk" src="watchdog/hawk-flight.png" alt="" aria-hidden="true" />
   <script>
     // Watch Hawk — DD's hawk. He flies down the homepage, over its sections,
     // watching — then lands on DD's shoulder. He doesn't sit forever: on a
@@ -2819,9 +2873,10 @@
       if (reduced || !fly.animate) { shoulder.classList.add("landed"); return; }
       var flying = false;
       // DD's shoulder, as a fraction of the hero figure (matches the
-      // .dd-shoulder-hawk anchor: left 15%, top 25% of the figure box —
-      // the shoulder beside his head, where the big hawk's feet sit).
-      var SHOULDER_X = 0.15, SHOULDER_Y = 0.25;
+      // .dd-shoulder-hawk anchor: left 22.5%, top 21.5% of the figure
+      // box — the bare shoulder beside his head, where the big hawk's
+      // feet sit; measured on the figure art, not guessed).
+      var SHOULDER_X = 0.225, SHOULDER_Y = 0.215;
       function flyPage() {
         if (flying) return;
         clearTimeout(lapTimer);
@@ -3101,6 +3156,87 @@
         ankh.addEventListener("click", glow);
         ankh.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); glow(); } });
       }
+    })();
+  </script>
+  <script>
+    // The hawk helps DD get dressed (Destin 2026-11-30): the hawk lives
+    // on the BIG DD's shoulder in the Career Closet. Any fit change —
+    // a closet button, a job-card tap, his own button, or a tap on the
+    // hawk himself — sends him flying: off the shoulder, over to the
+    // closet buttons to present the fit, then home to the shoulder of
+    // the newly dressed DD. The fit itself changes through the closet's
+    // own setOutfit (window.__ddSetOutfit), so the voice read-out, the
+    // caption and the corner dock all stay in step. He is
+    // pointer-events:none while he flies — he never blocks a tap.
+    (function () {
+      var perched = document.getElementById("ddClosetHawk");
+      var fly = document.getElementById("closetFlyHawk");
+      var mainImg = document.getElementById("ddMainImg");
+      var btn = document.getElementById("hawkFitBtn");
+      var btnsWrap = document.querySelector(".outfit-btns");
+      if (!perched || !fly || !mainImg) return;
+      // DD's bare shoulder in the figure art — the same measured point
+      // the CSS anchor (.dd-closet-hawk) uses.
+      var SX = 0.225, SY = 0.215;
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var helping = false;
+      function shoulderXY() {
+        var r = mainImg.getBoundingClientRect();
+        return { x: r.left + r.width * SX, y: r.top + r.height * SY };
+      }
+      window.__ddHawkHelp = function () {
+        if (reduced || helping || !fly.animate) return;
+        helping = true;
+        var FW = 110; // the fly element's CSS width
+        var s = shoulderXY();
+        var startX = s.x - FW * 0.51, startY = s.y - FW * 0.99;
+        var br = btnsWrap ? btnsWrap.getBoundingClientRect() : null;
+        var hx = br ? br.left + br.width / 2 - FW * 0.5 : startX;
+        var hy = br ? Math.max(8, br.top - FW - 30) : startY - 170;
+        perched.classList.add("away");
+        fly.style.opacity = 1;
+        var a1 = fly.animate([
+          { transform: "translate(" + startX + "px," + startY + "px) scale(0.95)", opacity: 1 },
+          { transform: "translate(" + hx + "px," + hy + "px) scale(1)", opacity: 1 }
+        ], { duration: 850, easing: "ease-in-out", fill: "forwards" });
+        a1.onfinish = function () {
+          a1.oncancel = null; a1.cancel();
+          fly.style.transform = "translate(" + hx + "px," + hy + "px) scale(1)";
+          // He hovers over the buttons a beat, presenting the fit…
+          setTimeout(function () {
+            var s2 = shoulderXY();
+            var ex = s2.x - FW * 0.51, ey = s2.y - FW * 0.99;
+            var a2 = fly.animate([
+              { transform: "translate(" + hx + "px," + hy + "px) scale(1)", opacity: 1 },
+              { transform: "translate(" + (ex + 26) + "px," + (ey - 44) + "px) scale(0.92)", opacity: 1, offset: 0.8 },
+              { transform: "translate(" + ex + "px," + ey + "px) scale(0.88)", opacity: 1 }
+            ], { duration: 850, easing: "ease-in-out", fill: "forwards" });
+            a2.onfinish = function () {
+              a2.oncancel = null; a2.cancel();
+              fly.style.opacity = 0;
+              fly.style.transform = "";
+              perched.classList.remove("away");
+              helping = false;
+            };
+            a2.oncancel = function () { helping = false; };
+          }, 550);
+        };
+        a1.oncancel = function () { helping = false; };
+      };
+      function currentKey() {
+        var src = mainImg.getAttribute("src") || "";
+        var m = src.match(/outfit-([a-z]+)\.webp/);
+        return m ? m[1] : "street"; // dd-main.webp is the everyday look
+      }
+      function nextFit() {
+        var order = window.__ddOutfitOrder;
+        if (!order || !window.__ddSetOutfit) return;
+        var i = order.indexOf(currentKey());
+        window.__ddSetOutfit(order[(i + 1) % order.length], true);
+      }
+      if (btn) btn.addEventListener("click", nextFit);
+      perched.addEventListener("click", nextFit);
+      perched.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); nextFit(); } });
     })();
   </script>
 </body>
