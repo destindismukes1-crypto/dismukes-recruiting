@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Little DD &amp; the Dog — Egg Run — Dismukes Recruiting</title>
+    <meta name="description" content="A little game you can play right here: little DD rides the dog, you tap to jump the jobsite obstacles and catch the golden eggs. Free to play from Dismukes Recruiting." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f4f1;
+        --panel: #ffffff;
+        --ink: #17181a;
+        --ink-soft: #45484d;
+        --line: #d9d9d2;
+        --accent: #e85a08;
+        --gold: #f5b921;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101114;
+          --panel: #1a1b1f;
+          --ink: #f2f1ec;
+          --ink-soft: #b9bbb9;
+          --line: #33353b;
+          --accent: #ff7a29;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 1.0625rem;
+        line-height: 1.45;
+      }
+      .wrap { max-width: 640px; margin: 0 auto; padding: 24px 18px 44px; }
+      .back { color: var(--accent); font-weight: 700; text-decoration: none; }
+      h1 {
+        font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.01em;
+        font-size: clamp(2.1rem, 8vw, 3.2rem);
+        line-height: 1.02;
+        margin: 14px 0 8px;
+      }
+      h1 .accent { color: var(--accent); }
+      .sub { color: var(--ink-soft); margin: 0 0 14px; max-width: 34em; }
+      .hud {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        align-items: center;
+        font-size: 1.05rem;
+        margin: 0 0 10px;
+      }
+      .hud strong { font-size: 1.25rem; }
+      .hud .spacer { flex: 1; }
+      .sound-btn {
+        border: 2px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .stage {
+        position: relative;
+        border-radius: 14px;
+        overflow: hidden;
+        background: linear-gradient(#8ec9e8 0%, #cfeaf7 62%, #e8e2cf 62.2%, #ddd2ae 100%);
+        box-shadow: 0 6px 24px rgba(0,0,0,0.18);
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      canvas { display: block; width: 100%; height: auto; }
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-align: center;
+        padding: 18px;
+        background: rgba(10, 10, 12, 0.55);
+        color: #ffffff;
+      }
+      .overlay[hidden] { display: none; }
+      .overlay .big {
+        font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: clamp(1.9rem, 7.5vw, 2.9rem);
+        line-height: 1.05;
+        margin: 0;
+      }
+      .overlay p { margin: 0; font-size: 1.08rem; }
+      .play-btn {
+        background: var(--accent);
+        color: #ffffff;
+        border: 0;
+        border-radius: 999px;
+        padding: 14px 38px;
+        font: inherit;
+        font-size: 1.2rem;
+        font-weight: 700;
+        cursor: pointer;
+        margin-top: 6px;
+      }
+      .play-btn:active { transform: scale(0.97); }
+      .hint { color: var(--ink-soft); font-size: 0.98rem; margin: 12px 0 0; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <a class="back" href="../games.html">&#8592; All the games</a>
+      <h1>Little DD &amp; the Dog — <span class="accent">Egg Run</span></h1>
+      <p class="sub">Little DD is riding the dog across the jobsite. You run the jump.</p>
+
+      <div class="hud" aria-live="polite">
+        <span>Score: <strong id="hudScore">0</strong></span>
+        <span>Golden eggs: <strong id="hudEggs">0</strong></span>
+        <span>Best: <strong id="hudBest">0</strong></span>
+        <span class="spacer"></span>
+        <button class="sound-btn" type="button" id="soundBtn" aria-pressed="false">Sound: off</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <canvas id="game" width="640" height="360"></canvas>
+        <div class="overlay" id="startOver">
+          <p class="big">Egg Run</p>
+          <p>Tap to jump. Catch the golden eggs.</p>
+          <button class="play-btn" type="button" id="startBtn">Start</button>
+        </div>
+        <div class="overlay" id="endOver" hidden>
+          <p class="big">Run over</p>
+          <p id="finalLine">Score: 0</p>
+          <button class="play-btn" type="button" id="againBtn">Run again</button>
+        </div>
+      </div>
+      <p class="hint">Tap the picture (or press Space) to jump. Cones, barrels and crates end the run — golden eggs are worth 25 each.</p>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var stage = document.getElementById("stage");
+        var hudScore = document.getElementById("hudScore");
+        var hudEggs = document.getElementById("hudEggs");
+        var hudBest = document.getElementById("hudBest");
+        var startOver = document.getElementById("startOver");
+        var endOver = document.getElementById("endOver");
+        var finalLine = document.getElementById("finalLine");
+        var soundBtn = document.getElementById("soundBtn");
+
+        var W = 640, H = 360, GROUND = 300;
+        var DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = W * DPR;
+        canvas.height = H * DPR;
+        ctx.scale(DPR, DPR);
+
+        var dogImg = new Image();
+        var dogReady = false;
+        dogImg.onload = function () { dogReady = true; };
+        dogImg.src = "../og-dd-vast/img/rig/dog.webp";
+
+        var DOG_W = 92, DOG_H = Math.round(DOG_W * 975 / 720); // keep art aspect
+        var GRAV = 2400, JUMP_V = 880;
+
+        var state = "ready"; // ready | playing | over
+        var dog, obstacles, eggs, score, eggCount, best, speed, dist, spawnT, eggT, tGlobal, raf, lastTs;
+        best = 0;
+        try { best = parseInt(localStorage.getItem("eggRunBest") || "0", 10) || 0; } catch (e) {}
+        hudBest.textContent = best;
+
+        var soundOn = false, audioCtx = null;
+        soundBtn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          soundOn = !soundOn;
+          soundBtn.textContent = "Sound: " + (soundOn ? "on" : "off");
+          soundBtn.setAttribute("aria-pressed", soundOn ? "true" : "false");
+          if (soundOn) { ensureAudio(); blip(660, 0.07); }
+        });
+        function ensureAudio() {
+          if (!audioCtx) {
+            try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+          }
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        }
+        function blip(freq, dur) {
+          if (!soundOn || !audioCtx) return;
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "sine"; o.frequency.value = freq;
+          g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + dur);
+        }
+
+        function reset() {
+          dog = { x: 70, y: GROUND - DOG_H, vy: 0, grounded: true };
+          obstacles = [];
+          eggs = [];
+          score = 0; eggCount = 0; dist = 0;
+          speed = 265;
+          spawnT = 0.9; eggT = 1.4;
+          tGlobal = 0;
+          hudScore.textContent = "0";
+          hudEggs.textContent = "0";
+        }
+        reset();
+
+        function jump() {
+          if (state !== "playing") return;
+          if (dog.grounded) {
+            dog.vy = -JUMP_V;
+            dog.grounded = false;
+            blip(520, 0.08);
+          }
+        }
+
+        function startRun() {
+          reset();
+          state = "playing";
+          startOver.hidden = true;
+          endOver.hidden = true;
+          if (raf) cancelAnimationFrame(raf);
+          lastTs = 0;
+          raf = requestAnimationFrame(loop);
+        }
+
+        function endRun() {
+          state = "over";
+          var finalScore = Math.floor(score);
+          if (finalScore > best) {
+            best = finalScore;
+            hudBest.textContent = best;
+            try { localStorage.setItem("eggRunBest", String(best)); } catch (e) {}
+          }
+          finalLine.textContent = "Score: " + finalScore + " · Golden eggs: " + eggCount;
+          endOver.hidden = false;
+          blip(160, 0.25);
+        }
+
+        function spawnObstacle() {
+          var kinds = ["cone", "barrel", "crate"];
+          var kind = kinds[Math.floor(Math.random() * kinds.length)];
+          var sizes = { cone: { w: 30, h: 40 }, barrel: { w: 34, h: 46 }, crate: { w: 42, h: 42 } };
+          var s = sizes[kind];
+          obstacles.push({ kind: kind, x: W + 50, w: s.w, h: s.h, y: GROUND - s.h });
+          // gap scales with speed so the run stays fair as it speeds up
+          spawnT = (340 + Math.random() * 320) / speed;
+        }
+
+        function spawnEggs() {
+          // a little arc of 3 eggs, sometimes low (run through), sometimes high (jump)
+          var high = Math.random() < 0.55;
+          var baseY = high ? GROUND - 150 : GROUND - 46;
+          var n = 3;
+          for (var i = 0; i < n; i++) {
+            var arc = Math.sin((i / (n - 1)) * Math.PI) * (high ? 26 : 8);
+            eggs.push({ x: W + 50 + i * 44, y: baseY - arc, r: 13, got: false, ph: Math.random() * 6.28 });
+          }
+          eggT = 1.6 + Math.random() * 2.2;
+        }
+
+        function loop(ts) {
+          if (state !== "playing") return;
+          if (!lastTs) lastTs = ts;
+          var dt = Math.min((ts - lastTs) / 1000, 0.05);
+          lastTs = ts;
+          tGlobal += dt;
+
+          speed = 265 + Math.min(235, dist / 90); // gentle speed-up
+          dist += speed * dt;
+          score += speed * dt * 0.06;
+
+          // dog physics
+          if (!dog.grounded) {
+            dog.vy += GRAV * dt;
+            dog.y += dog.vy * dt;
+            if (dog.y >= GROUND - DOG_H) {
+              dog.y = GROUND - DOG_H;
+              dog.vy = 0;
+              dog.grounded = true;
+            }
+          }
+
+          spawnT -= dt;
+          if (spawnT <= 0) spawnObstacle();
+          eggT -= dt;
+          if (eggT <= 0) spawnEggs();
+
+          var i, o, e;
+          for (i = obstacles.length - 1; i >= 0; i--) {
+            o = obstacles[i];
+            o.x -= speed * dt;
+            if (o.x + o.w < -20) { obstacles.splice(i, 1); continue; }
+            // shrunk hitbox so near-misses feel fair
+            if (dog.x + 14 < o.x + o.w - 5 && dog.x + DOG_W - 10 > o.x + 5 &&
+                dog.y + 16 < o.y + o.h && dog.y + DOG_H > o.y + 6) {
+              draw();
+              endRun();
+              return;
+            }
+          }
+          var cx = dog.x + DOG_W / 2, cy = dog.y + DOG_H / 2;
+          for (i = eggs.length - 1; i >= 0; i--) {
+            e = eggs[i];
+            e.x -= speed * dt;
+            if (e.x < -30) { eggs.splice(i, 1); continue; }
+            var dx = e.x - cx, dy = e.y - cy;
+            if (dx * dx + dy * dy < Math.pow(e.r + 44, 2)) {
+              eggs.splice(i, 1);
+              eggCount++;
+              score += 25;
+              hudEggs.textContent = eggCount;
+              blip(880, 0.09);
+            }
+          }
+
+          hudScore.textContent = Math.floor(score);
+          draw();
+          raf = requestAnimationFrame(loop);
+        }
+
+        function draw() {
+          ctx.clearRect(0, 0, W, H);
+          // distant skyline stripes (jobsite cranes vibe, kept abstract)
+          ctx.fillStyle = "rgba(255,255,255,0.5)";
+          var off = (dist * 0.25) % 90;
+          for (var bx = -off; bx < W; bx += 90) {
+            ctx.fillRect(bx + 18, GROUND - 120, 8, 120);
+            ctx.fillRect(bx + 18, GROUND - 120, 44, 7);
+          }
+          // ground
+          ctx.fillStyle = "#c9b586";
+          ctx.fillRect(0, GROUND, W, H - GROUND);
+          ctx.fillStyle = "#8a7a52";
+          ctx.fillRect(0, GROUND, W, 4);
+          var goff = dist % 46;
+          ctx.fillStyle = "rgba(90,76,44,0.55)";
+          for (var gx = -goff; gx < W; gx += 46) ctx.fillRect(gx, GROUND + 26, 24, 5);
+
+          // eggs
+          for (var i = 0; i < eggs.length; i++) {
+            var e = eggs[i];
+            var bobE = Math.sin(tGlobal * 4 + e.ph) * 3;
+            ctx.save();
+            ctx.translate(e.x, e.y + bobE);
+            ctx.fillStyle = "rgba(245,185,33,0.28)";
+            ctx.beginPath(); ctx.arc(0, 0, e.r + 7, 0, 6.29); ctx.fill();
+            var grad = ctx.createLinearGradient(0, -e.r, 0, e.r);
+            grad.addColorStop(0, "#ffe27a");
+            grad.addColorStop(1, "#e79a12");
+            ctx.fillStyle = grad;
+            ctx.beginPath(); ctx.ellipse(0, 0, e.r * 0.78, e.r, 0, 0, 6.29); ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.65)";
+            ctx.beginPath(); ctx.ellipse(-3.5, -5, 3, 5, -0.4, 0, 6.29); ctx.fill();
+            ctx.restore();
+          }
+
+          // obstacles
+          for (var j = 0; j < obstacles.length; j++) drawObstacle(obstacles[j]);
+
+          // the dog with little DD riding — transparent cut-out, no box
+          var bob = dog.grounded ? Math.abs(Math.sin(tGlobal * 13)) * 4 : 0;
+          var tilt = dog.grounded ? 0 : Math.max(-0.14, Math.min(0.2, dog.vy / 4200));
+          ctx.save();
+          ctx.translate(dog.x + DOG_W / 2, dog.y + DOG_H / 2 - bob);
+          ctx.rotate(tilt);
+          if (dogReady) {
+            ctx.drawImage(dogImg, -DOG_W / 2, -DOG_H / 2, DOG_W, DOG_H);
+          } else {
+            ctx.fillStyle = "#5a4632";
+            ctx.beginPath(); ctx.ellipse(0, 10, 40, 20, 0, 0, 6.29); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawObstacle(o) {
+          ctx.save();
+          ctx.translate(o.x, o.y);
+          if (o.kind === "cone") {
+            ctx.fillStyle = "#e85a08";
+            ctx.beginPath();
+            ctx.moveTo(o.w / 2, 0); ctx.lineTo(o.w - 3, o.h - 8); ctx.lineTo(3, o.h - 8); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(9, o.h * 0.52, o.w - 18, 6);
+            ctx.fillStyle = "#b33c02";
+            ctx.fillRect(0, o.h - 8, o.w, 8);
+          } else if (o.kind === "barrel") {
+            ctx.fillStyle = "#20508f";
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(0, 0, o.w, o.h, 6); else ctx.rect(0, 0, o.w, o.h);
+            ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.35)";
+            ctx.fillRect(0, 9, o.w, 5); ctx.fillRect(0, o.h - 14, o.w, 5);
+          } else { // crate
+            ctx.fillStyle = "#a9803e";
+            ctx.fillRect(0, 0, o.w, o.h);
+            ctx.strokeStyle = "#6e5223";
+            ctx.lineWidth = 4;
+            ctx.strokeRect(2, 2, o.w - 4, o.h - 4);
+            ctx.beginPath();
+            ctx.moveTo(2, 2); ctx.lineTo(o.w - 2, o.h - 2);
+            ctx.moveTo(o.w - 2, 2); ctx.lineTo(2, o.h - 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // idle draw so the start screen shows the crew waiting
+        draw();
+
+        document.getElementById("startBtn").addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          startRun();
+        });
+        document.getElementById("againBtn").addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          startRun();
+        });
+        stage.addEventListener("pointerdown", function () {
+          if (state === "playing") jump();
+        });
+        document.addEventListener("keydown", function (ev) {
+          if (ev.code === "Space" || ev.code === "ArrowUp") {
+            if (state === "playing") { ev.preventDefault(); jump(); }
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
