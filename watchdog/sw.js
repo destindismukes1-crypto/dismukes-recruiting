@@ -1,7 +1,7 @@
 // Watch Hawk — My Doors: tiny service worker so the page installs as a
 // web app and opens fast. Door hawks always come from the network
 // first (doors.json); the cached copy is only a fallback for offline.
-var CACHE = "watchhawk-doors-v14";
+var CACHE = "watchhawk-doors-v15";
 var SHELL = [
   "/watchdog/",
   "/watchdog/index.html",
@@ -39,6 +39,37 @@ self.addEventListener("activate", function (e) {
       }));
     }).then(function () { return self.clients.claim(); })
   );
+});
+
+// Tapping a Watch Hawk alert opens the doors page (or focuses it).
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].url.indexOf("/watchdog/") >= 0 && "focus" in list[i]) return list[i].focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow("/watchdog/");
+    })
+  );
+});
+
+// If the always-on runner ever sends a push, show what it says.
+self.addEventListener("push", function (e) {
+  var body = "The hawk has news about one of your doors.";
+  try {
+    if (e.data) {
+      var d = e.data.json();
+      if (d && d.body) body = d.body;
+    }
+  } catch (err) {
+    try { if (e.data) body = e.data.text() || body; } catch (err2) {}
+  }
+  e.waitUntil(self.registration.showNotification("Watch Hawk", {
+    body: body,
+    icon: "/watchdog/icon-192.png",
+    tag: "watchhawk-door"
+  }));
 });
 
 self.addEventListener("fetch", function (e) {

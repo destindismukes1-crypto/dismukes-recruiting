@@ -167,6 +167,29 @@
      The figures stand in their own depth; a whisper of parallax on scroll. */
   .emblemband { margin: 6px -18px 20px; background: #0d1322; overflow: hidden; position: relative; }
   .emblemband video, .emblemband img { display: block; width: 100%; height: auto; transform: scale(1.07); }
+
+  /* Constant Watch (Destin, 2026-11-30): the guard hawk never leaves. */
+  #guardhawk { position: fixed; right: 8px; bottom: 10px; z-index: 55; width: 96px; padding: 0; background: none; border: 0; cursor: pointer; transition: transform 0.08s ease; font-family: Georgia, 'Times New Roman', serif; }
+  #guardhawk:active { transform: scale(0.93); }
+  #guardhawk img { width: 100%; height: auto; display: block; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.35)); animation: guidebob 3.4s ease-in-out infinite; }
+  #guardhawk .gstatus { position: absolute; right: 100px; bottom: 34px; width: 172px; background: #fff; border: 2px solid #0b3d2e; border-radius: 12px; padding: 8px 10px; font-size: 14px; line-height: 1.4; text-align: left; color: #1c1c1c; box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
+  @media (max-width: 420px) { #guardhawk .gstatus { width: 148px; right: 96px; } }
+  @media (prefers-reduced-motion: reduce) { #guardhawk img { animation: none; } }
+  /* Full-screen takeover: a problem door takes the whole screen. */
+  #takeover { position: fixed; inset: 0; z-index: 200; display: none; overflow-y: auto; padding: 34px 20px 40px; text-align: center; font-family: Georgia, 'Times New Roman', serif; box-sizing: border-box; }
+  #takeover.show { display: block; }
+  #takeover.tk-yellow { background: linear-gradient(180deg, #f7d774, #eec53f); color: #241c02; }
+  #takeover.tk-red { background: linear-gradient(180deg, #b03028, #7e1a14); color: #fff; }
+  #takeover img { width: 168px; height: auto; filter: drop-shadow(0 10px 14px rgba(0,0,0,0.4)); }
+  #takeover .tkbig { font-size: 34px; font-weight: bold; margin: 14px 0 8px; letter-spacing: 0.5px; }
+  #takeover .tkline { font-size: 19px; line-height: 1.5; margin: 8px auto; max-width: 520px; }
+  #takeover .tkbtn { font-size: 22px; font-weight: bold; padding: 16px 34px; margin-top: 22px; border-radius: 12px; border: 0; cursor: pointer; background: #0b3d2e; color: #fff; transition: transform 0.08s ease, box-shadow 0.08s ease; font-family: inherit; }
+  #takeover.tk-red .tkbtn { background: #fff; color: #7e1a14; }
+  #takeover .tkbtn:active { transform: scale(0.95); box-shadow: inset 0 2px 8px rgba(0,0,0,0.3); }
+  #takeover .tksmall { display: block; margin: 16px auto 0; font-size: 15px; text-decoration: underline; cursor: pointer; background: none; border: 0; color: inherit; font-family: inherit; padding: 10px; }
+  #takeover .tksmall:active { transform: scale(0.95); }
+  .alertbtn { font-size: 19px; padding: 14px 20px; }
+  .alertbtn:disabled { opacity: 0.55; cursor: default; }
 </style>
 </head>
 <body>
@@ -332,6 +355,19 @@
     <p class="proofnote"><strong>This week's proof note:</strong> your hawk checked your main door 9 times and your backup door 9 times this week — every confirmed check came back working, and no flickers were caught. Your business door has no confirmed checks yet — every knock so far came back can't-tell, so its hawk stays yellow until the door truly answers.</p>
   </section>
 
+
+  <div class="turn" id="alerts">
+    <h2>Alerts — the hawk hollers</h2>
+    <div class="guideblock">
+      <img src="hawk-perched.png" alt="The Watch Hawk, perched">
+      <p class="bubble">Want me to holler the second one of your doors changes? Turn on alerts, and the moment a door goes can't-tell or down — or comes back working — your phone hears it from me.</p>
+    </div>
+    <p><button type="button" class="alertbtn" id="alertbtn">Turn on alerts</button></p>
+    <p class="small" id="alertstatus">Alerts are off right now.</p>
+    <p class="small">While this page or the app is open, alerts land the moment a door changes. When the hawk's always-on runner is live, these alerts reach you even with the app closed.</p>
+    <p><button type="button" class="savebtn" data-save-t="Watch Hawk alerts" data-save-u="#alerts">Save this in the nest</button></p>
+  </div>
+
   <div class="cage">
     <p style="margin:0"><strong>The cage.</strong> If a mailbox ever gets locked, the hawk gets locked in the cage with it. But Watch Hawk sits <strong>outside</strong> the cage. The second it happens, the hawk cries out and calls your backup — so you hear it from us first, not from a customer who couldn't reach you.</p>
   </div>
@@ -417,6 +453,18 @@
   <span class="gsay">That's me — follow me down, and I'll show you the one thing to do.</span>
 </button>
 <img id="taxihawk" src="hawk-flight.png" alt="" aria-hidden="true">
+<button type="button" id="guardhawk" aria-label="The Watch Hawk is on guard — tap to see your doors">
+  <span class="gstatus" id="guardstatus">On watch — he's on your doors.</span>
+  <img src="hawk-tricolor-cut.png" alt="">
+</button>
+<div id="takeover" role="alertdialog" aria-labelledby="tkbig">
+  <img id="tkhawk" src="hawk-yellow.png" alt="The Watch Hawk, perched on the door that needs attention">
+  <p class="tkbig" id="tkbig">THE HAWK IS ON A DOOR</p>
+  <div id="tklines"></div>
+  <button type="button" class="tkbtn" id="tkok">I've got it</button>
+  <button type="button" class="tksmall" id="tksee">See my doors</button>
+</div>
+
 <audio id="hawk-cry" src="hawk-cry.mp3" preload="auto"></audio>
 <audio id="listen-audio" src="watch-hawk-listen.mp3" preload="metadata"></audio>
 <script>
@@ -911,6 +959,210 @@ function check() {
       vid.style.transform = "scale(1.07) translateY(" + (mid * -14).toFixed(1) + "px)";
     });
   }, { passive: true });
+})();
+</script>
+
+<script>
+// Constant Watch (Destin, 2026-11-30): the guard hawk never leaves
+// the screen, a problem door takes the whole screen, and alerts
+// holler on this phone while the page or app is open. Door states
+// come only from doors.json — the same real signals the cards use.
+// A hawk is green only on a real positive signal, never on silence.
+(function () {
+  var guard = document.getElementById("guardhawk");
+  var gstatus = document.getElementById("guardstatus");
+  var tk = document.getElementById("takeover");
+  if (!guard || !tk) return;
+  var WORDS = { green: "WORKING", yellow: "CAN'T TELL YET", red: "DOWN" };
+  var ALTS = { green: "Green hawk — working", yellow: "Yellow hawk — can't tell yet", red: "Red hawk — down" };
+  var cry = document.getElementById("hawk-cry");
+  function playCry() {
+    if (!cry) return;
+    try { cry.currentTime = 0; var p = cry.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+  }
+  function doorStates() {
+    var out = [];
+    document.querySelectorAll(".door").forEach(function (c) {
+      var nm = c.querySelector(".dname");
+      out.push({ id: c.getAttribute("data-door"), name: nm ? nm.textContent : c.getAttribute("data-door"), light: c.getAttribute("data-light") || "green" });
+    });
+    return out;
+  }
+  function badDoors() {
+    return doorStates().filter(function (d) { return d.light === "yellow" || d.light === "red"; });
+  }
+
+  // ---- The guard hawk's status line: real door states only. ----
+  var lineIdx = 0, lineTimer = null;
+  function statusLines() {
+    var bad = badDoors();
+    if (!bad.length) return ["On watch — all doors working. You're safe."];
+    return bad.map(function (d) {
+      return d.light === "red"
+        ? "On watch — the " + d.name + " is DOWN. I'm on it."
+        : "On watch — I'm on the " + d.name + ". It's being taken care of.";
+    });
+  }
+  function paintStatus() {
+    if (!gstatus) return;
+    var lines = statusLines();
+    if (lineIdx >= lines.length) lineIdx = 0;
+    gstatus.textContent = lines[lineIdx];
+    if (lineTimer) { clearInterval(lineTimer); lineTimer = null; }
+    if (lines.length > 1) {
+      lineTimer = setInterval(function () {
+        var ls = statusLines();
+        lineIdx = (lineIdx + 1) % ls.length;
+        gstatus.textContent = ls[lineIdx];
+      }, 4000);
+    }
+  }
+  guard.addEventListener("click", function () {
+    var el = document.getElementById("my-doors");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // ---- Full-screen takeover: a problem door takes the whole screen. ----
+  var SEEN_KEY = "watchhawk-takeover-seen";
+  function sigOf(bad) { return bad.map(function (d) { return d.id + ":" + d.light; }).sort().join(","); }
+  function showTakeover(bad) {
+    var worst = bad.some(function (d) { return d.light === "red"; }) ? "red" : "yellow";
+    tk.className = "show tk-" + worst;
+    document.getElementById("tkhawk").src = "hawk-" + worst + ".png";
+    document.getElementById("tkbig").textContent = worst === "red" ? "A DOOR IS DOWN" : "THE HAWK IS ON A DOOR";
+    var box = document.getElementById("tklines");
+    box.innerHTML = "";
+    bad.forEach(function (d) {
+      var p = document.createElement("p");
+      p.className = "tkline";
+      p.textContent = d.name + " — " + WORDS[d.light] + ". The hawk is on this one — it's being taken care of.";
+      box.appendChild(p);
+    });
+    if (worst === "red") playCry();
+  }
+  function maybeTakeover() {
+    var bad = badDoors();
+    if (!bad.length) { tk.classList.remove("show"); return; }
+    var seen = null;
+    try { seen = sessionStorage.getItem(SEEN_KEY); } catch (e) {}
+    if (seen === sigOf(bad)) return;
+    showTakeover(bad);
+  }
+  function dismissTakeover(scroll) {
+    tk.classList.remove("show");
+    try { sessionStorage.setItem(SEEN_KEY, sigOf(badDoors())); } catch (e) {}
+    if (scroll) {
+      var el = document.getElementById("my-doors");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+  document.getElementById("tkok").addEventListener("click", function () { dismissTakeover(false); });
+  document.getElementById("tksee").addEventListener("click", function () { dismissTakeover(true); });
+
+  // ---- Alerts: notifications on this phone, while the app is open. ----
+  var alertBtn = document.getElementById("alertbtn");
+  var alertStatus = document.getElementById("alertstatus");
+  function setAlertStatus(t) { if (alertStatus) alertStatus.textContent = t; }
+  function alertsOn() { return "Notification" in window && Notification.permission === "granted"; }
+  function paintAlertBtn() {
+    if (!alertBtn) return;
+    if (!("Notification" in window)) {
+      alertBtn.disabled = true;
+      setAlertStatus("This browser can't do alerts. Put the hawk on your home screen and open him to see your doors.");
+      return;
+    }
+    if (Notification.permission === "granted") {
+      alertBtn.textContent = "Alerts are on";
+      setAlertStatus("Alerts on — the hawk will holler.");
+    } else if (Notification.permission === "denied") {
+      setAlertStatus("Alerts are blocked in this browser. You can allow them in the browser's site settings.");
+    }
+  }
+  function holler(body) {
+    if (!alertsOn()) return;
+    var opts = { body: body, icon: "icon-192.png", tag: "watchhawk-door" };
+    if ("serviceWorker" in navigator && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(function (reg) {
+        if (reg && reg.showNotification) { reg.showNotification("Watch Hawk", opts); return; }
+        try { new Notification("Watch Hawk", opts); } catch (e) {}
+      }).catch(function () {});
+    } else {
+      try { new Notification("Watch Hawk", opts); } catch (e) {}
+    }
+  }
+  if (alertBtn) {
+    alertBtn.addEventListener("click", function () {
+      if (!("Notification" in window)) { paintAlertBtn(); return; }
+      if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+      if (Notification.permission === "granted") { holler("Alerts on — the hawk will holler."); paintAlertBtn(); return; }
+      Notification.requestPermission().then(function (perm) {
+        paintAlertBtn();
+        if (perm === "granted") holler("Alerts on — the hawk will holler.");
+      }).catch(function () {});
+    });
+  }
+  paintAlertBtn();
+
+  // ---- Watch for changes while the page or app is open. ----
+  function paintDoor(d) {
+    var card = document.querySelector('.door[data-door="' + d.id + '"]');
+    if (!card) return;
+    card.setAttribute("data-light", d.light);
+    var hawk = card.querySelector(".hawkimg");
+    if (hawk) { hawk.src = "hawk-" + d.light + ".png"; hawk.alt = ALTS[d.light] || ""; }
+    var word = card.querySelector(".dword");
+    if (word) { word.className = "dword " + d.light; word.textContent = WORDS[d.light] || d.word; }
+    var when = card.querySelector(".dwhen");
+    if (when) when.textContent = d.last_confirmed ? "Last confirmed: " + d.last_confirmed : "Not confirmed yet — went on the watch Nov 29, 2026";
+    var basis = card.querySelector(".dbasis");
+    if (basis && d.basis) basis.textContent = d.basis;
+    var mt = card.querySelector(".marktag");
+    if (mt) mt.classList.toggle("on", d.light !== "green");
+    var ow = card.querySelector(".onwatch");
+    if (ow) ow.classList.toggle("show", d.light !== "green");
+    var box = card.querySelector(".dextras");
+    if (box && d.extra) {
+      box.innerHTML = "";
+      d.extra.forEach(function (line) {
+        var s = document.createElement("span");
+        s.className = "dextra";
+        s.textContent = line;
+        box.appendChild(s);
+      });
+    }
+  }
+  var snapshot = {};
+  doorStates().forEach(function (d) { snapshot[d.id] = d.light; });
+  function poll(silent) {
+    if (!window.fetch) return;
+    fetch("doors.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !data.doors) return;
+        var newBad = false;
+        data.doors.forEach(function (d) {
+          var before = snapshot[d.id];
+          paintDoor(d);
+          snapshot[d.id] = d.light;
+          if (!silent && before !== undefined && before !== d.light) {
+            if (d.light === "yellow" || d.light === "red") {
+              newBad = true;
+              holler(d.name + " — " + WORDS[d.light] + ". The hawk is on it.");
+            } else if (d.light === "green") {
+              holler(d.name + " — WORKING again. All clear there.");
+            }
+          }
+        });
+        paintStatus();
+        if (newBad) { try { sessionStorage.removeItem(SEEN_KEY); } catch (e) {} }
+        maybeTakeover();
+      })
+      .catch(function () { /* doors stay as last established */ });
+  }
+  paintStatus();
+  setTimeout(maybeTakeover, 2800);
+  setTimeout(function () { poll(true); }, 6000);
+  setInterval(function () { poll(false); }, 60000);
 })();
 </script>
 </body>
