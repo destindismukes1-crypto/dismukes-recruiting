@@ -38,12 +38,16 @@
   #missionList .cur{color:#ffd94d;font-weight:bold}
   #closeMenu{background:#ffd94d;color:#000;border:none;border-radius:10px;font-size:15px;font-weight:bold;padding:10px 26px}
   #verse{bottom:8px;left:50%;transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.75);white-space:nowrap}
+  #missionDone{top:15%;left:50%;transform:translateX(-50%) scale(.85);font-size:25px;font-weight:bold;color:#7dff8a;text-align:center;opacity:0;transition:opacity .25s,transform .25s;width:94vw;text-shadow:0 2px 10px #000}
+  #wpInfo{font-size:13px;margin-top:3px;color:#9fe8ff;font-weight:bold}
+  #wpArrow{display:inline-block;transition:transform .12s linear}
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div class="hud" id="missionBox"><div id="missionName"></div><div id="missionObj"></div></div>
+<div class="hud" id="missionBox"><div id="missionName"></div><div id="missionObj"></div><div id="wpInfo"><span id="wpArrow">▲</span> <span id="wpDist"></span></div></div>
 <div class="hud" id="charName"></div>
+<div class="hud" id="missionDone"></div>
 <div class="hud" id="toast"></div>
 <div class="hud" id="banner"></div>
 <div class="hud" id="verse">“The kingdom of God is within you.” — Luke 17:21</div>
@@ -102,7 +106,7 @@ window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.inn
 
 const G={
   realm:'LAND', time:0, mission:0, freePlay:false,
-  unlocked:{dd:true,ankh:false,cross:false,krampus:false},
+  unlocked:{dd:true,ankh:false,cross:false,krampus:false,grinch:false},
   character:'dd', pearls:0, errors:[],
   camYaw:Math.PI, // facing +Z at spawn (out the White House door)
   started:false
@@ -137,9 +141,10 @@ function buildHumanoid(o){
   P.legL.children[0].material=mat(o.pants);
   const shL=box(0.15,0.08,0.26,o.shoe,0,-0.96,0.04);P.legL.add(shL);
   const shR=box(0.15,0.08,0.26,o.shoe,0,-0.96,0.04);P.legR.add(shR);
-  g.userData.parts=P;return {group:g,parts:P};
+  g.userData.parts=P;return {group:g,parts:P,strideLen:1.139}; // strideLen = 2*L*sin(0.62), L=0.98
 }
 function animateRig(rig,phase,amt,lean){
+  if(rig.art){rig._phase=phase;rig._amt=amt;rig._lean=lean||0;return;}
   const P=rig.parts;if(!P||!P.legL)return;
   const s=Math.sin(phase)*0.62*amt;
   P.legL.rotation.x=s;P.legR.rotation.x=-s;
@@ -223,7 +228,7 @@ function buildAnkh(){
   const trim=box(0.5,0.05,0.035,0xf7b731,0,-0.26,-0.14);trim.material=gold;hips.add(trim);
   P.legL=limb(0.13,0.95,0.13,0xd9962c);P.legL.position.set(-0.11,0,0);g.add(P.legL);
   P.legR=limb(0.13,0.95,0.13,0xd9962c);P.legR.position.set(0.11,0,0);g.add(P.legR);
-  g.userData.parts=P;return {group:g,parts:P};
+  g.userData.parts=P;return {group:g,parts:P,strideLen:1.104}; // 2*0.95*sin(0.62)
 }
 /* --- The Regular Cross Dude --- */
 function buildCross(){
@@ -256,7 +261,7 @@ function buildCross(){
   // gold boots with cross shields
   const bL=box(0.16,0.10,0.24,0xd9a92c,0,-0.94,0.03);bL.material=trimM;P.legL.add(bL);
   const bR=bL.clone();P.legR.add(bR);
-  g.userData.parts=P;return {group:g,parts:P};
+  g.userData.parts=P;return {group:g,parts:P,strideLen:1.104}; // 2*0.95*sin(0.62)
 }
 /* --- Krampus: dark fur, horns, chains --- */
 function buildKrampus(){
@@ -324,6 +329,226 @@ function flapHawk(h,t,amt){
   if(!h||!h.parts||!h.parts.wingL)return;
   const f=Math.sin(t*10)*0.7*(amt||0);
   h.parts.wingL.rotation.x=f;h.parts.wingR.rotation.x=-f;
+}
+/* ============================================================
+   ART RIGS — Destin's poster cut-outs living in the 3D world.
+   The world, physics, camera and missions stay fully 3D; only
+   the character rendering changes from block models to his art:
+   articulated rigs (DD, Cross) rebuilt part-for-part from the
+   /og-dd-vast/ build he praised, plus its art figures (ANKH,
+   dog + little DD, Krampus & Grinch, the Watch Hawk). Each
+   figure is a cylindrical billboard — it turns to face the
+   camera around Y, flips to face its on-screen travel
+   direction, stands on the 3D ground with a soft contact
+   shadow — and is posed every frame from the same phase data
+   the model rigs used, so stride stays locked to distance.
+   ============================================================ */
+THREE.Cache.enabled=true;
+const ART_RIGS=[];
+const _texLoader=new THREE.TextureLoader();
+function artTex(url){return _texLoader.load(url);}
+function artMat(map){return new THREE.MeshLambertMaterial({map:map,transparent:true,alphaTest:0.30,side:THREE.DoubleSide});}
+function svgTex(svg,w,h){
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const tex=new THREE.CanvasTexture(cv);
+  const img=new Image();
+  img.onload=function(){const g=cv.getContext('2d');g.clearRect(0,0,w,h);g.drawImage(img,0,0,w,h);tex.needsUpdate=true;};
+  img.src='data:image/svg+xml;utf8,'+encodeURIComponent(svg);
+  return tex;
+}
+function blobShadow(r){
+  const m=new THREE.Mesh(new THREE.CircleGeometry(r,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.30,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.position.y=0.03;return m;
+}
+function artRigBase(kind,H,W,strideLen){
+  const group=new THREE.Group();
+  const yaw=new THREE.Group();group.add(yaw);
+  const flip=new THREE.Group();yaw.add(flip);
+  const bob=new THREE.Group();flip.add(bob);
+  group.add(blobShadow(Math.max(0.30,W*0.34)));
+  const rig={group:group,parts:{},art:true,kind:kind,yaw:yaw,flip:flip,bob:bob,_phase:0,_amt:0,_lean:0,_flip:1,_seed:Math.random()*10,strideLen:strideLen||1};
+  ART_RIGS.push(rig);
+  return rig;
+}
+const D2R=Math.PI/180;
+function cropPlane(map,imgW,imgH,crop,S){
+  const geo=new THREE.PlaneGeometry(crop[2]*S,crop[3]*S);
+  const uv=geo.attributes.uv;
+  const u0=crop[0]/imgW,u1=(crop[0]+crop[2])/imgW,v1=1-crop[1]/imgH,v0=1-(crop[1]+crop[3])/imgH;
+  uv.setXY(0,u0,v1);uv.setXY(1,u1,v1);uv.setXY(2,u0,v0);uv.setXY(3,u1,v0);
+  return new THREE.Mesh(geo,artMat(map));
+}
+function fullPlane(map,W,H){return new THREE.Mesh(new THREE.PlaneGeometry(W,H),artMat(map));}
+/* --- DD: the articulated rig from his own art (img/rig/dd.webp in vast) --- */
+const DD_P={
+  legL:{c:[15,495,168,300],p:[105,522]},legL2:{c:[25,752,128,224],p:[88,778]},
+  legR:{c:[158,495,164,300],p:[232,522]},legR2:{c:[178,752,144,224],p:[248,778]},
+  armL:{c:[6,185,102,262],p:[60,208]},armL2:{c:[10,410,94,192],p:[54,436]},
+  armR:{c:[203,175,119,268],p:[254,196]},armR2:{c:[213,406,113,196],p:[264,432]},
+  torso:{c:[46,146,238,388],p:[163,520]},head:{c:[80,0,172,186],p:[166,156]}};
+const FIN_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420" viewBox="0 0 150 210"><path d="M62 6 Q74 60 70 108 Q66 168 44 202 Q30 206 34 178 Q40 120 44 74 Q48 26 62 6 Z" fill="#2e8f7a" stroke="#1c5c4e" stroke-width="3"/><path d="M70 60 Q112 74 128 118 Q112 124 88 104 Q72 88 70 60 Z" fill="#37a98c" stroke="#1c5c4e" stroke-width="3"/><path d="M52 84 Q14 96 4 132 Q24 140 44 118 Q54 102 52 84 Z" fill="#37a98c" stroke="#1c5c4e" stroke-width="3"/><path d="M60 14 Q64 90 52 188" fill="none" stroke="#1c5c4e" stroke-width="2.4" opacity=".65"/></svg>';
+const TRI_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="720" viewBox="0 0 64 360"><rect x="29" y="52" width="6" height="302" rx="3" fill="#c9962e" stroke="#8a6d2f" stroke-width="1.4"/><path d="M32 4 L32 56 M10 16 L10 52 Q10 62 20 62 M54 16 L54 52 Q54 62 44 62" fill="none" stroke="#e8b93e" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="60" r="6" fill="#e8b93e"/></svg>';
+const CROWN_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 200 120"><path d="M20 100 L30 40 L65 75 L100 25 L135 75 L170 40 L180 100 Z" fill="#f7c948" stroke="#a8741a" stroke-width="5"/><rect x="20" y="98" width="160" height="14" fill="#e8b93e" stroke="#a8741a" stroke-width="4"/><circle cx="100" cy="88" r="9" fill="#7a2fd0"/><circle cx="55" cy="90" r="6" fill="#3fa7d6"/><circle cx="145" cy="90" r="6" fill="#3fa7d6"/></svg>';
+function buildArtDD(){
+  const H=1.95,S=H/976,map=artTex('art/dd.webp');
+  const rig=artRigBase('dd',H,H*326/976,0.880);const P=rig.parts,bob=rig.bob;
+  function part(name,parent,pp,z){
+    const def=DD_P[name],g=new THREE.Group();
+    g.position.set((def.p[0]-pp[0])*S,(pp[1]-def.p[1])*S,0);
+    const mesh=cropPlane(map,326,976,def.c,S);
+    mesh.position.set((def.c[0]+def.c[2]/2-def.p[0])*S,(def.p[1]-(def.c[1]+def.c[3]/2))*S,z);
+    g.add(mesh);parent.add(g);P[name]=g;return g;
+  }
+  part('legL',bob,[163,976],0);part('legL2',P.legL,DD_P.legL.p,0);
+  part('legR',bob,[163,976],0);part('legR2',P.legR,DD_P.legR.p,0);
+  const upper=new THREE.Group();upper.position.set(0,(976-520)*S,0);bob.add(upper);P.upper=upper;
+  part('armL',upper,[163,520],0.004);part('armL2',P.armL,DD_P.armL.p,0.004);
+  part('armR',upper,[163,520],0.004);part('armR2',P.armR,DD_P.armR.p,0.004);
+  part('torso',upper,[163,520],0.008);part('head',upper,[163,520],0.012);
+  // the crown he wins at the castle — flat gold art over the cap, like the poster
+  const crown=new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.216),new THREE.MeshBasicMaterial({map:svgTex(CROWN_SVG,200,120),transparent:true,alphaTest:0.3,side:THREE.DoubleSide}));
+  crown.position.set(0,(156-22)*S,0.02);crown.visible=false;P.head.add(crown);rig.crown=crown;
+  // Watch Hawk perched on his shoulder — his art hawk
+  const hawk=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.296),artMat(artTex('art/hawk-perched.webp')));
+  hawk.position.set((62-163)*S,(520-140)*S,0.02);upper.add(hawk);
+  // grown fins for the sea (two leg-flippers, fins off each leg + at the feet — never a tail)
+  const finTex=svgTex(FIN_SVG,300,420);
+  const fins=new THREE.Group();bob.add(fins);rig.fins=fins;
+  function mkFin(footX,mirror){
+    const g=new THREE.Group();g.position.set((footX-163)*S,0.03,0.01);
+    const geo=new THREE.PlaneGeometry(0.30,0.42);geo.translate(0,-0.19,0);
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:finTex,transparent:true,alphaTest:0.3,side:THREE.DoubleSide}));
+    if(mirror)m.scale.x=-1;g.add(m);fins.add(g);return g;
+  }
+  rig.finL=mkFin(105,false);rig.finR=mkFin(232,true);fins.visible=false;
+  // the trident rides his right forearm in the sea
+  const tri=new THREE.Mesh(new THREE.PlaneGeometry(0.128,0.72),new THREE.MeshLambertMaterial({map:svgTex(TRI_SVG,128,720),transparent:true,alphaTest:0.3,side:THREE.DoubleSide}));
+  tri.position.set((302-264)*S,(432-708)*S,0.02);tri.rotation.z=-24*D2R;tri.visible=false;P.armR2.add(tri);rig.trident=tri;
+  return rig;
+}
+/* --- The Regular Cross: layered part art from the locked poster build --- */
+const CROSS_P={cape:[660,380],legL:[560,800],legL2:[562,972],legR:[792,800],legR2:[795,972],armL:[520,452],armR:[735,452],torso:[663,812],head:[578,352]};
+function buildArtCross(){
+  const H=2.02,S=H/1204,W=H*1320/1204;
+  const rig=artRigBase('cross',H,W,0.616);const P=rig.parts,bob=rig.bob;
+  function layer(name,parent,pp,z){
+    const p=CROSS_P[name],g=new THREE.Group();
+    g.position.set((p[0]-pp[0])*S,(pp[1]-p[1])*S,0);
+    const mesh=fullPlane(artTex('art/cross-'+name+'.webp'),W,H);
+    mesh.position.set((660-p[0])*S,(p[1]-602)*S,z);
+    g.add(mesh);parent.add(g);P[name]=g;return g;
+  }
+  layer('cape',bob,[660,1204],-0.012);
+  layer('legL',bob,[660,1204],0);layer('legL2',P.legL,CROSS_P.legL,0);
+  layer('legR',bob,[660,1204],0);layer('legR2',P.legR,CROSS_P.legR,0);
+  const upper=new THREE.Group();upper.position.set((663-660)*S,(1204-812)*S,0);bob.add(upper);P.upper=upper;
+  layer('armL',upper,[663,812],0.004);layer('armR',upper,[663,812],0.004);
+  layer('torso',upper,[663,812],0.008);layer('head',upper,[663,812],0.012);
+  return rig;
+}
+/* --- ANKH the Living Key: his art, hovering --- */
+function buildArtAnkh(){
+  const H=1.5,W=H*320/318;
+  const rig=artRigBase('ankh',H,W,0.9);
+  const m=fullPlane(artTex('art/ankh.webp'),W,H);m.position.y=H/2;rig.bob.add(m);
+  const glow=new THREE.PointLight(0xffc861,0.4,7);glow.position.set(0,0.95,0.35);rig.bob.add(glow);rig.parts.glow=glow;
+  return rig;
+}
+/* --- Krampus & the Grinch: the drawn figures from the vast build --- */
+const KRAMPUS_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="780" viewBox="0 0 200 260"><path d="M60 78 Q30 30 44 8 Q66 26 72 62 Z" fill="#d8cfc0" stroke="#8a7a5f" stroke-width="3"/><path d="M140 78 Q170 30 156 8 Q134 26 128 62 Z" fill="#d8cfc0" stroke="#8a7a5f" stroke-width="3"/><ellipse cx="100" cy="96" rx="42" ry="40" fill="#3a2a20"/><circle cx="86" cy="90" r="6" fill="#ff4d3a"/><circle cx="114" cy="90" r="6" fill="#ff4d3a"/><path d="M84 116 Q100 108 116 116" stroke="#e8dcc8" stroke-width="4" fill="none"/><path d="M52 130 Q100 112 148 130 L156 208 Q100 226 44 208 Z" fill="#2e211a"/><path d="M52 148 Q100 164 148 148" stroke="#c9ccd4" stroke-width="6" fill="none" stroke-dasharray="10 6"/><rect x="58" y="206" width="26" height="44" fill="#241a14"/><rect x="116" y="206" width="26" height="44" fill="#241a14"/><path d="M58 250 h30 M112 250 h30" stroke="#17110d" stroke-width="8"/></svg>';
+const GRINCH_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="780" viewBox="0 0 200 260"><ellipse cx="100" cy="92" rx="40" ry="38" fill="#58b368"/><path d="M70 66 Q100 30 138 62 Q104 52 76 76 Z" fill="#3f9e50"/><circle cx="86" cy="88" r="5.4" fill="#14260f"/><circle cx="114" cy="88" r="5.4" fill="#14260f"/><path d="M76 112 Q100 128 126 110" stroke="#14260f" stroke-width="4.4" fill="none"/><path d="M56 132 Q100 116 144 132 L150 206 Q100 224 50 206 Z" fill="#4da65c"/><rect x="60" y="204" width="24" height="42" fill="#3f9e50"/><rect x="116" y="204" width="24" height="42" fill="#3f9e50"/><path d="M58 248 h30 M112 248 h30" stroke="#2c6e3a" stroke-width="8"/><path d="M150 168 q22 6 18 26 q-16 8 -26 -4 z" fill="#ff8c3a" stroke="#c25e14" stroke-width="2.6"/></svg>';
+function buildArtFigure(kind){
+  const isK=kind==='krampus';
+  const H=isK?1.98:1.62,W=H*200/260;
+  const rig=artRigBase(kind,H,W,isK?0.95:0.85);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshLambertMaterial({map:svgTex(isK?KRAMPUS_SVG:GRINCH_SVG,600,780),transparent:true,alphaTest:0.3,side:THREE.DoubleSide}));
+  m.position.y=H/2;rig.bob.add(m);
+  return rig;
+}
+/* --- The dog with little DD riding: one art piece, straight from the poster --- */
+function buildArtDog(){
+  const H=1.32,W=H*720/975;
+  const rig=artRigBase('dog',H,W,0.527);rig.isDog=true;
+  const m=fullPlane(artTex('art/dog.webp'),W,H);m.position.y=H/2;rig.bob.add(m);
+  return rig;
+}
+/* --- The Watch Hawk in flight (White House crew) --- */
+function buildArtHawk(){
+  const H=0.8,W=H*675/735;
+  const rig=artRigBase('hawk',H,W,1);rig.isHawk=true;
+  const m=fullPlane(artTex('art/hawk-flight.webp'),W,H);m.position.y=H/2;rig.bob.add(m);
+  rig.group.children.filter(c=>c.geometry&&c.geometry.type==='CircleGeometry').forEach(c=>rig.group.remove(c)); // it flies — no ground shadow
+  return rig;
+}
+/* --- posing: the vast build's own joint math, in billboard space --- */
+function poseArt(rig,t){
+  const P=rig.parts,p=rig._phase,A=rig._amt,bob=rig.bob;
+  if(rig.kind==='dd'){
+    const S=1.95/976,run=A>0.85?1.18:1;
+    const sea=(rig===player.rig&&G.realm==='SEA');
+    const lL=Math.sin(p)*29*A*run,lR=Math.sin(p+Math.PI)*29*A*run;
+    const sL=(-3-26*Math.max(0,Math.sin(p-0.5)))*A,sR=(-3-26*Math.max(0,Math.sin(p+Math.PI-0.5)))*A;
+    let aL=Math.sin(p+Math.PI)*22*A,aR=Math.sin(p)*22*A;
+    let fL=(-9-9*Math.max(0,Math.sin(p+Math.PI)))*A-2,fR=(-9-9*Math.max(0,Math.sin(p)))*A-2;
+    if(rig.aiming){aR=-125;aL=18;fR=-14;}
+    if(sea){const sw=t*2.3;aL=-36+Math.sin(sw)*30;aR=-36+Math.sin(sw+Math.PI)*30;fL=-14+Math.sin(sw)*10;fR=-14+Math.sin(sw+Math.PI)*10;}
+    P.legL.rotation.z=-lL*D2R;P.legR.rotation.z=-lR*D2R;
+    P.legL2.rotation.z=-sL*D2R;P.legR2.rotation.z=-sR*D2R;
+    P.armL.rotation.z=-aL*D2R;P.armR.rotation.z=-aR*D2R;
+    P.armL2.rotation.z=-fL*D2R;P.armR2.rotation.z=-fR*D2R;
+    P.legL.visible=P.legR.visible=!sea;
+    if(rig.fins)rig.fins.visible=sea;
+    if(rig.trident)rig.trident.visible=sea;
+    if(sea&&rig.finL){rig.finL.rotation.z=Math.sin(t*3.4)*0.26;rig.finR.rotation.z=Math.sin(t*3.4+Math.PI)*0.26;}
+    bob.position.y=(Math.abs(Math.sin(p))*11*A-Math.sin(t*1.7)*1.6*(1-A)+(sea?Math.sin(t*1.9)*3:0))*S;
+    bob.rotation.x=sea?0.5+Math.sin(t*2.1)*0.05:rig._lean;
+    P.upper.rotation.z=-Math.sin(p)*1.7*A*D2R;
+    P.head.rotation.z=-(-Math.sin(p)*1.4*A+Math.sin(t*0.8)*1.1*(1-A))*D2R;
+  } else if(rig.kind==='cross'){
+    const S=2.02/1204;
+    const lL=Math.sin(p)*27*A,lR=Math.sin(p+Math.PI)*27*A;
+    const sL=(-3-24*Math.max(0,Math.sin(p-0.5)))*A,sR=(-3-24*Math.max(0,Math.sin(p+Math.PI-0.5)))*A;
+    let aL=Math.sin(p+Math.PI)*11*A+Math.sin(t*1.1)*1.6*(1-A);
+    let aR=Math.sin(p)*11*A-Math.sin(t*1.1)*1.6*(1-A);
+    if(rig.aiming)aR=55;
+    P.legL.rotation.z=-lL*D2R;P.legR.rotation.z=-lR*D2R;
+    P.legL2.rotation.z=-sL*D2R;P.legR2.rotation.z=-sR*D2R;
+    P.armL.rotation.z=-aL*D2R;P.armR.rotation.z=-aR*D2R;
+    P.cape.rotation.z=-(Math.sin(p-0.7)*3.4*A+Math.sin(t*1.25)*1.8*(1-A))*D2R;
+    bob.position.y=(Math.abs(Math.sin(p))*10*A-Math.sin(t*1.6+2)*1.5*(1-A))*S;
+    bob.rotation.x=rig._lean;
+    P.upper.rotation.z=-Math.sin(p)*1.6*A*D2R;
+    P.head.rotation.z=-(-Math.sin(p)*1.3*A+Math.sin(t*0.9+1)*1.0*(1-A))*D2R;
+  } else if(rig.kind==='ankh'){
+    bob.position.y=0.10+Math.sin(t*2.3+rig._seed)*0.045+A*0.05;
+    bob.rotation.z=Math.sin(t*1.7+rig._seed)*0.04;
+    bob.rotation.x=rig._lean*1.5+Math.sin(t*1.3+rig._seed)*0.02;
+  } else if(rig.kind==='krampus'||rig.kind==='grinch'){
+    bob.position.y=Math.abs(Math.sin(p))*0.075*A+Math.sin(t*1.7+rig._seed)*0.014*(1-A);
+    bob.rotation.z=Math.sin(p)*0.038*A;
+    bob.rotation.x=rig.aiming?0.14:rig._lean;
+  } else if(rig.kind==='dog'){
+    bob.position.y=Math.abs(Math.sin(p))*0.05*A;
+    bob.rotation.z=Math.sin(p)*0.03*A;
+    bob.rotation.x=0;
+  } else if(rig.kind==='hawk'){
+    bob.position.y=Math.sin(t*3.1+rig._seed)*0.05;
+    bob.rotation.z=Math.sin(t*2.2+rig._seed)*0.09;
+    bob.rotation.x=0;
+  }
+}
+function updateArtRigs(t){
+  const cp=camera.position;
+  for(const rig of ART_RIGS){
+    if(!rig.group.parent)continue;
+    const gp=rig.group.position;
+    rig.yaw.rotation.y=Math.atan2(cp.x-gp.x,cp.z-gp.z)-rig.group.rotation.y;
+    const f=(rig===player.rig)?player.facing:rig.group.rotation.y;
+    const d=Math.sin(G.camYaw-f);
+    if(d>0.18)rig._flip=1;else if(d<-0.18)rig._flip=-1;
+    rig.flip.scale.x=rig._flip;
+    poseArt(rig,t);
+  }
 }
 </script>
 <script>
@@ -400,6 +625,11 @@ const LO={}; // land objects of note
   const water=new THREE.Mesh(new THREE.PlaneGeometry(460,90),mat(0x1d5f8a,{emissive:0x06283d}));
   water.rotation.x=-Math.PI/2;water.position.set(0,0.05,240);s.add(water);
   const pier=box(10,0.5,42,0x7a5c36,0,0.25,205);s.add(pier);
+  // submarine dock west of the pier + a gangway plank toward the carrier,
+  // so both boarding points are reachable ON FOOT (the water guard below
+  // lets the player walk the pier corridor and this dock corridor)
+  const dock2=box(8,0.45,26,0x7a5c36,-40,0.22,203);s.add(dock2);
+  const gang=box(3,0.35,42,0x7a5c36,25,0.5,212);gang.rotation.y=Math.atan2(40,14);s.add(gang);
   // ---- WHITE HOUSE (start) — real interior hall at (-110,-140) ----
   const wh=new THREE.Group();s.add(wh);
   const wallM=mat(0xf4f1e8), trimM=mat(0xd9d2c0);
@@ -538,7 +768,7 @@ const LO={}; // land objects of note
   const sh=cyl(2.1,2.1,26,0x2c343e,0,0,0,14);sh.rotation.z=Math.PI/2;sub.add(sh);
   const st=box(4.5,2.2,2.4,0x2c343e,0,2.6,0);sub.add(st);
   const splate=textPlate('DISMUKES',8,1.2,'#2c343e','#ffd94d',54);splate.position.set(0,0.4,2.12);sub.add(splate);
-  LO.subPos=new THREE.Vector3(-40,1,206);
+  LO.subPos=new THREE.Vector3(-40,1,200); // on the sub dock — reachable on foot
   // ---- NPC pedestrians: regular people walking the sidewalks ----
   LO.peds=[];
   const shirtCols=[0xc05a2e,0x2e6ea8,0xe0e0e0,0x7a4a8a,0x3f9e4d,0xd9c23a,0x8a8f99,0xb03030];
@@ -552,19 +782,21 @@ const LO={}; // land objects of note
     // give peds shirt-colored arms
     fig.parts.armL.children[0].material=mat(shirtCols[i%8]);fig.parts.armR.children[0].material=mat(shirtCols[i%8]);
     s.add(fig.group);
-    LO.peds.push({rig:fig,loop:L,t:Math.random(),speed:rand(0.008,0.016)*(i%2?1:-1),phase:rand(0,6)});
+    LO.peds.push({rig:fig,loop:L,d:rand(0,4*(L.hw+L.hd)),speedU:rand(1.3,1.9),phase:rand(0,6)});
   }
   LAND.updaters.push((dt,t)=>{
     for(const p of LO.peds){
-      p.t=(p.t+p.speed*dt*8)%1;if(p.t<0)p.t+=1;
-      const L=p.loop;const per=2*(L.hw+L.hd)*2;let d=p.t*per;let x,z,face;
+      const L=p.loop;const per=4*(L.hw+L.hd);
+      p.d=(p.d+p.speedU*dt)%per; // advance by DISTANCE along the loop
+      let d=p.d;let x,z,face;
       const w=L.hw,h=L.hd;
       if(d<2*w){x=L.cx-w+d;z=L.cz-h;face=Math.PI/2;}
       else if(d<2*w+2*h){x=L.cx+w;z=L.cz-h+(d-2*w);face=0;}
       else if(d<2*w+2*h+2*w){x=L.cx+w-(d-2*w-2*h);z=L.cz+h;face=-Math.PI/2;}
       else{x=L.cx-w;z=L.cz+h-(d-2*w-2*h-2*w);face=Math.PI;}
       p.rig.group.position.set(x,0,z);p.rig.group.rotation.y=face;
-      p.phase+=dt*7;animateRig(p.rig,p.phase,1,0);
+      p.phase+=p.speedU*dt*Math.PI/1.139; // phase from distance — feet match the ground
+      animateRig(p.rig,p.phase,1,0.03);
     }
   });
   // ---- traffic cars driving the streets ----
@@ -588,7 +820,7 @@ const LO={}; // land objects of note
       else if(d<2*w+2*h+2*w){x=rt.cx+w-(d-2*w-2*h);z=rt.cz+h-rt.lane;face=-Math.PI/2;}
       else{x=rt.cx-w+rt.lane;z=rt.cz+h-(d-2*w-2*h-2*w);face=Math.PI;}
       tr.car.group.position.set(x,0,z);tr.car.group.rotation.y=face;
-      tr.car.wheels.forEach(wh=>wh.rotation.x+=dt*9);
+      const du=tr.speed*per*dt;tr.car.wheels.forEach(wh=>wh.rotation.x+=du/0.36); // spin from distance / wheel radius
     }
   });
   // ---- player cars ----
@@ -598,13 +830,13 @@ const LO={}; // land objects of note
   const truck=buildCar(0x2e6ea8);truck.group.position.set(88,0,120);truck.group.rotation.y=-Math.PI/2;s.add(truck.group);
   LO.cars.push({car:truck,name:'Yard Truck',inUse:false});
   // ---- Krampus + Grinch waiting figures ----
-  LO.krampus=buildKrampus();LO.krampus.group.position.set(80,0,86);LO.krampus.group.rotation.y=-2.2;s.add(LO.krampus.group);
-  LO.grinch=buildGrinch();LO.grinch.group.position.set(92,0,-20);LO.grinch.group.rotation.y=-1.4;s.add(LO.grinch.group);
+  LO.krampus=buildArtFigure('krampus');LO.krampus.group.position.set(80,0,86);LO.krampus.group.rotation.y=-2.2;s.add(LO.krampus.group);
+  LO.grinch=buildArtFigure('grinch');LO.grinch.group.position.set(92,0,-20);LO.grinch.group.rotation.y=-1.4;s.add(LO.grinch.group);
   // ---- crew at the White House (present from the first frame) ----
-  LO.crewAnkh=buildAnkh();LO.crewAnkh.group.position.set(-106.5,0,-143);LO.crewAnkh.group.rotation.y=0.4;s.add(LO.crewAnkh.group);
-  LO.crewCross=buildCross();LO.crewCross.group.position.set(-113.5,0,-143);LO.crewCross.group.rotation.y=-0.4;s.add(LO.crewCross.group);
-  LO.crewDog=buildDogRider();LO.crewDog.group.position.set(-104,0,-134);LO.crewDog.group.rotation.y=2.6;s.add(LO.crewDog.group);
-  LO.crewHawk=buildHawk();LO.crewHawk.group.position.set(-116,3.4,-136);s.add(LO.crewHawk.group);
+  LO.crewAnkh=buildArtAnkh();LO.crewAnkh.group.position.set(-106.5,0,-143);LO.crewAnkh.group.rotation.y=0.4;s.add(LO.crewAnkh.group);
+  LO.crewCross=buildArtCross();LO.crewCross.group.position.set(-113.5,0,-143);LO.crewCross.group.rotation.y=-0.4;s.add(LO.crewCross.group);
+  LO.crewDog=buildArtDog();LO.crewDog.group.position.set(-104,0,-134);LO.crewDog.group.rotation.y=2.6;s.add(LO.crewDog.group);
+  LO.crewHawk=buildArtHawk();LO.crewHawk.group.position.set(-116,3.4,-136);s.add(LO.crewHawk.group);
   LAND.updaters.push((dt,t)=>{
     LO.crewHawk.group.position.x=-116+Math.sin(t*0.5)*3;
     LO.crewHawk.group.position.z=-136+Math.cos(t*0.5)*3;
@@ -773,7 +1005,7 @@ const SO={};
     SO.merfolk.push({rig:mf,cx:rand(-40,60),cz:rand(-70,10),r:rand(8,18),ph:rand(0,6),sp:rand(0.25,0.5),y:rand(3,7)});
   }
   // ANKH companion in the sea (follows the player)
-  SO.ankhSea=buildAnkh();s.add(SO.ankhSea.group);
+  SO.ankhSea=buildArtAnkh();s.add(SO.ankhSea.group);
   SEA.updaters.push((dt,t)=>{
     for(const j of SO.jellies){j.g.position.y=j.baseY+Math.sin(t*0.8+j.ph)*0.8;}
     SO.mike.position.y=6+Math.sin(t*0.4)*0.5;
@@ -814,6 +1046,9 @@ const SPO={};
   for(let i=0;i<14;i++){
     const r=sph(rand(1,3.4),0x4a4450,rand(-160,160),rand(-30,40),rand(-160,160));s.add(r);
   }
+  // stepping rocks bridging the war ground (r=95) to the throne platform,
+  // so the throne is genuinely walkable, not just reachable by clamp math
+  [[0,-95],[0,-99],[0,-103]].forEach(p=>{const r=sph(rand(2.2,3),0x4a4450,p[0],-0.6,p[1]);r.scale.y=0.55;s.add(r);});
   // arrival: the sleigh + orcas that carried the crew up (staged props)
   const sleigh=new THREE.Group();sleigh.position.set(14,0.4,52);sleigh.rotation.y=0.7;s.add(sleigh);
   sleigh.add(box(3.4,0.9,1.8,0x8a1f2e,0,0.5,0));
@@ -890,13 +1125,34 @@ const follower={active:true};
 const IN={mx:0,my:0,ax:0,ay:0,jumpHeld:false};
 const player={
   rig:null,group:null,vy:0,grounded:true,facing:0,walkPhase:0,
-  aiming:false,aimAng:0,fireCd:0,driving:null,speedNow:0,onCarrier:false
+  aiming:false,aimAng:0,fireCd:0,driving:null,speedNow:0,onCarrier:false,
+  vel:new THREE.Vector3()
 };
+/* ---------- third-person camera state ----------
+   One orbit follow-cam, anchored behind whichever character is ACTIVE.
+   snapCamera() re-anchors it instantly (character switch, realm jump,
+   boot); the per-frame code then damps toward the desired position. */
+let camPos=null,camLook=null;
+function insideCollider(R,pt,pad){
+  for(const c of R.colliders){
+    if(pt.x>c.x1-pad&&pt.x<c.x2+pad&&pt.z>c.z1-pad&&pt.z<c.z2+pad)return true;
+  }
+  return false;
+}
+function snapCamera(){
+  const focus=player.driving?player.driving.car.group.position:(player.group?player.group.position:new THREE.Vector3());
+  G.camYaw=player.facing;
+  const F=new THREE.Vector3(Math.sin(G.camYaw),0,Math.cos(G.camYaw));
+  camPos=focus.clone().addScaledVector(F,-6.4);camPos.y=focus.y+2.6;
+  camLook=focus.clone();camLook.y+=1.5;
+  camera.position.copy(camPos);camera.lookAt(camLook);
+}
 function makeRig(key){
-  if(key==='ankh')return buildAnkh();
-  if(key==='cross')return buildCross();
-  if(key==='krampus')return buildKrampus();
-  return buildDD();
+  if(key==='ankh')return buildArtAnkh();
+  if(key==='cross')return buildArtCross();
+  if(key==='krampus')return buildArtFigure('krampus');
+  if(key==='grinch')return buildArtFigure('grinch');
+  return buildArtDD();
 }
 function setCharacter(key,keepPos){
   const old=player.group;
@@ -909,7 +1165,9 @@ function setCharacter(key,keepPos){
   G.character=key;
   if(key==='dd'&&player.rig.crown)player.rig.crown.visible=G.mission>0||G.freePlay;
   applySeaGear();
-  document.getElementById('charName').innerHTML='PLAYING AS<br><b>'+({dd:'OG DD',ankh:'ANKH — THE KEY',cross:'THE CROSS DUDE',krampus:'KRAMPUS'})[key]+'</b>';
+  player.vel.set(0,0,0);
+  document.getElementById('charName').innerHTML='PLAYING AS<br><b>'+({dd:'OG DD',ankh:'ANKH — THE KEY',cross:'THE CROSS DUDE',krampus:'KRAMPUS',grinch:'THE GRINCH'})[key]+'</b>';
+  snapCamera(); // the camera re-anchors behind the newly active character
 }
 function applySeaGear(){
   if(player.rig&&player.rig.fins){const sea=G.realm==='SEA';player.rig.fins.visible=sea;player.rig.trident.visible=sea;}
@@ -921,10 +1179,11 @@ function goRealm(name,spawn){
   if(name==='LAND')player.group.position.copy(spawn||new THREE.Vector3(-110,0,-96));
   if(name==='SEA')player.group.position.copy(spawn||new THREE.Vector3(0,3,42));
   if(name==='SPACE')player.group.position.copy(spawn||new THREE.Vector3(0,0,58));
-  player.vy=0;player.driving=null;player.onCarrier=false;
+  player.vy=0;player.driving=null;player.onCarrier=false;player.vel.set(0,0,0);
   G.camYaw=player.facing;
   applySeaGear();
   clearProjectiles();
+  snapCamera();
 }
 /* ---------- projectiles ---------- */
 let projectiles=[];
@@ -1011,7 +1270,7 @@ function currentInteract(){
       if(c.car.group.position.distanceTo(p)<4.2)return {label:'GET IN — DRIVE',action:()=>enterCar(c)};
     }
     if(player.onCarrier&&nearPos(p,new THREE.Vector3(60,5,184),6))return {label:'BACK TO PIER',action:()=>{player.group.position.set(46,0,204);player.onCarrier=false;}};
-    if(!player.onCarrier&&nearPos(p,new THREE.Vector3(46,0,204),7))return {label:'BOARD CARRIER',action:()=>{player.group.position.set(60,5,216);player.onCarrier=true;toast('ABOARD THE CARRIER — DISMUKES on the hull');}};
+    if(!player.onCarrier&&nearPos(p,new THREE.Vector3(2,0,214),6.5))return {label:'BOARD CARRIER',action:()=>{player.group.position.set(60,5,216);player.onCarrier=true;player.vel.set(0,0,0);toast('ABOARD THE CARRIER — DISMUKES on the hull');}};
     if(nearPos(p,LO.subPos,7)&&(G.mission===7||G.freePlay))return {label:'STEAL THE SUB — DIVE',action:()=>{toast('THE SUB GOES DOWN…');playClip('tts-wisdom-sea.mp3');goRealm('SEA');}};
   }
   if(G.realm==='SPACE'&&nearPos(p,SPO.portalHomePos,6))return {label:'PORTAL HOME',action:()=>{goRealm('LAND');toast('HOME — the kingdom is yours');}};
@@ -1031,6 +1290,7 @@ function exitCar(){
 /* ---------- ground height ---------- */
 function groundHeight(){
   if(G.realm==='LAND'&&player.onCarrier)return 5;
+  if(G.realm==='SPACE'){const pp=player.group.position;if(pp&&Math.hypot(pp.x,pp.z+118)<17.5)return 2;} // throne platform top
   return 0;
 }
 /* ---------- missions ---------- */
@@ -1079,7 +1339,7 @@ const MISSIONS=[
   check:()=>SPACE.targets.filter(t=>t.kind==='bright'&&!t.alive).length>=6},
  {name:'19 · THE THRONE',obj:'ANKH opens the throne room. Take your seat, king.',clip:'tts-wisdom-enoch.mp3',
   check:()=>G.realm==='SPACE'&&nearPos(player.group.position,SPO.thronePos,8),
-  done:()=>{G.unlocked.ankh=true;G.unlocked.cross=true;G.freePlay=true;
+  done:()=>{G.unlocked.ankh=true;G.unlocked.cross=true;G.unlocked.grinch=true;G.freePlay=true;
     setTimeout(()=>{goRealm('LAND',new THREE.Vector3(-110,0,-96));toast('You wake at home — THE KINGDOM IS YOURS. Free play: switch characters in the MENU.');},2600);}}
 ];
 function setMission(i){
@@ -1102,6 +1362,78 @@ function banner(msg){
   if(!msg){el.style.opacity=0;return;}
   el.textContent=msg;el.style.opacity=1;
 }
+let doneTimer=null;
+function showMissionDone(name){
+  const el=document.getElementById('missionDone');
+  el.textContent='✓ MISSION COMPLETE — '+name.replace(/^\d+ · /,'');
+  el.style.opacity=1;el.style.transform='translateX(-50%) scale(1)';
+  if(doneTimer)clearTimeout(doneTimer);
+  doneTimer=setTimeout(()=>{el.style.opacity=0;el.style.transform='translateX(-50%) scale(.85)';},2300);
+}
+/* ---------- waypoint system ----------
+   Every mission exposes ONE current objective position. A tall gold
+   beacon stands on it in the world, and the HUD shows distance + a
+   direction arrow, so a real player always knows where to go. */
+const WP={
+  0:()=>new THREE.Vector3(-110,1.6,-110),
+  1:()=>new THREE.Vector3(110,2,-128),
+  2:()=>player.driving?new THREE.Vector3(72,1,100):LO.cars[0].car.group.position.clone(),
+  3:()=>LO.krampus.group.position.clone(),
+  4:()=>LO.grinch.group.position.clone(),
+  5:()=>player.onCarrier?null:new THREE.Vector3(2,1,214),
+  6:()=>{const w=LAND.targets.find(t=>t.kind==='wisp'&&t.alive);return w?w.group.position.clone():new THREE.Vector3(120,2,120);},
+  7:()=>new THREE.Vector3(-40,1,200),
+  8:()=>{const t=SEA.targets.find(t=>t.kind==='pearl'&&t.alive);return t?t.group.position.clone():null;},
+  9:()=>SO.jellies[0].g.position.clone(),
+  10:()=>SO.angler.position.clone(),
+  11:()=>SO.merPos.clone(),
+  12:()=>new THREE.Vector3(40,3,-80),
+  13:()=>SO.octopus.position.clone(),
+  14:()=>SO.atlantisPos.clone(),
+  15:()=>SO.tombPos.clone(),
+  16:()=>SO.portalPos.clone(),
+  17:()=>{const t=SPACE.targets.find(t=>t.kind==='bright'&&t.alive);return t?t.group.position.clone():SPO.thronePos.clone();},
+  18:()=>SPO.thronePos.clone()
+};
+function currentWaypoint(){
+  if(G.freePlay||G.mission>=MISSIONS.length)return null;
+  const f=WP[G.mission];return f?f():null;
+}
+const beacon=new THREE.Group();
+(function buildBeacon(){
+  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(0.45,0.45,44,10,1,true),new THREE.MeshBasicMaterial({color:0xffd94d,transparent:true,opacity:0.30,side:THREE.DoubleSide,depthWrite:false}));
+  pillar.position.y=22;beacon.add(pillar);
+  const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.85),new THREE.MeshBasicMaterial({color:0xffd94d}));
+  gem.position.y=4.6;beacon.add(gem);beacon.userData.gem=gem;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.09,8,24),new THREE.MeshBasicMaterial({color:0xffd94d}));
+  ring.rotation.x=Math.PI/2;ring.position.y=0.25;beacon.add(ring);
+  beacon.visible=false;
+})();
+let wpHudThrottle=0;
+function updateWaypoint(dt){
+  const wp=currentWaypoint();
+  const R=REALMS[G.realm];
+  const distEl=document.getElementById('wpDist'),arrowEl=document.getElementById('wpArrow');
+  if(!wp){beacon.visible=false;if(distEl.textContent)distEl.textContent='';return;}
+  if(beacon.parent!==R.scene)R.scene.add(beacon);
+  beacon.visible=true;
+  let baseY=0;
+  if(G.realm==='SEA')baseY=Math.max(wp.y-1.2,0.3);
+  else if(G.realm==='LAND'&&player.onCarrier)baseY=5;
+  else if(G.realm==='SPACE'&&Math.hypot(wp.x,wp.z+118)<17.5)baseY=2;
+  beacon.position.set(wp.x,baseY,wp.z);
+  beacon.userData.gem.position.y=4.6+Math.sin(G.time*2.4)*0.45;
+  beacon.userData.gem.rotation.y+=dt*2;
+  wpHudThrottle-=dt;
+  if(wpHudThrottle<=0){
+    wpHudThrottle=0.12;
+    const p=player.group.position;
+    const d=Math.hypot(wp.x-p.x,wp.z-p.z);
+    distEl.textContent='🎯 '+Math.round(d)+'m — follow the gold light';
+    const rel=Math.atan2(wp.x-p.x,wp.z-p.z)-G.camYaw;
+    arrowEl.style.transform='rotate('+(rel*180/Math.PI)+'deg)';
+  }
+}
 /* ---------- menu ---------- */
 const menuPanel=document.getElementById('menuPanel');
 function toggleMenu(){menuPanel.style.display=menuPanel.style.display==='block'?'none':'block';if(menuPanel.style.display==='block')renderMenu();}
@@ -1109,21 +1441,34 @@ document.getElementById('menuBtn').addEventListener('click',toggleMenu);
 document.getElementById('closeMenu').addEventListener('click',toggleMenu);
 function renderMenu(){
   const row=document.getElementById('charRow');row.innerHTML='';
-  [['dd','OG DD'],['ankh','ANKH'],['cross','CROSS DUDE'],['krampus','KRAMPUS']].forEach(([k,label])=>{
+  [['dd','OG DD'],['ankh','ANKH'],['cross','CROSS DUDE'],['krampus','KRAMPUS'],['grinch','GRINCH']].forEach(([k,label])=>{
     const b=document.createElement('button');b.className='charCard'+(G.character===k?' on':'')+(G.unlocked[k]?'':' lock');
     b.textContent=label+(G.unlocked[k]?'':' 🔒');
-    b.addEventListener('click',()=>{if(G.unlocked[k]){setCharacter(k,true);renderMenu();}else toast(k==='krampus'?'Krampus unlocks in the deep — beat the anglerfish':'ANKH and the Cross Dude unlock at the Throne');});
+    b.addEventListener('click',()=>{if(G.unlocked[k]){setCharacter(k,true);renderMenu();}else toast(k==='krampus'?'Krampus unlocks in the deep — beat the anglerfish':(k==='grinch'?'The Grinch unlocks at the Throne':'ANKH and the Cross Dude unlock at the Throne'));});
     row.appendChild(b);
   });
   const list=document.getElementById('missionList');
   list.innerHTML=MISSIONS.map((m,i)=>'<div class="'+(i<G.mission?'done':i===G.mission?'cur':'')+'">'+(i<G.mission?'✓ ':'')+m.name+'</div>').join('')+(G.freePlay?'<div class="done">✓ FREE PLAY — kingdom yours</div>':'');
 }
-/* ---------- followers (dog + pickups, land only) ---------- */
-function followFigure(fig,targetPos,dt,phaseRef){
-  const p=fig.group.position;const dx=targetPos.x-p.x,dz=targetPos.z-p.z;
+/* ---------- followers (dog + pickups, land only) ----------
+   Velocity-based like the player: they accelerate, decelerate, turn
+   into their motion, and their stride phase advances by distance
+   travelled — planted feet, no skating. */
+function followFigure(fig,targetPos,dt,phaseRef,strideLen){
+  const p=fig.group.position;
+  if(!fig._vel)fig._vel=new THREE.Vector3();
+  const vel=fig._vel;
+  const dx=targetPos.x-p.x,dz=targetPos.z-p.z;
   const d=Math.hypot(dx,dz);
-  if(d>0.4){const sp=Math.min(d*2.2,7);p.x+=dx/d*sp*dt;p.z+=dz/d*sp*dt;fig.group.rotation.y=Math.atan2(dx,dz);
-    phaseRef.v+=dt*(4+sp);return phaseRef.v;}
+  let desX=0,desZ=0;
+  if(d>0.5){const sp=clamp((d-0.4)*2.4,0,7.6);desX=dx/d*sp;desZ=dz/d*sp;}
+  const acc=16*dt;
+  vel.x+=clamp(desX-vel.x,-acc,acc);vel.z+=clamp(desZ-vel.z,-acc,acc);
+  p.x+=vel.x*dt;p.z+=vel.z*dt;
+  const spd=Math.hypot(vel.x,vel.z);
+  if(spd>0.2)fig.group.rotation.y=angLerp(fig.group.rotation.y,Math.atan2(vel.x,vel.z),1-Math.exp(-10*dt));
+  phaseRef.v+=spd*dt*Math.PI/(strideLen||1.139);
+  phaseRef.spd=spd;
   return phaseRef.v;
 }
 const dogPhase={v:0},krampusPhase={v:0},grinchPhase={v:0};
@@ -1153,87 +1498,141 @@ function animate(){
     player.speedNow=Math.abs(c.speed);
     player.facing=c.angle;
     player.group.position.copy(c.group.position);
+    player.vel.set(0,0,0);
   } else {
-    /* --- on foot / swimming --- */
+    /* --- on foot / swimming — velocity locomotion, feet planted ---
+       Acceleration/deceleration ramps instead of instant glide, and
+       the stride phase advances by DISTANCE TRAVELLED / stride length,
+       so the feet match the ground at every speed. No skating. */
     const F=new THREE.Vector3(Math.sin(G.camYaw),0,Math.cos(G.camYaw));
     const Rv=new THREE.Vector3().crossVectors(F,new THREE.Vector3(0,1,0));
-    const wish=new THREE.Vector3().addScaledVector(F,-IN.my).addScaledVector(Rv,IN.mx);
+    // Sticky world-space MOVE anchor (same pattern as the aim anchor):
+    // the stick picks a heading relative to the camera ONCE; the run
+    // keeps that WORLD heading while the camera swings in behind, so a
+    // held stick runs a straight line instead of spiralling around the
+    // camera-follow. Re-anchors when the stick swings to a new direction.
     const mag=Math.min(1,Math.hypot(IN.mx,IN.my));
+    const wishDir=new THREE.Vector3();
+    if(mag>0.12){
+      const phi=Math.atan2(-IN.mx,-IN.my);
+      let dPhi=phi-(player.movePhi||0);dPhi=((dPhi+Math.PI*3)%(Math.PI*2))-Math.PI;
+      if(!player.wasMoving||Math.abs(dPhi)>0.35){player.moveAng=G.camYaw+phi;player.movePhi=phi;}
+      player.wasMoving=true;
+      wishDir.set(Math.sin(player.moveAng),0,Math.cos(player.moveAng));
+    } else player.wasMoving=false;
     const aimMag=Math.hypot(IN.ax,IN.ay);
-    player.aiming=aimMag>0.3&&G.realm!=='LAND'||aimMag>0.3;
     player.aiming=aimMag>0.3;
     if(player.aiming){
-      const aimDir=new THREE.Vector3().addScaledVector(F,-IN.ay).addScaledVector(Rv,IN.ax);
-      if(aimDir.lengthSq()>0.01)player.aimAng=Math.atan2(aimDir.x,aimDir.z);
-      player.facing=angLerp(player.facing,player.aimAng,1-Math.pow(0.0000001,dt));
+      // Sticky world-space aim anchor: the stick picks a heading relative
+      // to the camera ONCE (and again only when swung to a clearly new
+      // direction). Facing and camera then settle onto that fixed heading
+      // and STAY — no rotating chase while the stick is held.
+      const phi=Math.atan2(IN.ax,-IN.ay);
+      let dPhi=phi-(player.aimPhi||0);dPhi=((dPhi+Math.PI*3)%(Math.PI*2))-Math.PI;
+      if(!player.wasAiming||Math.abs(dPhi)>0.35){player.aimAng=G.camYaw-phi;player.aimPhi=phi;}
+      player.wasAiming=true;
+      player.facing=angLerp(player.facing,player.aimAng,1-Math.exp(-16*dt));
       player.rig.aiming=true;
-      if(player.rig.parts&&player.rig.parts.armR)player.rig.parts.armR.rotation.x=-1.35;
+      if(player.rig.parts&&player.rig.parts.armR&&!player.rig.art)player.rig.parts.armR.rotation.x=-1.35;
       player.fireCd-=dt;
       if(aimMag>0.72&&player.fireCd<=0){fireProjectile();player.fireCd=0.16;}
     } else {
+      player.wasAiming=false;
       player.rig.aiming=false;
-      if(player.rig.parts&&player.rig.parts.armR)player.rig.parts.armR.rotation.x=0;
+      if(player.rig.parts&&player.rig.parts.armR&&!player.rig.art)player.rig.parts.armR.rotation.x=0;
     }
     const running=mag>0.88;
-    const baseSpeed=G.realm==='SEA'?(running?8.4:5.2):(running?8.6:4.2);
-    if(wish.lengthSq()>0.001&&mag>0.05){
-      wish.normalize();
-      const sp=baseSpeed*mag;
-      p.x+=wish.x*sp*dt;p.z+=wish.z*sp*dt;
-      player.speedNow=sp;
-      if(!player.aiming)player.facing=angLerp(player.facing,Math.atan2(wish.x,wish.z),1-Math.pow(0.0005,dt));
-      player.walkPhase+=dt*(running?13:9)*mag;
-    } else player.speedNow=0;
-    p.x=clamp(p.x,-228,228);p.z=clamp(p.z,-228,232);
-    if(G.realm==='SPACE'){const rl=Math.hypot(p.x,p.z);if(rl>92){p.x*=92/rl;p.z*=92/rl;}}
-    if(G.realm==='LAND'&&!player.onCarrier&&p.z>192&&Math.abs(p.x)>6)p.z=192;
+    let baseSpeed=G.realm==='SEA'?(running?8.4:5.2):(running?8.6:4.2);
+    if(player.aiming)baseSpeed*=0.45; // aiming slows you to a strafe, like the big games
+    const desired=new THREE.Vector3(wishDir.x*baseSpeed*mag,0,wishDir.z*baseSpeed*mag);
+    const accel=(mag>0.05?(G.realm==='SEA'?9:26):(G.realm==='SEA'?7:34))*dt;
+    player.vel.x+=clamp(desired.x-player.vel.x,-accel,accel);
+    player.vel.z+=clamp(desired.z-player.vel.z,-accel,accel);
+    p.x+=player.vel.x*dt;p.z+=player.vel.z*dt;
+    const spd=Math.hypot(player.vel.x,player.vel.z);
+    player.speedNow=spd;
+    if(spd>0.25&&!player.aiming)player.facing=angLerp(player.facing,Math.atan2(player.vel.x,player.vel.z),1-Math.exp(-11*dt));
+    player.walkPhase+=spd*dt*Math.PI/(player.rig.strideLen||1.139);
+    p.x=clamp(p.x,-228,228);p.z=clamp(p.z,-228,player.onCarrier?276:232);
+    if(G.realm==='SPACE'){
+      // two walkable discs: the war ground (r 93) and the throne platform
+      // (r 30 around the throne) — they overlap, so the throne is walkable
+      const r1=Math.hypot(p.x,p.z),dT=Math.hypot(p.x,p.z+118);
+      if(r1>93&&dT>30){
+        if(r1-93<=dT-30){p.x*=93/r1;p.z*=93/r1;}
+        else{const s=30/dT;p.x*=s;p.z=-118+(p.z+118)*s;}
+      }
+    }
+    if(G.realm==='LAND'&&player.onCarrier){
+      if(!(p.x>40&&p.x<80&&p.z>172&&p.z<278))player.onCarrier=false; // stepped off the deck
+    }
+    if(G.realm==='LAND'&&!player.onCarrier&&p.z>192&&Math.abs(p.x)>6&&Math.abs(p.x+40)>5)p.z=192;
     resolveColliders(R,p,0.55);
     /* vertical */
     if(G.realm==='SEA'){
       if(IN.jumpHeld)p.y+=7.5*dt;else p.y-=1.1*dt;
       p.y=clamp(p.y,1.3,26);
-      player.walkPhase+=dt*3; // gentle swim kick even when gliding
+      if(spd<0.3)player.walkPhase+=dt*1.6; // gentle idle kick while floating
     } else {
       const gh=groundHeight();
-      if(IN.jumpHeld&&player.grounded){player.vy=7.6;player.grounded=false;}
-      if(!player.grounded||p.y>gh+0.01){
-        player.vy-=21*dt;p.y+=player.vy*dt;
+      if(IN.jumpHeld&&player.grounded){player.vy=8.2;player.grounded=false;}
+      if(!player.grounded){
+        player.vy-=24*dt;p.y+=player.vy*dt;
         if(p.y<=gh){p.y=gh;player.vy=0;player.grounded=true;}
-      } else {p.y=gh;player.grounded=true;}
+      } else if(Math.abs(p.y-gh)>0.02){p.y+=(gh-p.y)*Math.min(1,12*dt);} // step up/down smoothly
+      else p.y=gh;
     }
     player.facing=Math.atan2(Math.sin(player.facing),Math.cos(player.facing));
     player.group.rotation.y=player.facing;
-    const lean=player.speedNow>5?0.10:(player.speedNow>0.5?0.04:0);
+    const amt=clamp(spd/(G.realm==='SEA'?5.2:4.2),0,1);
+    const lean=clamp(spd*0.014,0,0.12);
     if(player.rig.isDog){/* dog rig anim handled below */}
-    else animateRig(player.rig,player.walkPhase,player.speedNow>0.3?1:0,lean);
-    if(player.rig.isHawk)flapHawk(player.rig,t,player.speedNow>0.3?1:0.2);
+    else animateRig(player.rig,player.walkPhase,amt,lean);
+    if(player.rig.isHawk)flapHawk(player.rig,t,spd>0.3?1:0.2);
     if(player.rig.parts&&player.rig.parts.wingL)flapHawk(player.rig,t,0.4);
   }
-  /* --- camera --- */
+  /* --- camera — GTA/Fortnite third person: an orbit follow-cam anchored
+     behind the ACTIVE character (or the car), position + look target
+     damped for smoothness, swinging behind the aim when aiming
+     (over-the-shoulder), kept off the ground and out of walls --- */
   const focus=player.driving?player.driving.car.group.position:p;
   const focusFacing=player.driving?player.driving.car.angle:player.facing;
-  if(!player.aiming&&player.speedNow>0.4)G.camYaw=angLerp(G.camYaw,focusFacing,1-Math.pow(0.02,dt));
-  /* while aiming the camera holds steady — the player turns inside the frame */
+  if(player.aiming)G.camYaw=angLerp(G.camYaw,player.aimAng,1-Math.exp(-9*dt));
+  else if(player.driving||player.speedNow>0.4)G.camYaw=angLerp(G.camYaw,focusFacing,1-Math.exp(-(player.driving?3.4:2.6)*dt));
   const cF=new THREE.Vector3(Math.sin(G.camYaw),0,Math.cos(G.camYaw));
-  const dist=player.driving?9.5:(player.aiming?3.4:6.6);
-  const hgt=player.driving?3.6:(player.aiming?1.8:2.7);
+  const cR=new THREE.Vector3().crossVectors(cF,new THREE.Vector3(0,1,0));
+  const dist=player.driving?9.5:(player.aiming?3.2:6.4);
+  const hgt=player.driving?3.6:(player.aiming?1.75:2.6);
   const camTarget=focus.clone().addScaledVector(cF,-dist);camTarget.y=focus.y+hgt;
-  if(player.aiming){const Rv2=new THREE.Vector3().crossVectors(cF,new THREE.Vector3(0,1,0));camTarget.addScaledVector(Rv2,0.8);}
-  camera.position.lerp(camTarget,frames<3?1:1-Math.pow(0.000001,dt));
-  const look=focus.clone();look.y+=1.5;
-  if(player.aiming)look.addScaledVector(cF,4);
-  camera.lookAt(look);
+  if(player.aiming)camTarget.addScaledVector(cR,1.05); // over the right shoulder
+  const camFloor=(G.realm==='SEA')?0.9:groundHeight()+0.45;
+  if(camTarget.y<camFloor)camTarget.y=camFloor;
+  if(insideCollider(R,camTarget,0.35)){
+    for(let s2=0.8;s2>=0.2;s2-=0.15){
+      const cand=focus.clone().lerp(camTarget,s2);cand.y=Math.max(camTarget.y,camFloor);
+      camTarget.copy(cand);
+      if(!insideCollider(R,cand,0.35))break;
+    }
+  }
+  if(!camPos){camPos=camTarget.clone();camLook=focus.clone();camLook.y+=1.5;}
+  camPos.lerp(camTarget,1-Math.exp(-9*dt));
+  const lookT=focus.clone();lookT.y+=1.5;
+  if(player.aiming)lookT.addScaledVector(cF,4);
+  camLook.lerp(lookT,1-Math.exp(-13*dt));
+  camera.position.copy(camPos);
+  camera.lookAt(camLook);
   /* --- realm updaters --- */
   for(const u of R.updaters)u(dt,t);
   /* --- followers on land --- */
   if(G.realm==='LAND'){
     const anchor=player.driving?player.driving.car.group.position:p;
     const back=new THREE.Vector3(anchor.x-Math.sin(player.facing)*2.2,0,anchor.z-Math.cos(player.facing)*2.2);
-    dogPhase.v=followFigure(LO.crewDog,back,dt,dogPhase);
-    if(LO.crewDog.parts.legs)LO.crewDog.parts.legs.forEach((l,i)=>{l.rotation.x=Math.sin(dogPhase.v*1.6+(i%2)*Math.PI)*0.5;});
+    dogPhase.v=followFigure(LO.crewDog,back,dt,dogPhase,0.527);
+    LO.crewDog._phase=dogPhase.v;LO.crewDog._amt=clamp((dogPhase.spd||0)/2.5,0,1);
+    if(LO.crewDog.parts.legs)LO.crewDog.parts.legs.forEach((l,i)=>{l.rotation.x=Math.sin(dogPhase.v+((i===0||i===3)?0:Math.PI))*0.5;});
     if(LO.crewDog.parts.tail)LO.crewDog.parts.tail.rotation.y=Math.sin(t*6)*0.3;
-    if(G.followKrampus){const k2=new THREE.Vector3(back.x-1.6,0,back.z-0.8);krampusPhase.v=followFigure(LO.krampus,k2,dt,krampusPhase);animateRig(LO.krampus,krampusPhase.v,1,0);}
-    if(G.followGrinch){const g2=new THREE.Vector3(back.x+1.6,0,back.z-0.8);grinchPhase.v=followFigure(LO.grinch,g2,dt,grinchPhase);animateRig(LO.grinch,grinchPhase.v,1,0);}
+    if(G.followKrampus){const k2=new THREE.Vector3(back.x-1.6,0,back.z-0.8);krampusPhase.v=followFigure(LO.krampus,k2,dt,krampusPhase,LO.krampus.strideLen||1.139);animateRig(LO.krampus,krampusPhase.v,clamp((krampusPhase.spd||0)/2.5,0,1),0.03);}
+    if(G.followGrinch){const g2=new THREE.Vector3(back.x+1.6,0,back.z-0.8);grinchPhase.v=followFigure(LO.grinch,g2,dt,grinchPhase,LO.grinch.strideLen||1.139);animateRig(LO.grinch,grinchPhase.v,clamp((grinchPhase.spd||0)/2.5,0,1),0.03);}
   }
   /* --- pearls by touch --- */
   if(G.realm==='SEA'){
@@ -1247,7 +1646,7 @@ function animate(){
     if(G.mikeRide){
       G.mikeRide-=dt;
       p.copy(SO.mikeTop);p.y=SO.mikeTop.y+Math.sin(t*2)*0.2;
-      if(G.mikeRide<=0){G.mikeRideDone=true;p.set(40,3.5,-104);}
+      if(G.mikeRide<=0){G.mikeRideDone=true;G.mikeRide=0;p.set(40,3.5,-104);}
     }
     /* free-play portal */
     if(G.freePlay&&nearPos(p,SO.portalPos,5.5))goRealm('SPACE');
@@ -1265,11 +1664,14 @@ function animate(){
     else if(m.check&&m.check())doneNow=true;
     if(doneNow){
       if(m.done)m.done();
+      showMissionDone(m.name);
       toast('✓ '+m.name+' — DONE');
       setMission(G.mission+1);
     }
   }
+  updateWaypoint(dt);
   updateProjectiles(dt);
+  updateArtRigs(t);
   renderer.render(R.scene,camera);
   frames++;
   if(frames===2){G.started=true;}
@@ -1284,8 +1686,13 @@ window.__game={
   G:G,player:player,IN:IN,MISSIONS:MISSIONS,REALMS:REALMS,
   LO:LO,SO:SO,SPO:SPO,
   goRealm:goRealm,setCharacter:setCharacter,doInteract:doInteract,currentInteract:currentInteract,
-  teleport:function(x,y,z){player.group.position.set(x,y,z);player.vy=0;},
+  teleport:function(x,y,z){player.group.position.set(x,y,z);player.vy=0;player.vel.set(0,0,0);snapCamera();},
   setCam:function(y){G.camYaw=y;player.facing=y;player.group.rotation.y=y;},
+  /* drive the REAL touch-stick vectors — same input path as a finger */
+  setSticks:function(lx,ly,rx,ry){stickLvec.x=lx;stickLvec.y=ly;stickRvec.x=rx;stickRvec.y=ry;},
+  setJump:function(b){IN.jumpHeld=!!b;},
+  interactLabel:function(){const it=currentInteract();return it?it.label:null;},
+  targets:function(){return REALMS[G.realm].targets.filter(t=>t.alive).map(t=>({kind:t.kind,x:+t.group.position.x.toFixed(1),y:+t.group.position.y.toFixed(1),z:+t.group.position.z.toFixed(1),hp:t.hp}));},
   state:function(){
     const cp=camera.position,pp=player.group.position;
     const behind=new THREE.Vector3(cp.x-pp.x,0,cp.z-pp.z);
@@ -1299,6 +1706,13 @@ window.__game={
       driving:!!player.driving,onCarrier:player.onCarrier,
       camPos:{x:+cp.x.toFixed(2),y:+cp.y.toFixed(2),z:+cp.z.toFixed(2)},
       camBehindDot:+(behind.normalize().dot(fwd)).toFixed(3),
+      camYaw:+G.camYaw.toFixed(3),walkPhase:+player.walkPhase.toFixed(2),
+      strideLen:(player.rig&&player.rig.strideLen)?+player.rig.strideLen.toFixed(3):null,
+      charKind:(player.rig&&player.rig.kind)?player.rig.kind:null,
+      camDistToChar:+Math.hypot(cp.x-pp.x,cp.z-pp.z).toFixed(2),
+      waypoint:(function(){const w=currentWaypoint();if(!w)return null;return {x:+w.x.toFixed(1),y:+w.y.toFixed(1),z:+w.z.toFixed(1),dist:+Math.hypot(w.x-pp.x,w.z-pp.z).toFixed(1)};})(),
+      doneText:document.getElementById('missionDone').textContent,
+      doneVisible:document.getElementById('missionDone').style.opacity==='1',
       pearls:G.pearls,unlocked:G.unlocked,freePlay:G.freePlay,
       projectiles:projectiles.length,errors:G.errors.slice(0,8),
       crewInScene:REALMS[G.realm].scene.children.length
