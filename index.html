@@ -740,7 +740,6 @@
       .crew-dog { object-position: 50% 0%; }
       .crew-dog.hop { animation: crewHop .45s ease; }
       @keyframes crewHop { 30% { transform: translateY(-7px); } }
-      .crew-ankh.glow { filter: drop-shadow(0 0 22px rgba(255, 190, 60, .95)) brightness(1.13); }
       .crew-card figcaption { margin-top: 8px; font-size: .95rem; color: var(--ink-soft); text-align: center; }
       .crew-bubble {
         position: absolute; top: 10px; left: 10px; z-index: 3; background: #fff; color: #14202b;
@@ -861,8 +860,8 @@
               <figcaption>The dog — little DD rides him. Tap him, he barks.</figcaption>
             </figure>
             <figure class="crew-card">
-              <img id="crewAnkh" class="crew-img crew-ankh" src="og-dd-vast/img/ankh.png" alt="ANKH the Living Key — the golden ankh hero: loop head with golden eyes, hieroglyph engravings, gold armor and a white cape with gold trim" role="button" tabindex="0" aria-label="Tap ANKH — his engravings glow" loading="lazy" />
-              <figcaption>ANKH — the Living Key. Tap him, his engravings glow.</figcaption>
+              <img id="crewAnkh" class="crew-img crew-ankh" src="og-dd-vast/img/ankh.png" alt="ANKH the Living Key — the golden ankh hero: loop head with golden eyes, hieroglyph engravings, gold armor and a white cape with gold trim" loading="lazy" />
+              <figcaption>ANKH — the Living Key.</figcaption>
             </figure>
           </div>
         </div>
@@ -3026,6 +3025,69 @@
         if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
         flyHome(tourToken);
       }
+      // TAP THE SHOULDER HAWK (Destin 2026-11-30): tapping the bird on
+      // DD's shoulder sends HIM off — he lifts straight off the shoulder
+      // (not from the menu perch), circles DD's world, swoops down over
+      // the kingdom crew and the Hot Job of the Day, then lands back on
+      // the shoulder. Runs on the same tour machinery as the guide lap,
+      // so a wheel / touch-drag still calls him straight home.
+      function flyFromShoulder() {
+        if (flying || touring || !heroVisible) return;
+        var dr = ddImg.getBoundingClientRect();
+        if (!dr.width) return;
+        window.__ddShoulderFlights = (window.__ddShoulderFlights || 0) + 1;
+        flying = true; touring = true; homing = false;
+        var token = ++tourToken;
+        var s = shoulderPos();
+        curX = s.x; curY = s.y; tourScale = 0.72;
+        shoulder.classList.remove("landed");
+        fly.style.opacity = 1;
+        fly.style.transform = "translate(" + curX + "px," + curY + "px) scale(0.72)";
+        // Lift-off — he rises off the shoulder right away (the tap answers).
+        flyTo(curX + 18, curY - 88, 0.95, 450, token, function () {
+          circleGlobe(token, function () {
+            swoop(".crew-sec", token, function () {
+              swoop(".hotjob-card", token, function () { flyHome(token); });
+            });
+          });
+        });
+        function circleGlobe(token, next) {
+          var globe = document.getElementById("topGlobe");
+          if (!globe) { next(); return; }
+          globe.scrollIntoView({ behavior: "smooth", block: "center" });
+          later(function () {
+            if (token !== tourToken) return;
+            var r = globe.getBoundingClientRect();
+            var gx = r.left + r.width / 2, gy = r.top + r.height / 2;
+            flyTo(gx - 46, gy - 62 - 84, 0.95, 650, token, function () {
+              flyTo(gx - 46 + 88, gy - 62, 0.95, 650, token, function () {
+                flyTo(gx - 46, gy - 62 + 84, 0.95, 650, token, function () {
+                  flyTo(gx - 46 - 88, gy - 62, 0.95, 650, token, function () {
+                    flyTo(gx - 46, gy - 62 - 84, 0.95, 550, token, function () {
+                      later(next, 350);
+                    });
+                  });
+                });
+              });
+            });
+          }, 800);
+        }
+        function swoop(sel, token, next) {
+          var el = document.querySelector(sel);
+          if (!el) { next(); return; }
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          later(function () {
+            if (token !== tourToken) return;
+            var r = el.getBoundingClientRect();
+            var W = window.innerWidth, H = window.innerHeight;
+            var hx = Math.max(8, Math.min(r.left + r.width / 2 - 46, W - 100));
+            var hy = r.top > 150 ? r.top - 116 : Math.max(8, Math.min(r.top + 14, H - 150));
+            flyTo(hx, hy, 0.95, 1200, token, function () {
+              later(next, 800);
+            });
+          }, 850);
+        }
+      }
       function flyLap() {
         if (flying || touring || !heroVisible || document.hidden) { scheduleLap(); return; }
         var dr = ddImg.getBoundingClientRect();
@@ -3130,10 +3192,11 @@
         window.addEventListener(evName, function () { if (touring) abortTour(); }, { passive: true });
       });
       function onHawkTap() { if (touring) abortTour(); else flyPage(); }
+      function onShoulderTap() { if (touring) abortTour(); else flyFromShoulder(); }
       perch.addEventListener("click", onHawkTap);
       perch.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onHawkTap(); } });
-      shoulder.addEventListener("click", onHawkTap);
-      shoulder.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onHawkTap(); } });
+      shoulder.addEventListener("click", onShoulderTap);
+      shoulder.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onShoulderTap(); } });
       setTimeout(flyPage, 1200);
     })();
   </script>
@@ -3167,36 +3230,68 @@
     })();
   </script>
   <script>
-    // The Kingdom Crew at the door — tap-answers life: the dog barks
-    // ("WOOF! WOOF!" in a speech bubble, with a little hop) and ANKH's
-    // engravings glow gold. Nothing here touches any link or form.
+    // The Kingdom Crew at the door — tap-answers life: the dog BARKS
+    // (a real bark sound, played right inside the tap handler, plus the
+    // "WOOF! WOOF!" speech bubble and a little hop so the tap answers
+    // even on a muted phone). ANKH has no tap effect — Destin said no
+    // glow (2026-11-30). Nothing here touches any link or form.
     (function () {
       var dog = document.getElementById("crewDog");
       var bubble = document.getElementById("crewDogBubble");
-      var ankh = document.getElementById("crewAnkh");
-      var dogTimer = null, ankhTimer = null;
+      var dogTimer = null;
+      var barkCtx = null;
+      // The bark is synthesized with WebAudio — no file to load, nothing
+      // to block. The context is created/resumed INSIDE the tap handler
+      // (a real user gesture), which is what phone browsers require.
+      function barkSound() {
+        window.__ddBarkCount = (window.__ddBarkCount || 0) + 1;
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          if (!barkCtx) barkCtx = new AC();
+          if (barkCtx.state === "suspended") barkCtx.resume();
+          var t0 = barkCtx.currentTime + 0.01;
+          [0, 0.3].forEach(function (off) {
+            var t = t0 + off;
+            // The woof body: a rough saw dropping in pitch, band-passed.
+            var osc = barkCtx.createOscillator();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(430, t);
+            osc.frequency.exponentialRampToValueAtTime(130, t + 0.15);
+            var bp = barkCtx.createBiquadFilter();
+            bp.type = "bandpass"; bp.frequency.value = 850; bp.Q.value = 1.0;
+            var g = barkCtx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(0.55, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.17);
+            osc.connect(bp); bp.connect(g); g.connect(barkCtx.destination);
+            osc.start(t); osc.stop(t + 0.19);
+            // The rough edge: a short noise burst up high.
+            var len = Math.max(1, Math.floor(barkCtx.sampleRate * 0.12));
+            var buf = barkCtx.createBuffer(1, len, barkCtx.sampleRate);
+            var d = buf.getChannelData(0);
+            for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+            var src = barkCtx.createBufferSource(); src.buffer = buf;
+            var hp = barkCtx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 500;
+            var ng = barkCtx.createGain(); ng.gain.value = 0.22;
+            src.connect(hp); hp.connect(ng); ng.connect(barkCtx.destination);
+            src.start(t);
+          });
+        } catch (e) {}
+      }
       function bark() {
+        barkSound();
         if (bubble) bubble.classList.add("show");
-        if (dog) dog.classList.add("hop");
+        if (dog) { dog.classList.remove("hop"); void dog.offsetWidth; dog.classList.add("hop"); }
         clearTimeout(dogTimer);
         dogTimer = setTimeout(function () {
           if (bubble) bubble.classList.remove("show");
           if (dog) dog.classList.remove("hop");
         }, 1800);
       }
-      function glow() {
-        if (!ankh) return;
-        ankh.classList.add("glow");
-        clearTimeout(ankhTimer);
-        ankhTimer = setTimeout(function () { ankh.classList.remove("glow"); }, 1800);
-      }
       if (dog) {
         dog.addEventListener("click", bark);
         dog.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bark(); } });
-      }
-      if (ankh) {
-        ankh.addEventListener("click", glow);
-        ankh.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); glow(); } });
       }
     })();
   </script>
