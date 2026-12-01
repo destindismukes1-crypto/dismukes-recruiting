@@ -108,6 +108,11 @@
   .stick .lbl { position:absolute; left:50%; bottom:-24px; transform:translateX(-50%); font-size:12.5px; letter-spacing:2px; color:#ffe9a8; text-shadow:0 1px 4px #000; }
   .stick.on { border-color:#ffd76e; background:radial-gradient(circle, rgba(80,58,8,.35), rgba(40,30,4,.6)); }
   #stickL { left:4.5%; } #stickR { right:4.5%; }
+  #jumpBtn { position:absolute; right:6.2%; bottom:21.5%; width:66px; height:66px; border-radius:50%; z-index:22;
+    background:rgba(8,8,16,.72); border:2.5px solid #e8b93e; color:#ffd76e; pointer-events:auto; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font-size:14.5px; letter-spacing:1.6px;
+    text-shadow:0 1px 3px #000; transition:transform .06s, background .06s; user-select:none; }
+  #jumpBtn.press { transform:scale(.92); background:rgba(64,44,4,.9); }
   /* banner */
   #banner { position:absolute; left:50%; top:26%; transform:translate(-50%,-50%) scale(.8); z-index:26; text-align:center;
     opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; }
@@ -145,6 +150,27 @@
   .menuItem .ds { font-size:12.5px; color:#cfc7ab; letter-spacing:.4px; }
   .menuItem.sel { border-color:#ffd76e; background:rgba(255,205,80,.16); }
   #closeMenu { margin-top:16px; width:100%; text-align:center; }
+  /* ---------- STORY / ZONES ---------- */
+  #hudPearls { position:absolute; top:92px; left:12px; }
+  #hudLife { position:absolute; top:132px; left:12px; color:#ff9db0; }
+  #actBtn { position:absolute; bottom:20.5%; left:50%; transform:translateX(-50%); z-index:24; display:none;
+    pointer-events:auto; cursor:pointer; user-select:none; text-align:center;
+    background:linear-gradient(to bottom, #ffd76e, #c9962e); color:#241a02; border:2.5px solid #fff0bc; border-radius:999px;
+    font-family:Georgia, serif; font-size:19px; letter-spacing:2px; padding:12px 34px;
+    box-shadow:0 6px 24px rgba(0,0,0,.6), 0 0 22px rgba(255,200,80,.45); transition:transform .06s; }
+  #actBtn.press { transform:translateX(-50%) scale(.94); }
+  #fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .45s; z-index:30; }
+  .zonePlate { position:absolute; top:0; height:100%; background-repeat:repeat-x; background-size:auto 100%; z-index:1; pointer-events:none; }
+  .prop { position:absolute; pointer-events:none; }
+  .pearl { position:absolute; width:30px; height:30px; border-radius:50%; z-index:5; pointer-events:none;
+    background:radial-gradient(circle at 36% 32%, #ffffff, #f3d9e8 45%, #c9a0c0 78%, #8f6f96);
+    box-shadow:0 0 18px rgba(255,220,245,.85), 0 0 44px rgba(230,170,255,.4); }
+  .jelly { position:absolute; width:64px; height:84px; z-index:5; pointer-events:none; }
+  .foeHP { position:absolute; height:7px; border-radius:4px; background:rgba(0,0,0,.55); z-index:6; pointer-events:none; }
+  .foeHP i { display:block; height:100%; border-radius:4px; background:linear-gradient(to right, #ff5f6e, #ffd76e); }
+  .promptRing { position:absolute; border:3px solid rgba(255,215,110,.9); border-radius:50%; z-index:4; pointer-events:none;
+    animation:ringPulse 1.2s ease-in-out infinite; }
+  @keyframes ringPulse { 0%,100%{ opacity:.45 } 50%{ opacity:1 } }
   /* rotate note */
   #rotateNote { position:absolute; inset:0; z-index:50; display:none; align-items:center; justify-content:center; text-align:center;
     background:rgba(4,4,10,.9); font-size:21px; letter-spacing:2px; color:#ffe9a8; padding:24px; line-height:1.6; }
@@ -172,12 +198,17 @@
   <div id="hud">
     <div id="hudName" class="plate">OG DD</div>
     <div id="hudWisps" class="plate">SHADOW WISPS POPPED: 0</div>
+    <div id="hudPearls" class="plate" style="display:none">PEARLS: 0 / 8</div>
+    <div id="hudLife" class="plate" style="display:none">♥ ♥ ♥</div>
+    <div id="actBtn"></div>
+    <div id="fade"></div>
     <div id="missionBar" class="plate">MISSION 1 — THE WHITE HOUSE · CROWN ON THE STEPS</div>
     <div id="menuBtn">☰</div>
     <div id="wayArrow">THE CROWN — ON THE STEPS &#10148;</div>
   </div>
-  <div id="stickL" class="stick"><div class="knob"></div><div class="lbl">WALK</div></div>
-  <div id="stickR" class="stick"><div class="knob"></div><div class="lbl">SHOOT</div></div>
+  <div id="stickL" class="stick"><div class="knob"></div><div class="lbl">WALK · RUN</div></div>
+  <div id="stickR" class="stick"><div class="knob"></div><div class="lbl">AIM · SHOOT</div></div>
+  <div id="jumpBtn">JUMP</div>
   <div id="banner"><div class="b1"></div><div class="b2"></div></div>
 
   <div id="menu">
@@ -188,7 +219,7 @@
       <h4>MISSIONS</h4>
       <p id="missionText">Mission 1 — You start in the White House. Walk out the front door and take the crown on the steps.</p>
       <h4>HOW TO PLAY</h4>
-      <p>LEFT stick — walk and look around.<br>RIGHT stick — aim and shoot golden bolts. Pop the shadow wisps.<br>Your crew walks with you. The dog and little DD stay at your side, and Watch Hawk rides the sky.</p>
+      <p>LEFT stick — walk and look around. In a car, it drives.<br>RIGHT stick — aim and shoot. On land, golden bolts. In the deep, the trident.<br>Walk up to a car and TAP it to step in and drive. Tap again to step out.<br>The gold button that appears is the ACTION button — board the submarine, surface, and more.<br>Your crew walks with you. The dog and little DD stay at your side, and Watch Hawk rides the sky.</p>
       <div id="closeMenu" class="bigBtn">BACK TO THE KINGDOM</div>
     </div>
   </div>
@@ -197,7 +228,7 @@
     <div class="inner">
       <h1>OG DD</h1>
       <h2>KINGDOM FOLKLORE</h2>
-      <p>You start in the White House — your whole crew with you, the kingdom alive outside.<br>Mission 1: walk out the front door and take the crown on the steps.</p>
+      <p>You start in the White House — your whole crew with you, the kingdom alive outside.<br>The whole story is in here: the crown, the castle, the car, the carrier, the yard,<br>the submarine, the deep, Mike the whale, Atlantis, space — the whole Kingdom book.</p>
       <div id="startBtn" class="bigBtn">START</div>
       <p style="font-size:12.5px; opacity:.85; margin-top:10px;">LEFT STICK walks &nbsp;•&nbsp; RIGHT STICK shoots &nbsp;•&nbsp; ☰ switches your character</p>
     </div>
@@ -214,7 +245,7 @@
 const $ = s => document.querySelector(s);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp = (a,b,t)=>a+(b-a)*t;
-const WORLD_W = 6100;
+const WORLD_W = 28400;
 const stage = $('#stage'), mainL = $('#mainL'), farL = $('#farL'), skyL = $('#skyL'), fgL = $('#fgL');
 let W = 960, H = 540;
 function measure(){
@@ -408,10 +439,52 @@ const state = { started:false, missionDone:false, wisps:0, shots:0, menuOpen:fal
 function shadowEl(w){ const s=document.createElement('div'); s.className='shadow'; s.style.width=w+'px'; s.style.height='14px'; mainL.appendChild(s); return s; }
 
 function makeEntity(key, x, d){
-  return { key, x, d, vx:0, vy:0, facing:1, phase:Math.random()*6, gaitAmp:0, pose:{}, seed:Math.random()*10 };
+  return { key, x, d, vx:0, vy:0, facing:1, phase:Math.random()*6, gaitAmp:0, pose:{}, seed:Math.random()*10,
+           jumpY:0, jumpV:0 };
+}
+/* JUMP — real lift, air time, landing. Works walking or running; in the deep
+   it becomes a swim-rise. Only the leader jumps. */
+function doJump(){
+  const L = leader;
+  if (!state.started || state.menuOpen || state.driving) return;
+  if ((L.jumpY || 0) > 0) return;
+  L.jumpV = state.underwater ? 520 : 900;
+  sfx('jump');
 }
 const dd = makeEntity('dd', 330, 0.62);
 const rig = buildRig(); mainL.appendChild(rig.char); dd.el = rig.char; dd.shadow = shadowEl(120);
+/* ---- DD UNDERWATER: grown fins (two leg-flippers, two fins off each leg,
+   fins at his feet — never a tail) + the trident, shown only in the deep ---- */
+(function buildFins(){
+  const finSVG = flip => `<svg width="150" height="210" viewBox="0 0 150 210" style="transform:scaleX(${flip})">
+    <path d="M62 6 Q74 60 70 108 Q66 168 44 202 Q30 206 34 178 Q40 120 44 74 Q48 26 62 6 Z" fill="#2e8f7a" stroke="#1c5c4e" stroke-width="3"/>
+    <path d="M70 60 Q112 74 128 118 Q112 124 88 104 Q72 88 70 60 Z" fill="#37a98c" stroke="#1c5c4e" stroke-width="3"/>
+    <path d="M52 84 Q14 96 4 132 Q24 140 44 118 Q54 102 52 84 Z" fill="#37a98c" stroke="#1c5c4e" stroke-width="3"/>
+    <path d="M60 14 Q64 90 52 188" fill="none" stroke="#1c5c4e" stroke-width="2.4" opacity=".65"/>
+  </svg>`;
+  function mkFin(shinEl, flip){
+    const f = document.createElement('div');
+    f.style.cssText = 'position:absolute; left:-38px; top:104px; width:150px; height:210px; display:none; transform-origin:50% 4%; pointer-events:none;';
+    f.innerHTML = finSVG(flip);
+    shinEl.appendChild(f);
+    return f;
+  }
+  const fl = mkFin(rig.els.legL2, 1), fr = mkFin(rig.els.legR2, -1);
+  const tri = document.createElement('div');
+  tri.style.cssText = 'position:absolute; left:6px; top:96px; width:64px; height:360px; display:none; transform:rotate(24deg); transform-origin:50% 8%; pointer-events:none;';
+  tri.innerHTML = `<svg width="64" height="360" viewBox="0 0 64 360">
+    <rect x="29" y="52" width="6" height="302" rx="3" fill="#c9962e" stroke="#8a6d2f" stroke-width="1.4"/>
+    <path d="M32 4 L32 56 M10 16 L10 52 Q10 62 20 62 M54 16 L54 52 Q54 62 44 62" fill="none" stroke="#e8b93e" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="32" cy="60" r="6" fill="#e8b93e"/>
+  </svg>`;
+  rig.els.armR2.appendChild(tri);
+  window.__fins = { l: fl, r: fr, tri };
+  window.__setUnderwater = on => {
+    state.underwater = on;
+    for (const k of ['legL','legL2','legR','legR2']) rig.els[k].style.display = on ? 'none' : '';
+    fl.style.display = fr.style.display = tri.style.display = on ? 'block' : 'none';
+  };
+})();
 
 function makeSprite(src, ratio){
   const el = document.createElement('div'); el.className='sprite';
@@ -421,8 +494,71 @@ function makeSprite(src, ratio){
 }
 const ankh = makeEntity('ankh', 215, 0.55);
 Object.assign(ankh, makeSprite('img/rig/ankh.webp', 320/318)); ankh.shadow = shadowEl(70);
+/* ---- THE REGULAR CROSS — articulated rig cut from his locked art ----
+   Polished wood cross, gold trim, face on the upper beam, gold gauntlets,
+   deep red cape, gold boots with cross shields — plus the crown of thorns. */
+const CROSS_W = 1320, CROSS_H = 1204;
+const CROSS_PARTS = {
+  cape:  { p:[660,380] },
+  legL:  { p:[560,800] },
+  legL2: { p:[562,972], parent:'legL' },
+  legR:  { p:[792,800] },
+  legR2: { p:[795,972], parent:'legR' },
+  armL:  { p:[520,452] },
+  armR:  { p:[735,452] },
+  torso: { p:[663,812] },
+  head:  { p:[578,352] }
+};
+function buildCrossRig(){
+  const char = document.createElement('div'); char.className='char';
+  const inner = document.createElement('div'); inner.className='charInner';
+  inner.style.width = CROSS_W+'px'; inner.style.height = CROSS_H+'px';
+  inner.style.left = (-CROSS_W/2)+'px'; inner.style.top = (-CROSS_H)+'px';
+  inner.style.transformOrigin = (CROSS_W/2)+'px '+CROSS_H+'px';
+  const bob = document.createElement('div');
+  bob.style.cssText = 'position:absolute;left:0;top:0;width:'+CROSS_W+'px;height:'+CROSS_H+'px;';
+  inner.appendChild(bob); char.appendChild(inner);
+  const els = {};
+  function makePart(name, parentEl, parentPivot){
+    const def = CROSS_PARTS[name];
+    const p = document.createElement('div'); p.className='part';
+    p.style.left = (def.p[0]-parentPivot[0])+'px';
+    p.style.top  = (def.p[1]-parentPivot[1])+'px';
+    const img = document.createElement('div'); img.className='partImg';
+    img.style.left = (-def.p[0])+'px'; img.style.top = (-def.p[1])+'px';
+    img.style.width = CROSS_W+'px'; img.style.height = CROSS_H+'px';
+    img.style.backgroundImage = `url(img/rig/cross-${name}.webp)`;
+    img.style.backgroundSize = CROSS_W+'px '+CROSS_H+'px';
+    p.appendChild(img); parentEl.appendChild(p);
+    els[name] = p; return p;
+  }
+  makePart('cape', bob, [0,0]);
+  makePart('legL', bob, [0,0]);
+  makePart('legL2', els.legL, CROSS_PARTS.legL.p);
+  makePart('legR', bob, [0,0]);
+  makePart('legR2', els.legR, CROSS_PARTS.legR.p);
+  const upper = document.createElement('div'); upper.className='part';
+  upper.style.left = '663px'; upper.style.top = '812px';
+  bob.appendChild(upper); els.upper = upper;
+  makePart('armL', upper, [663,812]);
+  makePart('armR', upper, [663,812]);
+  makePart('torso', upper, [663,812]);
+  makePart('head', upper, [663,812]);
+  // THE CROWN OF THORNS — woven band riding the head part (locked design, poster v5)
+  const thorns = document.createElement('div');
+  thorns.style.cssText = 'position:absolute; left:-104px; top:-348px; width:216px; height:92px; pointer-events:none;';
+  thorns.innerHTML = `<svg width="216" height="92" viewBox="0 0 216 92">
+    <path d="M14 62 Q108 22 202 62" fill="none" stroke="#4a3018" stroke-width="13" stroke-linecap="round"/>
+    <path d="M14 62 Q108 34 202 62" fill="none" stroke="#7a5a34" stroke-width="7" stroke-linecap="round"/>
+    <path d="M20 52 Q108 88 196 50" fill="none" stroke="#5d4126" stroke-width="6" stroke-linecap="round" opacity=".9"/>
+    ${[26,52,80,108,134,160,186].map((x,i)=>`<path d="M${x} ${i%2?40:34} l5 -20 l6 18 z" fill="#6e5230" stroke="#3d2a16" stroke-width="1.6"/>`).join('')}
+    ${[40,94,148].map(x=>`<path d="M${x} 66 l4 14 l5 -13 z" fill="#6e5230" stroke="#3d2a16" stroke-width="1.4"/>`).join('')}
+  </svg>`;
+  els.head.appendChild(thorns);
+  return { char, inner, bob, els };
+}
 const cross = makeEntity('cross', 470, 0.66);
-Object.assign(cross, makeSprite('img/rig/cross.webp', 419/307)); cross.shadow = shadowEl(90);
+const crig = buildCrossRig(); mainL.appendChild(crig.char); cross.el = crig.char; cross.shadow = shadowEl(90);
 const dog = makeEntity('dog', 395, 0.74);
 Object.assign(dog, makeSprite('img/rig/dog.webp', 720/975)); dog.shadow = shadowEl(110);
 
@@ -432,6 +568,7 @@ const CHARS = {
   cross: { name:'THE REGULAR CROSS', ent:cross }
 };
 let leader = dd;
+const FOLLOW_KEYS = ['dd','ankh','cross'];
 
 /* Watch Hawk */
 const hawk = { mode:'perch', t:0, x:2275, y:0, el:null, dir:-1 };
@@ -458,7 +595,7 @@ function buildPed(i, near){
   mainL.appendChild(el);
   const parts = {};
   el.querySelectorAll('[data-p]').forEach(n=>parts[n.dataset.p]=n);
-  const seg = near ? [1650, WORLD_W-300] : [1650, 2950];
+  const seg = near ? [1650, 6000] : [1650, 2950];
   peds.push({ el, parts, x: seg[0] + Math.random()*(seg[1]-seg[0]), dir: Math.random()<.5?-1:1,
               speed: 38+Math.random()*26, seg, near, phase: Math.random()*6, h: near?0:84 });
 }
@@ -501,7 +638,8 @@ buildCar(4, 0, 5900, 1, '#3f6b4f', 'sedan');
 
 /* ---------------- WISPS (targets) ---------------- */
 const wisps = [];
-for (const [wx, wd] of [[2450,0.3],[3100,0.78],[3700,0.25],[4400,0.82],[5100,0.35],[5700,0.72]]){
+for (const [wx, wd] of [[2450,0.3],[3100,0.78],[3700,0.25],[4400,0.82],[5100,0.35],[5700,0.72],
+                        [14450,0.3],[14800,0.75],[15150,0.25],[15450,0.8],[15700,0.5]]){
   const el = document.createElement('div'); el.className='wisp';
   el.innerHTML = '<div class="body"></div><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div>';
   mainL.appendChild(el);
@@ -546,6 +684,7 @@ function beep(f0, f1, dur, type, vol, delay){
 function sfx(k){
   if (!AC) return;
   if (k==='shoot') beep(880, 220, 0.07, 'square', 0.03);
+  else if (k==='jump') beep(300, 660, 0.14, 'sine', 0.05);
   else if (k==='pop') beep(480, 990, 0.13, 'sine', 0.055);
   else if (k==='fanfare'){ beep(523,523,0.15,'triangle',0.06,0); beep(659,659,0.15,'triangle',0.06,0.14); beep(784,784,0.26,'triangle',0.07,0.28); }
   else if (k==='click') beep(660, 660, 0.05, 'sine', 0.04);
@@ -569,7 +708,7 @@ function bindStick(el, st){
   const zone = () => el;
   stage.addEventListener('pointerdown', e=>{
     if (st.id !== null) return;
-    if (e.target.closest('#menuBtn, #menu, .bigBtn, #splash')) return;
+    if (e.target.closest('#menuBtn, #menu, .bigBtn, #splash, #jumpBtn, #actBtn')) return;
     const z = zone().getBoundingClientRect();
     const near = Math.abs(e.clientX - (z.left+z.width/2)) < 130 && Math.abs(e.clientY - (z.top+z.height/2)) < 130;
     const sideOk = (el.id==='stickL' && e.clientX < W*0.52) || (el.id==='stickR' && e.clientX >= W*0.48);
@@ -625,7 +764,7 @@ function poseDD(dt){
   dd.gaitAmp += (target - dd.gaitAmp) * Math.min(1, dt*9);
   if (dd.gaitAmp > 0.02) dd.phase += dt * (3.4 + sp*0.030);
   const p = dd.phase, A = dd.gaitAmp, R = rig.els;
-  const run = sp > 400 ? 1.1 : 1;
+  const run = sp > 430 ? 1.18 : 1;
   const lL = Math.sin(p)*29*A*run, lR = Math.sin(p+Math.PI)*29*A*run;
   const sL = (-3 - 26*Math.max(0, Math.sin(p-0.5)))*A;
   const sR = (-3 - 26*Math.max(0, Math.sin(p+Math.PI-0.5)))*A;
@@ -638,6 +777,16 @@ function poseDD(dt){
     aR = clamp(aR, -160, 160);
     fR = aR*0.10 - 3;
   }
+  if (state.underwater){
+    // swimming: alternating strokes, fins flutter (legs are fins down here)
+    const sw = state.t*2.3;
+    aL = -36 + Math.sin(sw)*30; aR = -36 + Math.sin(sw+Math.PI)*30;
+    fL = -14 + Math.sin(sw)*10; fR = -14 + Math.sin(sw+Math.PI)*10;
+    if (window.__fins){
+      window.__fins.l.style.transform = `rotate(${Math.sin(state.t*3.4)*15}deg)`;
+      window.__fins.r.style.transform = `rotate(${Math.sin(state.t*3.4+Math.PI)*15}deg)`;
+    }
+  }
   R.legL.style.transform = `rotate(${lL}deg)`;
   R.legR.style.transform = `rotate(${lR}deg)`;
   R.legL2.style.transform = `rotate(${sL}deg)`;
@@ -646,23 +795,24 @@ function poseDD(dt){
   R.armR.style.transform = `rotate(${aR}deg)`;
   R.armL2.style.transform = `rotate(${fL}deg)`;
   R.armR2.style.transform = `rotate(${fR}deg)`;
-  const bobY = -Math.abs(Math.sin(p))*11*A + Math.sin(state.t*1.7)*1.6*(1-A);
+  const bobY = -Math.abs(Math.sin(p))*11*A + Math.sin(state.t*1.7)*1.6*(1-A) + (state.underwater ? Math.sin(state.t*1.9)*5 - 6 : 0);
   rig.bob.style.transform = `translateY(${bobY}px)`;
-  R.upper.style.transform = `rotate(${Math.sin(p)*1.7*A + (sp>400?3:0)}deg)`;
-  R.head.style.transform = `rotate(${-Math.sin(p)*1.4*A + Math.sin(state.t*0.8)*1.1*(1-A)}deg)`;
-  dd.pose = { legL:+lL.toFixed(1), legR:+lR.toFixed(1), legL2:+sL.toFixed(1), legR2:+sR.toFixed(1), armL:+aL.toFixed(1), armR:+aR.toFixed(1) };
-  const d = dd.d, h = charH(d), s = h/RIG_H, fy = feetY(d);
+  R.upper.style.transform = `rotate(${Math.sin(p)*1.7*A + (sp>430?5.5:0)}deg)`;
+  const aimHead = dd.aiming ? clamp((dd.aimAng*180/Math.PI) * (dd.facing===1?1:-1) * 0.10, -9, 9) : 0;
+  R.head.style.transform = `rotate(${-Math.sin(p)*1.4*A + Math.sin(state.t*0.8)*1.1*(1-A) + aimHead}deg)`;
+  dd.pose = { legL:+lL.toFixed(1), legR:+lR.toFixed(1), legL2:+sL.toFixed(1), legR2:+sR.toFixed(1), armL:+aL.toFixed(1), armR:+aR.toFixed(1), running: !!dd.running };
+  const d = dd.d, h = charH(d), s = h/RIG_H, fy = feetY(d) - (dd.jumpY || 0);
   rig.char.style.transform = `translate(${dd.x}px, ${fy}px)`;
   rig.char.style.zIndex = Math.round(fy);
   rig.inner.style.transform = `scale(${dd.facing*s}, ${s})`;
-  placeShadow(dd, fy, h*0.46);
+  placeShadow(dd, feetY(d), h*0.46);
 }
 function placeSprite(ent, hPx, extraY, tilt){
-  const w = hPx * ent.ratio, fy = feetY(ent.d);
+  const w = hPx * ent.ratio, fy = feetY(ent.d) - (ent.jumpY || 0);
   ent.el.style.width = w+'px'; ent.el.style.height = hPx+'px';
   ent.el.style.transform = `translate(${ent.x - w/2}px, ${fy - hPx + (extraY||0)}px) rotate(${tilt||0}deg) scaleX(${ent.facing})`;
   ent.el.style.zIndex = Math.round(fy);
-  placeShadow(ent, fy, w*0.7);
+  placeShadow(ent, feetY(ent.d), w*0.7);
 }
 function animAnkh(dt){
   const sp = Math.abs(ankh.vx);
@@ -673,11 +823,39 @@ function animAnkh(dt){
 }
 function animCross(dt){
   const sp = Math.abs(cross.vx);
-  cross.gaitAmp += (clamp(sp/300,0,1) - cross.gaitAmp) * Math.min(1, dt*9);
-  if (cross.gaitAmp > 0.02) cross.phase += dt * (3.2 + sp*0.032);
-  const bob = -Math.abs(Math.sin(cross.phase))*9*cross.gaitAmp + Math.sin(state.t*1.5+2)*1.4*(1-cross.gaitAmp);
-  const rock = Math.sin(cross.phase)*2.3*cross.gaitAmp;
-  placeSprite(cross, charH(cross.d)*0.86, bob, rock);
+  const target = clamp(sp/320, 0, 1.25);
+  cross.gaitAmp += (target - cross.gaitAmp) * Math.min(1, dt*9);
+  if (cross.gaitAmp > 0.02) cross.phase += dt * (3.3 + sp*0.031);
+  const p = cross.phase, A = cross.gaitAmp, R = crig.els;
+  const lL = Math.sin(p)*27*A, lR = Math.sin(p+Math.PI)*27*A;
+  const sL = (-3 - 24*Math.max(0, Math.sin(p-0.5)))*A;
+  const sR = (-3 - 24*Math.max(0, Math.sin(p+Math.PI-0.5)))*A;
+  // the crossbar arms ride the stride, counter-swaying like a carried beam
+  let aL = Math.sin(p+Math.PI)*11*A + Math.sin(state.t*1.1)*1.6*(1-A);
+  let aR = Math.sin(p)*11*A - Math.sin(state.t*1.1)*1.6*(1-A);
+  if (cross.aiming){
+    const th = cross.aimAng*180/Math.PI;
+    aR = cross.facing===1 ? (th-90) : (90-th);
+    aR = clamp(aR, -160, 160);
+  }
+  R.legL.style.transform = `rotate(${lL}deg)`;
+  R.legR.style.transform = `rotate(${lR}deg)`;
+  R.legL2.style.transform = `rotate(${sL}deg)`;
+  R.legR2.style.transform = `rotate(${sR}deg)`;
+  R.armL.style.transform = `rotate(${aL}deg)`;
+  R.armR.style.transform = `rotate(${aR}deg)`;
+  const bobY = -Math.abs(Math.sin(p))*10*A + Math.sin(state.t*1.6+2)*1.5*(1-A);
+  crig.bob.style.transform = `translateY(${bobY}px)`;
+  R.upper.style.transform = `rotate(${Math.sin(p)*1.6*A}deg)`;
+  R.head.style.transform = `rotate(${-Math.sin(p)*1.3*A + Math.sin(state.t*0.9+1)*1.0*(1-A)}deg)`;
+  R.cape.style.transform = `rotate(${Math.sin(p - 0.7)*3.4*A + Math.sin(state.t*1.25)*1.8*(1-A) - clamp(cross.vx*0.006,-3,3)}deg)`;
+  cross.pose = { legL:+lL.toFixed(1), legR:+lR.toFixed(1), legL2:+sL.toFixed(1), legR2:+sR.toFixed(1),
+                 armL:+aL.toFixed(1), armR:+aR.toFixed(1), cape:+(Math.sin(p-0.7)*3.4*A).toFixed(1) };
+  const d = cross.d, h = charH(d)*0.95, s = h/CROSS_H, fy = feetY(d) - (cross.jumpY || 0);
+  crig.char.style.transform = `translate(${cross.x}px, ${fy}px)`;
+  crig.char.style.zIndex = Math.round(fy);
+  crig.inner.style.transform = `scale(${cross.facing*s}, ${s})`;
+  placeShadow(cross, feetY(d), h*0.82);
 }
 function animDog(dt){
   const sp = Math.abs(dog.vx);
@@ -700,17 +878,20 @@ function follow(ent, tx, td, maxSp, dt){
   if (Math.abs(ent.vx) > 14) ent.facing = Math.sign(ent.vx);
 }
 let fireTimer = 0;
+const FIRE_H = { ankh:0.8, cross:0.95, krampus:0.95, grinch:0.78 };
 function fire(ent){
-  const h = charH(ent.d) * (ent===ankh?0.8 : ent===cross?0.86 : 1);
+  const h = charH(ent.d) * (FIRE_H[ent.key] || 1);
   const ox = ent.x + ent.facing * h * 0.17;
   const oy = feetY(ent.d) - h * 0.54;
   spawnBolt(ox, oy, ent.aimAng || (ent.facing===1 ? 0 : Math.PI));
 }
 function driveLeader(dt, iv, av){
+  if (state.driving){ if (window.__driveCarStep) window.__driveCarStep(dt, iv); leader.aiming = false; return; }
   const L = leader;
   const mag = Math.hypot(iv.x, iv.y);
-  const run = mag > 0.92 ? 1.3 : 1;
+  const run = mag > 0.92 ? 1.62 : 1;   // full tilt = a real RUN, clearly faster than a walk
   const tvx = iv.x * 345 * run;
+  L.running = Math.abs(tvx) > 430 && mag > 0.92;
   L.vx += (tvx - L.vx) * Math.min(1, dt*10);
   L.x = clamp(L.x + L.vx*dt, 70, WORLD_W-70);
   L.d = clamp(L.d + iv.y * dt * 0.55, 0.02, 0.98);
@@ -746,8 +927,8 @@ function updatePeds(dt){
 function updateCars(dt){
   for (const c of cars){
     c.x += c.dir * c.speed * dt;
-    if (c.dir > 0 && c.x > WORLD_W + 280) c.x = 2670;
-    if (c.dir < 0 && c.x < 2670) c.x = WORLD_W + 280;
+    if (c.dir > 0 && c.x > 12350) c.x = 2670;
+    if (c.dir < 0 && c.x < 2670) c.x = 12350;
     c.rot += c.speed * dt / 17 * 57.3;
     const feet = c.lane===0 ? H*0.738 : H*0.826;
     const h = c.lane===0 ? 60 : 78, w = h * (220/96);
@@ -780,6 +961,7 @@ function updateBolts(dt){
     b.el.style.transform = `translate(${b.x}px, ${b.y}px) rotate(${ang}rad)`;
     b.el.style.zIndex = 950;
     let dead = b.life <= 0 || b.x < 0 || b.x > WORLD_W;
+    if (!dead && window.__boltHit) dead = window.__boltHit(b);
     if (!dead){
       for (const wsp of wisps){
         if (!wsp.alive) continue;
@@ -788,6 +970,7 @@ function updateBolts(dt){
           wsp.alive = false; wsp.respawnAt = state.t + 4.5;
           state.wisps++;
           $('#hudWisps').textContent = 'SHADOW WISPS POPPED: ' + state.wisps;
+          if (window.__onWispPop) window.__onWispPop(wsp);
           burst(wsp.cx, wsp.cy);
           dead = true; break;
         }
@@ -806,7 +989,7 @@ function updateBolts(dt){
 }
 function updateHawk(dt){
   hawk.t += dt;
-  const perchX = 2275, perchY = H*0.26;
+  const perchX = (leader.x > 14200 && leader.x < 15800) ? 14900 : 2275, perchY = H*0.26;
   if (hawk.mode === 'perch' && hawk.t > 9){ hawk.mode = 'out'; hawk.t = 0; hawk.from = hawk.x; hawk.img = 'img/rig/hawk-flight.webp'; hawk.el.querySelector('img').src = hawk.img; }
   else if (hawk.mode === 'out' && hawk.t > 6.5){ hawk.mode = 'back'; hawk.t = 0; hawk.from = hawk.x; }
   else if (hawk.mode === 'back' && hawk.t > 6.5){ hawk.mode = 'perch'; hawk.t = 0; hawk.el.querySelector('img').src = 'img/rig/hawk-perched.webp'; }
@@ -868,6 +1051,7 @@ const CHAR_META = [
 ];
 function buildMenu(){
   const list = $('#charList');
+  list.innerHTML = '';
   for (const [key, nm, ds] of CHAR_META){
     const item = document.createElement('div');
     item.className = 'menuItem' + (leader === CHARS[key].ent ? ' sel' : '');
@@ -903,20 +1087,29 @@ function startGame(){
 }
 $('#startBtn').addEventListener('click', startGame);
 pressFx($('#startBtn'));
+$('#jumpBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); doJump(); });
+pressFx($('#jumpBtn'));
+window.addEventListener('keydown', e=>{ if (e.code === 'Space'){ e.preventDefault(); doJump(); } });
 
 /* ---------------- MAIN LOOP ---------------- */
-let camX = 0, last = performance.now();
+let camX = 0, camY = 0, last = performance.now();
 function loop(now){
   requestAnimationFrame(loop);
   let dt = Math.min(0.05, (now - last)/1000); last = now;
   state.t += dt;
   const iv = state.menuOpen ? {x:0,y:0} : inputVec();
   const av = aimVec();
+  // jump physics (leader only): lift, air time, clean landing
+  if (leader.jumpV > 0 || (leader.jumpY || 0) > 0){
+    leader.jumpY = (leader.jumpY || 0) + leader.jumpV * dt;
+    leader.jumpV -= (state.underwater ? 950 : 2450) * dt;
+    if (leader.jumpY <= 0){ leader.jumpY = 0; leader.jumpV = 0; }
+  }
   if (state.started && !state.menuOpen) driveLeader(dt, iv, av);
   else { leader.vx *= Math.max(0, 1 - dt*8); leader.aiming = false; }
   // followers
-  const L = leader, offs = { dd:-125, ankh:-105, cross:-148 };
-  for (const k of ['dd','ankh','cross']){
+  const L = leader, offs = { dd:-125, ankh:-105, cross:-148, krampus:-200, grinch:-248 };
+  for (const k of FOLLOW_KEYS){
     const ent = CHARS[k].ent;
     if (ent === L) continue;
     follow(ent, L.x + offs[k]*L.facing, clamp(L.d + (k==='cross'?0.03:-0.04), 0.02, 0.98), k==='dd'?400:370, dt);
@@ -925,18 +1118,23 @@ function loop(now){
   // animate everybody
   poseDD(dt); animAnkh(dt); animCross(dt); animDog(dt);
   updatePeds(dt); updateCars(dt); updateWisps(dt); updateBolts(dt); updateHawk(dt);
+  if (window.__storyTick) window.__storyTick(dt);
   // mission
   if (state.started && !state.missionDone && L.x > 2000 && L.x < 2430) completeMission();
   if (state.started && !state.leftHouse && L.x > 1580){ state.leftHouse = true; showBanner('PENNSYLVANIA AVENUE', 'The kingdom is alive — the crown waits on the steps.', 2400); }
   updateCrown(dt);
-  // camera
-  const lookX = iv.x * 120;
-  const targetCam = W >= WORLD_W ? (WORLD_W - W)/2 : clamp(L.x - W*0.42 + lookX, 0, WORLD_W - W);
-  camX += (targetCam - camX) * Math.min(1, dt*4.5);
+  // camera — THIRD PERSON: rides behind the leader, looking ahead of his motion
+  const spd = state.driving ? (window.__carVX || 0) : L.vx;
+  const velLead = clamp(spd * 0.36, -W*0.21, W*0.21);
+  const faceLead = (L.facing || 1) * W * 0.045;
+  const anchor = state.driving ? 0.40 : 0.44;
+  const targetCam = W >= WORLD_W ? (WORLD_W - W)/2 : clamp(L.x - W*anchor + velLead + faceLead, 0, WORLD_W - W);
+  camX += (targetCam - camX) * Math.min(1, dt*(state.driving ? 3.2 : 4.2));
+  camY += (((0.52 - L.d) * 36) - camY) * Math.min(1, dt*3);
   skyL.style.transform = `translate3d(${-camX*0.05}px,0,0)`;
-  farL.style.transform = `translate3d(${-camX*FAR_F}px,0,0)`;
-  mainL.style.transform = `translate3d(${-camX}px,0,0)`;
-  fgL.style.transform = `translate3d(${-camX*1.28}px,0,0)`;
+  farL.style.transform = `translate3d(${-camX*FAR_F}px,${camY*0.5}px,0)`;
+  mainL.style.transform = `translate3d(${-camX}px,${camY}px,0)`;
+  fgL.style.transform = `translate3d(${-camX*1.28}px,${camY*1.4}px,0)`;
 }
 
 /* ---------------- BOOT / TEST ---------------- */
@@ -959,6 +1157,615 @@ window.OGDD_TEST = {
   pose: ()=>dd.pose,
   openMenu, closeMenu, switch: switchChar
 };
+</script>
+
+<script>
+'use strict';
+/* ================= THE WHOLE STORY — OG DD KINGDOM FOLKLORE =================
+   Castle → car → Krampus → Grinch → carrier → yard → submarine → pearls →
+   jellyfish → anglerfish → Mer Strip → Mike → octopus → Atlantis → heart tomb
+   (ANKH opens) → portal → space war → throne (ANKH opens) → wake up, free play. */
+const actBtn = $('#actBtn');
+let currentAction = null;
+function setAction(label, fn){
+  if (label === (currentAction && currentAction.label) && fn === (currentAction && currentAction.fn)) return;
+  currentAction = label ? { label, fn } : null;
+  if (currentAction){ actBtn.textContent = label; actBtn.style.display = 'block'; }
+  else actBtn.style.display = 'none';
+}
+actBtn.addEventListener('click', ()=>{ if (currentAction) currentAction.fn(); });
+pressFx(actBtn);
+function playVoice(file){ try { const v = new Audio('audio/' + file); v.volume = 0.92; v.play().catch(()=>{}); } catch(e){} }
+function fadeTo(fn){ const f = $('#fade'); f.style.opacity = 1; setTimeout(()=>{ fn(); f.style.opacity = 0; }, 480); }
+function teleport(x, d){
+  leader.x = x; if (d !== undefined) leader.d = d;
+  for (const k of FOLLOW_KEYS){ const e = CHARS[k] && CHARS[k].ent; if (e && e !== leader){ e.x = x - 110 - Math.random()*70; e.d = leader.d; } }
+  dog.x = x - 60; dog.d = leader.d;
+  camX = clamp(x - W*0.44, 0, Math.max(0, WORLD_W - W));
+}
+
+/* ---------------- ZONE PLATES & PROPS ---------------- */
+function plate(x, w, img, stretch){
+  const d = document.createElement('div'); d.className = 'zonePlate';
+  d.style.left = x+'px'; d.style.width = w+'px'; d.style.backgroundImage = `url(${img})`;
+  if (stretch) d.style.backgroundSize = '100% 100%';
+  mainL.appendChild(d); return d;
+}
+plate(6100, 1700, 'img/place-castle.jpg', true);
+plate(12400, 1800, 'img/carrier-deck.jpg', true);
+plate(14200, 1600, 'img/yard-field.jpg', true);
+plate(16900, 7900, 'img/place-deep.jpg');
+plate(24800, 3600, 'img/place-space.jpg');
+(function tints(){
+  const uw = document.createElement('div'); uw.className = 'prop';
+  uw.style.cssText = 'left:16900px; top:0; width:7900px; height:100%; z-index:2; background:linear-gradient(to bottom, rgba(8,50,96,.30), rgba(3,18,48,.52));';
+  mainL.appendChild(uw);
+  const sp = document.createElement('div'); sp.className = 'prop';
+  sp.style.cssText = 'left:24800px; top:0; width:3600px; height:100%; z-index:2; background:rgba(5,5,26,.20);';
+  mainL.appendChild(sp);
+  const dock = document.createElement('div'); dock.className = 'prop';
+  dock.style.cssText = 'left:15800px; top:79%; width:1100px; height:9%; z-index:2; background:repeating-linear-gradient(to right, #6b4e2e 0 46px, #54391f 46px 52px); border-top:4px solid #8a6a42;';
+  mainL.appendChild(dock);
+})();
+function prop(x, topPct, w, h, html, z){
+  const d = document.createElement('div'); d.className = 'prop';
+  d.style.left = x+'px'; d.style.top = topPct+'%'; d.style.width = w+'px'; d.style.height = h+'px'; d.style.zIndex = z || 3;
+  d.innerHTML = html; mainL.appendChild(d); return d;
+}
+prop(7260, 24, 320, 58, `<svg width="100%" height="100%" viewBox="0 0 320 420" preserveAspectRatio="none">
+  <path d="M20 420 L20 120 Q160 10 300 120 L300 420 L262 420 L262 150 Q160 74 58 150 L58 420 Z" fill="#5c5348" stroke="#3d362e" stroke-width="5"/>
+  <rect x="118" y="238" width="84" height="182" fill="#3a2c1c" stroke="#c9962e" stroke-width="4"/>
+  <circle cx="160" cy="120" r="17" fill="#ffd76e"/></svg>`);
+prop(10380, 27, 1450, 52, `<svg width="100%" height="100%" viewBox="0 0 1450 380" preserveAspectRatio="none">
+  <rect x="10" y="90" width="1430" height="290" fill="#4a3a55" stroke="#2c2138" stroke-width="5"/>
+  <rect x="10" y="40" width="1430" height="56" fill="#2c2138"/>
+  <text x="725" y="82" text-anchor="middle" font-family="Georgia,serif" font-size="40" letter-spacing="26" fill="#ffb84d">MALL</text>
+  ${[120,340,560,790,1020,1240].map(x=>`<rect x="${x}" y="130" width="130" height="110" fill="#ffd76e" opacity=".28" stroke="#2c2138" stroke-width="3"/>`).join('')}
+  ${[200,480,760,1040,1300].map(x=>`<path d="M${x} 96 l14 26 l-28 0 z" fill="#ff8c3a"/><rect x="${x-3}" y="88" width="6" height="10" fill="#3d7a2e"/>`).join('')}
+  <text x="725" y="330" text-anchor="middle" font-family="Georgia,serif" font-size="30" letter-spacing="8" fill="#e9e2cf">HALLOWEEN EVENT — TONIGHT</text></svg>`);
+const yardDoor = prop(14845, 33, 120, 46, `<svg width="100%" height="100%" viewBox="0 0 120 330" preserveAspectRatio="none">
+  <rect x="6" y="6" width="108" height="324" fill="#4a3826" stroke="#c9962e" stroke-width="4"/>
+  <rect x="22" y="26" width="76" height="120" fill="#5d4630"/><rect x="22" y="176" width="76" height="120" fill="#5d4630"/>
+  <circle cx="98" cy="168" r="6" fill="#ffd76e"/><circle id="yardDoorLight" cx="60" cy="16" r="0" fill="#3aff7a"/></svg>`);
+prop(13580, 26, 380, 30, `<img src="img/card-jet.jpg" style="width:100%;height:100%;object-fit:cover;border-radius:8px;" alt="">`);
+prop(16280, 40, 460, 34, `<img src="img/card-sub1.jpg" style="width:100%;height:100%;object-fit:cover;border-radius:10px;" alt="">`);
+const tombDoor = prop(24370, 27, 190, 54, `<svg width="100%" height="100%" viewBox="0 0 190 390" preserveAspectRatio="none">
+  <rect x="8" y="8" width="174" height="382" fill="#3d4450" stroke="#8f9aa8" stroke-width="5"/>
+  <circle cx="95" cy="130" r="42" fill="none" stroke="#ffd76e" stroke-width="5"/>
+  <path d="M95 100 L95 160 M74 118 L116 118" stroke="#ffd76e" stroke-width="6"/>
+  <text x="95" y="330" text-anchor="middle" font-family="Georgia,serif" font-size="21" fill="#cfd8e4">THE HEART TOMB</text></svg>`);
+const heartEl = prop(24415, 44, 100, 16, `<svg width="100%" height="100%" viewBox="0 0 100 90">
+  <path d="M50 82 C20 58 8 40 8 26 C8 10 20 4 32 4 C42 4 48 10 50 16 C52 10 58 4 68 4 C80 4 92 10 92 26 C92 40 80 58 50 82 Z" fill="#ff4d6e" stroke="#ffd76e" stroke-width="3"/></svg>`, 4);
+heartEl.style.display = 'none'; heartEl.style.filter = 'drop-shadow(0 0 22px rgba(255,77,110,.9))';
+const portalEl = prop(24630, 30, 170, 48, `<svg width="100%" height="100%" viewBox="0 0 170 340">
+  <ellipse cx="85" cy="170" rx="66" ry="150" fill="rgba(140,90,255,.20)" stroke="#b78cff" stroke-width="7"/>
+  <ellipse cx="85" cy="170" rx="40" ry="112" fill="rgba(200,170,255,.24)" stroke="#e6d5ff" stroke-width="3"/></svg>`, 4);
+portalEl.style.display = 'none';
+const portalSpaceEl = prop(25010, 30, 170, 48, portalEl.innerHTML, 4);
+prop(27580, 22, 700, 62, `<svg width="100%" height="100%" viewBox="0 0 700 450" preserveAspectRatio="none">
+  <rect x="30" y="30" width="640" height="420" fill="#241a3d" stroke="#c9962e" stroke-width="5"/>
+  ${[0,1,2,3,4].map(i=>`<rect x="${80+i*112}" y="60" width="34" height="330" fill="#3a2c5c" stroke="#c9962e" stroke-width="2"/>`).join('')}
+  <path d="M270 450 L285 300 L415 300 L430 450 Z" fill="#8a6d2f"/>
+  <path d="M300 300 L310 210 Q350 178 390 210 L400 300 Z" fill="#e8b93e" stroke="#fff0bc" stroke-width="3"/>
+  <path d="M322 208 L330 168 L350 190 L370 168 L378 208 Z" fill="#f7c948" stroke="#a8741a" stroke-width="2.4"/>
+  <text x="350" y="86" text-anchor="middle" font-family="Georgia,serif" font-size="25" letter-spacing="4" fill="#ffe9a8">THE KINGDOM OF GOD IS WITHIN YOU — LUKE 17:21</text></svg>`);
+const throneBeam = prop(27760, 0, 340, 60, `<div style="width:100%;height:100%;background:linear-gradient(to bottom, rgba(255,244,200,.55), rgba(255,244,200,0));clip-path:polygon(38% 0, 62% 0, 100% 100%, 0 100%);"></div>`, 2);
+throneBeam.style.display = 'none';
+const wisdomOrb = prop(4150, 52, 54, 12, `<div style="width:54px;height:54px;border-radius:50%;background:radial-gradient(circle,#fff6cf,#ffd76e 55%,rgba(255,183,71,0));box-shadow:0 0 26px rgba(255,205,90,.9);"></div>`, 4);
+
+/* ---------------- KRAMPUS & THE GRINCH (drawn figures, picture style) ---------------- */
+function figureSVG(kind){
+  if (kind === 'krampus') return `<svg width="100%" height="100%" viewBox="0 0 200 260">
+    <path d="M60 78 Q30 30 44 8 Q66 26 72 62 Z" fill="#d8cfc0" stroke="#8a7a5f" stroke-width="3"/>
+    <path d="M140 78 Q170 30 156 8 Q134 26 128 62 Z" fill="#d8cfc0" stroke="#8a7a5f" stroke-width="3"/>
+    <ellipse cx="100" cy="96" rx="42" ry="40" fill="#3a2a20"/>
+    <circle cx="86" cy="90" r="6" fill="#ff4d3a"/><circle cx="114" cy="90" r="6" fill="#ff4d3a"/>
+    <path d="M84 116 Q100 108 116 116" stroke="#e8dcc8" stroke-width="4" fill="none"/>
+    <path d="M52 130 Q100 112 148 130 L156 208 Q100 226 44 208 Z" fill="#2e211a"/>
+    <path d="M52 148 Q100 164 148 148" stroke="#c9ccd4" stroke-width="6" fill="none" stroke-dasharray="10 6"/>
+    <rect x="58" y="206" width="26" height="44" fill="#241a14"/><rect x="116" y="206" width="26" height="44" fill="#241a14"/>
+    <path d="M58 250 h30 M112 250 h30" stroke="#17110d" stroke-width="8"/></svg>`;
+  return `<svg width="100%" height="100%" viewBox="0 0 200 260">
+    <ellipse cx="100" cy="92" rx="40" ry="38" fill="#58b368"/>
+    <path d="M70 66 Q100 30 138 62 Q104 52 76 76 Z" fill="#3f9e50"/>
+    <circle cx="86" cy="88" r="5.4" fill="#14260f"/><circle cx="114" cy="88" r="5.4" fill="#14260f"/>
+    <path d="M76 112 Q100 128 126 110" stroke="#14260f" stroke-width="4.4" fill="none"/>
+    <path d="M56 132 Q100 116 144 132 L150 206 Q100 224 50 206 Z" fill="#4da65c"/>
+    <rect x="60" y="204" width="24" height="42" fill="#3f9e50"/><rect x="116" y="204" width="24" height="42" fill="#3f9e50"/>
+    <path d="M58 248 h30 M112 248 h30" stroke="#2c6e3a" stroke-width="8"/>
+    <path d="M150 168 q22 6 18 26 q-16 8 -26 -4 z" fill="#ff8c3a" stroke="#c25e14" stroke-width="2.6"/></svg>`;
+}
+function makeFigure(key, x, d, hf){
+  const ent = makeEntity(key, x, d);
+  const el = document.createElement('div'); el.className = 'sprite';
+  el.innerHTML = figureSVG(key);
+  mainL.appendChild(el);
+  ent.el = el; ent.ratio = 200/260; ent.hf = hf; ent.shadow = shadowEl(80); ent.active = false;
+  return ent;
+}
+const krampus = makeFigure('krampus', 9600, 0.60, 1.02);
+const grinch = makeFigure('grinch', 11080, 0.58, 0.82);
+CHARS.krampus = { name:'KRAMPUS', ent:krampus };
+CHARS.grinch = { name:'THE GRINCH', ent:grinch };
+function animFigure(ent, dt){
+  const sp = Math.abs(ent.vx);
+  ent.gaitAmp += (clamp(sp/320, 0, 1) - ent.gaitAmp) * Math.min(1, dt*9);
+  if (ent.gaitAmp > 0.02) ent.phase += dt * (4 + sp*0.04);
+  const bob = -Math.abs(Math.sin(ent.phase))*7*ent.gaitAmp + Math.sin(state.t*1.7 + ent.seed)*1.4*(1-ent.gaitAmp);
+  const rock = Math.sin(ent.phase)*2.2*ent.gaitAmp;
+  placeSprite(ent, charH(ent.d) * ent.hf, bob, rock);
+}
+function unlockChar(key, name, desc){
+  if (CHAR_META.some(m => m[0] === key)) return;
+  CHAR_META.push([key, name, desc]);
+  buildMenu();
+}
+
+/* ---------------- PARKED CARS YOU CAN DRIVE ---------------- */
+const parkedCars = [];
+function buildParkedCar(x, d, color, type){
+  const el = document.createElement('div'); el.className = 'sprite';
+  el.innerHTML = carSVG(color, type);
+  mainL.appendChild(el);
+  const ring = document.createElement('div'); ring.className = 'promptRing'; ring.style.display = 'none';
+  mainL.appendChild(ring);
+  const car = { el, ring, x, d, vx:0, rot:0, wheels: el.querySelectorAll('.wheel') };
+  parkedCars.push(car); return car;
+}
+const streetCar = buildParkedCar(2980, 0.55, '#7a4a8c', 'sedan');
+const yardCar = buildParkedCar(8380, 0.60, '#31577d', 'pickup');
+function renderParkedCar(car){
+  const feet = feetY(car.d), h = 80, w = h * (220/96);
+  car.el.style.width = w+'px'; car.el.style.height = h+'px';
+  car.el.style.transform = `translate(${car.x - w/2}px, ${feet - h + 8}px) scaleX(${car.vx < -20 ? -1 : 1})`;
+  car.el.style.zIndex = Math.round(feet);
+  car.wheels.forEach(g => g.setAttribute('transform', `rotate(${car.rot} ${g.dataset.cx} 74)`));
+  const near = Math.abs(leader.x - car.x) < 170 && !state.driving;
+  car.ring.style.display = near ? 'block' : 'none';
+  if (near){
+    car.ring.style.left = (car.x - w/2 - 12)+'px'; car.ring.style.top = (feet - h - 6)+'px';
+    car.ring.style.width = (w + 24)+'px'; car.ring.style.height = (h + 18)+'px';
+  }
+}
+function leaderEl(){ return leader === dd ? rig.char : leader.el; }
+function enterCar(car){
+  if (state.driving) return;
+  state.driving = car;
+  leaderEl().style.display = 'none';
+  if (dog.el) dog.el.style.visibility = 'hidden';
+  showBanner('YOU ARE DRIVING', 'Left stick steers. Tap the car to step out.', 2200);
+  sfx('fanfare');
+  if (S.idx === 2) advanceMission();
+}
+function exitCar(){
+  if (!state.driving) return;
+  const car = state.driving;
+  state.driving = null; window.__carVX = 0;
+  leader.x = car.x + 150; leader.d = car.d;
+  leaderEl().style.display = '';
+  if (dog.el) dog.el.style.visibility = '';
+  sfx('click');
+}
+window.__driveCarStep = function(dt, iv){
+  const car = state.driving; if (!car) return;
+  const mag = Math.hypot(iv.x, iv.y);
+  const top = mag > 0.92 ? 780 : 640;
+  const tvx = iv.x * top;
+  car.vx += (tvx - car.vx) * Math.min(1, dt*3.2);
+  car.x = clamp(car.x + car.vx*dt, 120, WORLD_W - 120);
+  car.d = clamp(car.d + iv.y * dt * 0.5, 0.05, 0.95);
+  car.rot += car.vx * dt / 17 * 57.3;
+  leader.x = car.x; leader.d = car.d; leader.vx = car.vx;
+  if (Math.abs(car.vx) > 24) leader.facing = Math.sign(car.vx);
+  window.__carVX = car.vx;
+  renderParkedCar(car);
+};
+stage.addEventListener('pointerdown', e=>{
+  if (!state.started || state.menuOpen) return;
+  if (e.target.closest('#menuBtn, #menu, .bigBtn, #splash, #jumpBtn, #actBtn')) return;
+  const car = state.driving || parkedCars.find(c => Math.abs(leader.x - c.x) < 190);
+  if (!car) return;
+  const feet = feetY(car.d), sx = car.x - camX, w = 190, h = 92;
+  if (Math.abs(e.clientX - sx) < w/2 + 26 && e.clientY > feet - h - 26 && e.clientY < feet + 26){
+    state.driving ? exitCar() : enterCar(car);
+  }
+});
+
+/* ---------------- PEARLS, JELLYFISH, FOES, BOSSES ---------------- */
+const pearls = [];
+for (const [px, pd] of [[17600,0.30],[18300,0.75],[19050,0.35],[19650,0.80],[20300,0.30],[20950,0.72],[21650,0.35],[22450,0.62]]){
+  const el = document.createElement('div'); el.className = 'pearl';
+  el.style.left = (px-15)+'px'; mainL.appendChild(el);
+  pearls.push({ el, x:px, d:pd, got:false });
+}
+const jellies = [];
+for (const [jx, jd] of [[19950,0.5],[21350,0.45],[22950,0.5]]){
+  const el = document.createElement('div'); el.className = 'jelly';
+  el.innerHTML = `<svg width="64" height="84" viewBox="0 0 64 84">
+    <path d="M8 38 Q8 6 32 6 Q56 6 56 38 Q44 30 32 38 Q20 30 8 38 Z" fill="rgba(150,230,255,.75)" stroke="#bffcff" stroke-width="2"/>
+    ${[16,26,36,46].map(x=>`<path d="M${x} 40 q-4 18 0 34" stroke="rgba(150,230,255,.7)" stroke-width="3" fill="none"/>`).join('')}</svg>`;
+  el.style.left = (jx-32)+'px'; mainL.appendChild(el);
+  jellies.push({ el, x:jx, d:jd, cool:0 });
+}
+const foes = [];
+function foeSVG(kind){
+  if (kind === 'angler') return `<svg width="100%" height="100%" viewBox="0 0 460 260">
+    <path d="M40 150 Q60 60 210 48 Q360 40 420 120 Q430 170 380 205 Q240 250 110 215 Q40 195 40 150 Z" fill="#232733"/>
+    <path d="M210 48 Q250 6 320 12" stroke="#3a4152" stroke-width="7" fill="none"/>
+    <circle cx="322" cy="14" r="13" fill="#ffe9a8"/><circle cx="322" cy="14" r="24" fill="rgba(255,220,120,.3)"/>
+    <circle cx="150" cy="105" r="11" fill="#ffd76e"/>
+    ${[0,1,2,3,4,5].map(i=>`<path d="M${120+i*36} 196 l10 26 l12 -24 z" fill="#e8ecf5"/>`).join('')}
+    <path d="M420 120 l44 -26 l-6 44 l6 44 z" fill="#2c3242"/></svg>`;
+  if (kind === 'octopus') return `<svg width="100%" height="100%" viewBox="0 0 520 380">
+    <ellipse cx="260" cy="130" rx="130" ry="105" fill="#7a3a5e"/>
+    <circle cx="218" cy="112" r="14" fill="#ffe9a8"/><circle cx="302" cy="112" r="14" fill="#ffe9a8"/>
+    <circle cx="218" cy="112" r="6" fill="#1c0f16"/><circle cx="302" cy="112" r="6" fill="#1c0f16"/>
+    ${[-150,-90,-30,30,90,150].map(o=>`<path d="M${260+o} 210 q${o*0.24} 90 ${o*0.5} 130 q-26 12 -34 -12 q24 -52 8 -104 z" fill="#8c466e"/>`).join('')}</svg>`;
+  if (kind === 'nick') return `<svg width="100%" height="100%" viewBox="0 0 200 200">
+    <circle cx="100" cy="52" r="26" fill="#f0c8a8"/><path d="M74 44 q26 -34 52 0 l0 10 l-52 0 z" fill="#d33"/>
+    <circle cx="100" cy="30" r="8" fill="#fff"/><path d="M78 66 q22 22 44 0 q-4 26 -22 26 q-18 0 -22 -26" fill="#fff"/>
+    <rect x="66" y="88" width="68" height="76" rx="12" fill="#d33"/><rect x="94" y="88" width="12" height="76" fill="#fff"/>
+    <rect x="66" y="118" width="68" height="9" fill="#222"/></svg>`;
+  if (kind === 'snowman') return `<svg width="100%" height="100%" viewBox="0 0 200 200">
+    <circle cx="100" cy="140" r="42" fill="#eef4fb"/><circle cx="100" cy="82" r="30" fill="#eef4fb"/><circle cx="100" cy="38" r="21" fill="#eef4fb"/>
+    <circle cx="93" cy="34" r="3" fill="#222"/><circle cx="107" cy="34" r="3" fill="#222"/>
+    <path d="M100 40 l16 4 l-16 4 z" fill="#ff8c3a"/><rect x="70" y="56" width="60" height="9" fill="#d33"/></svg>`;
+  if (kind === 'cupid') return `<svg width="100%" height="100%" viewBox="0 0 200 200">
+    <path d="M52 70 q-38 -26 -44 6 q20 20 44 12 z" fill="#fff"/><path d="M148 70 q38 -26 44 6 q-20 20 -44 12 z" fill="#fff"/>
+    <circle cx="100" cy="66" r="24" fill="#f0c8a8"/><ellipse cx="100" cy="122" rx="27" ry="36" fill="#ff9db0"/>
+    <path d="M126 104 q26 14 8 40" stroke="#c9962e" stroke-width="5" fill="none"/><path d="M134 144 l-12 2 l8 10 z" fill="#ffd76e"/></svg>`;
+  if (kind === 'bunny') return `<svg width="100%" height="100%" viewBox="0 0 200 200">
+    <ellipse cx="82" cy="34" rx="10" ry="30" fill="#dfe6ee"/><ellipse cx="118" cy="34" rx="10" ry="30" fill="#dfe6ee"/>
+    <circle cx="100" cy="76" r="27" fill="#eef4fb"/><ellipse cx="100" cy="136" rx="32" ry="34" fill="#eef4fb"/>
+    <circle cx="91" cy="72" r="3.6" fill="#222"/><circle cx="109" cy="72" r="3.6" fill="#222"/>
+    <path d="M95 84 h10 l-5 7 z" fill="#ff9db0"/></svg>`;
+  return `<svg width="100%" height="100%" viewBox="0 0 200 200">
+    <circle cx="100" cy="66" r="25" fill="#f0c8a8"/><rect x="70" y="30" width="60" height="12" fill="#2e7a3a"/>
+    <path d="M78 32 h44 l-6 -20 h-32 z" fill="#2e7a3a"/><rect x="66" y="92" width="68" height="66" rx="10" fill="#2e7a3a"/>
+    <circle cx="146" cy="150" r="17" fill="#c9962e"/><path d="M132 146 q14 -12 28 0" stroke="#8a6d2f" stroke-width="5" fill="none"/></svg>`;
+}
+function spawnFoe(kind, x, d, hp){
+  const el = document.createElement('div'); el.className = 'sprite';
+  el.innerHTML = foeSVG(kind); mainL.appendChild(el);
+  const bar = document.createElement('div'); bar.className = 'foeHP'; bar.innerHTML = '<i></i>'; mainL.appendChild(bar);
+  const f = { kind, el, bar, x, d, hp, maxhp:hp, vx:0, seed:Math.random()*10, dead:false,
+              ratio: kind==='angler' ? 460/260 : kind==='octopus' ? 520/380 : 1,
+              r: kind==='angler' ? 100 : kind==='octopus' ? 135 : 46, cx:x, cy:0, facing:-1, warFoe:false };
+  foes.push(f); return f;
+}
+function placeFoe(f){
+  const hPx = f.kind === 'angler' ? 250 : f.kind === 'octopus' ? 340 : charH(f.d) * 0.85;
+  const w = hPx * f.ratio, fy = feetY(f.d);
+  f.el.style.width = w+'px'; f.el.style.height = hPx+'px';
+  f.bobY = Math.sin(state.t*1.6 + f.seed) * 7;
+  f.el.style.transform = `translate(${f.x - w/2}px, ${fy - hPx + f.bobY}px) scaleX(${f.facing})`;
+  f.el.style.zIndex = Math.round(fy);
+  f.cx = f.x; f.cy = fy - hPx * 0.52;
+  f.bar.style.left = (f.x - 42)+'px'; f.bar.style.top = (fy - hPx - 18)+'px'; f.bar.style.width = '84px';
+  f.bar.querySelector('i').style.width = Math.max(0, f.hp / f.maxhp * 100) + '%';
+}
+function killFoe(f){
+  f.dead = true; burst(f.cx, f.cy); f.el.remove(); f.bar.remove(); sfx('pop');
+  if (f.kind === 'angler' && S.idx === 10){ showBanner('THE ANGLERFISH IS DOWN', 'Krampus fought beside you — KRAMPUS IS YOURS TO PLAY.', 3200); unlockChar('krampus', 'KRAMPUS', 'Dark fur, horns, chains — your deep-water brother.'); playVoice('tts-canon-angler.mp3'); advanceMission(); }
+  if (f.kind === 'octopus' && S.idx === 13){ playVoice('tts-octopus.mp3'); advanceMission(); }
+  if (f.warFoe && S.idx === 17){ S.warPops++; if (S.warPops >= 8){ showBanner('THE BRIGHT ARMY BREAKS', 'The throne room waits.', 2800); advanceMission(); } }
+}
+window.__boltHit = function(b){
+  for (const f of foes){
+    if (f.dead) continue;
+    const dx = b.x - f.cx, dy = b.y - f.cy;
+    if (dx*dx + dy*dy < f.r * f.r){
+      f.hp--; f.el.style.filter = 'brightness(2.1)';
+      setTimeout(()=>{ if (!f.dead) f.el.style.filter = ''; }, 70);
+      if (f.hp <= 0) killFoe(f);
+      return true;
+    }
+  }
+  return false;
+};
+/* Mike the whale + Jonah + Leviathan + merfolk + sharks */
+const mike = { x: 21950, el: null };
+mike.el = prop(0, 30, 1020, 46, `<svg width="100%" height="100%" viewBox="0 0 1020 470">
+  <path d="M60 260 Q120 130 430 105 Q760 82 905 190 L985 130 L960 250 Q975 330 905 355 Q700 430 380 400 Q130 375 60 260 Z" fill="#5b7a99"/>
+  <path d="M60 260 Q400 330 905 300 Q700 430 380 400 Q130 375 60 260 Z" fill="#7e9cb8"/>
+  <circle cx="180" cy="215" r="11" fill="#10222f"/>
+  <path d="M120 300 q60 26 130 22" stroke="#42596e" stroke-width="5" fill="none"/>
+  <path d="M520 108 q-6 -34 14 -52 M552 106 q4 -34 26 -48" stroke="#7e9cb8" stroke-width="8" fill="none"/></svg>`, 3);
+const jonahEl = prop(22380, 47, 74, 24, `<svg width="100%" height="100%" viewBox="0 0 74 130">
+  <circle cx="37" cy="18" r="12" fill="#e0ac82"/><path d="M16 34 Q37 24 58 34 L64 126 L10 126 Z" fill="#8a6d4a"/>
+  <path d="M22 62 h30" stroke="#5d4630" stroke-width="5"/></svg>`, 4);
+const levEl = prop(0, 10, 1600, 26, `<svg width="100%" height="100%" viewBox="0 0 1600 220">
+  <path d="M20 150 Q260 60 520 130 Q760 195 1010 120 Q1300 40 1580 130 L1580 175 Q1300 100 1010 168 Q760 228 520 165 Q260 100 20 185 Z" fill="rgba(6,16,30,.85)"/>
+  <circle cx="120" cy="128" r="7" fill="rgba(255,215,110,.5)"/></svg>`, 2);
+levEl.style.opacity = '0.5';
+const merEls = [];
+for (let i = 0; i < 3; i++){
+  merEls.push(prop(20750 + i*1150, 44, 92, 22, `<svg width="100%" height="100%" viewBox="0 0 92 120">
+    <circle cx="46" cy="20" r="12" fill="rgba(20,50,70,.9)"/>
+    <path d="M30 34 Q46 28 62 34 L58 74 Q70 96 88 104 Q64 112 46 96 Q28 112 4 104 Q22 96 34 74 Z" fill="rgba(20,50,70,.9)"/></svg>`, 3));
+}
+const sharkEls = [];
+for (let i = 0; i < 3; i++){
+  const el = prop(0, 55, 130, 16, `<svg width="100%" height="100%" viewBox="0 0 130 70">
+    <path d="M14 62 Q60 58 116 62 L116 50 Q70 44 14 52 Z" fill="#42596e"/>
+    <path d="M52 50 Q64 12 84 6 Q82 34 88 48 Z" fill="#42596e"/></svg>`, 4);
+  el.style.display = 'none'; sharkEls.push(el);
+}
+
+/* ---------------- MISSION CHAIN ---------------- */
+const S = { idx: 0, pearls: 0, life: 3, yardPops: 0, warPops: 0, freePlay: false,
+            tombOpen: false, tombTimer: 0, throneOpen: false, throneTimer: 0,
+            checkpoint: 330, immune: 0, mikeRide: 0, sharkEvent: false, sharkTimer: 0,
+            jonahSaid: false, yardWarned: false, orbGot: false, boss: null };
+const MIS = [
+  null, // 0 — Mission 1 (crown) is the engine's own completeMission
+  { title:'MISSION 2 — THE CASTLE', text:'Mission 2 — Walk east to your castle and take its gate.', cp:6800 },
+  { title:'MISSION 3 — THE YARD CAR', text:'Mission 3 — Your truck waits outside the yard, east of the castle. Tap it to step in and drive.', cp:7900 },
+  { title:'MISSION 4 — PICK UP KRAMPUS', text:'Mission 4 — Krampus waits down the road. Drive east and pick him up.', cp:9000 },
+  { title:'MISSION 5 — THE GRINCH AT THE MALL', text:'Mission 5 — The Grinch is at the mall Halloween event. Pick him up.', cp:10400, voice:'tts-grinch.mp3' },
+  { title:'MISSION 6 — THE FLIGHT CARRIER', text:'Mission 6 — East to the flight carrier. DISMUKES is on her hull.', cp:12600 },
+  { title:'MISSION 7 — TAKE THE YARD', text:'Mission 7 — Shadow wisps hold the yard. Pop 5 of them and take it back.', cp:14400, voice:'tts-hawk-warn-yard.mp3' },
+  { title:'MISSION 8 — STEAL THE SUBMARINE', text:'Mission 8 — The submarine waits at the dock. Board her — DD drives the sub.', cp:16000 },
+  { title:'MISSION 9 — THE EIGHT PEARLS', text:'Mission 9 — Down in the deep. Collect the 8 pearls.', cp:17200, voice:'tts-wisdom-sea.mp3' },
+  { title:'MISSION 10 — JELLYFISH ENERGY', text:'Mission 10 — Touch a glowing jellyfish. Their light restores your life.', cp:17200 },
+  { title:'MISSION 11 — THE ANGLERFISH', text:'Mission 11 — Something hunts in the black deep. Krampus fights beside you. Bring it down.', cp:19300 },
+  { title:'MISSION 12 — THE MER STRIP', text:'Mission 12 — Swim the Mer Strip, past the merfolk.', cp:20600 },
+  { title:'MISSION 13 — MIKE THE WHALE', text:'Mission 13 — Mike is out there. Let him take you in — and ride him out the blowhole.', cp:21400 },
+  { title:'MISSION 14 — THE GIANT OCTOPUS', text:'Mission 14 — The giant octopus attacks. Call the sharks. Finish it with the trident.', cp:23200 },
+  { title:'MISSION 15 — ATLANTIS', text:'Mission 15 — The gates of Atlantis. Swim through.', cp:23900 },
+  { title:'MISSION 16 — THE HEART TOMB', text:'Mission 16 — Your heart lies in the tomb in the deep. ANKH is the key — stand at the door with him.', cp:24250 },
+  { title:'MISSION 17 — THE PORTAL', text:'Mission 17 — Step through the portal. As above, so below.', cp:24550 },
+  { title:'MISSION 18 — THE WAR IN THE STARS', text:'Mission 18 — The bright versions mass in the stars. Break 8 of them.', cp:25050, voice:'tts-canon-war.mp3' },
+  { title:'MISSION 19 — THE THRONE', text:'Mission 19 — The throne room. ANKH opens the door. Take your throne.', cp:27500 }
+];
+function updateLife(){
+  $('#hudLife').textContent = '♥ '.repeat(S.life).trim() || '—';
+  $('#hudLife').style.display = (S.life < 3 || state.underwater || S.idx >= 6) ? 'block' : 'none';
+}
+function updatePearls(){
+  $('#hudPearls').textContent = 'PEARLS: ' + S.pearls + ' / 8';
+  $('#hudPearls').style.display = state.underwater ? 'block' : 'none';
+}
+function setMission(i){
+  S.idx = i;
+  const m = MIS[i];
+  if (!m){
+    S.freePlay = true;
+    $('#missionBar').textContent = 'FREE PLAY — THE KINGDOM IS YOURS';
+    $('#missionText').textContent = 'The whole story is done — you woke up king. Free play: roam the whole kingdom as any character.';
+    return;
+  }
+  $('#missionBar').textContent = m.title;
+  $('#missionText').textContent = m.text;
+  S.checkpoint = m.cp || leader.x;
+  if (m.voice) playVoice(m.voice);
+  if (i === 10) S.boss = spawnFoe('angler', 20150, 0.55, 6);
+  if (i === 13) S.boss = spawnFoe('octopus', 23680, 0.55, 9);
+  if (i === 17){ const kinds = ['nick','snowman','cupid','bunny','leprechaun','nick','snowman','cupid'];
+    kinds.forEach((k, j)=>{ const f = spawnFoe(k, 25450 + j*290, 0.3 + (j%3)*0.22, 2); f.warFoe = true; }); }
+  updateLife(); updatePearls();
+}
+function advanceMission(){ setMission(S.idx + 1); }
+function hurt(){
+  if (S.immune > 0 || !state.started) return;
+  S.life--; S.immune = 1.2; updateLife(); sfx('pop');
+  if (S.life <= 0){
+    S.life = 3; updateLife();
+    showBanner("YOU'RE STILL STANDING", 'Back up. The kingdom still needs you.', 2600);
+    fadeTo(()=>teleport(S.checkpoint));
+  }
+}
+window.__onWispPop = function(wsp){
+  if (S.idx === 6 && wsp.x > 14200 && wsp.x < 15800){
+    S.yardPops++;
+    showBanner('YARD WISPS POPPED: ' + S.yardPops + ' / 5', S.yardPops >= 5 ? 'The yard is yours.' : 'Keep going.', 1500);
+    if (S.yardPops >= 5) advanceMission();
+  }
+};
+let lastMissionBar = '';
+function storyTick(dt){
+  if (!state.started) return;
+  S.immune = Math.max(0, S.immune - dt);
+  // M1 (crown) is completed by the engine; pick up the chain from there
+  if (state.missionDone && S.idx === 0 && !S.freePlay) setMission(1);
+  const bar = S.freePlay ? 'FREE PLAY — THE KINGDOM IS YOURS' : (MIS[S.idx] ? MIS[S.idx].title : '');
+  if (bar && bar !== lastMissionBar){ lastMissionBar = bar; $('#missionBar').textContent = bar; }
+  // parked cars idle render
+  for (const car of parkedCars) if (car !== state.driving) renderParkedCar(car);
+  // figures
+  if (!krampus.active) { krampus.vx = 0; animFigure(krampus, dt); }
+  else animFigure(krampus, dt);
+  if (!grinch.active) { grinch.vx = 0; animFigure(grinch, dt); }
+  else animFigure(grinch, dt);
+  // pearls
+  if (state.underwater){
+    for (const p of pearls){
+      if (p.got) continue;
+      const fy = feetY(p.d);
+      p.el.style.top = (fy - charH(p.d)*0.5 - 15 + Math.sin(state.t*2 + p.x)*5)+'px';
+      if (Math.abs(leader.x - p.x) < 58 && Math.abs(leader.d - p.d) < 0.26){
+        p.got = true; p.el.remove(); S.pearls++; updatePearls(); burst(p.x, fy - charH(p.d)*0.5); sfx('pop');
+        if (S.pearls >= 8 && S.idx === 8){ showBanner('ALL 8 PEARLS', 'The deep provides.', 2400); advanceMission(); }
+      }
+    }
+    for (const j of jellies){
+      j.cool = Math.max(0, j.cool - dt);
+      const fy = feetY(j.d);
+      j.el.style.top = (fy - charH(j.d)*0.55 - 42 + Math.sin(state.t*1.4 + j.x)*6)+'px';
+      j.el.style.filter = `drop-shadow(0 0 ${12 + Math.sin(state.t*2.6)*5}px rgba(140,230,255,.85))`;
+      if (j.cool <= 0 && Math.abs(leader.x - j.x) < 70 && Math.abs(leader.d - j.d) < 0.3){
+        j.cool = 5;
+        if (S.life < 3){ S.life = 3; updateLife(); showBanner('JELLYFISH ENERGY', 'Their light restores your life.', 2000); sfx('fanfare'); }
+        if (S.idx === 9){ playVoice('tts-canon-jelly.mp3'); advanceMission(); }
+      }
+    }
+  }
+  // foes drift & threaten
+  for (const f of foes){
+    if (f.dead) continue;
+    const sp = f.kind === 'angler' || f.kind === 'octopus' ? 52 : 78;
+    const dx = leader.x - f.x;
+    f.vx += (clamp(dx * 0.6, -sp, sp) - f.vx) * Math.min(1, dt*2.4);
+    f.x += f.vx * dt;
+    f.d += clamp(leader.d - f.d, -dt*0.25, dt*0.25);
+    if (Math.abs(f.vx) > 8) f.facing = f.vx > 0 ? 1 : -1;
+    placeFoe(f);
+    if (S.immune <= 0 && Math.abs(dx) < f.r * 0.78 && Math.abs(leader.d - f.d) < 0.32) hurt();
+  }
+  // Krampus fights beside you against the anglerfish
+  if (S.idx === 10 && S.boss && !S.boss.dead && krampus.active){
+    S.kFire = (S.kFire || 0) - dt;
+    if (S.kFire <= 0){
+      S.kFire = 0.9;
+      const ky = feetY(krampus.d) - charH(krampus.d) * 0.5;
+      const ang = Math.atan2(S.boss.cy - ky, S.boss.cx - krampus.x);
+      const keep = leader; // spawnBolt fires from coords only
+      spawnBolt(krampus.x + krampus.facing * 30, ky, ang);
+    }
+  }
+  // octopus: the shark call
+  if (S.boss && S.boss.kind === 'octopus' && !S.boss.dead && S.boss.hp <= 4 && !S.sharkEvent && S.idx === 13){
+    S.sharkEvent = true; S.sharkTimer = 1.6;
+    showBanner('DD CALLS THE SHARKS!', 'They answer.', 2400); sfx('fanfare');
+    sharkEls.forEach(el => el.style.display = 'block');
+  }
+  if (S.sharkTimer > 0){
+    S.sharkTimer -= dt;
+    const k = 1 - Math.max(0, S.sharkTimer) / 1.6;
+    sharkEls.forEach((el, i)=>{
+      const sx = (S.boss ? S.boss.x : 23680) - 700 + k * 1400 + i * 90;
+      el.style.left = sx + 'px';
+      el.style.top = (feetY(0.55) - 90 - i * 26) + 'px';
+    });
+    if (S.sharkTimer <= 0){
+      sharkEls.forEach(el => el.style.display = 'none');
+      if (S.boss && !S.boss.dead){ S.boss.hp -= 3; burst(S.boss.cx, S.boss.cy); if (S.boss.hp <= 0) killFoe(S.boss); }
+    }
+  }
+  // Mike idle swim + the ride
+  if (S.mikeRide > 0){
+    S.mikeRide += dt;
+    mike.x += 305 * dt;
+    leader.x = mike.x + 150; leader.d = 0.30; leader.vx = 305; leader.facing = 1;
+    if (!S.jonahSaid && mike.x > 21850){ S.jonahSaid = true; showBanner('JONAH — BESIDE MIKE', 'The divine thread runs through the deep.', 2600); playVoice('tts-wisdom-jonah.mp3'); }
+    if (mike.x >= 23100){
+      S.mikeRide = 0; leader.x = 23200; leader.d = 0.55;
+      showBanner('OUT THE BLOWHOLE', 'Rope reins in both hands — you rode him.', 2800);
+      if (S.idx === 12) advanceMission();
+    }
+  } else {
+    mike.x = 21950 + Math.sin(state.t * 0.07) * 160;
+    if (S.idx === 12 && state.underwater && Math.abs(leader.x - mike.x) < 330 && Math.abs(leader.d - 0.5) < 0.45){
+      showBanner('SWALLOWED BY MIKE!', 'Darkness — then the blowhole.', 2200);
+      fadeTo(()=>{ S.mikeRide = 0.001; });
+    }
+  }
+  mike.el.style.left = (mike.x - 510) + 'px';
+  mike.el.style.top = (feetY(0.52) - charH(0.52) * 1.06) + 'px';
+  // Leviathan crosses the deep, far off
+  if (leader.x > 16900 && leader.x < 24800){
+    levEl.style.display = 'block';
+    levEl.style.left = (17500 + ((state.t * 26) % 6800)) + 'px';
+  } else levEl.style.display = 'none';
+  // tomb & throne: ANKH is the key
+  const doorStep = (doorX, key) => {
+    const near = Math.abs(leader.x - doorX) < 130;
+    if (near && !S[key + 'Open']){
+      S[key + 'Timer'] += dt;
+      ankh.el.style.filter = `drop-shadow(0 0 ${22 + Math.sin(state.t*6)*8}px rgba(255,205,80,.98))`;
+      if (S[key + 'Timer'] > 1.6){
+        S[key + 'Open'] = true;
+        showBanner('ANKH OPENS THE WAY', 'He is the key of life.', 2600); sfx('fanfare');
+        if (key === 'tomb'){ tombDoor.style.opacity = '0.35'; heartEl.style.display = 'block'; }
+        if (key === 'throne'){ playVoice('tts-wisdom-enoch.mp3'); }
+      }
+    } else if (!near) S[key + 'Timer'] = Math.max(0, S[key + 'Timer'] - dt);
+  };
+  if (S.idx === 15) doorStep(24465, 'tomb');
+  if (S.tombOpen && S.idx === 15 && Math.abs(leader.x - 24465) < 78){
+    heartEl.style.display = 'none'; portalEl.style.display = 'block';
+    showBanner('YOUR HEART — RETURNED', 'What was locked in the deep is yours again.', 3000);
+    advanceMission();
+  }
+  if (S.idx === 18) doorStep(27900, 'throne');
+  if (S.throneOpen && S.idx === 18 && leader.x > 28120){
+    throneBeam.style.display = 'block';
+    showBanner('THE THRONE IS YOURS', 'Every character is unlocked. The kingdom is his.', 3400);
+    playVoice('tts-canon-prologue.mp3');
+    unlockChar('grinch', 'THE GRINCH', 'Picked up at the mall — green, grinning, yours.');
+    advanceMission();
+    fadeTo(()=>{ teleport(2350, 0.62); showBanner('YOU WAKE UP', 'Back on the home planet — the kingdom is yours. Free play.', 3200); });
+  }
+  // portals
+  if (portalEl.style.display !== 'none' && Math.abs(leader.x - 24715) < 85 && Math.abs(leader.d - 0.55) < 0.4){
+    fadeTo(()=>{ teleport(25180, 0.55); window.__setUnderwater(false); if (S.idx === 16) advanceMission(); });
+  }
+  if (leader.x > 24800 && Math.abs(leader.x - 25095) < 85 && Math.abs(leader.d - 0.55) < 0.4 && !state.underwater){
+    fadeTo(()=>{ teleport(24580, 0.55); window.__setUnderwater(true); });
+  }
+  // wisdom orb on the street
+  if (!S.orbGot && Math.abs(leader.x - 4177) < 60){
+    S.orbGot = true; wisdomOrb.style.display = 'none';
+    showBanner('WISDOM', '“The kingdom of God is within you.” — and the path there is walked, not wished.', 3400);
+    playVoice('tts-wisdom-hand.mp3');
+  }
+  // mission checks by position
+  const x = leader.x;
+  if (S.idx === 1 && x >= 7300){ showBanner('THE CASTLE IS YOURS', 'The crown sits over a kingdom now.', 2600); advanceMission(); }
+  else if (S.idx === 3 && Math.abs(x - krampus.x) < 140 && !krampus.active){
+    krampus.active = true; FOLLOW_KEYS.push('krampus');
+    showBanner('KRAMPUS JOINS YOU', 'Dark fur, horns, chains — riding with the king.', 2600); advanceMission();
+  }
+  else if (S.idx === 4 && Math.abs(x - grinch.x) < 140 && !grinch.active){
+    grinch.active = true; FOLLOW_KEYS.push('grinch');
+    showBanner('THE GRINCH JOINS YOU', 'Picked up at the mall Halloween event.', 2600); advanceMission();
+  }
+  else if (S.idx === 5 && x >= 13850){ showBanner('THE CARRIER FLIES YOUR FLAG', 'DISMUKES on her hull.', 2600); advanceMission(); }
+  else if (S.idx === 11 && x > 21450){ advanceMission(); }
+  else if (S.idx === 14 && x > 24250){ showBanner('ATLANTIS', 'And under it, the deep where your heart lies. Leviathan passes far below.', 2800); advanceMission(); }
+  // ACTION button context
+  if (state.driving) setAction('STEP OUT', exitCar);
+  else if (state.underwater && Math.abs(x - 17120) < 150) setAction('SURFACE', ()=>fadeTo(()=>{ teleport(16250, 0.6); window.__setUnderwater(false); }));
+  else if (!state.underwater && Math.abs(x - 16510) < 190 && (S.idx === 7 || S.freePlay || S.idx > 7))
+    setAction('BOARD THE SUBMARINE', ()=>fadeTo(()=>{ teleport(17250, 0.55); window.__setUnderwater(true); if (S.idx === 7) advanceMission(); updatePearls(); }));
+  else {
+    const car = parkedCars.find(c => Math.abs(x - c.x) < 170);
+    if (car) setAction('GET IN — DRIVE', ()=>enterCar(car));
+    else setAction(null);
+  }
+  updatePearls();
+}
+window.__storyTick = storyTick;
+
+/* ---------------- TEST HOOKS (story) ---------------- */
+Object.assign(window.OGDD_TEST, {
+  mission: ()=>({ idx: S.idx, freePlay: S.freePlay, pearls: S.pearls, life: S.life, yardPops: S.yardPops, warPops: S.warPops, tombOpen: S.tombOpen, throneOpen: S.throneOpen }),
+  act: ()=>{ if (currentAction) currentAction.fn(); },
+  actionLabel: ()=> currentAction ? currentAction.label : null,
+  enterCar: ()=>enterCar(yardCar), exitCar,
+  driving: ()=>!!state.driving,
+  carX: ()=> state.driving ? Math.round(state.driving.x) : Math.round(yardCar.x),
+  jump: doJump,
+  jumpY: ()=> Math.round(leader.jumpY || 0),
+  facing: ()=> leader.facing,
+  aimAng: ()=> +(leader.aimAng || 0).toFixed(2),
+  poseCross: ()=> cross.pose,
+  speed: ()=> Math.round(Math.abs(leader.vx)),
+  running: ()=> !!leader.running,
+  foes: ()=> foes.filter(f => !f.dead).map(f => ({ kind:f.kind, x:Math.round(f.x), hp:f.hp })),
+  pearlsLeft: ()=> pearls.filter(p => !p.got).map(p => Math.round(p.x)),
+  setLife: n => { S.life = n; updateLife(); },
+  camInfo: ()=>({ camX: Math.round(camX), camY: Math.round(camY), leaderScreenX: Math.round(leader.x - camX) }),
+  underwater: ()=> !!state.underwater,
+  unlocked: ()=> CHAR_META.map(m => m[0])
+});
+const _warp0 = window.OGDD_TEST.warp;
+window.OGDD_TEST.warp = x => {
+  _warp0(x);
+  for (const k of FOLLOW_KEYS){ const e = CHARS[k] && CHARS[k].ent; if (e && e !== leader){ e.x = x - 110; e.d = leader.d; } }
+  dog.x = x - 60;
+};
+updateLife();
 </script>
 </body>
 </html>
