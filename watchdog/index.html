@@ -100,6 +100,30 @@
   .door .hawkimg.baby { width: 54px; height: 54px; }
   .marktag { display: none; margin-top: 8px; font-size: 14px; font-weight: bold; color: #6b5410; background: #fdf3d8; border: 1px dashed #9a7b12; border-radius: 999px; padding: 5px 12px; width: fit-content; }
   .marktag.on { display: block; }
+  /* The fix panel (Destin, 2026-12-01): a problem door doesn't just
+     say can't-tell — it shows what happened, what the hawk already
+     did about it, and the one tap (or the steps) that fixes it.
+     Rendered from doors.json's action block by renderDoorFix(). */
+  .doorfix { background: #fffdf4; border: 2px solid #8a6d0b; border-radius: 14px; padding: 14px 16px; margin: -4px 0 14px; }
+  .doorfix.red { border-color: #a12622; background: #fff7f6; }
+  .doorfix .fxbig { font-size: 19px; font-weight: bold; margin: 0 0 8px; }
+  .doorfix .fxprob { font-size: 16px; line-height: 1.5; margin: 0 0 10px; }
+  .doorfix .fxhead { font-size: 15px; font-weight: bold; margin: 0 0 6px; }
+  .doorfix .fxdid { font-size: 15px; line-height: 1.5; margin: 0 0 12px; padding-left: 20px; }
+  .doorfix .fxdid li { margin-bottom: 6px; }
+  .doorfix .fxsteps { font-size: 15px; line-height: 1.5; margin: 0 0 12px; padding-left: 22px; }
+  .doorfix .fxsteps li { margin-bottom: 6px; }
+  .doorfix .fixbtn { display: block; text-align: center; font-size: 20px; font-weight: bold; padding: 16px 18px; border-radius: 12px; background: #8a6d0b; color: #fff; text-decoration: none; margin: 0 0 10px; transition: transform 0.08s ease, box-shadow 0.08s ease; }
+  .doorfix.red .fixbtn { background: #a12622; }
+  .doorfix .fixbtn:active { transform: scale(0.97); box-shadow: inset 0 2px 8px rgba(0,0,0,0.3); }
+  .doorfix .fxnote { font-size: 15px; line-height: 1.5; margin: 0; }
+  /* The GOLD hawk flies too (Destin, 2026-12-01): the big gold bird
+     roams the whole viewport — up, down, sideways — on its own
+     circuit. It never blocks a tap and never covers the crew: its
+     floor stays above the crew's run lane and #crewrun paints
+     above it. */
+  #goldhawk { position: fixed; left: 0; top: 0; width: 132px; height: auto; z-index: 63; pointer-events: none; opacity: 0; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35)); will-change: transform; }
+  @media (max-width: 560px) { #goldhawk { width: 96px; } }
   .story { background: #fff; border: 1px solid #0b3d2e; border-radius: 10px; padding: 14px 16px; font-size: 16px; line-height: 1.5; margin: 14px 0 0; }
   /* Listen button — the very first thing on the page (Destin, 2026-11-30). */
   .listenbtn { display: flex; align-items: center; gap: 16px; width: 100%; font-family: inherit; font-size: 21px; font-weight: bold; text-align: left; padding: 8px 0; margin: 0 0 22px; background: none; color: #1c1c1c; border: 0; cursor: pointer; }
@@ -168,7 +192,10 @@
      little DD riding the dog run laps across the bottom of the
      viewport — in and out of view, dog leading, DD right behind.
      Fixed + transform only, transparent cut-outs, never eats a tap. */
-  #crewrun { position: fixed; left: 0; bottom: 2px; z-index: 58; pointer-events: none; opacity: 0; will-change: transform; }
+  /* z-index 95 (raised from 58, Destin, 2026-12-01): NO bird covers
+     the dog and little DD — the crew paints above every hawk
+     (gold hawk 63, roamer 65, taxi 90), under the takeover (200). */
+  #crewrun { position: fixed; left: 0; bottom: 2px; z-index: 95; pointer-events: none; opacity: 0; will-change: transform; }
   #crewflip { display: flex; align-items: flex-end; gap: 4px; }
   #crewflip img { display: block; width: auto; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.35)); animation: crewRunBob 0.28s ease-in-out infinite alternate; }
   #crewflip .crewrun-dd { height: 118px; }
@@ -372,13 +399,27 @@
             <span class="dextra">Outage clock: ARMED — if this door goes down, the clock starts, and alerts repeat at 1 hour, 4 hours, 12 hours, then daily.</span>
             <span class="dextra">Second alert person: your backup door — destindismukes2@gmail.com gets the alert.</span>
           </span>
-          <span class="onwatch">The hawk is on this one — it's being taken care of.</span>
+          <span class="onwatch">The hawk is on this one — the fix is right below this card.</span>
           <span class="marktag on">&#9679; Marked by the hawk — this one's being handled.</span>
         </span>
       </span>
       <span class="dbasis">This door went on the watch on Nov 29 and has not answered either way yet. Muse's own plug into this mailbox is unplugged — that is Muse's key, not the mailbox; the mailbox itself is NOT locked. The hawk stays yellow until the door truly answers.</span>
       <span class="tap-hint">Tap for how we know</span>
     </button>
+
+    <div class="doorfix" data-fixfor="business">
+      <p class="fxbig">THE HAWK IS ON IT — WHAT IT DID, AND THE FIX</p>
+      <p class="fxprob">Muse's plug into this mailbox is unplugged — the connector that lets the hawk hear this door is disconnected. The mailbox itself is NOT locked, and nothing says the door is down. Until the plug is back in, no knock from outside can settle this door — so the hawk won't guess, and it doesn't just sit here either.</p>
+      <p class="fxhead">What the hawk already did:</p>
+      <ul class="fxdid">
+        <li>Knocked on Gmail's mail servers from outside (Nov 29): the connection opened but no greeting came back. From this network that knock alone can't settle a Gmail door, so the hawk did not settle on it — one probe never sets this light.</li>
+        <li>Worked the seed-ping road too: reading a ping verdict back needs the plug working, so that road is blind on this door right now as well. Every check the hawk honestly has was run — the door still can't be settled from outside.</li>
+        <li>Perched on this door and marked it: it leads the alerts, the outage clock is armed, and the hawk keeps re-probing it on its own — it does not park on can't-tell.</li>
+        <li>The moment the plug is back, the hawk's next check hears this door answer, flips the light to the truth, and closes the clock — you never have to tell it the fix happened.</li>
+      </ul>
+      <a class="fixbtn" href="https://agent.meta.ai/connectors/reconnect/gmail/477a38a72fb847fd94fd04a7cff672a6">Tap here to fix this door</a>
+      <p class="fxnote">The hawk can't tap this for you — reconnecting happens inside your own account, and that consent tap is Google's rule, not ours. Everything before that tap and everything after it is the hawk's job. This one tap is yours.</p>
+    </div>
 
     <p class="pin"><strong>Keep your doors on your phone:</strong> open this page in Chrome, tap the three-dot menu, then <strong>&ldquo;Add to Home screen&rdquo;</strong> (or &ldquo;Install app&rdquo;). Watch Hawk then opens full-screen like an app — your hawks first, every time.</p>
 
@@ -486,6 +527,7 @@
   <span class="gsay">That's me — follow me down, and I'll show you the one thing to do.</span>
 </button>
 <img id="taxihawk" src="hawk-flight.png" alt="" aria-hidden="true">
+<img id="goldhawk" src="hawk-perched.png" alt="" aria-hidden="true">
 <img id="roamhawk" src="hawk-tricolor-cut.png" alt="" aria-hidden="true">
 <!-- The kingdom crew (Destin, 2026-12-01): DD running with the dog,
      little DD riding him — the same cut-out crew art as the homepage. -->
@@ -499,7 +541,7 @@
   <p class="tkbig" id="tkbig">THE HAWK IS ON A DOOR</p>
   <div id="tklines"></div>
   <button type="button" class="tkbtn" id="tkok">I've got it</button>
-  <button type="button" class="tksmall" id="tksee">See my doors</button>
+  <button type="button" class="tksmall" id="tksee">See the fix on my doors</button>
 </div>
 
 <audio id="hawk-cry" src="hawk-cry.mp3" preload="auto"></audio>
@@ -580,7 +622,80 @@ function check() {
         box.appendChild(s);
       });
     }
+    renderDoorFix(d);
   }
+  // The fix panel (Destin, 2026-12-01): a problem door ACTS — under
+  // its card, the panel says what happened, what the hawk already
+  // did about it, and the one tap (or the steps) that fixes it,
+  // straight from doors.json's action block. Green doors get none.
+  // The hawk never claims a fix it didn't make: where the fix is
+  // the owner's own consent tap, the panel says so plainly.
+  function renderDoorFix(d) {
+    var card = document.querySelector('.door[data-door="' + d.id + '"]');
+    if (!card) return;
+    var panel = document.querySelector('.doorfix[data-fixfor="' + d.id + '"]');
+    var a = d.action;
+    if (!a || d.light === "green") { if (panel) panel.remove(); return; }
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.setAttribute("data-fixfor", d.id);
+      card.parentNode.insertBefore(panel, card.nextSibling);
+    }
+    panel.className = "doorfix" + (d.light === "red" ? " red" : "");
+    panel.innerHTML = "";
+    var big = document.createElement("p");
+    big.className = "fxbig";
+    big.textContent = d.light === "red" ? "THE HAWK IS ON IT — HERE'S THE FIX" : "THE HAWK IS ON IT — WHAT IT DID, AND THE FIX";
+    panel.appendChild(big);
+    if (a.problem) {
+      var pr = document.createElement("p");
+      pr.className = "fxprob";
+      pr.textContent = a.problem;
+      panel.appendChild(pr);
+    }
+    if (a.hawk_did && a.hawk_did.length) {
+      var h = document.createElement("p");
+      h.className = "fxhead";
+      h.textContent = "What the hawk already did:";
+      panel.appendChild(h);
+      var ul = document.createElement("ul");
+      ul.className = "fxdid";
+      a.hawk_did.forEach(function (line) {
+        var li = document.createElement("li");
+        li.textContent = line;
+        ul.appendChild(li);
+      });
+      panel.appendChild(ul);
+    }
+    if (a.fix_url && a.fix_label) {
+      var btn = document.createElement("a");
+      btn.className = "fixbtn";
+      btn.href = a.fix_url;
+      btn.textContent = a.fix_label;
+      panel.appendChild(btn);
+    }
+    if (a.fix_steps && a.fix_steps.length) {
+      var h2 = document.createElement("p");
+      h2.className = "fxhead";
+      h2.textContent = "The fix — one step at a time:";
+      panel.appendChild(h2);
+      var ol = document.createElement("ol");
+      ol.className = "fxsteps";
+      a.fix_steps.forEach(function (line) {
+        var li = document.createElement("li");
+        li.textContent = line;
+        ol.appendChild(li);
+      });
+      panel.appendChild(ol);
+    }
+    if (a.owner_note) {
+      var n = document.createElement("p");
+      n.className = "fxnote";
+      n.textContent = a.owner_note;
+      panel.appendChild(n);
+    }
+  }
+  window.renderDoorFix = renderDoorFix;
   // The flight: the hawk flies down the doors, and each door's hawk
   // lights as he passes it. Green doors he passes. If a door is red
   // or yellow, he STOPS and perches on that door's card and stays —
@@ -1035,8 +1150,16 @@ function check() {
     var bad = badDoors();
     if (!bad.length) return ["On watch — all doors working. You're safe."];
     return bad.map(function (d) {
-      return d.light === "red"
-        ? "On watch — the " + d.name + " is DOWN. I'm on it."
+      var fx = fixMap[d.id];
+      if (d.light === "red") {
+        return fx
+          ? "On watch — the " + d.name + " is DOWN. Alerts are routed to your backup door, and the fix is on its card."
+          : "On watch — the " + d.name + " is DOWN. I'm on it.";
+      }
+      return fx
+        ? (fx.fix_url
+          ? "On watch — I'm on the " + d.name + ". I did everything I can from outside — one tap on its card fixes it."
+          : "On watch — I'm on the " + d.name + ". I did everything I can from outside — the fix steps are on its card.")
         : "On watch — I'm on the " + d.name + ". It's being taken care of.";
     });
   }
@@ -1072,7 +1195,9 @@ function check() {
     bad.forEach(function (d) {
       var p = document.createElement("p");
       p.className = "tkline";
-      p.textContent = d.name + " — " + WORDS[d.light] + ". The hawk is on this one — it's being taken care of.";
+      p.textContent = fixMap[d.id]
+        ? d.name + " — " + WORDS[d.light] + ". What happened, what the hawk already did, and the fix are on its card below."
+        : d.name + " — " + WORDS[d.light] + ". The hawk is on this one — it's being taken care of.";
       box.appendChild(p);
     });
     if (worst === "red") playCry();
@@ -1141,6 +1266,9 @@ function check() {
   paintAlertBtn();
 
   // ---- Watch for changes while the page or app is open. ----
+  // The fix each problem door carries (from doors.json's action
+  // block), so the guard's own words can point at the real fix.
+  var fixMap = {};
   function paintDoor(d) {
     var card = document.querySelector('.door[data-door="' + d.id + '"]');
     if (!card) return;
@@ -1157,6 +1285,8 @@ function check() {
     if (mt) mt.classList.toggle("on", d.light !== "green");
     var ow = card.querySelector(".onwatch");
     if (ow) ow.classList.toggle("show", d.light !== "green");
+    fixMap[d.id] = d.action || null;
+    if (window.renderDoorFix) window.renderDoorFix(d);
     var box = card.querySelector(".dextras");
     if (box && d.extra) {
       box.innerHTML = "";
@@ -1198,7 +1328,7 @@ function check() {
   }
   paintStatus();
   setTimeout(maybeTakeover, 2800);
-  setTimeout(function () { poll(true); }, 6000);
+  setTimeout(function () { poll(true); }, 1500);
   setInterval(function () { poll(false); }, 60000);
 })();
 </script>
@@ -1226,6 +1356,13 @@ function check() {
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function vw(p) { return Math.round(window.innerWidth * p); }
   function vh(p) { return Math.round(window.innerHeight * p); }
+  // The crew's run lane (Destin, 2026-12-01): the hawk NEVER covers
+  // the dog and little DD. Every flight's floor stops above the
+  // crew's lane, and #crewrun paints above the hawk besides.
+  function crewClear() {
+    var crew = document.getElementById("crewrun");
+    return crew ? (crew.offsetHeight || 0) + 10 : 0;
+  }
   function place(x, y) {
     pos = { x: x, y: y };
     roam.style.transform = "translate(" + x + "px," + y + "px)";
@@ -1236,7 +1373,7 @@ function check() {
   }
   function flyTo(x, y, dur, done) {
     x = clamp(x, 2, Math.max(2, window.innerWidth - W() - 2));
-    y = clamp(y, 2, Math.max(2, window.innerHeight - H() - 2));
+    y = clamp(y, 2, Math.max(2, window.innerHeight - H() - 2 - crewClear()));
     var from = { x: pos.x, y: pos.y };
     var bank = clamp((x - from.x) / 16, -15, 15);
     var mid = { x: Math.round((from.x + x) / 2), y: Math.min(from.y, y) - 26 };
@@ -1417,6 +1554,122 @@ function check() {
   if (document.readyState === "complete") start();
   else window.addEventListener("load", start);
   setTimeout(start, 1800);
+})();
+</script>
+<script>
+// The GOLD hawk flies too (Destin, 2026-12-01): "Make that gold
+// bird fly around — up and down, sideways, everywhere on the site."
+// The big gold bird (hawk-perched.png / hawk-flight.png) runs its
+// own full-range circuit of the viewport: clear across the top,
+// down both sides, low over the middle, a wide loop-the-loop — then
+// back to its perch spot in the upper-right sky, over and over.
+// Fixed + transform only, pointer-events: none, so it stays in the
+// viewport while scrolling and never eats a tap. It NEVER covers
+// the crew: its floor stops above the crew's run lane, and #crewrun
+// paints above it besides. Reduced motion: perched still.
+(function () {
+  var g = document.getElementById("goldhawk");
+  if (!g) return;
+  var FLY = "hawk-flight.png", PERCH = "hawk-perched.png";
+  [FLY, PERCH].forEach(function (s) { var i = new Image(); i.src = s; });
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function W() { return g.offsetWidth || 120; }
+  function H() { return g.offsetHeight || 120; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function crewClear() {
+    var crew = document.getElementById("crewrun");
+    return crew ? (crew.offsetHeight || 0) + 10 : 0;
+  }
+  function floorY() { return Math.max(2, window.innerHeight - H() - 2 - crewClear()); }
+  function X(p) { return clamp(Math.round(window.innerWidth * p) - Math.round(W() / 2), 2, Math.max(2, window.innerWidth - W() - 2)); }
+  function Y(p) { return clamp(Math.round(floorY() * p), 2, floorY()); }
+  var pos = { x: 0, y: 0 }, timer = null, anim = null, started = false;
+  function place(x, y) {
+    pos = { x: x, y: y };
+    g.style.transform = "translate(" + x + "px," + y + "px)";
+  }
+  function flyTo(x, y, dur, done) {
+    x = clamp(x, 2, Math.max(2, window.innerWidth - W() - 2));
+    y = clamp(y, 2, floorY());
+    var from = { x: pos.x, y: pos.y };
+    var bank = clamp((x - from.x) / 14, -16, 16);
+    var mid = { x: Math.round((from.x + x) / 2), y: Math.max(2, Math.min(from.y, y) - 30) };
+    g.src = FLY;
+    if (anim) anim.cancel();
+    anim = g.animate([
+      { transform: "translate(" + from.x + "px," + from.y + "px) rotate(0deg)" },
+      { transform: "translate(" + mid.x + "px," + mid.y + "px) rotate(" + bank + "deg)", offset: 0.55 },
+      { transform: "translate(" + x + "px," + y + "px) rotate(" + Math.round(bank * 0.3) + "deg)" }
+    ], { duration: dur, easing: "ease-in-out", fill: "forwards" });
+    var fin = function () { if (document.hidden) return; place(x, y); if (done) done(); };
+    if (anim.finished && anim.finished.then) anim.finished.then(fin, fin);
+    else anim.onfinish = fin;
+  }
+  function dwell(ms, next) {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(function () { if (!document.hidden) next(); }, ms);
+  }
+  function legs(list, done) {
+    if (!list.length) { done(); return; }
+    var p = list.shift();
+    flyTo(p[0], p[1], p[2] || 2400, function () { legs(list, done); });
+  }
+  function homeSpot() { return { x: X(0.82), y: Y(0.10) }; }
+  function perchHome() {
+    g.src = PERCH;
+    var hs = homeSpot();
+    place(hs.x, hs.y);
+    g.style.opacity = 1;
+    dwell(3200, tour);
+  }
+  function tour() {
+    // Everywhere: top-left across the top, down the right side,
+    // low over the middle, up the left side, a wide loop in the
+    // center sky, then home. Y fractions ride the open-sky floor,
+    // so "low" still never enters the crew's lane.
+    var pts = [
+      [X(0.10), Y(0.10), 3000],
+      [X(0.50), Y(0.04), 2400],
+      [X(0.90), Y(0.34), 2600],
+      [X(0.78), Y(0.78), 2600],
+      [X(0.38), Y(0.94), 2800],
+      [X(0.08), Y(0.55), 2600]
+    ];
+    var cx = X(0.52), cy = Y(0.42), rx = Math.round(window.innerWidth * 0.20), ry = Math.round(floorY() * 0.20);
+    for (var a = 0; a <= 4; a++) {
+      var th = a * Math.PI / 2;
+      pts.push([cx + Math.round(rx * Math.cos(th)), clamp(cy + Math.round(ry * Math.sin(th)), 2, floorY()), 800]);
+    }
+    pts.push([X(0.88), Y(0.16), 2600]);
+    legs(pts, function () {
+      var hs = homeSpot();
+      flyTo(hs.x, hs.y, 1800, perchHome);
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      if (anim) anim.cancel();
+      if (timer) clearTimeout(timer);
+    } else if (started && !reduced) {
+      perchHome();
+    }
+  });
+  function start() {
+    if (started) return;
+    started = true;
+    if (reduced || !g.animate) {
+      // Reduced motion: the gold bird stays perched in the sky.
+      g.src = PERCH;
+      var hs = homeSpot();
+      place(hs.x, hs.y);
+      g.style.opacity = 1;
+      return;
+    }
+    perchHome();
+  }
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start);
+  setTimeout(start, 2100);
 })();
 </script>
 </body>
