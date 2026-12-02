@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Watch Hawk — Guard the Doors | Dismukes Recruiting</title>
+<meta name="description" content="Watch Hawk: Guard the Doors — a free mini-game from Dismukes Recruiting. Send your hawk to smash the spam before it hits your business email doors.">
+<style>
+  :root{ --gold:#f5c542; --ink:#0d1117; --panel:#161b22; --line:#2b3440; --txt:#e8edf2; --dim:#9fb0c1; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ background:var(--ink); color:var(--txt); font-family:Georgia,'Times New Roman',serif; }
+  body{ min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:14px 10px 26px; }
+  header{ text-align:center; max-width:520px; }
+  h1{ font-size:clamp(22px,6vw,32px); letter-spacing:.5px; color:var(--gold); }
+  .brand{ font-size:13px; color:var(--dim); margin-top:2px; letter-spacing:1px; text-transform:uppercase; }
+  .howto{ margin:10px auto 12px; font-size:clamp(15px,4.4vw,17px); line-height:1.45; color:var(--txt); max-width:480px; text-align:center; }
+  #wrap{ position:relative; width:min(94vw,440px); }
+  canvas{ display:block; width:100%; height:auto; background:linear-gradient(#101725,#0d1117 70%); border:2px solid var(--line); border-radius:12px; touch-action:none; }
+  #overlay{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(8,10,14,.72); border-radius:12px; text-align:center; padding:18px; }
+  #overlay h2{ color:var(--gold); font-size:clamp(20px,6vw,28px); }
+  #overlay p{ font-size:16px; line-height:1.5; max-width:340px; }
+  #playBtn{ font-family:inherit; font-size:19px; font-weight:bold; background:var(--gold); color:#14100a; border:none; border-radius:10px; padding:13px 30px; cursor:pointer; }
+  #playBtn:active{ transform:scale(.97); }
+  .hidden{ display:none !important; }
+  .keys{ margin-top:10px; font-size:13.5px; color:var(--dim); text-align:center; }
+  footer{ margin-top:16px; text-align:center; font-size:14px; color:var(--dim); line-height:1.7; }
+  footer a{ color:var(--gold); }
+</style>
+</head>
+<body>
+<header>
+  <h1>WATCH HAWK</h1>
+  <div class="brand">Guard the Doors — by Dismukes Recruiting</div>
+</header>
+<p class="howto">Tap a door to send your hawk. Don't let the spam hit.</p>
+
+<div id="wrap">
+  <canvas id="game" width="420" height="620"></canvas>
+  <div id="overlay">
+    <h2 id="ovTitle">Guard the Doors</h2>
+    <p id="ovText">Spam, scam birds, lockout cages and outage clouds are coming for your three email doors. Tap a door — or press 1, 2, 3 — and your Watch Hawk will swoop in and smash them.</p>
+    <button id="playBtn">START GUARDING</button>
+  </div>
+</div>
+<p class="keys">Doors: <b>1</b> = MAIN &nbsp; <b>2</b> = BACKUP &nbsp; <b>3</b> = BUSINESS</p>
+
+<footer>
+  <a href="/watchhawk/">Get your free Watch Hawk watch →</a><br>
+  Watch Hawk — by Dismukes Recruiting<br>
+  © 2026 Destin Alexander Dismukes. All rights reserved.
+</footer>
+
+<script>
+(function(){
+'use strict';
+var cv = document.getElementById('game'), ctx = cv.getContext('2d');
+var W = 420, H = 620;
+var DOOR_Y = H - 118, DOOR_H = 104, DOOR_W = 112;
+var doorX = [34, 154, 274]; // left edges; centers: 90, 210, 330
+var doorName = ['MAIN','BACKUP','BUSINESS'];
+var LIGHT = ['#37d67a','#f5c542','#e5484d'];
+
+var S; // state
+function freshState(){
+  return {
+    mode:'ready', // ready | play | over
+    score:0, shields:3, t:0, spawnT:0,
+    hawk:{ x:210, y:64, tx:210, ty:64, door:-1, flap:0 },
+    foes:[], bursts:[],
+    doors:[ {hp:2, clean:0}, {hp:2, clean:0}, {hp:2, clean:0} ] // hp 2=green 1=yellow 0=red
+  };
+}
+S = freshState();
+
+var FOE_TYPES = ['spam','bird','cage','cloud'];
+function spawnFoe(){
+  var d = Math.floor(Math.random()*3);
+  var type = FOE_TYPES[Math.floor(Math.random()*FOE_TYPES.length)];
+  var ramp = Math.min(1, S.t/75); // 0..1 over 75s
+  var speed = 88 + ramp*150 + Math.random()*36 + (type==='bird'?26:0) + (type==='cloud'?-12:0);
+  S.foes.push({ d:d, type:type,
+    x: doorX[d] + DOOR_W/2 + (Math.random()*36-18),
+    y: -34, vy: speed, wob: Math.random()*6.28, dead:false });
+}
+function spawnInterval(){ return Math.max(0.55, 1.35 - Math.min(0.8, S.t*0.011)); }
+
+function sendHawk(d){
+  if (S.mode !== 'play') return;
+  S.hawk.door = d;
+  S.hawk.tx = doorX[d] + DOOR_W/2;
+  S.hawk.ty = DOOR_Y - 46;
+}
+function smash(f){
+  f.dead = true; S.score++;
+  for (var i=0;i<10;i++){
+    S.bursts.push({ x:f.x, y:f.y, vx:(Math.random()*2-1)*130, vy:(Math.random()*2-1)*130 - 40,
+      life:0.45, c:['#f5c542','#37d67a','#e5484d','#e8edf2'][i%4] });
+  }
+}
+function hitDoor(d){
+  var dr = S.doors[d];
+  dr.clean = 0;
+  if (dr.hp === 2){ dr.hp = 1; }
+  else { dr.hp = 0; S.shields--; shake = 7; }
+  if (S.shields <= 0){ gameOver(); }
+}
+var shake = 0;
+function gameOver(){
+  S.mode = 'over';
+  document.getElementById('ovTitle').textContent = 'The doors went dark';
+  document.getElementById('ovText').textContent = 'You guarded ' + S.score + ' door' + (S.score===1?'':'s') + ' before the spam got through. Out in the real world, Watch Hawk hears it the same day — not from a customer days later.';
+  document.getElementById('playBtn').textContent = 'PLAY AGAIN';
+  document.getElementById('overlay').classList.remove('hidden');
+}
+function start(){
+  S = freshState(); S.mode = 'play';
+  document.getElementById('overlay').classList.add('hidden');
+}
+
+var last = 0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  var dt = Math.min(0.05, (ts - last)/1000 || 0); last = ts;
+  if (S.mode === 'play') update(dt);
+  draw();
+}
+function update(dt){
+  S.t += dt;
+  S.spawnT -= dt;
+  if (S.spawnT <= 0){ spawnFoe(); S.spawnT = spawnInterval() * (0.75 + Math.random()*0.5); }
+  // hawk movement
+  var h = S.hawk, dx = h.tx - h.x, dy = h.ty - h.y, dist = Math.hypot(dx,dy), sp = 780*dt;
+  if (dist > 2){ var m = Math.min(1, sp/dist); h.x += dx*m; h.y += dy*m; }
+  h.flap += dt * (dist > 12 ? 26 : 9);
+  // foes
+  for (var i=0;i<S.foes.length;i++){
+    var f = S.foes[i];
+    f.y += f.vy*dt; f.wob += dt*3;
+    if (Math.hypot(f.x-h.x, f.y-h.y) < 50){ smash(f); continue; }
+    if (f.y >= DOOR_Y - 6){ f.dead = true; hitDoor(f.d); if (S.mode!=='play') return; }
+  }
+  S.foes = S.foes.filter(function(f){ return !f.dead; });
+  // bursts
+  for (var j=0;j<S.bursts.length;j++){ var b=S.bursts[j]; b.x+=b.vx*dt; b.y+=b.vy*dt; b.vy+=300*dt; b.life-=dt; }
+  S.bursts = S.bursts.filter(function(b){ return b.life>0; });
+  // door recovery: the hawk FIXES doors. Clean time heals one step;
+  // faster while the hawk is perched on that door.
+  for (var d=0; d<3; d++){
+    var dr = S.doors[d];
+    if (dr.hp < 2){
+      dr.clean += dt * (S.hawk.door===d && dist<8 ? 2.2 : 1);
+      if (dr.clean >= 6){ dr.hp++; dr.clean = 0; }
+    } else dr.clean = 0;
+  }
+  if (shake>0) shake = Math.max(0, shake - dt*14);
+}
+
+// ---------- drawing ----------
+function drawHawk(x,y,flap,face){
+  ctx.save(); ctx.translate(x,y); ctx.scale(face,1);
+  var w = Math.sin(flap)*7;
+  // tail
+  ctx.fillStyle = '#1e7a46';
+  ctx.beginPath(); ctx.moveTo(-14,6); ctx.lineTo(-26,16+w*0.3); ctx.lineTo(-10,14); ctx.closePath(); ctx.fill();
+  // far wing (red)
+  ctx.fillStyle = '#c22f38';
+  ctx.beginPath(); ctx.ellipse(-8,-4-Math.abs(w)*0.4, 17, 8, -0.6, 0, 6.29); ctx.fill();
+  // body (green back)
+  ctx.fillStyle = '#27a35c';
+  ctx.beginPath(); ctx.ellipse(0,2, 19, 12, 0, 0, 6.29); ctx.fill();
+  // chest (yellow)
+  ctx.fillStyle = '#f5c542';
+  ctx.beginPath(); ctx.ellipse(8,5, 10, 8.5, 0, 0, 6.29); ctx.fill();
+  // near wing (red)
+  ctx.fillStyle = '#e5484d';
+  ctx.beginPath(); ctx.ellipse(-4,-2+w*0.5, 16, 7, -0.35, 0, 6.29); ctx.fill();
+  // head (green)
+  ctx.fillStyle = '#27a35c';
+  ctx.beginPath(); ctx.arc(15,-8, 9.5, 0, 6.29); ctx.fill();
+  // beak
+  ctx.fillStyle = '#f5c542';
+  ctx.beginPath(); ctx.moveTo(23,-10); ctx.lineTo(32,-6); ctx.lineTo(23,-3); ctx.closePath(); ctx.fill();
+  // eye
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(17,-9, 3.2, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#10131a'; ctx.beginPath(); ctx.arc(18,-9, 1.7, 0, 6.29); ctx.fill();
+  // feet
+  ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(2,13); ctx.lineTo(2,18); ctx.moveTo(8,13); ctx.lineTo(8,18); ctx.stroke();
+  ctx.restore();
+}
+function drawFoe(f){
+  ctx.save(); ctx.translate(f.x + Math.sin(f.wob)*4, f.y);
+  if (f.type==='spam'){
+    ctx.fillStyle = '#e8edf2'; ctx.fillRect(-19,-13,38,26);
+    ctx.strokeStyle = '#e5484d'; ctx.lineWidth = 2.5; ctx.strokeRect(-19,-13,38,26);
+    ctx.beginPath(); ctx.moveTo(-19,-13); ctx.lineTo(0,3); ctx.lineTo(19,-13); ctx.stroke();
+    ctx.fillStyle = '#e5484d'; ctx.font = 'bold 8px Georgia'; ctx.textAlign='center'; ctx.fillText('SPAM', 0, 10);
+  } else if (f.type==='bird'){
+    var w = Math.sin(f.wob*2.4)*6;
+    ctx.fillStyle = '#2a2438';
+    ctx.beginPath(); ctx.ellipse(0,0,14,9,0,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-13,-4-w*0.4,11,5,-0.5,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(13,-4-w*0.4,11,5,0.5,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(11,-5,6,0,6.29); ctx.fill();
+    ctx.fillStyle = '#e8912d';
+    ctx.beginPath(); ctx.moveTo(16,-6); ctx.lineTo(24,-3); ctx.lineTo(16,-1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e5484d'; ctx.beginPath(); ctx.arc(12,-6,1.8,0,6.29); ctx.fill();
+  } else if (f.type==='cage'){
+    ctx.strokeStyle = '#9fb0c1'; ctx.lineWidth = 3;
+    ctx.strokeRect(-17,-15,34,30);
+    ctx.lineWidth = 2.5;
+    for (var x=-9;x<=9;x+=9){ ctx.beginPath(); ctx.moveTo(x,-15); ctx.lineTo(x,15); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-17,0); ctx.lineTo(17,0); ctx.stroke();
+    ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.arc(0,0,4.5,0,6.29); ctx.fill();
+  } else { // cloud
+    ctx.fillStyle = '#39424f';
+    ctx.beginPath();
+    ctx.arc(-11,3,10,0,6.29); ctx.arc(0,-4,14,0,6.29); ctx.arc(12,3,10,0,6.29); ctx.arc(0,6,12,0,6.29);
+    ctx.fill();
+    ctx.fillStyle = '#f5c542';
+    ctx.beginPath(); ctx.moveTo(2,4); ctx.lineTo(-4,15); ctx.lineTo(1,15); ctx.lineTo(-2,24); ctx.lineTo(7,12); ctx.lineTo(2,12); ctx.lineTo(7,4); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if (shake>0) ctx.translate((Math.random()*2-1)*shake, (Math.random()*2-1)*shake);
+  // perch bar
+  ctx.strokeStyle = '#2b3440'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(30,86); ctx.lineTo(W-30,86); ctx.stroke();
+  // doors
+  for (var d=0; d<3; d++){
+    var x = doorX[d], dr = S.doors[d];
+    ctx.fillStyle = '#1b222c'; ctx.fillRect(x, DOOR_Y, DOOR_W, DOOR_H);
+    ctx.strokeStyle = S.hawk.door===d && S.mode==='play' ? '#f5c542' : '#2b3440';
+    ctx.lineWidth = S.hawk.door===d && S.mode==='play' ? 3.5 : 2;
+    ctx.strokeRect(x, DOOR_Y, DOOR_W, DOOR_H);
+    ctx.fillStyle = '#232c38'; ctx.fillRect(x+10, DOOR_Y+26, DOOR_W-20, DOOR_H-38);
+    // light
+    ctx.fillStyle = LIGHT[2-dr.hp];
+    ctx.beginPath(); ctx.arc(x+DOOR_W/2, DOOR_Y+14, 7, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x+DOOR_W/2, DOOR_Y+14, 7, 0, 6.29); ctx.stroke();
+    // heal shimmer
+    if (dr.hp<2 && dr.clean>0.4){
+      ctx.fillStyle = 'rgba(55,214,122,' + Math.min(0.25, dr.clean/24) + ')';
+      ctx.fillRect(x, DOOR_Y, DOOR_W, DOOR_H);
+    }
+    ctx.fillStyle = '#e8edf2'; ctx.font = 'bold 13px Georgia'; ctx.textAlign = 'center';
+    ctx.fillText(doorName[d], x+DOOR_W/2, DOOR_Y+DOOR_H-8);
+    ctx.fillStyle = '#9fb0c1'; ctx.font = '12px Georgia';
+    ctx.fillText('tap · ' + (d+1), x+DOOR_W/2, DOOR_Y+DOOR_H+16);
+  }
+  // foes + bursts
+  S.foes.forEach(drawFoe);
+  for (var i=0;i<S.bursts.length;i++){ var b=S.bursts[i];
+    ctx.globalAlpha = Math.max(0, b.life/0.45); ctx.fillStyle = b.c;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // hawk
+  var face = (S.hawk.tx >= S.hawk.x) ? 1 : -1;
+  drawHawk(S.hawk.x, S.hawk.y, S.hawk.flap, face);
+  // HUD
+  ctx.fillStyle = '#e8edf2'; ctx.font = 'bold 16px Georgia'; ctx.textAlign = 'left';
+  ctx.fillText('DOORS GUARDED: ' + S.score, 14, 26);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#9fb0c1'; ctx.font = '13px Georgia';
+  ctx.fillText('SHIELDS', W-78, 26);
+  for (var sIdx=0; sIdx<3; sIdx++){
+    ctx.save(); ctx.translate(W-58+sIdx*20, 19);
+    ctx.fillStyle = sIdx < S.shields ? '#f5c542' : '#2b3440';
+    ctx.beginPath(); ctx.moveTo(0,-8); ctx.lineTo(8,-5); ctx.lineTo(8,2); ctx.quadraticCurveTo(8,8,0,11);
+    ctx.quadraticCurveTo(-8,8,-8,2); ctx.lineTo(-8,-5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ---------- input ----------
+function pointToDoor(clientX, clientY){
+  var r = cv.getBoundingClientRect();
+  var x = (clientX - r.left) * (W / r.width);
+  var y = (clientY - r.top) * (H / r.height);
+  var best = 0, bd = 1e9;
+  for (var d=0; d<3; d++){ var c = doorX[d]+DOOR_W/2, dd = Math.abs(x-c); if (dd<bd){ bd=dd; best=d; } }
+  // send hawk to nearest door by x; if the tap is high, still counts (column tap)
+  sendHawk(best);
+  // let the hawk aim at the tap height a little for feel
+  S.hawk.ty = Math.max(120, Math.min(DOOR_Y-46, y));
+  if (S.hawk.ty < DOOR_Y-60) { /* high tap: hawk flies up the column */ }
+  else S.hawk.ty = DOOR_Y-46;
+}
+cv.addEventListener('pointerdown', function(e){ e.preventDefault(); pointToDoor(e.clientX, e.clientY); });
+document.addEventListener('keydown', function(e){
+  if (e.key==='1') sendHawk(0); else if (e.key==='2') sendHawk(1); else if (e.key==='3') sendHawk(2);
+});
+document.getElementById('playBtn').addEventListener('click', start);
+
+// test API (same spirit as the OG DD __safes hook)
+window.__wh = {
+  get state(){ return { mode:S.mode, score:S.score, shields:S.shields, foes:S.foes.length,
+    doors:S.doors.map(function(d){return d.hp;}), hawkDoor:S.hawk.door, hawkX:Math.round(S.hawk.x), hawkY:Math.round(S.hawk.y) }; },
+  start: start, tapDoor: sendHawk,
+  spawn: spawnFoe
+};
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
