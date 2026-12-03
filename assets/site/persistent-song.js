@@ -8,6 +8,9 @@
 
    1. A slim fixed player bar lives at the bottom of every main
       page. It is created ONCE and never unloaded.
+   1b. A compact play button (praying hands + play/pause) also
+      sits in the top banner next to the Menu button, controlling
+      the same one player — Destin's order, 2026-12-03.
    2. Clicks on same-site links are routed in-page (fetch + swap
       the page content, pushState for the URL) so the bar and its
       player survive menu clicks — the song keeps playing.
@@ -80,7 +83,18 @@
     'body.dd-song-on #crewrun{bottom:' + (BAR_H + 6) + 'px!important}',
     '.dd-song-playbtn{cursor:pointer;background:#0b3d2e;color:#eaf5ef;border:2px solid #f06414;',
     'border-radius:10px;padding:16px 20px;font-weight:700;font-size:1rem;width:100%;box-sizing:border-box}',
-    '.dd-song-playbtn:hover{background:#f06414;color:#fff}'
+    '.dd-song-playbtn:hover{background:#f06414;color:#fff}',
+    /* Header play button (Destin, 2026-12-03): the song also lives in
+       the top banner, next to the Menu button — praying hands + play.
+       It controls THIS same player, never a second one. Sits in the
+       Menu button's height family and the bar's green/orange. */
+    '#dd-song-headbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;',
+    'background:#0b3d2e;color:#fff;border:2px solid #f06414;border-radius:8px;min-height:46px;',
+    'padding:9px 13px;font:inherit;font-weight:700;font-size:17px;line-height:1;white-space:nowrap}',
+    '#dd-song-headbtn:hover{background:#f06414}',
+    '.brandbar #dd-song-headbtn{margin-left:auto}',
+    '.logoblock #dd-song-headbtn{margin-top:8px}',
+    '@media (max-width:640px){#dd-song-headbtn{min-height:40px;padding:7px 10px;font-size:15px}}'
   ].join('');
   var styleEl = document.createElement('style');
   styleEl.id = 'dd-song-style';
@@ -113,6 +127,39 @@
     if (st && st.closed) { bar.classList.add('dd-hidden'); pill.style.display = 'block'; document.body.classList.remove('dd-song-on'); }
     else { document.body.classList.add('dd-song-on'); }
     layoutStack();
+    injectHeadBtn();
+  }
+
+  /* ---------------- header play button ----------------
+     One compact button in the top banner — praying hands + play /
+     pause — controlling this same player. The SPA router swaps the
+     whole body (header included), so the button is re-injected
+     after every navigation; the click is handled by the delegated
+     document listener below, and its label is kept in sync by
+     setToggleLabel(). Anchors, in order: next to the Menu button
+     (homepage topbar), the Watch Hawk search bar, the .brandbar
+     banner row (art, the-books, bid, help-mo), the app logo block.
+     Pages with no banner header simply keep the bottom bar. */
+  var headBtn = document.createElement('button');
+  headBtn.id = 'dd-song-headbtn';
+  headBtn.type = 'button';
+  headBtn.innerHTML = '🙏 <span aria-hidden="true">▶</span>';
+  headBtn.setAttribute('aria-label', 'Play the song — J Truth, Show Mix');
+  function syncHeadBtn(playing) {
+    if (!document.getElementById('dd-song-headbtn')) return;
+    headBtn.innerHTML = '🙏 <span aria-hidden="true">' + (playing ? '⏸' : '▶') + '</span>';
+    headBtn.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' the song — J Truth, Show Mix');
+  }
+  function injectHeadBtn() {
+    if (!document.getElementById('dd-song-headbtn')) {
+      var menuBtn = document.querySelector('#menuBtn, .menu-btn');
+      if (menuBtn && menuBtn.parentNode) menuBtn.parentNode.insertBefore(headBtn, menuBtn.nextSibling);
+      else {
+        var bar2 = document.querySelector('.searchbar, .brandbar, .logoblock');
+        if (bar2) bar2.appendChild(headBtn);
+      }
+    }
+    setToggleLabel();
   }
 
   /* ---------------- bottom-stack layout ----------------
@@ -136,7 +183,9 @@
   window.addEventListener('resize', layoutStack);
   document.addEventListener('dd-spa-navigated', function () {
     layoutStack();
+    injectHeadBtn();
     setTimeout(layoutStack, 350);
+    setTimeout(injectHeadBtn, 350);
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutStack);
   if (document.body) mount();
@@ -149,9 +198,12 @@
     catch (e) { return (loadState() || {}).t || 0; }
   }
   function setToggleLabel() {
+    var playing = false;
+    if (player && playerReady) { try { playing = player.getPlayerState() === 1; } catch (e) {} }
+    syncHeadBtn(playing);
     var b = document.getElementById('dd-song-toggle');
     if (!b || !player || !playerReady) return;
-    b.textContent = (player.getPlayerState() === 1) ? '⏸ Pause' : '▶ Play';
+    b.textContent = playing ? '⏸ Pause' : '▶ Play';
   }
   function showResume(show) {
     var b = document.getElementById('dd-song-resume');
@@ -213,17 +265,31 @@
     if (player && playerReady && player.getPlayerState() === 1) saveState({ playing: true });
   }, 2000);
 
-  /* ---------------- bar controls ---------------- */
+  /* ---------------- bar + header controls ----------------
+     One toggle for both the bottom bar's button and the header
+     button — they drive the same player and their labels are both
+     refreshed by setToggleLabel(), so they can never disagree. */
+  function toggleSong() {
+    /* the bar was closed away: the header button brings it back */
+    if (bar.classList.contains('dd-hidden')) {
+      saveState({ closed: false });
+      bar.classList.remove('dd-hidden'); pill.style.display = 'none';
+      document.body.classList.add('dd-song-on');
+      layoutStack();
+    }
+    if (!player || !playerReady) {
+      var f = document.getElementById('dd-song-fallback');
+      if (f) f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+      return;
+    }
+    if (player.getPlayerState() === 1) { player.pauseVideo(); saveState({ playing: false }); }
+    else { showResume(false); player.playVideo(); saveState({ playing: true, closed: false }); }
+    setTimeout(setToggleLabel, 300);
+  }
   document.addEventListener('click', function (e) {
-    if (e.target && e.target.id === 'dd-song-toggle') {
-      if (!player || !playerReady) {
-        var f = document.getElementById('dd-song-fallback');
-        if (f) f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
-        return;
-      }
-      if (player.getPlayerState() === 1) { player.pauseVideo(); saveState({ playing: false }); }
-      else { showResume(false); player.playVideo(); saveState({ playing: true, closed: false }); }
-      setTimeout(setToggleLabel, 300);
+    if (e.target && (e.target.id === 'dd-song-toggle' ||
+        (e.target.closest && e.target.closest('#dd-song-headbtn')))) {
+      toggleSong();
     }
     if (e.target && e.target.id === 'dd-song-resume') { showResume(false); if (player) player.playVideo(); }
     if (e.target && e.target.id === 'dd-song-close') {
