@@ -61,11 +61,20 @@
     '#dd-song-pill{position:fixed;right:10px;bottom:10px;z-index:9989;display:none;cursor:pointer;',
     'background:#0b3d2e;color:#eaf5ef;border:2px solid #f06414;border-radius:999px;padding:9px 16px;',
     'font-weight:700;font-size:.9rem;box-shadow:0 4px 14px rgba(0,0,0,.4)}',
-    'body.dd-song-on{padding-bottom:' + (BAR_H + 12) + 'px}',
-    /* keep the existing docks clear of the bar */
-    'body.dd-song-on .dd-dock{bottom:' + (BAR_H + 14) + 'px!important}',
-    'body.dd-song-on .truck-dock{bottom:' + (BAR_H + 14) + 'px!important}',
+    /* Bottom stack, lowest to highest: (1) this song bar, (2) the
+       page's own full-width bottom bar — .callbar on the homepage,
+       .tabbar in the app — lifted to sit on top of the song bar,
+       (3) the corner docks (little DD, the truck) and the app's
+       walk strip / speech bubble, lifted above BOTH bars.
+       --dd-mid-h is the measured height of the page's own bar,
+       published by layoutStack() below; 0 on pages that have none. */
+    'body.dd-song-on{padding-bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 12px)}',
     'body.dd-song-on .callbar{bottom:' + BAR_H + 'px!important}',
+    'body.dd-song-on .tabbar{bottom:' + BAR_H + 'px!important}',
+    'body.dd-song-on .dd-dock{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 10px)!important}',
+    'body.dd-song-on .truck-dock{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 10px)!important}',
+    'body.dd-song-on .dd-walk{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 1px)!important}',
+    'body.dd-song-on .dd-bubble{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 108px)!important}',
     'body.dd-song-on #guidehawk{bottom:' + (BAR_H + 12) + 'px!important}',
     'body.dd-song-on #guardhawk{bottom:' + (BAR_H + 12) + 'px!important}',
     'body.dd-song-on #crewrun{bottom:' + (BAR_H + 6) + 'px!important}',
@@ -103,7 +112,33 @@
     var st = loadState();
     if (st && st.closed) { bar.classList.add('dd-hidden'); pill.style.display = 'block'; document.body.classList.remove('dd-song-on'); }
     else { document.body.classList.add('dd-song-on'); }
+    layoutStack();
   }
+
+  /* ---------------- bottom-stack layout ----------------
+     Measure the page's own full-width bottom bar (.callbar on the
+     homepage, .tabbar in the app) when one is actually showing,
+     and publish its height as --dd-mid-h on <html> (so it survives
+     the router's body swaps). The CSS above stacks: song bar at
+     the very bottom, the page's bar on top of it, and the corner
+     docks / walk strip / bubble clear above both. */
+  function layoutStack() {
+    var mid = 0;
+    var bars = document.querySelectorAll('.callbar, .tabbar');
+    for (var i = 0; i < bars.length; i++) {
+      var cs = window.getComputedStyle(bars[i]);
+      if (cs.position === 'fixed' && cs.display !== 'none') {
+        mid = Math.max(mid, bars[i].offsetHeight || 0);
+      }
+    }
+    document.documentElement.style.setProperty('--dd-mid-h', mid + 'px');
+  }
+  window.addEventListener('resize', layoutStack);
+  document.addEventListener('dd-spa-navigated', function () {
+    layoutStack();
+    setTimeout(layoutStack, 350);
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutStack);
   if (document.body) mount();
   else document.addEventListener('DOMContentLoaded', mount);
 
@@ -201,6 +236,7 @@
       saveState({ closed: false });
       bar.classList.remove('dd-hidden'); pill.style.display = 'none';
       document.body.classList.add('dd-song-on');
+      layoutStack();
     }
   });
 
@@ -210,6 +246,7 @@
       saveState({ closed: false });
       bar.classList.remove('dd-hidden'); pill.style.display = 'none';
       document.body.classList.add('dd-song-on');
+      layoutStack();
       if (player && playerReady) { player.playVideo(); }
       else { wantPlay = true; saveState({ playing: true }); }
       bar.scrollIntoView({ block: 'end' });
@@ -372,6 +409,8 @@
     mount();
     dedupeSongEmbeds(document);
     bindPlayButtons(document);
+    layoutStack();
+    setTimeout(layoutStack, 600);
     var st = loadState();
     if (st && st.playing && playerReady) tryResume();
   }
