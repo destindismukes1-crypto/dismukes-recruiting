@@ -38,6 +38,25 @@
    flips to "playing" on faith — it waits for the player itself to
    confirm through infoDelivery before the buttons show pause.
 
+   Fix 3 (2026-12-03, Destin's phone: "when you tap on jobs and
+   stuff like that it glitches out and don't take you to it" +
+   "the song don't keep playing when you click in the menu...
+   it wants to start over"): (a) Chrome fires popstate for
+   #fragment jumps, and the router's popstate handler treated
+   every one as a full page change — re-fetching the same page,
+   swapping the body and forcing scrollTo(0,0). Every in-page
+   link (Jobs, How It Works, the door-grid Jobs door...) felt
+   dead. popstate now ignores fragment-only changes, and swaps
+   honor a link's #fragment (the hub's game doors land on their
+   game, not the page top). (b) Song position is now saved every
+   second while playing — the fallback embed's position too
+   (it reports currentTime in infoDelivery; before, only the
+   API player's position was saved, so a fallback page turn
+   restarted from 0) — and on pagehide/visibilitychange. A
+   resume uses the saved position plus the seconds the page
+   turn took, and if autoplay is refused, the next tap anywhere
+   resumes AT that position instead of from the top.
+
    Fix 2 (2026-12-03, Destin's phone again: "Still not playing
    the song when you hit the hands"): the queued intent still
    failed on his Android Chrome — a playVideo() called seconds
@@ -70,10 +89,28 @@
     try {
       var s = loadState() || {};
       for (var k in patch) s[k] = patch[k];
-      s.t = playerTime();
+      /* An explicit t in the patch wins (the ENDED handler saves
+         t:0 on purpose); otherwise stamp the live position. */
+      if (!('t' in patch)) s.t = playerTime();
       s.at = Date.now();
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
     } catch (e) { /* private mode etc. — controls still work for the page */ }
+  }
+  /* Where the song should pick back up after a full page load:
+     the saved position, plus the seconds that passed while the
+     page was turning IF it was playing when saved (the song was
+     still running in the listener's ear until the page went
+     away) — capped, so a long time away doesn't skip ahead.
+     Never 0 when a real position was saved. */
+  function resumePosition() {
+    var st = loadState();
+    if (!st || !st.t) return 0;
+    var t = st.t;
+    if (st.playing && st.at) {
+      var elapsed = (Date.now() - st.at) / 1000;
+      if (elapsed > 0 && elapsed < 20) t += elapsed;
+    }
+    return Math.max(0, Math.floor(t));
   }
 
   /* ---------------- styles ---------------- */
@@ -251,9 +288,21 @@
 
   /* ---------------- YouTube player ---------------- */
   var player = null, playerReady = false, wantPlay = false, startAt = 0, fbPlaying = false, fbPending = false;
+  /* fbTime: the fallback embed reports its position in its
+     infoDelivery messages — kept here so a page turn saves where
+     the FALLBACK player actually was (before this, only the API
+     player's position was ever saved, so a fallback page turn
+     restarted the song from 0 — Destin's "it wants to start
+     over" report, 2026-12-03).
+     resumePending: this page owes the listener a resume — the
+     song was playing when the last page went away and this page
+     hasn't confirmed PLAYING yet. The next tap anywhere (see the
+     capture listener below) cashes it in at the saved position. */
+  var fbTime = 0, resumePending = false;
   function playerTime() {
-    try { return (player && playerReady) ? (player.getCurrentTime() || 0) : (loadState() || {}).t || 0; }
-    catch (e) { return (loadState() || {}).t || 0; }
+    try { if (player && playerReady) return player.getCurrentTime() || 0; } catch (e) {}
+    if (document.getElementById('dd-song-fallback')) return fbTime || (loadState() || {}).t || 0;
+    return (loadState() || {}).t || 0;
   }
   function setToggleLabel() {
     var playing = fbPlaying;
@@ -308,7 +357,7 @@
     if (!player || !playerReady) return;
     try { player.playVideo(); } catch (e) {}
     setTimeout(function () {
-      if (player && playerReady && player.getPlayerState() !== 1) showResume(true);
+      if (player && playerReady && player.getPlayerState() !== 1) { resumePending = true; showResume(true); }
       else showResume(false);
       setToggleLabel();
     }, 1600);
@@ -322,8 +371,8 @@
         setToggleLabel();
       },
       onStateChange: function (e) {
-        if (e.data === 1) { disarmMiniWatchdog(); hideMini(); showResume(false); saveState({ playing: true }); }
-        if (e.data === 2) { disarmMiniWatchdog(); setPending(false); saveState({ playing: false }); }
+        if (e.data === 1) { resumePending = false; disarmMiniWatchdog(); hideMini(); showResume(false); saveState({ playing: true }); }
+        if (e.data === 2) { resumePending = false; disarmMiniWatchdog(); setPending(false); saveState({ playing: false }); }
         if (e.data === 0) saveState({ playing: false, t: 0 });
         setToggleLabel();
       }
@@ -350,8 +399,9 @@
       return;
     }
     var st = loadState();
-    startAt = (st && st.t) ? Math.max(0, Math.floor(st.t) - 1) : 0;
+    startAt = Math.max(0, resumePosition() - 1);
     wantPlay = !!(st && st.playing) || !!autoplay;
+    if (wantPlay && st && st.playing) resumePending = true;
     player = new YT.Player('dd-song-player', {
       width: 104, height: 58,
       videoId: VIDEO_ID,
@@ -369,11 +419,12 @@
     var host = document.getElementById('dd-song-player');
     if (!host || host.querySelector('iframe')) return null;
     var st = loadState();
+    if (st && st.playing) resumePending = true;
     var ifr = document.createElement('iframe');
     ifr.id = 'dd-song-fallback';
     ifr.src = 'https://www.youtube.com/embed/' + VIDEO_ID +
       '?enablejsapi=1&rel=0&playsinline=1&autoplay=' + (autoplay ? 1 : 0) +
-      '&start=' + ((st && st.t) ? Math.floor(st.t) : 0);
+      '&start=' + resumePosition();
     ifr.title = 'J Truth — Show Mix (The Debut)';
     ifr.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write');
     ifr.setAttribute('allowfullscreen', '');
@@ -446,22 +497,42 @@
     if (!f || e.source !== f.contentWindow || typeof e.data !== 'string') return;
     var d; try { d = JSON.parse(e.data); } catch (err) { return; }
     if (d.event === 'onReady') fbListen(f);
-    if (d.event === 'infoDelivery' && d.info && d.info.playerState !== undefined) {
-      if (d.info.playerState === 1) { fbPlaying = true; fbPending = false; disarmMiniWatchdog(); hideMini(); setPending(false); saveState({ playing: true }); }
-      if (d.info.playerState === 2) { fbPlaying = false; fbPending = false; disarmMiniWatchdog(); setPending(false); saveState({ playing: false }); }
-      setToggleLabel();
+    if (d.event === 'infoDelivery' && d.info) {
+      /* The embed reports its position here — remember it, so the
+         saved state tracks the fallback player too, not just the
+         API player. */
+      if (typeof d.info.currentTime === 'number') fbTime = d.info.currentTime;
+      if (d.info.playerState === 1) { fbPlaying = true; fbPending = false; resumePending = false; disarmMiniWatchdog(); hideMini(); setPending(false); saveState({ playing: true }); }
+      if (d.info.playerState === 2) { fbPlaying = false; fbPending = false; resumePending = false; disarmMiniWatchdog(); setPending(false); saveState({ playing: false }); }
+      if (d.info.playerState !== undefined) setToggleLabel();
     }
   });
+  /* Seek + play for the fallback embed, by postMessage. */
+  function fbSeekAndPlay(at) {
+    var f = document.getElementById('dd-song-fallback');
+    if (!f) return;
+    fbListen(f);
+    if (at > 0) {
+      try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [at, true] }), '*'); } catch (e) {}
+    }
+    fbCommand(true);
+  }
+  /* While the song plays, save where it is at least once a
+     second — API player or fallback embed alike — so any page
+     turn (menu swap, full load, the browser killing the tab)
+     loses at most a second of song. */
   setInterval(function () {
     if (player && playerReady && player.getPlayerState() === 1) saveState({ playing: true });
+    else if (!player && fbPlaying) saveState({ playing: true });
     layoutStack(); /* dock art / speech bubble can change the stack late */
-  }, 2000);
+  }, 1000);
 
   /* ---------------- the two praying-hands controls ----------------
      One toggle for both the header button and the small bottom
      button — they drive the same player and their labels are both
      refreshed by setToggleLabel(), so they can never disagree. */
   function toggleSong() {
+    resumePending = false; /* a praying-hands tap speaks for itself */
     showResume(false);
     if (player && playerReady) {
       /* Ready player: play/pause synchronously, right here in
@@ -503,6 +574,40 @@
       toggleSong();
     }
   });
+
+  /* ---------------- one-tap-anywhere resume ----------------
+     When a page turn killed the song mid-play and this page's
+     own autoplay attempt was refused (no gesture yet on THIS
+     page), the debt is resumePending. The very next tap anywhere
+     — on a heading, a picture, anywhere that isn't the song's
+     own controls — pays it: seek to the saved position if the
+     player is behind it, then play. The song picks up where it
+     left off; it never restarts from 0 while a saved position
+     exists. Capture phase, and it never blocks the tap itself:
+     the tap still does whatever it was going to do. */
+  document.addEventListener('click', function (e) {
+    if (!resumePending) return;
+    if (e.target && e.target.closest &&
+        (e.target.closest('#dd-song-headbtn') || e.target.closest('#dd-song-fab') ||
+         e.target.closest('#dd-song-holder'))) return; /* the song's own controls handle themselves */
+    resumePending = false;
+    showResume(false);
+    var at = resumePosition();
+    if (player && playerReady) {
+      try {
+        if (at > 2 && (player.getCurrentTime() || 0) < at - 2) player.seekTo(at, true);
+        player.playVideo();
+      } catch (err) {}
+      saveState({ playing: true });
+      setPending(true);
+      armMiniWatchdog();
+      setTimeout(setToggleLabel, 300);
+    } else if (document.getElementById('dd-song-fallback')) {
+      fbSeekAndPlay(at);
+    } else if (player) {
+      wantPlay = true; saveState({ playing: true }); setPending(true); armMiniWatchdog();
+    }
+  }, true);
 
   /* Public handle so in-page "The Song" sections can start the player */
   window.DDSong = {
@@ -560,6 +665,14 @@
     saveState({ playing: playing, t: playerTime() });
   }
   window.addEventListener('beforeunload', persistForFullLoad);
+  /* pagehide is the reliable "this page is going away" signal on
+     phones (beforeunload often never fires there), and a tab
+     switch to hidden is the last sure save point before the
+     browser freezes or kills the page. */
+  window.addEventListener('pagehide', persistForFullLoad);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') persistForFullLoad();
+  });
 
   function runScripts(scopeDoc, container) {
     var scripts = Array.prototype.slice.call(scopeDoc.querySelectorAll('script'));
@@ -632,10 +745,18 @@
         if (doc.body.getAttribute('class')) document.body.setAttribute('class', doc.body.getAttribute('class'));
         document.body.classList.add('dd-song-on');
         document.title = doc.title || document.title;
-        if (push) history.pushState({ ddSpa: true }, '', url.href);
-        window.scrollTo(0, 0);
+        if (push) { history.pushState({ ddSpa: true }, '', url.href); lastUrl = url.href; }
+        /* Land where the link actually pointed: a link carrying a
+           #fragment (the hub's game doors point at
+           games.html#game-truck-run and friends) must arrive AT
+           that section, not at the top of the page. */
+        var hashTarget = null;
+        if (url.hash) { try { hashTarget = document.querySelector(url.hash); } catch (e) {} }
+        if (hashTarget) hashTarget.scrollIntoView();
+        else window.scrollTo(0, 0);
         bindPlayButtons(document);
         return runScripts(doc, document.body).then(function () {
+          if (hashTarget) hashTarget.scrollIntoView(); /* again, once the page's own scripts have settled the layout */
           document.dispatchEvent(new CustomEvent('dd-spa-navigated', { detail: { url: url.href } }));
         });
       });
@@ -672,8 +793,25 @@
     if (player && playerReady) saveState({ playing: player.getPlayerState() === 1 });
   }
 
+  /* The last URL this router knows about, so popstate can tell a
+     real page change from a plain in-page jump. */
+  var lastUrl = location.href;
   window.addEventListener('popstate', function () {
     var url = new URL(location.href);
+    var prev = null;
+    try { prev = new URL(lastUrl); } catch (e) {}
+    lastUrl = location.href;
+    if (prev && url.pathname === prev.pathname && url.search === prev.search) {
+      /* Only the #fragment changed. Chrome fires popstate for
+         fragment jumps too — and swapping here WAS the tap
+         glitch Destin reported (2026-12-03): tap Jobs (or How It
+         Works, or any in-page link) and the router re-fetched the
+         same page, swapped the whole body and slammed the scroll
+         back to the top, so the tap "glitched out and didn't take
+         you to it." A fragment jump is the browser's own job —
+         leave its scroll exactly where it put it. */
+      return;
+    }
     if (isFallback(url)) { location.reload(); return; }
     swapTo(url, false).catch(function () { location.reload(); });
   });
@@ -686,6 +824,7 @@
     layoutStack();
     setTimeout(layoutStack, 600);
     var st = loadState();
+    if (st && st.playing) resumePending = true; /* cleared the moment PLAYING is confirmed */
     if (st && st.playing && playerReady) tryResume();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
