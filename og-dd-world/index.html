@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>OG DD — Kingdom Folklore (3D World)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230b3d2e'/%3E%3Ctext x='16' y='22' font-size='15' text-anchor='middle' fill='%23ffd94d' font-family='Arial' font-weight='bold'%3EDD%3C/text%3E%3C/svg%3E">
 <style>
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;font-family:Arial,Helvetica,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
   #game{position:fixed;inset:0}
@@ -115,11 +116,29 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a);
 function angLerp(a,b,t){let d=(b-a)%(Math.PI*2);if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;}
-function mat(color,opts){return new THREE.MeshLambertMaterial(Object.assign({color:color},opts||{}));}
-function box(w,h,d,color,x,y,z,opts){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color,opts));m.position.set(x||0,y||0,z||0);return m;}
-function cyl(rt,rb,h,color,x,y,z,seg,opts){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||12),mat(color,opts));m.position.set(x||0,y||0,z||0);return m;}
-function sph(r,color,x,y,z,opts){const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),mat(color,opts));m.position.set(x||0,y||0,z||0);return m;}
-function cone(r,h,color,x,y,z,opts){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,12),mat(color,opts));m.position.set(x||0,y||0,z||0);return m;}
+/* Shared geometry + material caches (2026-12-03 perf fix): the builders
+   used to mint a brand-new geometry and material for nearly every one of
+   the ~1,900 meshes in the three realms (LAND alone held 1,229 unique
+   geometries / 934 materials) — thousands of GPU state changes a frame,
+   which is what made the game stutter and feel glitched on a phone.
+   Identical primitives now share one geometry and one material. No code
+   in this build mutates a material or geometry after creation (whole-
+   material assignment only), so sharing is visually identical. */
+const _matCache={},_geoCache={};
+function _optsKey(o){const ks=Object.keys(o||{}).sort();let s='';for(const k of ks){const v=o[k];if(v!==null&&typeof v==='object')return null;s+=k+'='+v+';';}return s;}
+function mat(color,opts){
+  const ok=_optsKey(opts);
+  if(ok===null)return new THREE.MeshLambertMaterial(Object.assign({color:color},opts||{}));
+  const key=color+'|'+ok;
+  if(!_matCache[key])_matCache[key]=new THREE.MeshLambertMaterial(Object.assign({color:color},opts||{}));
+  return _matCache[key];
+}
+function _geo(key,make){if(!_geoCache[key])_geoCache[key]=make();return _geoCache[key];}
+function _shadowed(m,opts){if(!opts||(!opts.transparent&&opts.opacity===undefined&&!opts.alphaTest)){m.castShadow=true;m.receiveShadow=true;}return m;}
+function box(w,h,d,color,x,y,z,opts){const m=new THREE.Mesh(_geo('b'+w+','+h+','+d,()=>new THREE.BoxGeometry(w,h,d)),mat(color,opts));m.position.set(x||0,y||0,z||0);return _shadowed(m,opts);}
+function cyl(rt,rb,h,color,x,y,z,seg,opts){const m=new THREE.Mesh(_geo('c'+rt+','+rb+','+h+','+(seg||12),()=>new THREE.CylinderGeometry(rt,rb,h,seg||12)),mat(color,opts));m.position.set(x||0,y||0,z||0);return _shadowed(m,opts);}
+function sph(r,color,x,y,z,opts){const m=new THREE.Mesh(_geo('s'+r,()=>new THREE.SphereGeometry(r,14,12)),mat(color,opts));m.position.set(x||0,y||0,z||0);return _shadowed(m,opts);}
+function cone(r,h,color,x,y,z,opts){const m=new THREE.Mesh(_geo('k'+r+','+h,()=>new THREE.ConeGeometry(r,h,12)),mat(color,opts));m.position.set(x||0,y||0,z||0);return _shadowed(m,opts);}
 function textPlate(text,w,h,bg,fg,fontPx){
   const cv=document.createElement('canvas');cv.width=512;cv.height=Math.round(512*h/w);
   const g=cv.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,cv.width,cv.height);
@@ -137,7 +156,8 @@ function windowTexture(base,win){
 
 /* ---------- renderer / global state ---------- */
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.setSize(window.innerWidth,window.innerHeight);
 document.getElementById('game').appendChild(renderer.domElement);
 const camera=new THREE.PerspectiveCamera(62,window.innerWidth/window.innerHeight,0.1,900);
@@ -452,14 +472,16 @@ function buildArtDD(){
   hawk.position.set((62-163)*S,(520-140)*S,0.02);upper.add(hawk);
   // grown fins for the sea (two leg-flippers, fins off each leg + at the feet — never a tail)
   const finTex=svgTex(FIN_SVG,300,420);
-  const fins=new THREE.Group();bob.add(fins);rig.fins=fins;
-  function mkFin(footX,mirror){
-    const g=new THREE.Group();g.position.set((footX-163)*S,0.03,0.01);
+  function mkFin(shin,mirror){
+    // Parented to the SHIN group at the ankle, so the fin rides the leg
+    // through every kick — it grows off the leg (Kingdom Book Ch.9), it
+    // is never a loose shape floating at the floor.
+    const g=new THREE.Group();g.position.set(0,-0.37,0.01);
     const geo=new THREE.PlaneGeometry(0.30,0.42);geo.translate(0,-0.19,0);
     const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:finTex,transparent:true,alphaTest:0.3,side:THREE.DoubleSide}));
-    if(mirror)m.scale.x=-1;g.add(m);fins.add(g);return g;
+    if(mirror)m.scale.x=-1;g.add(m);shin.add(g);g.visible=false;return g;
   }
-  rig.finL=mkFin(105,false);rig.finR=mkFin(232,true);fins.visible=false;
+  rig.finL=mkFin(P.legL2,false);rig.finR=mkFin(P.legR2,true);
   // the trident rides his right forearm in the sea
   const tri=new THREE.Mesh(new THREE.PlaneGeometry(0.128,0.72),new THREE.MeshLambertMaterial({map:svgTex(TRI_SVG,128,720),transparent:true,alphaTest:0.3,side:THREE.DoubleSide}));
   tri.position.set((302-264)*S,(432-708)*S,0.02);tri.rotation.z=-24*D2R;tri.visible=false;P.armR2.add(tri);rig.trident=tri;
@@ -535,8 +557,12 @@ function poseArt(rig,t){
     P.legL2.rotation.z=-sL*D2R;P.legR2.rotation.z=-sR*D2R;
     P.armL.rotation.z=-aL*D2R;P.armR.rotation.z=-aR*D2R;
     P.armL2.rotation.z=-fL*D2R;P.armR2.rotation.z=-fR*D2R;
-    P.legL.visible=P.legR.visible=!sea;
-    if(rig.fins)rig.fins.visible=sea;
+    // The legs STAY ON in the sea — the fins grow ON them (Kingdom Book
+    // Ch.9: two leg-flippers, two fins off each leg, never a tail).
+    // Hiding the legs left DD floating legless over two loose fin shapes —
+    // the detached-fin glitch. A swim kick drives the legs instead.
+    if(sea){const kw=t*3.4;P.legL.rotation.z=-Math.sin(kw)*0.42;P.legR.rotation.z=-Math.sin(kw+Math.PI)*0.42;P.legL2.rotation.z=0.3+Math.sin(kw-0.6)*0.3;P.legR2.rotation.z=0.3+Math.sin(kw+Math.PI-0.6)*0.3;}
+    if(rig.finL){rig.finL.visible=sea;rig.finR.visible=sea;}
     if(rig.trident)rig.trident.visible=sea;
     if(sea&&rig.finL){rig.finL.rotation.z=Math.sin(t*3.4)*0.26;rig.finR.rotation.z=Math.sin(t*3.4+Math.PI)*0.26;}
     bob.position.y=(Math.abs(Math.sin(p))*11*A-Math.sin(t*1.7)*1.6*(1-A)+(sea?Math.sin(t*1.9)*3:0))*S;
@@ -1017,7 +1043,7 @@ const SO={};
     const j=new THREE.Group();
     const bell=sph(0.9,0x9fe8ff,0,0,0,{emissive:0x2a7a9e,transparent:true,opacity:0.85});bell.scale.y=0.75;j.add(bell);
     for(let k=0;k<5;k++){const t=cyl(0.03,0.01,1.6,0x9fe8ff,(k-2)*0.28,-1.1,rand(-0.2,0.2),4,{emissive:0x1a5a7a});j.add(t);}
-    const li=new THREE.PointLight(0x66d9ff,0.7,9);j.add(li);
+    if(i<2){const li=new THREE.PointLight(0x66d9ff,0.7,9);j.add(li);} // only two real lights — the rest glow by emissive; 14 point lights drowned weak phone GPUs
     j.position.set(rand(-70,70),rand(4,8),rand(-90,30));s.add(j);
     SO.jellies.push({g:j,baseY:j.position.y,ph:rand(0,6)});
   }
@@ -1538,7 +1564,11 @@ function setCharacter(key,keepPos){
   snapCamera(); // the camera re-anchors behind the newly active character
 }
 function applySeaGear(){
-  if(player.rig&&player.rig.fins){const sea=G.realm==='SEA';player.rig.fins.visible=sea;player.rig.trident.visible=sea;}
+  if(!player.rig)return;
+  const sea=G.realm==='SEA';
+  if(player.rig.finL){player.rig.finL.visible=sea;player.rig.finR.visible=sea;}
+  if(player.rig.fins)player.rig.fins.visible=sea;
+  if(player.rig.trident)player.rig.trident.visible=sea;
 }
 function goRealm(name,spawn){
   G.realm=name;
@@ -1640,7 +1670,7 @@ function currentInteract(){
     }
     if(player.onCarrier&&nearPos(p,new THREE.Vector3(60,5,184),6))return {label:'BACK TO PIER',action:()=>{player.group.position.set(46,0,204);player.onCarrier=false;}};
     if(!player.onCarrier&&nearPos(p,new THREE.Vector3(2,0,214),6.5))return {label:'BOARD CARRIER',action:()=>{player.group.position.set(60,5,216);player.onCarrier=true;player.vel.set(0,0,0);toast('ABOARD THE CARRIER — DISMUKES on the hull');}};
-    if(nearPos(p,LO.subPos,7)&&(G.mission===8||G.freePlay))return {label:'STEAL THE SUB — DIVE',action:()=>{toast('THE SUB GOES DOWN…');playClip('tts-wisdom-sea.mp3');goRealm('SEA');}};
+    if(nearPos(p,LO.subPos,7)&&(G.mission===8||G.freePlay))return {label:'BOARD THE SUB — DIVE',action:()=>{toast('THE SUB GOES DOWN…');playClip('tts-wisdom-sea.mp3');goRealm('SEA');}};
   }
   if(G.realm==='SPACE'&&nearPos(p,SPO.portalHomePos,6))return {label:'PORTAL HOME',action:()=>{goRealm('LAND');toast('HOME — the kingdom is yours');}};
   const si=safeInteract();
@@ -1759,51 +1789,52 @@ function groundHeight(){
 }
 /* ---------- missions ---------- */
 const MISSIONS=[
- {name:'1 · THE CROWN',obj:'Walk out the White House front door and take the crown on the plaza.',clip:'tts-wisdom-crown.mp3',
+ {name:'1 · THE CROWN',obj:'Walk out the White House front door and take the crown on the plaza. "Let\'s go get it all back." (Kingdom Book, Ch.1)',clip:'tts-wisdom-crown.mp3',
   check:()=>G.realm==='LAND'&&nearPos(player.group.position,new THREE.Vector3(-110,0,-110),3.6),
   done:()=>{if(LO.crown)LO.crown.visible=false;if(player.rig.crown)player.rig.crown.visible=true;}},
- {name:'2 · THE CASTLE',obj:'Go to the golden castle across the city — drive or run, king.',clip:null,
-  check:()=>G.realm==='LAND'&&nearPos(player.group.position,new THREE.Vector3(110,0,-128),11)},
- {name:'3 · THE DRIVE',obj:'Your car drives itself now — get in by the White House, ride along or take the wheel, and reach the yard road (south-east).',clip:null,
+ {name:'2 · THE CASTLE AND THE SEAM',obj:'Cross the city to the castle split by light — dark stone and moon on one side of the seam, gold and sunrise on the other. The Cross Dude waits at the gate; ANKH steps to DD\'s center. (Kingdom Book, Ch.2)',clip:null,
+  check:()=>G.realm==='LAND'&&nearPos(player.group.position,new THREE.Vector3(110,0,-128),11),
+  done:()=>{G.unlocked.ankh=true;G.unlocked.cross=true;toast('ANKH and the Cross Dude stand with you now — switch to them in the MENU');}},
+ {name:'3 · THE YARD CAR',obj:'Your yard car waits by the White House — low, loud, and ready, the Dismukes Recruiting mark on its door. Get in, ride along or take the wheel, and reach the yard road (south-east). (Kingdom Book, Ch.3)',clip:null,
   check:()=>G.realm==='LAND'&&(player.driving||player.riding)&&nearPos(player.group.position,new THREE.Vector3(72,0,100),30)},
- {name:'4 · PICK UP KRAMPUS',obj:'Krampus waits by the yard road. Go get him.',clip:null,
+ {name:'4 · KRAMPUS — THE TEST',obj:'Between the container stacks by the yard road, winter walks: Krampus — dark fur, long horns, chains — testing whether this crown is real. Go stand before him. (Kingdom Book, Ch.4)',clip:null,
   check:()=>G.realm==='LAND'&&nearPos(player.group.position,LO.krampus.group.position,5.5),
   done:()=>{G.followKrampus=true;toast('Krampus rides with you now');}},
- {name:'5 · THE GRINCH AT THE MALL',obj:'The Grinch is at the mall (north-east). Pick him up.',clip:'tts-grinch.mp3',
+ {name:'5 · THE GRINCH AT THE MALL',obj:'The Watch Hawk landed on the mall sign and won\'t move — the Grinch is stealing the Halloween decorations, not out of evil: he hates standing outside the party. Go bring him in, invited. (Kingdom Book, Ch.5)',clip:'tts-grinch.mp3',
   check:()=>G.realm==='LAND'&&nearPos(player.group.position,LO.grinch.group.position,6),
-  done:()=>{G.followGrinch=true;toast('The Grinch climbs in');}},
- {name:'6 · THE HOLIDAYS WAR',obj:'On the field south of the mall, the bright versions mass for war — Saint Nick and his side against yours. Your dark crew stands with you. Put all 6 bright versions down.',clip:'tts-canon-war.mp3',
+  done:()=>{G.followGrinch=true;G.unlocked.grinch=true;toast('The Grinch climbs in — he is yours to play now (MENU)');}},
+ {name:'6 · THE HOLIDAYS WAR',obj:'The first war of the kingdom gathers on land: all the dark holidays under the moon against all the good holiday people in the sunrise — and DD stands in the middle, king over both sides, because a kingdom with one side is only half a kingdom. Put all 6 bright versions down. (Kingdom Book, The Land War)',clip:'tts-canon-war.mp3',
   check:()=>LAND.targets.filter(t=>t.kind==='bright'&&!t.alive).length>=6},
- {name:'7 · THE FLIGHT CARRIER',obj:'Go to the dock (far south) and board the carrier.',clip:null,
+ {name:'7 · THE FLIGHT CARRIER',obj:'The carrier lies at the dock (far south) like a city that decided to float, the Dismukes Recruiting mark clean on her hull. Board her. (Kingdom Book, Ch.6)',clip:null,
   check:()=>player.onCarrier===true},
- {name:'8 · YARD TAKEOVER',obj:'Back to the shipyard. Shoot the 5 shadow wisps — right stick aims and fires.',clip:'tts-hawk-warn-yard.mp3',
+ {name:'8 · YARD TAKEOVER',obj:'Word came: the bright side marched on the shipyards, claiming they belonged to the sunrise — but a king doesn\'t sail away from an unsecured kingdom. Back to the shipyard: shoot the 5 shadow wisps, right stick aims and fires. The workers stand with their king. (Kingdom Book, Ch.7)',clip:'tts-hawk-warn-yard.mp3',
   check:()=>LAND.targets.filter(t=>t.kind==='wisp'&&!t.alive).length>=5},
- {name:'9 · STEAL THE SUBMARINE',obj:'At the pier, board the submarine and take her down.',clip:null,
+ {name:'9 · DOWN IN THE SUBMARINE',obj:'At the pier, board the submarine and take her down. DD drives the sub — his hands on her controls the whole way down, like his hands on every wheel that ever fed him. (Kingdom Book, Ch.8)',clip:null,
   check:()=>G.realm==='SEA'},
- {name:'10 · THE 8 PEARLS',obj:'Swim the sea. Gather all 8 pearls.',clip:null,
+ {name:'10 · THE 8 PEARLS',obj:'The deep changed you for itself: two strong leg-flippers — two fins off each leg, your feet ending in fins, never a tail — and the trident in your hand. Eight lights the deep has hidden; eight the king must gather, honestly, without quitting. Swim the sea. Gather all 8 pearls. (Kingdom Book, Ch.9–10)',clip:null,
   check:()=>G.pearls>=8},
- {name:'11 · JELLYFISH ENERGY',obj:'Touch a glowing jellyfish — their light restores you.',clip:'tts-canon-jelly.mp3',
+ {name:'11 · JELLYFISH ENERGY',obj:'Past the coral gate, a valley full of light — the glowing jellyfish in their thousands, whose gift is life itself. Touch one: where their light touches you, your strength comes back. (Kingdom Book, Ch.11)',clip:'tts-canon-jelly.mp3',
   check:()=>G.realm==='SEA'&&nearPos(player.group.position,SO.jellies[0].g.position,3.6)},
- {name:'12 · THE DEEP — ANGLERFISH',obj:'Down in the dark deep, shoot the anglerfish. Krampus fights beside you.',clip:'tts-canon-angler.mp3',
+ {name:'12 · THE DEEP — ANGLERFISH',obj:'In the last country of the sea there is no light at all — except the lights that lie: the anglerfish, lanterns before their teeth, and Mara whispering fear. Shoot the anglerfish. Krampus fights beside you — the old law: he fights DD once in the deep, then follows him forever. (Kingdom Book, Ch.12)',clip:'tts-canon-angler.mp3',
   check:()=>{const t=SEA.targets.find(x=>x.kind==='angler');return t&&!t.alive;}},
- {name:'13 · THE MER STRIP',obj:'Visit the Mer Strip — the sea people’s row. Jonah waits by Mike nearby.',clip:'tts-wisdom-jonah.mp3',
+ {name:'13 · THE MER STRIP',obj:'Visit the Mer Strip — the bright street of the underwater kingdom, lit by shell-lamps, where the merfolk live and trade and sing. The elders test the king with a price. Jonah waits by Mike nearby. (Kingdom Book, Ch.13)',clip:'tts-wisdom-jonah.mp3',
   check:()=>G.realm==='SEA'&&nearPos(player.group.position,SO.merPos,9)},
- {name:'14 · MIKE THE WHALE',obj:'Swim to Mike’s mouth — ride out his blowhole, reins in both hands.',clip:null,
+ {name:'14 · MIKE THE WHALE',obj:'Mike the whale — enormous beyond telling, clean-skinned, nothing painted on him, the oldest citizen of the kingdom. Swim to his mouth — ride out his blowhole, rope reins in both hands, trident raised. (Kingdom Book, Ch.14)',clip:null,
   check:()=>G.mikeRideDone===true},
- {name:'15 · THE SEA WAR — THE KRAKEN',obj:'The sea war: DD leads the sea — merfolk, sharks, all the fish, the golden turtle lighting the trench, subs below, the carrier and jets above. Put the trident through the KRAKEN.',clip:'tts-octopus.mp3',
+ {name:'15 · THE SEA WAR — THE KRAKEN',obj:'At the field of black rock, the sea war comes: the giant Kraken holds the eighth pearl in its hoard. DD called — and the sea answered: sharks out of the dark from every direction, merfolk beside him, the golden turtle lighting the trench, subs below, the carrier and jets above. Put the trident through the KRAKEN. (Kingdom Book, Ch.15)',clip:'tts-octopus.mp3',
   check:()=>{const t=SEA.targets.find(x=>x.kind==='octopus');return t&&!t.alive;}},
- {name:'16 · ATLANTIS',obj:'Reach the gates of Atlantis.',clip:null,
+ {name:'16 · ATLANTIS',obj:'Below lies Atlantis — the underwater city the surface world calls a myth, whole and shining and alive, waiting for the king to come down far enough to find it. Reach the gates of Atlantis. (Kingdom Book, Ch.16)',clip:null,
   check:()=>G.realm==='SEA'&&nearPos(player.group.position,SO.atlantisPos,10)},
- {name:'17 · THE HEART TOMB',obj:'Stand at the Heart Tomb in the deep — the Cross, the key for some, will open it; ANKH, the Universal Key for all, stands above.',clip:null,
+ {name:'17 · THE HEART TOMB',obj:'Across the plain stands the tomb of black stone — no handle, no keyhole, no seam — and behind the stone, a second heartbeat: your heart, locked away so the world couldn\'t finish it. Stand at the Heart Tomb — the Cross, the key for some, will open it; ANKH, the Universal Key for all, stands above. (Kingdom Book, Ch.17)',clip:null,
   check:()=>G.realm==='SEA'&&nearPos(player.group.position,SO.tombPos,7.5),
   done:()=>{SO.heartLight.intensity=1.8;SO.heart.scale.setScalar(1.5);toast('THE KEY OPENS THE TOMB — your heart is returned');}},
- {name:'18 · THE PORTAL — AS ABOVE, SO BELOW',obj:'Swim through the portal ring, up to the stars.',clip:null,
+ {name:'18 · THE PORTAL — AS ABOVE, SO BELOW',obj:'Behind the tomb, light from above bends down through all that water and dark, unbroken — and on the threshold wait Enoch, who walked with God, and Azrael, terrible and gentle at once. Swim through the portal ring, up to the stars: the deep and the sky are one kingdom. (Kingdom Book, Ch.18)',clip:null,
   check:()=>G.realm==='SPACE',
   pre:()=>G.realm==='SEA'&&nearPos(player.group.position,SO.portalPos,5.5),
   done:()=>{goRealm('SPACE');toast('AS ABOVE, SO BELOW — you rise to the stars');}},
- {name:'19 · THE SPACE WAR',obj:'Aliens mass against the kingdom of heaven. Enoch, Azrael, Mara and the angels stand with you — put all 6 aliens down.',clip:null,
+ {name:'19 · THE SPACE WAR',obj:'The war among the stars: the aliens came into the far dark with strange ships and cold fire, and two million stars burn over the battlefield. Enoch, Azrael, Mara and the angels of God stand with you — and the king\'s law holds even here: nobody stands outside in his kingdom. Put all 6 aliens down. (Kingdom Book, Ch.19)',clip:null,
   check:()=>SPACE.targets.filter(t=>t.kind==='alien'&&!t.alive).length>=6},
- {name:'20 · THE THRONE',obj:'The Cross — the key for some — opens the throne room; ANKH, the Universal Key for all, stands above. Take your seat, king.',clip:'tts-wisdom-enoch.mp3',
+ {name:'20 · THE THRONE',obj:'The door that never opened — no handle, no keyhole, like the tomb, for the same key opens the lowest door and the highest. The Cross — the key for some — opens the throne room; ANKH, the Universal Key for all, stands above. Take your seat, king — not as an owner, but as a keeper. (Kingdom Book, Ch.20)',clip:'tts-wisdom-enoch.mp3',
   check:()=>G.realm==='SPACE'&&nearPos(player.group.position,SPO.thronePos,8),
   done:()=>{G.unlocked.ankh=true;G.unlocked.cross=true;G.unlocked.grinch=true;G.freePlay=true;
     setTimeout(()=>{goRealm('LAND',new THREE.Vector3(-110,0,-96));toast('You wake at home — THE KINGDOM IS YOURS. Free play: switch characters in the MENU.');},2600);}}
@@ -1916,7 +1947,7 @@ function renderMenu(){
   [['dd','OG DD'],['ankh','ANKH'],['cross','CROSS DUDE'],['krampus','KRAMPUS'],['grinch','GRINCH']].forEach(([k,label])=>{
     const b=document.createElement('button');b.className='charCard'+(G.character===k?' on':'')+(G.unlocked[k]?'':' lock');
     b.textContent=label+(G.unlocked[k]?'':' 🔒');
-    b.addEventListener('click',()=>{if(G.unlocked[k]){setCharacter(k,true);renderMenu();}else toast(k==='krampus'?'Krampus unlocks in the deep — beat the anglerfish':(k==='grinch'?'The Grinch unlocks at the Throne':'ANKH and the Cross Dude unlock at the Throne'));});
+    b.addEventListener('click',()=>{if(G.unlocked[k]){setCharacter(k,true);renderMenu();}else toast(k==='krampus'?'Krampus unlocks in the deep — beat the anglerfish':(k==='grinch'?'The Grinch unlocks at the mall — Mission 5':'ANKH and the Cross Dude unlock at the Castle — Mission 2'));});
     row.appendChild(b);
   });
   const list=document.getElementById('missionList');
@@ -1946,6 +1977,43 @@ function followFigure(fig,targetPos,dt,phaseRef,strideLen){
   return phaseRef.v;
 }
 const dogPhase={v:0},krampusPhase={v:0},grinchPhase={v:0};
+/* ---------- sun shadows that follow the player + adaptive quality ----------
+   The realm sun becomes a real shadow caster with a tight ortho box that
+   tracks the player (crisp shadows nearby without paying for the whole
+   460m map). Static Lambert geometry is flagged receiveShadow once per
+   realm. Adaptive quality: if the frame rate stays under ~24 for a
+   2.5s window, step the pixel ratio down (and drop shadows at the last
+   step); if it runs fast again, step back up. Weak phones stay smooth. */
+function realmSun(R){
+  if(R._sun!==undefined)return R._sun;
+  let sun=null;
+  R.scene.traverse(o=>{if(!sun&&o.isDirectionalLight)sun=o;});
+  if(sun){
+    sun.castShadow=true;
+    sun.shadow.mapSize.set(1024,1024);
+    const c=sun.shadow.camera;c.left=-55;c.right=55;c.top=55;c.bottom=-55;c.near=10;c.far=300;c.updateProjectionMatrix();
+    sun.shadow.bias=-0.0006;
+    if(!sun.target.parent)R.scene.add(sun.target);
+    R.scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshLambertMaterial&&!o.material.transparent)o.receiveShadow=true;});
+  }
+  R._sun=sun;return sun;
+}
+const QUALITY={level:0,acc:0,n:0,timer:0};
+function applyQuality(){
+  const dpr=window.devicePixelRatio||1;
+  if(QUALITY.level===0)renderer.setPixelRatio(Math.min(dpr,1.75));
+  else if(QUALITY.level===1)renderer.setPixelRatio(Math.min(dpr,1.4));
+  else renderer.setPixelRatio(1.15);
+  for(const k in REALMS){const s=realmSun(REALMS[k]);if(s)s.castShadow=QUALITY.level<2;}
+}
+function qualityTick(dt){
+  QUALITY.acc+=dt;QUALITY.n++;QUALITY.timer+=dt;
+  if(QUALITY.timer<2.5)return;
+  const fps=QUALITY.n/Math.max(QUALITY.acc,0.001);
+  QUALITY.acc=0;QUALITY.n=0;QUALITY.timer=0;
+  if(fps<24&&QUALITY.level<2){QUALITY.level++;applyQuality();}
+  else if(fps>52&&QUALITY.level>0){QUALITY.level--;applyQuality();}
+}
 /* ---------- main update ---------- */
 const clock=new THREE.Clock();
 let frames=0;
@@ -1955,6 +2023,9 @@ function animate(){
   readInput();
   const R=REALMS[G.realm];
   const p=player.group.position;
+  const _sun=realmSun(R);
+  if(_sun){_sun.position.set(p.x+60,p.y+95,p.z+35);_sun.target.position.set(p.x,p.y,p.z);_sun.target.updateMatrixWorld();}
+  qualityTick(dt);
   /* --- the demo car drives itself (until the player takes it over) --- */
   stepAutoCar(dt);
   /* --- driving --- */
