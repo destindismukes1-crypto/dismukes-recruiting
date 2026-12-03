@@ -37,6 +37,21 @@
    plain-iframe fallback got the same honesty pass: it no longer
    flips to "playing" on faith — it waits for the player itself to
    confirm through infoDelivery before the buttons show pause.
+
+   Fix 2 (2026-12-03, Destin's phone again: "Still not playing
+   the song when you hit the hands"): the queued intent still
+   failed on his Android Chrome — a playVideo() called seconds
+   after the tap, outside the gesture, loses the tap's user
+   activation and mobile Chrome blocks the sound. The tap path is
+   now gesture-true: a tap that finds no ready player CREATES
+   the player inside the tap handler itself (YT.Player with
+   autoplay=1, or the embed iframe built on the spot with
+   autoplay=1 and the autoplay permission on the iframe), so the
+   browser ties the new player to the tap. And it can never fail
+   silently anymore: if ~3s after a tap the player still hasn't
+   confirmed PLAYING, the holder swings on-screen as a small
+   visible mini-player, so the next tap lands on YouTube's own
+   play button — which no browser refuses. PLAYING hides it.
    ============================================================ */
 (function () {
   'use strict';
@@ -68,6 +83,15 @@
        player behaves exactly as before — it just isn't seen. */
     '#dd-song-holder{position:fixed;left:-9999px;top:0;width:104px;height:58px;overflow:hidden;pointer-events:none}',
     '#dd-song-holder iframe{width:104px!important;height:58px!important;display:block;border:0}',
+    /* Mini-player reveal — the never-a-dead-button floor. When a
+       tap's song hasn't confirmed PLAYING in ~3s, the HOLDER (not
+       the iframe — moving an iframe can reload it) swings
+       on-screen as a small visible player under the top banner,
+       so the next tap lands on YouTube's own play button. */
+    '#dd-song-holder.dd-mini{left:50%;top:70px;transform:translateX(-50%);width:224px;height:126px;',
+    'pointer-events:auto;z-index:9996;border:2px solid #f06414;border-radius:10px;background:#000;',
+    'box-shadow:0 10px 30px rgba(0,0,0,.55)}',
+    '#dd-song-holder.dd-mini iframe{width:100%!important;height:100%!important;border-radius:8px}',
     /* The small bottom button: one round praying-hands button,
        NOT a banner. Its bottom offset is measured by layoutStack()
        (--dd-fab-b) so it floats clear of the page's own bottom bar
@@ -249,6 +273,37 @@
     /* no bar anymore: the buttons light up as the resume tap */
     setPending(show);
   }
+  /* ---------------- mini-player safety net ----------------
+     Armed by every tap that asks for the song. If ~3s pass and
+     the player still hasn't confirmed PLAYING, the holder swings
+     on-screen (.dd-mini) as a small visible player: the next tap
+     lands on YouTube's own play button, which a browser can
+     never refuse. A real PLAYING report — from the API events or
+     the fallback's own messages — disarms the timer and hides
+     the mini player again. (player/playerReady/fbPlaying are
+     declared below; the functions only run after setup.) */
+  var miniTimer = null;
+  function isPlayingNow() {
+    if (player && playerReady) { try { return player.getPlayerState() === 1; } catch (e) {} }
+    return fbPlaying;
+  }
+  function armMiniWatchdog() {
+    disarmMiniWatchdog();
+    miniTimer = setTimeout(function () {
+      miniTimer = null;
+      if (!isPlayingNow()) {
+        holder.classList.add('dd-mini');
+        holder.removeAttribute('aria-hidden');
+      }
+    }, 3000);
+  }
+  function disarmMiniWatchdog() { if (miniTimer) { clearTimeout(miniTimer); miniTimer = null; } }
+  function hideMini() {
+    if (holder.classList.contains('dd-mini')) {
+      holder.classList.remove('dd-mini');
+      holder.setAttribute('aria-hidden', 'true');
+    }
+  }
   function tryResume() {
     if (!player || !playerReady) return;
     try { player.playVideo(); } catch (e) {}
@@ -258,29 +313,94 @@
       setToggleLabel();
     }, 1600);
   }
-  function createPlayer() {
+  function playerEvents() {
+    return {
+      onReady: function () {
+        playerReady = true;
+        fixAllow();
+        if (wantPlay) tryResume();
+        setToggleLabel();
+      },
+      onStateChange: function (e) {
+        if (e.data === 1) { disarmMiniWatchdog(); hideMini(); showResume(false); saveState({ playing: true }); }
+        if (e.data === 2) { disarmMiniWatchdog(); setPending(false); saveState({ playing: false }); }
+        if (e.data === 0) saveState({ playing: false, t: 0 });
+        setToggleLabel();
+      }
+    };
+  }
+  function fixAllow() {
+    /* The embed iframe must carry the autoplay permission, or a
+       phone browser treats even a gesture-born player as a
+       drive-by and keeps it silent. */
+    try {
+      var ifr = (player && player.getIframe) ? player.getIframe() : null;
+      if (ifr) ifr.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write');
+    } catch (e) {}
+  }
+  function createPlayer(autoplay) {
     if (player || !window.YT || !YT.Player) return;
+    var fb = document.getElementById('dd-song-fallback');
+    if (fb) {
+      /* A plain embed already stands in for the player. If it is
+         playing, leave it completely alone; if not, adopt it so
+         the API can drive it directly. */
+      if (fbPlaying) return;
+      try { player = new YT.Player(fb, { events: playerEvents() }); fixAllow(); } catch (e) { player = null; }
+      return;
+    }
     var st = loadState();
     startAt = (st && st.t) ? Math.max(0, Math.floor(st.t) - 1) : 0;
-    wantPlay = !!(st && st.playing);
+    wantPlay = !!(st && st.playing) || !!autoplay;
     player = new YT.Player('dd-song-player', {
       width: 104, height: 58,
       videoId: VIDEO_ID,
-      playerVars: { rel: 0, playsinline: 1, start: startAt },
-      events: {
-        onReady: function () {
-          playerReady = true;
-          if (wantPlay) tryResume();
-          setToggleLabel();
-        },
-        onStateChange: function (e) {
-          if (e.data === 1) { showResume(false); saveState({ playing: true }); }
-          if (e.data === 2) { setPending(false); saveState({ playing: false }); }
-          if (e.data === 0) saveState({ playing: false, t: 0 });
-          setToggleLabel();
-        }
-      }
+      playerVars: { rel: 0, playsinline: 1, start: startAt, autoplay: autoplay ? 1 : 0 },
+      events: playerEvents()
     });
+    fixAllow();
+  }
+  /* Build the plain embed iframe. Called by the slow-API timer
+     (autoplay only when a tap already asked for the song) and —
+     the important one — directly inside a tap handler, where
+     autoplay=1 plus the iframe's allow="autoplay" rides the
+     tap's own user activation. */
+  function buildFallbackIframe(autoplay) {
+    var host = document.getElementById('dd-song-player');
+    if (!host || host.querySelector('iframe')) return null;
+    var st = loadState();
+    var ifr = document.createElement('iframe');
+    ifr.id = 'dd-song-fallback';
+    ifr.src = 'https://www.youtube.com/embed/' + VIDEO_ID +
+      '?enablejsapi=1&rel=0&playsinline=1&autoplay=' + (autoplay ? 1 : 0) +
+      '&start=' + ((st && st.t) ? Math.floor(st.t) : 0);
+    ifr.title = 'J Truth — Show Mix (The Debut)';
+    ifr.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write');
+    ifr.setAttribute('allowfullscreen', '');
+    host.appendChild(ifr);
+    if (autoplay) armMiniWatchdog();
+    ifr.addEventListener('load', function () {
+      fbListen(ifr);
+      /* Whether the embed was born with autoplay or not, once it
+         can hear commands an explicit playVideo goes out if a tap
+         asked for the song — a second attempt riding the tap's
+         lasting activation, in case the embed's own autoplay was
+         refused. A no-op if it is already playing. */
+      if (wantPlay) fbCommand(true);
+    });
+    return ifr;
+  }
+  /* Called ONLY from inside a tap handler. Creating the player
+     (or the embed iframe) inside the tap itself is the reliable
+     mobile pattern: the browser ties the newborn player to the
+     tap's user activation, so its autoplay is allowed to make
+     sound. The old path — queue the intent, then call playVideo()
+     seconds later from a timer/onReady — lost that activation,
+     and mobile Chrome refused the sound even though the very
+     same code verified in desktop Chromium. */
+  function gestureCreatePlayer() {
+    if (window.YT && YT.Player) { createPlayer(true); return; }
+    buildFallbackIframe(true);
   }
   window.onYouTubeIframeAPIReady = function () { createPlayer(); };
   (function loadApi() {
@@ -290,20 +410,7 @@
     document.head.appendChild(tag);
     /* fallback if the API is blocked: plain controllable iframe */
     setTimeout(function () {
-      if (!player) {
-        var host = document.getElementById('dd-song-player');
-        if (host && !host.querySelector('iframe')) {
-          var st = loadState();
-          host.innerHTML = '<iframe id="dd-song-fallback" src="https://www.youtube.com/embed/' + VIDEO_ID +
-            '?enablejsapi=1&rel=0&playsinline=1&start=' + ((st && st.t) ? Math.floor(st.t) : 0) +
-            '" title="J Truth — Show Mix (The Debut)" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
-          var f2 = document.getElementById('dd-song-fallback');
-          if (f2) f2.addEventListener('load', function () {
-            fbListen(f2);
-            if (wantPlay) fbCommand(true); /* a tap queued before this existed still counts */
-          });
-        }
-      }
+      if (!player && !document.getElementById('dd-song-fallback')) buildFallbackIframe(wantPlay);
     }, 4500);
   })();
 
@@ -324,8 +431,10 @@
     if (on) {
       fbPending = true; setPending(true);
       try { f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*'); } catch (e) {}
+      armMiniWatchdog();
     } else {
       fbPending = false; fbPlaying = false; setPending(false);
+      disarmMiniWatchdog(); hideMini();
       try { f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); } catch (e) {}
       saveState({ playing: false });
     }
@@ -338,8 +447,8 @@
     var d; try { d = JSON.parse(e.data); } catch (err) { return; }
     if (d.event === 'onReady') fbListen(f);
     if (d.event === 'infoDelivery' && d.info && d.info.playerState !== undefined) {
-      if (d.info.playerState === 1) { fbPlaying = true; fbPending = false; setPending(false); saveState({ playing: true }); }
-      if (d.info.playerState === 2) { fbPlaying = false; fbPending = false; setPending(false); saveState({ playing: false }); }
+      if (d.info.playerState === 1) { fbPlaying = true; fbPending = false; disarmMiniWatchdog(); hideMini(); setPending(false); saveState({ playing: true }); }
+      if (d.info.playerState === 2) { fbPlaying = false; fbPending = false; disarmMiniWatchdog(); setPending(false); saveState({ playing: false }); }
       setToggleLabel();
     }
   });
@@ -354,23 +463,39 @@
      refreshed by setToggleLabel(), so they can never disagree. */
   function toggleSong() {
     showResume(false);
-    if (!player || !playerReady) {
-      var f = document.getElementById('dd-song-fallback');
-      if (f) { fbCommand(!(fbPlaying || fbPending)); return; }
-      /* The player is still loading — the YouTube API takes a few
-         seconds on a phone, and on a light page the tap lands long
-         before it. NEVER drop the tap: queue the intent (onReady
-         honors wantPlay and starts the song by itself, and
-         createPlayer seeds wantPlay from the saved state), and
-         pulse both buttons so the tap visibly landed. A second
-         tap while it loads cancels the queue. */
-      if (wantPlay) { wantPlay = false; saveState({ playing: false }); setPending(false); }
-      else { wantPlay = true; saveState({ playing: true }); setPending(true); }
+    if (player && playerReady) {
+      /* Ready player: play/pause synchronously, right here in
+         the tap — this path always worked. */
+      if (player.getPlayerState() === 1) {
+        player.pauseVideo(); saveState({ playing: false }); setPending(false);
+        disarmMiniWatchdog(); hideMini();
+      } else {
+        player.playVideo(); saveState({ playing: true }); setPending(true);
+        armMiniWatchdog();
+      }
+      setTimeout(setToggleLabel, 300);
       return;
     }
-    if (player.getPlayerState() === 1) { player.pauseVideo(); saveState({ playing: false }); setPending(false); }
-    else { player.playVideo(); saveState({ playing: true }); setPending(true); }
-    setTimeout(setToggleLabel, 300);
+    if (player) {
+      /* API player exists but is still loading: queue or cancel
+         the intent as before (onReady honors wantPlay), pulse so
+         the tap visibly landed — and the safety net catches it if
+         the deferred start gets refused. */
+      if (wantPlay) { wantPlay = false; saveState({ playing: false }); setPending(false); disarmMiniWatchdog(); }
+      else { wantPlay = true; saveState({ playing: true }); setPending(true); armMiniWatchdog(); }
+      return;
+    }
+    var f = document.getElementById('dd-song-fallback');
+    if (f) { fbCommand(!(fbPlaying || fbPending)); return; }
+    /* Nothing exists yet — the API script is still in flight.
+       Do NOT just queue the intent and call playVideo() later:
+       on a phone that deferred call lands outside the tap's
+       user activation and mobile Chrome blocks the sound (the
+       bug Destin kept hitting). Create the player RIGHT HERE,
+       inside the tap, with autoplay riding the gesture. */
+    wantPlay = true; saveState({ playing: true }); setPending(true);
+    gestureCreatePlayer();
+    armMiniWatchdog();
   }
   document.addEventListener('click', function (e) {
     if (e.target && e.target.closest &&
@@ -383,11 +508,19 @@
   window.DDSong = {
     play: function () {
       showResume(false);
-      if (player && playerReady) { player.playVideo(); saveState({ playing: true }); setPending(true); }
+      if (player && playerReady) { player.playVideo(); saveState({ playing: true }); setPending(true); armMiniWatchdog(); }
+      else if (player) { wantPlay = true; saveState({ playing: true }); setPending(true); armMiniWatchdog(); }
       else {
         var f = document.getElementById('dd-song-fallback');
         if (f) fbCommand(true);
-        else { wantPlay = true; saveState({ playing: true }); setPending(true); }
+        else {
+          /* DDSong.play is called from click handlers (the in-page
+             song buttons), so this is inside a gesture too —
+             create the player here, same as a praying-hands tap. */
+          wantPlay = true; saveState({ playing: true }); setPending(true);
+          gestureCreatePlayer();
+          armMiniWatchdog();
+        }
       }
       setTimeout(setToggleLabel, 300);
     }
