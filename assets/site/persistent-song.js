@@ -2,24 +2,29 @@
    DD's Song — persistent player for dismukesrecruiting.com
    J Truth — "Show Mix" (The Debut) — YouTube BK5l-m2_uiY
 
-   What this does (Destin's order, 2026-12-03):
+   What this does (Destin's orders, 2026-12-03):
    "I don't want the song to stop whenever you go to click at
     different things in the menu on the damn recruiting site."
+   "Remove the song from the bottom — no long banner for it on
+    the bottom. Put the praying hands to play the song in the
+    bottom too."
 
-   1. A slim fixed player bar lives at the bottom of every main
-      page. It is created ONCE and never unloaded.
-   1b. A compact play button (praying hands + play/pause) also
-      sits in the top banner next to the Menu button, controlling
-      the same one player — Destin's order, 2026-12-03.
+   1. The player itself lives in a small hidden holder parked
+      off-screen — NO bar or banner across the bottom anywhere.
+      It is created ONCE and never unloaded.
+   1b. Two compact praying-hands buttons control that one player:
+      one in the top banner next to the Menu button, and one small
+      round button floating at the bottom. Both always show the
+      same play/pause state.
    2. Clicks on same-site links are routed in-page (fetch + swap
-      the page content, pushState for the URL) so the bar and its
-      player survive menu clicks — the song keeps playing.
+      the page content, pushState for the URL) so the holder and
+      its player survive menu clicks — the song keeps playing.
    3. Links that can't swap safely (game engines, files, new-tab
       links) fall back to a normal full load — but first the
       playing state + position are saved to sessionStorage, and
       the next page tries to pick the song back up where it left
-      off (a one-tap resume button appears if the browser blocks
-      sound autoplay — never faked).
+      off (the bottom button lights up for a one-tap resume if the
+      browser blocks sound autoplay — never faked).
    ============================================================ */
 (function () {
   'use strict';
@@ -28,7 +33,6 @@
 
   var VIDEO_ID = 'BK5l-m2_uiY';
   var STORE_KEY = 'ddSongState.v1';
-  var BAR_H = 64;
 
   /* ---------------- state ---------------- */
   function loadState() {
@@ -42,52 +46,53 @@
       s.t = playerTime();
       s.at = Date.now();
       sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
-    } catch (e) { /* private mode etc. — bar still works for the page */ }
+    } catch (e) { /* private mode etc. — controls still work for the page */ }
   }
 
   /* ---------------- styles ---------------- */
   var css = [
-    '#dd-song-bar{position:fixed;left:0;right:0;bottom:0;height:' + BAR_H + 'px;z-index:9990;',
-    'background:#0b3d2e;color:#eaf5ef;display:flex;align-items:center;gap:10px;padding:0 10px;',
-    'border-top:2px solid #f06414;box-shadow:0 -4px 18px rgba(0,0,0,.45);box-sizing:border-box;',
-    'font-family:inherit;transition:transform .25s ease}',
-    '#dd-song-bar.dd-hidden{transform:translateY(110%)}',
-    '#dd-song-bar .dd-song-frame{flex:0 0 auto;width:104px;height:58px;background:#000;border-radius:6px;overflow:hidden}',
-    '#dd-song-bar .dd-song-frame iframe,#dd-song-bar .dd-song-frame>div{width:104px!important;height:58px!important;display:block;border:0}',
-    '#dd-song-bar .dd-song-meta{flex:1 1 auto;min-width:0;line-height:1.25}',
-    '#dd-song-bar .dd-song-title{font-weight:700;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '#dd-song-bar .dd-song-sub{font-size:.78rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-    '#dd-song-bar button{flex:0 0 auto;cursor:pointer;border:1px solid #f06414;background:#123f31;color:#fff;',
-    'border-radius:999px;padding:8px 14px;font-size:.9rem;font-weight:700}',
-    '#dd-song-bar button:hover{background:#f06414}',
-    '#dd-song-bar #dd-song-resume{display:none;background:#f06414;border-color:#fff}',
-    '#dd-song-pill{position:fixed;right:10px;bottom:10px;z-index:9989;display:none;cursor:pointer;',
-    'background:#0b3d2e;color:#eaf5ef;border:2px solid #f06414;border-radius:999px;padding:9px 16px;',
-    'font-weight:700;font-size:.9rem;box-shadow:0 4px 14px rgba(0,0,0,.4)}',
-    /* Bottom stack, lowest to highest: (1) this song bar, (2) the
-       page's own full-width bottom bar — .callbar on the homepage,
-       .tabbar in the app — lifted to sit on top of the song bar,
-       (3) the corner docks (little DD, the truck) and the app's
-       walk strip / speech bubble, lifted above BOTH bars.
-       --dd-mid-h is the measured height of the page's own bar,
-       published by layoutStack() below; 0 on pages that have none. */
-    'body.dd-song-on{padding-bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 12px)}',
-    'body.dd-song-on .callbar{bottom:' + BAR_H + 'px!important}',
-    'body.dd-song-on .tabbar{bottom:' + BAR_H + 'px!important}',
-    'body.dd-song-on .dd-dock{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 10px)!important}',
-    'body.dd-song-on .truck-dock{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 10px)!important}',
-    'body.dd-song-on .dd-walk{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 1px)!important}',
-    'body.dd-song-on .dd-bubble{bottom:calc(' + BAR_H + 'px + var(--dd-mid-h,0px) + 108px)!important}',
-    'body.dd-song-on #guidehawk{bottom:' + (BAR_H + 12) + 'px!important}',
-    'body.dd-song-on #guardhawk{bottom:' + (BAR_H + 12) + 'px!important}',
-    'body.dd-song-on #crewrun{bottom:' + (BAR_H + 6) + 'px!important}',
+    /* The player holder: parked off-screen, never displayed as a
+       bar. The iframe inside keeps its real size so the YouTube
+       player behaves exactly as before — it just isn't seen. */
+    '#dd-song-holder{position:fixed;left:-9999px;top:0;width:104px;height:58px;overflow:hidden;pointer-events:none}',
+    '#dd-song-holder iframe{width:104px!important;height:58px!important;display:block;border:0}',
+    /* The small bottom button: one round praying-hands button,
+       NOT a banner. Its bottom offset is measured by layoutStack()
+       (--dd-fab-b) so it floats clear of the page's own bottom bar
+       and of whatever is stacked at the bottom-right corner (the
+       truck dock, the guard hawk, the app walk strip / bubble). */
+    '#dd-song-fab{position:fixed;right:12px;bottom:var(--dd-fab-b,calc(var(--dd-mid-h,0px) + 12px));z-index:9990;',
+    'width:48px;height:48px;border-radius:50%;cursor:pointer;padding:0;',
+    'background:#0b3d2e;color:#fff;border:2px solid #f06414;box-shadow:0 4px 14px rgba(0,0,0,.4);',
+    'display:flex;align-items:center;justify-content:center;gap:1px;font-size:15px;line-height:1}',
+    '#dd-song-fab:hover{background:#f06414}',
+    '#dd-song-fab .dd-hands{font-size:17px}',
+    '#dd-song-fab.dd-attn{background:#f06414;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
+    '@keyframes ddSongPulse{from{box-shadow:0 0 0 0 rgba(240,100,20,.55)}to{box-shadow:0 0 0 9px rgba(240,100,20,0)}}',
+    '@media (prefers-reduced-motion: reduce){#dd-song-fab.dd-attn{animation:none}}',
+    /* Bottom stack now that the song bar is gone: the page's own
+       full-width bottom bar — .callbar on the homepage, .tabbar in
+       the app — sits at the very bottom again (its own CSS puts it
+       there; nothing to lift), and the corner docks / walk strip /
+       bubble ride above it by its measured height alone.
+       --dd-mid-h is published by layoutStack() below; 0 on pages
+       that have no bottom bar of their own. Body padding reserves
+       room for the page's own bar only — no song-bar space. */
+    'body.dd-song-on{padding-bottom:calc(var(--dd-mid-h,0px) + 12px)}',
+    'body.dd-song-on .dd-dock{bottom:calc(var(--dd-mid-h,0px) + 10px)!important}',
+    'body.dd-song-on .truck-dock{bottom:calc(var(--dd-mid-h,0px) + 10px)!important}',
+    'body.dd-song-on .dd-walk{bottom:calc(var(--dd-mid-h,0px) + 1px)!important}',
+    'body.dd-song-on .dd-bubble{bottom:calc(var(--dd-mid-h,0px) + 108px)!important}',
+    'body.dd-song-on #guidehawk{bottom:calc(var(--dd-mid-h,0px) + 12px)!important}',
+    'body.dd-song-on #guardhawk{bottom:calc(var(--dd-mid-h,0px) + 12px)!important}',
+    'body.dd-song-on #crewrun{bottom:calc(var(--dd-mid-h,0px) + 6px)!important}',
     '.dd-song-playbtn{cursor:pointer;background:#0b3d2e;color:#eaf5ef;border:2px solid #f06414;',
     'border-radius:10px;padding:16px 20px;font-weight:700;font-size:1rem;width:100%;box-sizing:border-box}',
     '.dd-song-playbtn:hover{background:#f06414;color:#fff}',
     /* Header play button (Destin, 2026-12-03): the song also lives in
        the top banner, next to the Menu button — praying hands + play.
        It controls THIS same player, never a second one. Sits in the
-       Menu button's height family and the bar's green/orange. */
+       Menu button's height family and the player's green/orange. */
     '#dd-song-headbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;',
     'background:#0b3d2e;color:#fff;border:2px solid #f06414;border-radius:8px;min-height:46px;',
     'padding:9px 13px;font:inherit;font-weight:700;font-size:17px;line-height:1;white-space:nowrap}',
@@ -101,31 +106,22 @@
   styleEl.textContent = css;
   document.head.appendChild(styleEl);
 
-  /* ---------------- bar DOM ---------------- */
-  var bar = document.createElement('div');
-  bar.id = 'dd-song-bar';
-  bar.setAttribute('aria-label', "The Song — J Truth, Show Mix");
-  bar.innerHTML =
-    '<div class="dd-song-frame"><div id="dd-song-player"></div></div>' +
-    '<div class="dd-song-meta">' +
-      '<div class="dd-song-title">🎵 The Song — J Truth &mdash; &ldquo;Show Mix&rdquo;</div>' +
-      '<div class="dd-song-sub">DD&rsquo;s pick. It keeps playing while you look around the site.</div>' +
-    '</div>' +
-    '<button id="dd-song-resume" type="button">▶ Bring the song back</button>' +
-    '<button id="dd-song-toggle" type="button">▶ Play</button>' +
-    '<button id="dd-song-close" type="button" aria-label="Stop the song and close the player">✕</button>';
+  /* ---------------- player holder + bottom button DOM ---------------- */
+  var holder = document.createElement('div');
+  holder.id = 'dd-song-holder';
+  holder.setAttribute('aria-hidden', 'true');
+  holder.innerHTML = '<div id="dd-song-player"></div>';
 
-  var pill = document.createElement('button');
-  pill.id = 'dd-song-pill';
-  pill.type = 'button';
-  pill.textContent = '🎵 The Song';
+  var fab = document.createElement('button');
+  fab.id = 'dd-song-fab';
+  fab.type = 'button';
+  fab.innerHTML = '<span class="dd-hands" aria-hidden="true">🙏</span><span aria-hidden="true">▶</span>';
+  fab.setAttribute('aria-label', 'Play the song — J Truth, Show Mix');
 
   function mount() {
-    if (!document.getElementById('dd-song-bar')) document.body.appendChild(bar);
-    if (!document.getElementById('dd-song-pill')) document.body.appendChild(pill);
-    var st = loadState();
-    if (st && st.closed) { bar.classList.add('dd-hidden'); pill.style.display = 'block'; document.body.classList.remove('dd-song-on'); }
-    else { document.body.classList.add('dd-song-on'); }
+    if (!document.getElementById('dd-song-holder')) document.body.appendChild(holder);
+    if (!document.getElementById('dd-song-fab')) document.body.appendChild(fab);
+    document.body.classList.add('dd-song-on');
     layoutStack();
     injectHeadBtn();
   }
@@ -139,7 +135,7 @@
      setToggleLabel(). Anchors, in order: next to the Menu button
      (homepage topbar), the Watch Hawk search bar, the .brandbar
      banner row (art, the-books, bid, help-mo), the app logo block.
-     Pages with no banner header simply keep the bottom bar. */
+     Pages with no banner header simply keep the bottom button. */
   var headBtn = document.createElement('button');
   headBtn.id = 'dd-song-headbtn';
   headBtn.type = 'button';
@@ -149,6 +145,10 @@
     if (!document.getElementById('dd-song-headbtn')) return;
     headBtn.innerHTML = '🙏 <span aria-hidden="true">' + (playing ? '⏸' : '▶') + '</span>';
     headBtn.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' the song — J Truth, Show Mix');
+  }
+  function syncFab(playing) {
+    fab.innerHTML = '<span class="dd-hands" aria-hidden="true">🙏</span><span aria-hidden="true">' + (playing ? '⏸' : '▶') + '</span>';
+    fab.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' the song — J Truth, Show Mix');
   }
   function injectHeadBtn() {
     if (!document.getElementById('dd-song-headbtn')) {
@@ -166,9 +166,11 @@
      Measure the page's own full-width bottom bar (.callbar on the
      homepage, .tabbar in the app) when one is actually showing,
      and publish its height as --dd-mid-h on <html> (so it survives
-     the router's body swaps). The CSS above stacks: song bar at
-     the very bottom, the page's bar on top of it, and the corner
-     docks / walk strip / bubble clear above both. */
+     the router's body swaps). Then measure whatever is stacked at
+     the bottom-right corner — the truck dock, the guard hawk, the
+     app's walk strip or speech bubble — and publish the small
+     bottom button's offset as --dd-fab-b so it floats above all
+     of it without covering anything. */
   function layoutStack() {
     var mid = 0;
     var bars = document.querySelectorAll('.callbar, .tabbar');
@@ -179,8 +181,27 @@
       }
     }
     document.documentElement.style.setProperty('--dd-mid-h', mid + 'px');
+    /* bottom button clearance: its slot is right:12px, 48px wide,
+       so only stack pieces whose box crosses that strip matter. */
+    var fabB = mid + 12;
+    var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+    if (vw && vh) {
+      var stack = document.querySelectorAll('.truck-dock, #guardhawk, .dd-walk, .dd-bubble');
+      for (var j = 0; j < stack.length; j++) {
+        var el = stack[j];
+        var es = window.getComputedStyle(el);
+        if (es.position !== 'fixed' || es.display === 'none' || es.visibility === 'hidden') continue;
+        var r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (r.right < vw - 72 || r.left > vw - 4) continue; /* misses the button's strip */
+        if (r.bottom < vh * 0.45) continue; /* not part of the bottom stack */
+        fabB = Math.max(fabB, Math.round(vh - r.top) + 10);
+      }
+    }
+    document.documentElement.style.setProperty('--dd-fab-b', fabB + 'px');
   }
   window.addEventListener('resize', layoutStack);
+  window.addEventListener('load', layoutStack);
   document.addEventListener('dd-spa-navigated', function () {
     layoutStack();
     injectHeadBtn();
@@ -192,22 +213,20 @@
   else document.addEventListener('DOMContentLoaded', mount);
 
   /* ---------------- YouTube player ---------------- */
-  var player = null, playerReady = false, wantPlay = false, startAt = 0;
+  var player = null, playerReady = false, wantPlay = false, startAt = 0, fbPlaying = false;
   function playerTime() {
     try { return (player && playerReady) ? (player.getCurrentTime() || 0) : (loadState() || {}).t || 0; }
     catch (e) { return (loadState() || {}).t || 0; }
   }
   function setToggleLabel() {
-    var playing = false;
+    var playing = fbPlaying;
     if (player && playerReady) { try { playing = player.getPlayerState() === 1; } catch (e) {} }
     syncHeadBtn(playing);
-    var b = document.getElementById('dd-song-toggle');
-    if (!b || !player || !playerReady) return;
-    b.textContent = playing ? '⏸ Pause' : '▶ Play';
+    syncFab(playing);
   }
   function showResume(show) {
-    var b = document.getElementById('dd-song-resume');
-    if (b) b.style.display = show ? 'block' : 'none';
+    /* no bar anymore: the bottom button lights up as the resume tap */
+    if (show) fab.classList.add('dd-attn'); else fab.classList.remove('dd-attn');
   }
   function tryResume() {
     if (!player || !playerReady) return;
@@ -234,7 +253,7 @@
           setToggleLabel();
         },
         onStateChange: function (e) {
-          if (e.data === 1) { showResume(false); saveState({ playing: true, closed: false }); }
+          if (e.data === 1) { showResume(false); saveState({ playing: true }); }
           if (e.data === 2) saveState({ playing: false });
           if (e.data === 0) saveState({ playing: false, t: 0 });
           setToggleLabel();
@@ -263,74 +282,65 @@
   })();
   setInterval(function () {
     if (player && playerReady && player.getPlayerState() === 1) saveState({ playing: true });
+    layoutStack(); /* dock art / speech bubble can change the stack late */
   }, 2000);
 
-  /* ---------------- bar + header controls ----------------
-     One toggle for both the bottom bar's button and the header
+  /* ---------------- the two praying-hands controls ----------------
+     One toggle for both the header button and the small bottom
      button — they drive the same player and their labels are both
      refreshed by setToggleLabel(), so they can never disagree. */
   function toggleSong() {
-    /* the bar was closed away: the header button brings it back */
-    if (bar.classList.contains('dd-hidden')) {
-      saveState({ closed: false });
-      bar.classList.remove('dd-hidden'); pill.style.display = 'none';
-      document.body.classList.add('dd-song-on');
-      layoutStack();
-    }
+    showResume(false);
     if (!player || !playerReady) {
       var f = document.getElementById('dd-song-fallback');
-      if (f) f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+      if (f) {
+        fbPlaying = !fbPlaying;
+        f.contentWindow.postMessage('{"event":"command","func":"' + (fbPlaying ? 'playVideo' : 'pauseVideo') + '","args":""}', '*');
+        saveState({ playing: fbPlaying });
+        setToggleLabel();
+      }
       return;
     }
     if (player.getPlayerState() === 1) { player.pauseVideo(); saveState({ playing: false }); }
-    else { showResume(false); player.playVideo(); saveState({ playing: true, closed: false }); }
+    else { player.playVideo(); saveState({ playing: true }); }
     setTimeout(setToggleLabel, 300);
   }
   document.addEventListener('click', function (e) {
-    if (e.target && (e.target.id === 'dd-song-toggle' ||
-        (e.target.closest && e.target.closest('#dd-song-headbtn')))) {
+    if (e.target && e.target.closest &&
+        (e.target.closest('#dd-song-headbtn') || e.target.closest('#dd-song-fab'))) {
       toggleSong();
-    }
-    if (e.target && e.target.id === 'dd-song-resume') { showResume(false); if (player) player.playVideo(); }
-    if (e.target && e.target.id === 'dd-song-close') {
-      if (player && playerReady) { try { player.pauseVideo(); } catch (err) {} }
-      saveState({ playing: false, closed: true });
-      bar.classList.add('dd-hidden'); pill.style.display = 'block';
-      document.body.classList.remove('dd-song-on');
-    }
-    if (e.target && e.target.id === 'dd-song-pill') {
-      saveState({ closed: false });
-      bar.classList.remove('dd-hidden'); pill.style.display = 'none';
-      document.body.classList.add('dd-song-on');
-      layoutStack();
     }
   });
 
-  /* Public handle so in-page "The Song" sections can start the bar player */
+  /* Public handle so in-page "The Song" sections can start the player */
   window.DDSong = {
     play: function () {
-      saveState({ closed: false });
-      bar.classList.remove('dd-hidden'); pill.style.display = 'none';
-      document.body.classList.add('dd-song-on');
-      layoutStack();
-      if (player && playerReady) { player.playVideo(); }
-      else { wantPlay = true; saveState({ playing: true }); }
-      bar.scrollIntoView({ block: 'end' });
+      showResume(false);
+      if (player && playerReady) { player.playVideo(); saveState({ playing: true }); }
+      else {
+        var f = document.getElementById('dd-song-fallback');
+        if (f) {
+          fbPlaying = true;
+          f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+          saveState({ playing: true });
+        } else { wantPlay = true; saveState({ playing: true }); }
+      }
+      setTimeout(setToggleLabel, 300);
     }
   };
 
-  /* -------- turn in-page song embeds into bar play buttons -------- */
+  /* -------- turn in-page song embeds into play buttons -------- */
   function dedupeSongEmbeds(root) {
     var frames = (root || document).querySelectorAll('iframe[src*="' + VIDEO_ID + '"]');
     frames.forEach(function (fr) {
-      if (bar.contains(fr)) return;
+      if (holder.contains(fr)) return;
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'dd-song-playbtn';
       btn.textContent = '▶ Play the song — it keeps playing while you look around the site';
       btn.addEventListener('click', function () { window.DDSong.play(); });
-      var holder = fr.closest('.song-frame') || fr.parentNode;
-      holder.replaceChildren(btn);
+      var holder2 = fr.closest('.song-frame') || fr.parentNode;
+      holder2.replaceChildren(btn);
     });
   }
 
@@ -349,6 +359,7 @@
   function persistForFullLoad() {
     var playing = false;
     try { playing = !!(player && playerReady && player.getPlayerState() === 1); } catch (e) {}
+    if (!player && document.getElementById('dd-song-fallback')) playing = fbPlaying;
     saveState({ playing: playing, t: playerTime() });
   }
   window.addEventListener('beforeunload', persistForFullLoad);
@@ -359,7 +370,7 @@
     scripts.forEach(function (old) {
       var src = old.getAttribute('src') || '';
       if (src.indexOf('persistent-song') !== -1) return;
-      if (old.id === 'dd-song-bar' || old.id === 'dd-song-style') return;
+      if (old.id === 'dd-song-holder' || old.id === 'dd-song-style' || old.id === 'dd-song-fab') return;
       chain = chain.then(function () {
         return new Promise(function (resolve) {
           var s = document.createElement('script');
@@ -405,24 +416,24 @@
         });
         /* strip the incoming song embeds + our own script from the new body */
         doc.querySelectorAll('iframe[src*="' + VIDEO_ID + '"]').forEach(function (fr) {
-          var holder = fr.closest('.song-frame') || fr.parentNode;
+          var holder2 = fr.closest('.song-frame') || fr.parentNode;
           var btn = doc.createElement('button');
           btn.type = 'button'; btn.className = 'dd-song-playbtn';
           btn.textContent = '▶ Play the song — it keeps playing while you look around the site';
-          holder.replaceChildren(btn);
+          holder2.replaceChildren(btn);
         });
         /* park the persistent nodes, swap the body, put them back */
         var park = document.createElement('div');
         park.style.display = 'none';
-        park.appendChild(bar); park.appendChild(pill);
+        park.appendChild(holder); park.appendChild(fab);
         document.documentElement.appendChild(park);
         var newBody = document.importNode(doc.body, true);
         document.body.replaceWith(newBody);
-        document.body.appendChild(bar);
-        document.body.appendChild(pill);
+        document.body.appendChild(holder);
+        document.body.appendChild(fab);
         park.remove();
         if (doc.body.getAttribute('class')) document.body.setAttribute('class', doc.body.getAttribute('class'));
-        if (!loadState() || !loadState().closed) document.body.classList.add('dd-song-on');
+        document.body.classList.add('dd-song-on');
         document.title = doc.title || document.title;
         if (push) history.pushState({ ddSpa: true }, '', url.href);
         window.scrollTo(0, 0);
