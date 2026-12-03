@@ -607,6 +607,35 @@
       .astro-reading p:last-child { margin-bottom: 0; }
       .astro-reading .lucky { color: var(--ink); font-weight: 600; }
 
+      /* ---------- astrology crew — tap a worker, get today's saying ---------- */
+      .astro-workers-block { margin: 2px 0 22px; }
+      .astro-workers-lead { color: var(--ink-soft); margin: 0 0 12px; }
+      .astro-bubble {
+        display: none; position: relative; max-width: 46em; margin: 0 0 18px;
+        background: #fff; border: 1.5px solid var(--steel); border-radius: 14px;
+        padding: 14px 18px; box-shadow: 0 4px 14px rgba(20, 32, 43, 0.10);
+      }
+      .astro-bubble.show { display: block; }
+      .astro-bubble::after {
+        content: ""; position: absolute; bottom: -9px; left: var(--tail-x, 50%);
+        width: 16px; height: 16px; background: #fff;
+        border-right: 1.5px solid var(--steel); border-bottom: 1.5px solid var(--steel);
+        transform: translateX(-50%) rotate(45deg);
+      }
+      .astro-bubble-who { margin: 0 0 4px; font-weight: 700; color: #2c4a63; }
+      .astro-bubble-text { margin: 0; color: #1c2733; font-size: 1.05rem; }
+      .astro-workers { display: flex; flex-wrap: wrap; gap: 10px; }
+      .astro-worker {
+        font: inherit; cursor: pointer; background: var(--surface-2); color: var(--ink);
+        border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 8px 8px;
+        display: flex; flex-direction: column; align-items: center; gap: 6px;
+        flex: 1 1 100px; max-width: 160px; min-height: 44px;
+      }
+      .astro-worker img { height: 118px; width: auto; max-width: 100%; object-fit: contain; pointer-events: none; }
+      .astro-worker span { font-weight: 700; font-size: 0.9rem; }
+      .astro-worker:hover { border-color: var(--accent); }
+      .astro-worker[aria-pressed="true"] { border-color: var(--steel); background: #eef3f7; }
+
       /* ---------- verse of the day ---------- */
       .verse-band { background: #fff8e6; color: #1a1a1a; text-align: center; padding: 26px 0; position: relative; overflow: hidden; }
       .verse-band::before { content: ""; position: absolute; inset: 0; background: url("assets/site/logo.webp") center / 340px auto no-repeat; opacity: 0.10; pointer-events: none; }
@@ -1125,6 +1154,35 @@
             <h2>DD's Astrology Corner</h2>
             <p>The stars, DD style — a straight-up look at what your sign says about your work week. Pick your sign and read your corner. For fun and a little direction, the same way DD checks the sky before he checks the board.</p>
             <button class="section-read-btn" type="button" data-read-target="astrology">&#9654; Read this part</button>
+          </div>
+          <div class="astro-workers-block">
+            <p class="astro-workers-lead">Tap one of the crew — every worker on the yard has today's astrology saying for you. Same stars all day, a new saying tomorrow.</p>
+            <div class="astro-bubble" id="astroBubble" role="status">
+              <p class="astro-bubble-who" id="astroBubbleWho"></p>
+              <p class="astro-bubble-text" id="astroBubbleText"></p>
+            </div>
+            <div class="astro-workers" id="astroWorkers" role="group" aria-label="Tap a worker for today's astrology saying">
+              <button type="button" class="astro-worker" data-worker="The Painter" aria-pressed="false">
+                <img src="assets/site/outfit-painter.webp" alt="DD in his painter gear: white speckled coveralls, respirator hanging at his neck, holding a spray gun" />
+                <span>The Painter</span>
+              </button>
+              <button type="button" class="astro-worker" data-worker="The Blaster" aria-pressed="false">
+                <img src="assets/site/outfit-blaster.webp" alt="DD in his abrasive blasting gear: tan blast suit, blast hood with a clear viewing window, and heavy gloves" />
+                <span>The Blaster</span>
+              </button>
+              <button type="button" class="astro-worker" data-worker="The Welder" aria-pressed="false">
+                <img src="assets/site/outfit-welder.webp" alt="DD in his welder gear: dark welding jacket, leather welding gloves, welding helmet flipped up on his head" />
+                <span>The Welder</span>
+              </button>
+              <button type="button" class="astro-worker" data-worker="The Electrician" aria-pressed="false">
+                <img src="assets/site/outfit-electrician.webp" alt="DD in electrician gear: orange high-visibility vest over a dark work shirt, leather tool belt with pliers and screwdrivers, white hard hat, gold sunglasses and silver chains" />
+                <span>The Electrician</span>
+              </button>
+              <button type="button" class="astro-worker" data-worker="The Mechanic" aria-pressed="false">
+                <img src="assets/site/outfit-mechanic.webp" alt="DD in mechanic coveralls: grey coveralls, wrench in hand, gold sunglasses and silver chains" />
+                <span>The Mechanic</span>
+              </button>
+            </div>
           </div>
           <div class="sign-grid" id="signGrid" role="group" aria-label="Pick your zodiac sign"></div>
           <div class="astro-reading" aria-live="polite">
@@ -3163,6 +3221,75 @@
               if (window.__ddPlay) window.__ddPlay("assets/voice/sign-" + s[0].toLowerCase() + ".mp3", s[0] + " — " + aText.textContent, "DD is reading your sign…");
             });
             grid.appendChild(b);
+          });
+        }
+
+        // ---- Astrology today — tap a worker, he says today's saying ----
+        // One saying per day, picked by the date with the same day-of-year
+        // math the Verse of the Day uses above: same saying all day for
+        // every visitor, a new one tomorrow. Every worker says today's.
+        var ASTRO_SAYINGS = [
+          "The moon worked the night shift too. Whatever yesterday cost you, today starts with clean steel — show up and do honest work.",
+          "Your sign's strength today is patience. A coating rushed is a coating redone — slow down and lay it down right.",
+          "The stars are lined up over the yard this morning. Stand tall, speak plain, and let your work talk first.",
+          "Mercury's moving fast today — so are phone calls. If a door opens, walk through it before you talk yourself out of it.",
+          "A new moon means a fresh page. Whatever went wrong last week, today you get to write it different.",
+          "The sky says your crew is your constellation — every star holds the others up. Check on your people today.",
+          "Venus is shining on the working man today. Take pride in the small job too — done right is done right.",
+          "Today's stars favor the steady hand. One bolt at a time, one pass at a time — that's how big things get built.",
+          "The zodiac wheel turns for everybody, even the ones starting over. Your turn is on that wheel — keep walking.",
+          "Mars is loud today, but you don't have to be. Quiet confidence moves more steel than shouting ever did.",
+          "The morning star rose before you did and it's still shining. Match it — be early, be ready, be the one they count on.",
+          "Your sign says today's test is a hard one, and tests are just proof in the making. You've passed worse with less.",
+          "The tide follows the moon, and the moon always comes back around. A slow season isn't a stopped life.",
+          "Stars don't shine without darkness, and you know that road. What you carried made you — it doesn't get to stop you.",
+          "Jupiter's lesson today: think bigger than the job in front of you — but finish the job in front of you first.",
+          "The sky over Tennessee is clear this morning. Clear sky, clear word — say what you mean and do what you said.",
+          "Saturn rewards the ones who keep showing up. Day after day, same good work — that's the whole secret.",
+          "Today your sign points at a door you keep walking past. Knock on it. The worst they can say is not yet.",
+          "The constellations are just stories written in light. Yours is still being written — hold the pen steady.",
+          "A waning moon lets things go. Drop the grudge, drop the bad week — your hands are needed for better work.",
+          "The sun crosses every sign in its time. Your season isn't late — it's loading. Stay ready.",
+          "Today's word from the stars is 'together.' No crew ever built anything alone, and no man stands alone either.",
+          "The North Star doesn't move, and neither does the truth. Aim your day by what's right and you'll end up where you belong.",
+          "Your sign's fire is up today. Put it in the work, not in an argument — let the finished job win the debate.",
+          "The sky says rest is part of the rhythm — even the moon goes dark to come back bright. Take your rest without guilt.",
+          "Mercury retrograde or not, a man who returns calls and keeps his word beats the stars every time.",
+          "Today the stars line up behind second chances. If you got knocked down, the count isn't finished until you say so — get up.",
+          "The zodiac gives every sign a season. If this isn't yours yet, work like it's coming — because it is.",
+          "A bright moon last night means somebody else is looking at the same sky, pulling for you. You're less alone than you think.",
+          "Your sign says today's strength is in your hands — literally. Skilled hands and a willing heart can go anywhere.",
+          "The planets keep their orbit and the seasons keep their order. Trust the timing — plant today, harvest in its season.",
+          "As above, so below — the same God who hung the stars hung a purpose on your life. Walk today like you believe that."
+        ];
+        function astroSayingFor(d) {
+          var s = new Date(d.getFullYear(), 0, 0);
+          var dayNum = Math.floor((d - s) / 86400000);
+          return ASTRO_SAYINGS[dayNum % ASTRO_SAYINGS.length];
+        }
+        window.__astroSayingFor = astroSayingFor;
+        window.__astroSayingsCount = ASTRO_SAYINGS.length;
+        var astroWorkersEl = document.getElementById("astroWorkers");
+        var astroBubbleEl = document.getElementById("astroBubble");
+        var astroBubbleWho = document.getElementById("astroBubbleWho");
+        var astroBubbleText = document.getElementById("astroBubbleText");
+        if (astroWorkersEl && astroBubbleEl && astroBubbleWho && astroBubbleText) {
+          var todayAstroSaying = astroSayingFor(new Date());
+          astroWorkersEl.querySelectorAll(".astro-worker").forEach(function (w) {
+            w.addEventListener("click", function () {
+              astroWorkersEl.querySelectorAll(".astro-worker").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+              w.setAttribute("aria-pressed", "true");
+              astroBubbleWho.textContent = w.getAttribute("data-worker") + " — Astrology today —";
+              astroBubbleText.textContent = todayAstroSaying;
+              astroBubbleEl.classList.add("show");
+              var br = astroBubbleEl.getBoundingClientRect();
+              var wr = w.getBoundingClientRect();
+              if (br.width > 0) {
+                var pct = ((wr.left + wr.width / 2) - br.left) / br.width * 100;
+                pct = Math.max(6, Math.min(94, pct));
+                astroBubbleEl.style.setProperty("--tail-x", pct + "%");
+              }
+            });
           });
         }
       })();
