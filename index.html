@@ -538,6 +538,21 @@
       body.dd-section-open .truck-dock {
         opacity: 0; visibility: hidden; pointer-events: none !important;
       }
+      /* Same step-aside while the kingdom crew section is on screen: the
+         three crew captions run the full width of a phone screen, so the
+         corner docks — little DD bottom-left, the truck card bottom-right —
+         fade out and can never cover the dog's, ANKH's, or the Cross Dude's
+         words. Scroll past the crew and both docks come right back, working
+         exactly as before. */
+      body.crew-section-open .dd-dock,
+      body.crew-section-open .truck-dock {
+        opacity: 0; visibility: hidden; pointer-events: none !important;
+      }
+      /* Extra breathing room under the crew captions on phones, so the
+         words clear the bottom of the screen with space to spare. */
+      @media (max-width: 759px) {
+        .crew-sec { padding-bottom: 34px; }
+      }
       .dd-dock .gear-label {
         display: block; margin-top: 4px; background: var(--steel); color: #fff;
         font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600;
@@ -873,7 +888,7 @@
             </figure>
             <figure class="crew-card">
               <img id="crewCross" class="crew-img crew-cross" src="assets/site/cross-dude.webp" alt="The Regular Cross Dude — the cross: a polished wood cross body with gold trim, his face on the upper beam with golden eyes and a confident smile, gold gauntlets, a deep red cape with gold trim, and gold armored boots with cross shields, standing on the seam between moonlight and sunrise" loading="lazy" />
-              <figcaption>The Cross Dude — a key for some. He stands on the seam.</figcaption>
+              <figcaption>The Cross Dude — he is the key for some. He stands on the seam.</figcaption>
             </figure>
           </div>
         </div>
@@ -2946,6 +2961,19 @@
             });
           }, { threshold: 0.04 });
           ddObs.observe(ddSection);
+        }
+        // While the kingdom crew section is on screen, the corner docks
+        // step aside too (see the body.crew-section-open CSS) so little DD
+        // and the truck card can never cover the crew captions — the dog's,
+        // ANKH's, or the Cross Dude's. Scroll past and both docks return.
+        var crewSection = document.querySelector(".crew-sec");
+        if (crewSection && "IntersectionObserver" in window) {
+          var crewObs = new IntersectionObserver(function (entries) {
+            entries.forEach(function (en) {
+              document.body.classList.toggle("crew-section-open", en.isIntersecting);
+            });
+          }, { threshold: 0.04 });
+          crewObs.observe(crewSection);
         }
         // DD walks while you scroll, and settles when you stop.
         var dock = document.getElementById("ddDock");
