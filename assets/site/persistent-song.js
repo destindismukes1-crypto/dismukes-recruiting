@@ -25,6 +25,18 @@
       the next page tries to pick the song back up where it left
       off (the bottom button lights up for a one-tap resume if the
       browser blocks sound autoplay — never faked).
+
+   Fix (2026-12-03, Destin's phone report: "Praying hands ain't
+   playing song on that link" — the /start/ hub): a tap that landed
+   while the YouTube API was still loading was silently DROPPED —
+   toggleSong() returned without recording anything, so the song
+   never started and the button never even pulsed. On a light page
+   like the hub that's the normal way to tap. Now an early tap
+   queues the play intent (wantPlay + saved state) and pulses both
+   buttons; onReady starts the song on its own when it lands. The
+   plain-iframe fallback got the same honesty pass: it no longer
+   flips to "playing" on faith — it waits for the player itself to
+   confirm through infoDelivery before the buttons show pause.
    ============================================================ */
 (function () {
   'use strict';
@@ -68,8 +80,9 @@
     '#dd-song-fab:hover{background:#f06414}',
     '#dd-song-fab .dd-hands{font-size:17px}',
     '#dd-song-fab.dd-attn{background:#f06414;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
+    '#dd-song-headbtn.dd-attn{background:#f06414;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
     '@keyframes ddSongPulse{from{box-shadow:0 0 0 0 rgba(240,100,20,.55)}to{box-shadow:0 0 0 9px rgba(240,100,20,0)}}',
-    '@media (prefers-reduced-motion: reduce){#dd-song-fab.dd-attn{animation:none}}',
+    '@media (prefers-reduced-motion: reduce){#dd-song-fab.dd-attn,#dd-song-headbtn.dd-attn{animation:none}}',
     /* Bottom stack now that the song bar is gone: the page's own
        full-width bottom bar — .callbar on the homepage, .tabbar in
        the app — sits at the very bottom again (its own CSS puts it
@@ -213,7 +226,7 @@
   else document.addEventListener('DOMContentLoaded', mount);
 
   /* ---------------- YouTube player ---------------- */
-  var player = null, playerReady = false, wantPlay = false, startAt = 0, fbPlaying = false;
+  var player = null, playerReady = false, wantPlay = false, startAt = 0, fbPlaying = false, fbPending = false;
   function playerTime() {
     try { return (player && playerReady) ? (player.getCurrentTime() || 0) : (loadState() || {}).t || 0; }
     catch (e) { return (loadState() || {}).t || 0; }
@@ -224,9 +237,17 @@
     syncHeadBtn(playing);
     syncFab(playing);
   }
+  function setPending(on) {
+    /* Pulse BOTH praying-hands buttons: "your tap landed — the song
+       is coming." If the pulse stays on, it means the player never
+       confirmed, so it doubles as the tap-again signal. Cleared the
+       moment the player reports a real state. */
+    if (on) { fab.classList.add('dd-attn'); headBtn.classList.add('dd-attn'); }
+    else { fab.classList.remove('dd-attn'); headBtn.classList.remove('dd-attn'); }
+  }
   function showResume(show) {
-    /* no bar anymore: the bottom button lights up as the resume tap */
-    if (show) fab.classList.add('dd-attn'); else fab.classList.remove('dd-attn');
+    /* no bar anymore: the buttons light up as the resume tap */
+    setPending(show);
   }
   function tryResume() {
     if (!player || !playerReady) return;
@@ -254,7 +275,7 @@
         },
         onStateChange: function (e) {
           if (e.data === 1) { showResume(false); saveState({ playing: true }); }
-          if (e.data === 2) saveState({ playing: false });
+          if (e.data === 2) { setPending(false); saveState({ playing: false }); }
           if (e.data === 0) saveState({ playing: false, t: 0 });
           setToggleLabel();
         }
@@ -276,10 +297,52 @@
           host.innerHTML = '<iframe id="dd-song-fallback" src="https://www.youtube.com/embed/' + VIDEO_ID +
             '?enablejsapi=1&rel=0&playsinline=1&start=' + ((st && st.t) ? Math.floor(st.t) : 0) +
             '" title="J Truth — Show Mix (The Debut)" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+          var f2 = document.getElementById('dd-song-fallback');
+          if (f2) f2.addEventListener('load', function () {
+            fbListen(f2);
+            if (wantPlay) fbCommand(true); /* a tap queued before this existed still counts */
+          });
         }
       }
     }, 4500);
   })();
+
+  /* ---------------- fallback-iframe control ----------------
+     The plain embed takes commands by postMessage, but a command
+     sent before its player is listening just vanishes — so the
+     buttons must not flip to "playing" on faith. fbCommand sends
+     the command and pulses the buttons (pending); the player's own
+     infoDelivery messages (asked for via the "listening"
+     registration) are the only thing allowed to set fbPlaying. */
+  function fbListen(f) {
+    try { f.contentWindow.postMessage('{"event":"listening","id":"dd-song-fallback","channel":"widget"}', '*'); } catch (e) {}
+  }
+  function fbCommand(on) {
+    var f = document.getElementById('dd-song-fallback');
+    if (!f) return;
+    fbListen(f);
+    if (on) {
+      fbPending = true; setPending(true);
+      try { f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*'); } catch (e) {}
+    } else {
+      fbPending = false; fbPlaying = false; setPending(false);
+      try { f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); } catch (e) {}
+      saveState({ playing: false });
+    }
+    setToggleLabel();
+  }
+  window.addEventListener('message', function (e) {
+    if (player) return; /* the API player reports through its own events */
+    var f = document.getElementById('dd-song-fallback');
+    if (!f || e.source !== f.contentWindow || typeof e.data !== 'string') return;
+    var d; try { d = JSON.parse(e.data); } catch (err) { return; }
+    if (d.event === 'onReady') fbListen(f);
+    if (d.event === 'infoDelivery' && d.info && d.info.playerState !== undefined) {
+      if (d.info.playerState === 1) { fbPlaying = true; fbPending = false; setPending(false); saveState({ playing: true }); }
+      if (d.info.playerState === 2) { fbPlaying = false; fbPending = false; setPending(false); saveState({ playing: false }); }
+      setToggleLabel();
+    }
+  });
   setInterval(function () {
     if (player && playerReady && player.getPlayerState() === 1) saveState({ playing: true });
     layoutStack(); /* dock art / speech bubble can change the stack late */
@@ -293,16 +356,20 @@
     showResume(false);
     if (!player || !playerReady) {
       var f = document.getElementById('dd-song-fallback');
-      if (f) {
-        fbPlaying = !fbPlaying;
-        f.contentWindow.postMessage('{"event":"command","func":"' + (fbPlaying ? 'playVideo' : 'pauseVideo') + '","args":""}', '*');
-        saveState({ playing: fbPlaying });
-        setToggleLabel();
-      }
+      if (f) { fbCommand(!(fbPlaying || fbPending)); return; }
+      /* The player is still loading — the YouTube API takes a few
+         seconds on a phone, and on a light page the tap lands long
+         before it. NEVER drop the tap: queue the intent (onReady
+         honors wantPlay and starts the song by itself, and
+         createPlayer seeds wantPlay from the saved state), and
+         pulse both buttons so the tap visibly landed. A second
+         tap while it loads cancels the queue. */
+      if (wantPlay) { wantPlay = false; saveState({ playing: false }); setPending(false); }
+      else { wantPlay = true; saveState({ playing: true }); setPending(true); }
       return;
     }
-    if (player.getPlayerState() === 1) { player.pauseVideo(); saveState({ playing: false }); }
-    else { player.playVideo(); saveState({ playing: true }); }
+    if (player.getPlayerState() === 1) { player.pauseVideo(); saveState({ playing: false }); setPending(false); }
+    else { player.playVideo(); saveState({ playing: true }); setPending(true); }
     setTimeout(setToggleLabel, 300);
   }
   document.addEventListener('click', function (e) {
@@ -316,14 +383,11 @@
   window.DDSong = {
     play: function () {
       showResume(false);
-      if (player && playerReady) { player.playVideo(); saveState({ playing: true }); }
+      if (player && playerReady) { player.playVideo(); saveState({ playing: true }); setPending(true); }
       else {
         var f = document.getElementById('dd-song-fallback');
-        if (f) {
-          fbPlaying = true;
-          f.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
-          saveState({ playing: true });
-        } else { wantPlay = true; saveState({ playing: true }); }
+        if (f) fbCommand(true);
+        else { wantPlay = true; saveState({ playing: true }); setPending(true); }
       }
       setTimeout(setToggleLabel, 300);
     }
