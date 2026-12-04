@@ -19,14 +19,14 @@
   #game{position:fixed;inset:0}
   canvas{display:block}
   .hud{position:fixed;z-index:10;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none}
-  #missionBox{top:10px;left:12px;max-width:62vw}
-  #missionName{font-size:15px;font-weight:bold;color:#FF6A00;letter-spacing:.5px}
-  #missionObj{font-size:13px;margin-top:2px;line-height:1.35}
-  #charName{top:10px;right:12px;font-size:12px;text-align:right;color:#FFD9B0}
+  #missionBox{top:8px;left:12px;right:12px;max-width:none}
+  #missionName{font-size:15px;font-weight:bold;color:#FF6A00;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #missionObj{font-size:13px;margin-top:56px;line-height:1.35}
+  #charName{top:34px;right:12px;max-width:56vw;font-size:12px;text-align:right;color:#FFD9B0}
   #toast{top:22%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:bold;color:#FF6A00;text-align:center;opacity:0;transition:opacity .3s;width:92vw}
   #banner{bottom:118px;left:50%;transform:translateX(-50%);font-size:14px;color:#fff;background:rgba(0,0,0,.45);padding:6px 14px;border-radius:16px;opacity:0;transition:opacity .25s;white-space:nowrap}
   .ctl{position:fixed;z-index:20;pointer-events:auto}
-  #menuBtn{top:8px;left:50%;transform:translateX(-50%);background:rgba(20,20,30,.72);color:#FF6A00;border:2px solid #FF6A00;border-radius:10px;font-size:15px;font-weight:bold;padding:7px 22px}
+  #menuBtn{top:34px;left:12px;background:rgba(20,20,30,.72);color:#FF6A00;border:2px solid #FF6A00;border-radius:10px;font-size:15px;font-weight:bold;padding:7px 22px}
   #menuBtn:active{background:#FF6A00;color:#000}
   .stickBase{width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.35)}
   .stickKnob{position:absolute;width:52px;height:52px;border-radius:50%;background:rgba(255,217,77,.85);left:33px;top:33px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
@@ -183,9 +183,27 @@ window.addEventListener('error',e=>{G.errors.push(String(e.message||e));});
 
 /* ---------- audio (existing canon man's-voice clips) ---------- */
 let audioUnlocked=false;
+/* ONE VOICE CHANNEL: every spoken line (all tts-*.mp3 clips — mission
+   narration, character lines, read-aloud) plays through this single shared
+   channel. Starting a new line stops the line talking now, so voices never
+   talk over each other. Sound effects (e.g. hawk-cry) are not voices and
+   keep playing the way they always did. */
+let voiceAudio=null;
+function stopVoice(){
+  if(voiceAudio){try{voiceAudio.pause();voiceAudio.currentTime=0;}catch(e){}voiceAudio=null;}
+}
 function playClip(name){
   if(!name)return;
-  try{const a=new Audio('audio/'+name);a.volume=0.9;const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+  if(name.indexOf('tts-')!==0){ // sound effect, not a spoken line — unchanged
+    try{const a=new Audio('audio/'+name);a.volume=0.9;const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+    return;
+  }
+  stopVoice(); // a new spoken line cuts the one talking now
+  try{
+    const a=new Audio('audio/'+name);a.volume=0.9;voiceAudio=a;
+    a.onended=()=>{if(voiceAudio===a)voiceAudio=null;};
+    const p=a.play();if(p&&p.catch)p.catch(()=>{});
+  }catch(e){}
 }
 window.addEventListener('pointerdown',()=>{if(!audioUnlocked){audioUnlocked=true;playClip('tts-whitehouse.mp3');}},{once:false});
 
