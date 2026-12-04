@@ -52,3 +52,91 @@
   .mhs-tv-sign { font-size: 18px; padding: 10px 10px; }
   .mhs-tv-neck { width: 96px; height: 24px; }
 }
+
+/* ---- THE TV IS ON (upgrade, Destin's word 2026-12-04: "make the TV play
+   like a TV and show everything — make it sell it"): the show now plays
+   like a shopping channel. Every slide's photo slowly zooms/pans while it
+   is on screen (Ken Burns — no still ever sits frozen), slides crossfade
+   like a broadcast fade, a TV-shopping lower-third banner carries the
+   piece's name and price BIG with a gently pulsing TAP TO BUY tag, a
+   lineup ticker scrolls along the bottom edge of the screen, and a red
+   ON AIR light blinks on the chin. CSS only — no new assets. Reduced
+   motion gets the calm version: no zoom, no ticker roll, no blink. */
+
+/* Broadcast crossfade — a touch longer and softer than a hard slide cut. */
+.mhs-slide { transition: opacity .85s ease; }
+
+/* Ken Burns: the ON slide's photo is always drifting. Odd slides push in,
+   even slides ease back, so the motion never repeats the same way twice
+   in a row. Runs a little longer than the ~4s slot so it never freezes
+   at the end of its move. */
+.mhs-slide.is-on img { animation: mhs-kb-in 5.6s ease-out both; }
+.mhs-slide:nth-child(even).is-on img { animation-name: mhs-kb-out; }
+@keyframes mhs-kb-in {
+  from { transform: scale(1.03) translate(0, 0); }
+  to   { transform: scale(1.16) translate(-1.6%, -1.2%); }
+}
+@keyframes mhs-kb-out {
+  from { transform: scale(1.16) translate(1.6%, 1.2%); }
+  to   { transform: scale(1.04) translate(0, 0); }
+}
+
+/* The lower-third selling banner: a solid shopping-channel band riding
+   just above the ticker — orange accent bar on the left, neon green rule
+   on top, name and price BIG, and it settles in as each slide fades up. */
+.mhs-cap { bottom: 40px; padding: 13px 16px 14px 20px; background: rgba(0,0,0,.94); border-top: 3px solid #39FF14; border-left: 10px solid #FF6A00; box-shadow: 0 -6px 22px rgba(0,0,0,.55); }
+.mhs-slide.is-on .mhs-cap { animation: mhs-cap-in .55s ease-out both; }
+@keyframes mhs-cap-in {
+  from { transform: translateY(14px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
+
+/* TAP TO BUY gently pulses on the slide that is on — a shopping channel
+   never lets the buy tag sit still. */
+.mhs-slide.is-on .mhs-buy { animation: mhs-buy-pulse 1.7s ease-in-out infinite; }
+@keyframes mhs-buy-pulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 10px rgba(57,255,20,.45); }
+  50%      { transform: scale(1.07); box-shadow: 0 0 24px rgba(57,255,20,.9); }
+}
+
+/* The lineup ticker: a black band along the bottom edge of the screen,
+   orange rule on top, the whole 50-piece lineup in words — green names,
+   orange prices, bullet between pieces — rolling in one endless loop.
+   Two identical sets sit side by side; the track slides exactly one set
+   wide and starts over, so the loop has no seam. */
+.mhs-ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; z-index: 5; background: #000; border-top: 2px solid #FF6A00; overflow: hidden; pointer-events: none; display: flex; align-items: center; }
+.mhs-ticker-track { display: inline-flex; white-space: nowrap; will-change: transform; animation: mhs-tick-roll 230s linear infinite; }
+.mhs-ticker-set { display: inline-block; color: #39FF14; font-size: 18px; font-weight: 700; letter-spacing: .4px; }
+.mhs-tick-p { color: #FF6A00; font-weight: 800; }
+.mhs-tick-dot { color: #FF6A00; padding: 0 4px; }
+@keyframes mhs-tick-roll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* ON AIR: a red live light on the chin, next to the DD TV mark, blinking
+   like a real set. */
+.mhs-onair { display: inline-flex; align-items: center; gap: 7px; margin-left: 16px; color: #ff3b30; font-size: 12px; font-weight: 800; letter-spacing: 3px; border: 1px solid rgba(255,59,48,.55); border-radius: 999px; padding: 4px 11px 4px 8px; }
+.mhs-onair-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 9px #ff3b30; flex: none; animation: mhs-onair-blink 1.5s ease-in-out infinite; }
+@keyframes mhs-onair-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .2; }
+}
+
+@media (max-width: 520px) {
+  .mhs-ticker { height: 36px; }
+  .mhs-ticker-set { font-size: 16px; }
+  .mhs-cap { bottom: 36px; }
+  .mhs-onair { margin-left: 10px; letter-spacing: 2px; }
+}
+
+/* Calm version for reduced motion: stills sit still, the banner and the
+   ON AIR light hold steady, the ticker parks at the head of the lineup. */
+@media (prefers-reduced-motion: reduce) {
+  .mhs-slide { transition: none; }
+  .mhs-slide.is-on img { animation: none; }
+  .mhs-slide.is-on .mhs-cap { animation: none; }
+  .mhs-slide.is-on .mhs-buy { animation: none; }
+  .mhs-ticker-track { animation: none; }
+  .mhs-onair-dot { animation: none; }
+}
