@@ -71,10 +71,14 @@
     var slides = [], dots = [], cur = 0, timer = null;
 
     SLIDES.forEach(function (s, i) {
-      var a = document.createElement("a");
+      var a = document.createElement(s.soon ? "div" : "a");
       a.className = "ms-slide" + (i === 0 ? " is-on" : "");
-      a.href = s.u;
-      a.setAttribute("aria-label", s.n + (s.soon ? " — coming soon" : " — " + s.p + ". Tap to open it in the shop."));
+      if (s.soon) {
+        a.setAttribute("aria-label", s.n + " — coming soon, not in the shop yet.");
+      } else {
+        a.href = s.u;
+        a.setAttribute("aria-label", s.n + " — " + s.p + ". Tap to buy it in the shop.");
+      }
       var img = document.createElement("img");
       img.src = base + s.f;
       img.alt = s.a;
@@ -101,6 +105,12 @@
         pr.textContent = s.p;
       }
       cap.appendChild(pr);
+      if (!s.soon) {
+        var buy = document.createElement("span");
+        buy.className = "ms-buy";
+        buy.textContent = "TAP TO BUY →";
+        cap.appendChild(buy);
+      }
       a.appendChild(cap);
       stage.appendChild(a);
       slides.push(a);
