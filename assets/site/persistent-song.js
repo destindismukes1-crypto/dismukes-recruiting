@@ -126,7 +126,7 @@
        on-screen as a small visible player under the top banner,
        so the next tap lands on YouTube's own play button. */
     '#dd-song-holder.dd-mini{left:50%;top:70px;transform:translateX(-50%);width:224px;height:126px;',
-    'pointer-events:auto;z-index:9996;border:2px solid #d4af37;border-radius:10px;background:#000;',
+    'pointer-events:auto;z-index:9996;border:2px solid #FF6A00;border-radius:10px;background:#000;',
     'box-shadow:0 10px 30px rgba(0,0,0,.55)}',
     '#dd-song-holder.dd-mini iframe{width:100%!important;height:100%!important;border-radius:8px}',
     /* The small bottom button: one round praying-hands button,
@@ -136,13 +136,13 @@
        truck dock, the guard hawk, the app walk strip / bubble). */
     '#dd-song-fab{position:fixed;right:12px;bottom:var(--dd-fab-b,calc(var(--dd-mid-h,0px) + 12px));z-index:9990;',
     'width:48px;height:48px;border-radius:50%;cursor:pointer;padding:0;',
-    'background:#0b3d2e;color:#fff;border:2px solid #d4af37;box-shadow:0 4px 14px rgba(0,0,0,.4);',
+    'background:#000000;color:#fff;border:2px solid #FF6A00;box-shadow:0 4px 14px rgba(0,0,0,.4);',
     'display:flex;align-items:center;justify-content:center;gap:1px;font-size:15px;line-height:1}',
-    '#dd-song-fab:hover{background:#127a4c}',
+    '#dd-song-fab:hover{background:#CC5500}',
     '#dd-song-fab .dd-hands{font-size:17px}',
-    '#dd-song-fab.dd-attn{background:#127a4c;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
-    '#dd-song-headbtn.dd-attn{background:#127a4c;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
-    '@keyframes ddSongPulse{from{box-shadow:0 0 0 0 rgba(212,175,55,.55)}to{box-shadow:0 0 0 9px rgba(212,175,55,0)}}',
+    '#dd-song-fab.dd-attn{background:#CC5500;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
+    '#dd-song-headbtn.dd-attn{background:#CC5500;animation:ddSongPulse 1.1s ease-in-out infinite alternate}',
+    '@keyframes ddSongPulse{from{box-shadow:0 0 0 0 rgba(255,106,0,.55)}to{box-shadow:0 0 0 9px rgba(255,106,0,0)}}',
     '@media (prefers-reduced-motion: reduce){#dd-song-fab.dd-attn,#dd-song-headbtn.dd-attn{animation:none}}',
     /* Bottom stack now that the song bar is gone: the page's own
        full-width bottom bar — .callbar on the homepage, .tabbar in
@@ -160,17 +160,17 @@
     'body.dd-song-on #guidehawk{bottom:calc(var(--dd-mid-h,0px) + 12px)!important}',
     'body.dd-song-on #guardhawk{bottom:calc(var(--dd-mid-h,0px) + 12px)!important}',
     'body.dd-song-on #crewrun{bottom:calc(var(--dd-mid-h,0px) + 6px)!important}',
-    '.dd-song-playbtn{cursor:pointer;background:#0b3d2e;color:#eaf5ef;border:2px solid #d4af37;',
+    '.dd-song-playbtn{cursor:pointer;background:#000000;color:#eaf5ef;border:2px solid #FF6A00;',
     'border-radius:10px;padding:16px 20px;font-weight:700;font-size:1rem;width:100%;box-sizing:border-box}',
-    '.dd-song-playbtn:hover{background:#127a4c;color:#fff}',
+    '.dd-song-playbtn:hover{background:#CC5500;color:#fff}',
     /* Header play button (Destin, 2026-12-03): the song also lives in
        the top banner, next to the Menu button — praying hands + play.
        It controls THIS same player, never a second one. Sits in the
        Menu button's height family and the player's green/orange. */
     '#dd-song-headbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;cursor:pointer;',
-    'background:#0b3d2e;color:#fff;border:2px solid #d4af37;border-radius:8px;min-height:46px;',
+    'background:#000000;color:#fff;border:2px solid #FF6A00;border-radius:8px;min-height:46px;',
     'padding:9px 13px;font:inherit;font-weight:700;font-size:17px;line-height:1;white-space:nowrap}',
-    '#dd-song-headbtn:hover{background:#127a4c}',
+    '#dd-song-headbtn:hover{background:#CC5500}',
     '.brandbar #dd-song-headbtn{margin-left:auto}',
     '.logoblock #dd-song-headbtn{margin-top:8px}',
     '@media (max-width:640px){#dd-song-headbtn{min-height:40px;padding:7px 10px;font-size:15px}}'
