@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Walk Like DD — Play His Whole Life</title>
+<meta name="description" content="A walk-around life game. You are DD — walk his whole life: home, the blast yard, the dock, the road, and the office he built. He survived a sinking boat and a Mack truck. He's still standing.">
+<meta property="og:title" content="Walk Like DD — Play His Whole Life">
+<meta property="og:description" content="You are DD. Walk the yard, work the shifts, survive the river and the road — then hang the sign. He survived a sinking boat and a Mack truck. He's still standing.">
+<meta property="og:image" content="https://dismukesrecruiting.com/dd-founder.webp">
+<meta property="og:url" content="https://dismukesrecruiting.com/walk-like-dd/">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png">
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; padding:0; background:#000; color:#eef4ec; height:100%;
+    font-family: Georgia, 'Times New Roman', serif; overflow:hidden; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; }
+  /* ---------- HUD ---------- */
+  #hud { background:rgba(0,0,0,.94); border-bottom:2px solid #39FF14; padding:7px 10px 8px;
+    z-index:6; }
+  #hud .row { display:flex; justify-content:space-between; align-items:center; gap:8px;
+    max-width:760px; margin:0 auto; }
+  #hud .stat { font-size:14px; letter-spacing:1.2px; color:#fff; white-space:nowrap; }
+  #hud .stat b { color:#39FF14; }
+  #hud .stat .or { color:#FF6A00; }
+  #heartWrap { max-width:760px; margin:6px auto 0; }
+  #heartWrap .lab { display:flex; justify-content:space-between; font-size:11.5px;
+    letter-spacing:1.8px; color:#FF6A00; text-transform:uppercase; margin-bottom:3px; }
+  #heartBar { height:12px; background:#2a1408; border:1px solid #FF6A00; border-radius:7px; overflow:hidden; }
+  #heartFill { height:100%; width:0%; background:linear-gradient(90deg,#7a2d05,#FF6A00);
+    transition:width .6s ease; }
+  #zoneLine { text-align:center; color:#39FF14; font-size:13.5px; letter-spacing:2px;
+    text-transform:uppercase; margin-top:5px; min-height:17px; }
+  /* ---------- stage ---------- */
+  #stage { position:relative; flex:1; min-height:0; }
+  canvas { display:block; width:100%; height:100%; touch-action:none; background:#0a1409; }
+  /* ---------- toast + prompt ---------- */
+  #toast { position:absolute; left:50%; top:14px; transform:translateX(-50%); width:min(92%,520px);
+    background:rgba(4,12,4,.93); border:2px solid #39FF14; border-radius:12px; color:#fff;
+    font-size:16.5px; line-height:1.45; text-align:center; padding:11px 14px; z-index:7;
+    opacity:0; pointer-events:none; transition:opacity .3s ease; }
+  #toast.show { opacity:1; }
+  #toast .t-or { color:#FF6A00; }
+  #workWrap { position:absolute; left:50%; bottom:118px; transform:translateX(-50%);
+    width:min(78%,340px); z-index:7; display:none; }
+  #workWrap .lab { text-align:center; font-size:12.5px; letter-spacing:2px; color:#39FF14;
+    text-transform:uppercase; margin-bottom:4px; text-shadow:0 1px 3px #000; }
+  #workBar { height:16px; background:rgba(10,20,9,.9); border:2px solid #39FF14; border-radius:9px; overflow:hidden; }
+  #workFill { height:100%; width:0%; background:linear-gradient(90deg,#1d7a12,#39FF14); }
+  /* ---------- controls ---------- */
+  #controls { position:absolute; left:0; right:0; bottom:0; z-index:8; pointer-events:none;
+    display:none; justify-content:space-between; align-items:flex-end; padding:0 16px 18px; }
+  #controls.on { display:flex; }
+  #stick { pointer-events:auto; width:128px; height:128px; border-radius:50%;
+    background:rgba(10,20,9,.55); border:2px solid rgba(57,255,20,.7); position:relative; }
+  #stickKnob { position:absolute; left:50%; top:50%; width:56px; height:56px; border-radius:50%;
+    background:rgba(57,255,20,.85); transform:translate(-50%,-50%); box-shadow:0 0 14px rgba(57,255,20,.5); }
+  #actBtn { pointer-events:auto; width:104px; height:104px; border-radius:50%; border:3px solid #FF6A00;
+    background:rgba(40,18,2,.75); color:#fff; font-family:inherit; font-weight:bold;
+    font-size:15px; line-height:1.2; padding:8px; cursor:pointer; }
+  #actBtn:active, #actBtn.held { background:#FF6A00; color:#160a00; }
+  #actBtn small { display:block; font-size:10.5px; letter-spacing:1px; font-weight:normal; }
+  /* ---------- overlays ---------- */
+  .overlay { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:22px 18px;
+    background:radial-gradient(ellipse at center, rgba(6,16,5,.88), rgba(0,0,0,.97)); }
+  .overlay.hide { display:none; }
+  .kick { color:#39FF14; letter-spacing:2.5px; font-size:13px; text-transform:uppercase; margin:0 0 6px; }
+  .overlay h1 { font-size:clamp(38px,9vw,54px); margin:0 0 6px; color:#fff; line-height:1.03;
+    text-shadow:0 0 18px rgba(57,255,20,.45); }
+  .overlay h1 .or, .overlay h2 .or { color:#FF6A00; }
+  .overlay h2 { font-size:clamp(30px,7.5vw,42px); margin:0 0 8px; color:#fff; line-height:1.1;
+    text-shadow:0 0 14px rgba(57,255,20,.4); }
+  .hook { font-size:18px; line-height:1.5; color:#FF6A00; font-style:italic; margin:4px 8px; max-width:560px; }
+  .verse { color:#ffd9b0; font-size:15px; margin:12px 8px 0; line-height:1.55; max-width:520px; }
+  .howbox { background:#0a1409; border:1px solid #39FF14; border-radius:12px; text-align:left;
+    padding:13px 16px; margin:18px 4px 0; font-size:15.5px; line-height:1.6; color:#dfe8dc;
+    max-width:520px; }
+  .howbox b { color:#39FF14; }
+  .bigbtn { display:block; width:min(100%,420px); margin:20px auto 0; padding:17px;
+    background:#39FF14; color:#02120a; border:none; border-radius:12px; font-family:inherit;
+    font-size:21px; font-weight:bold; cursor:pointer; box-shadow:0 0 22px rgba(57,255,20,.35);
+    text-decoration:none; text-align:center; }
+  .bigbtn:active { background:#FF6A00; }
+  .bigbtn.ghost { background:transparent; color:#39FF14; border:2px solid #39FF14; box-shadow:none; }
+  .final { font-size:17.5px; line-height:1.6; color:#e8efe5; max-width:540px; margin:6px 4px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="row">
+      <span class="stat">DAY <b id="hudDay">1</b></span>
+      <span class="stat">SHIFTS EARNED <b id="hudEarned">0</b><span class="or"> / 6</span></span>
+      <span class="stat" id="hudPlace">HOME</span>
+    </div>
+    <div id="heartWrap">
+      <div class="lab"><span>Still Standing Heart</span><span id="heartPct">0%</span></div>
+      <div id="heartBar"><div id="heartFill"></div></div>
+    </div>
+    <div id="zoneLine">Walk with the stick — tap ACTION at the glowing spots</div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+
+    <div id="toast"></div>
+
+    <div id="workWrap">
+      <div class="lab" id="workLab">Working the pot…</div>
+      <div id="workBar"><div id="workFill"></div></div>
+    </div>
+
+    <div id="controls">
+      <div id="stick"><div id="stickKnob"></div></div>
+      <button id="actBtn" type="button">ACTION<small>WALK TO A GLOWING SPOT</small></button>
+    </div>
+
+    <!-- START -->
+    <div class="overlay" id="startScreen">
+      <p class="kick">A walk-around life game</p>
+      <h1>Walk Like <span class="or">DD</span></h1>
+      <p class="hook">He survived a sinking boat and a Mack truck. He's still standing.</p>
+      <p class="verse">"I can do all things through Christ which strengtheneth me."<br>— Philippians 4:13</p>
+      <div class="howbox">
+        <b>How to play:</b> Push the green stick to walk. Walk to a glowing spot and hold
+        the big <b>ACTION</b> button to work it. Work shifts at the blast yard, earn your way
+        up, and when the office unlocks — walk in and hang the sign.
+      </div>
+      <button class="bigbtn" id="startBtn" type="button">START WALKING</button>
+    </div>
+
+    <!-- WIN -->
+    <div class="overlay hide" id="winScreen">
+      <p class="kick">The whole life — walked</p>
+      <h2>You Hung the <span class="or">Sign</span></h2>
+      <p class="final" id="winText">You did the whole life. He's still standing.</p>
+      <p class="verse">"I can do all things through Christ which strengtheneth me."<br>— Philippians 4:13</p>
+      <a class="bigbtn" href="../apply.html">APPLY FOR A CREW — FREE</a>
+      <a class="bigbtn ghost" href="../games.html">MORE GAMES</a>
+      <button class="bigbtn ghost" id="againBtn" type="button">WALK IT AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= WALK LIKE DD =================
+   You are DD. Walk the whole life:
+   HOME -> BLAST YARD -> DOCK -> ROAD -> OFFICE.   */
+
+var GOAL = 6;               // shifts needed to unlock the office
+var WORLD = { w: 1600, h: 1060 };
+
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var stage = document.getElementById('stage');
+var CW = 0, CH = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  CW = stage.clientWidth; CH = stage.clientHeight;
+  canvas.width = Math.round(CW * DPR); canvas.height = Math.round(CH * DPR);
+}
+window.addEventListener('resize', resize);
+
+/* ---------- zones & spots ---------- */
+var ZONES = [
+  { id:'office', name:'THE OFFICE',        x: 930, y: 60,  w: 330, h: 320 },
+  { id:'yard',   name:'THE BLAST YARD',    x: 50,  y: 50,  w: 500, h: 350 },
+  { id:'road',   name:'THE ROAD',          x: 0,   y: 440, w: 1600, h: 130 },
+  { id:'home',   name:'HOME',              x: 50,  y: 620, w: 430, h: 380 },
+  { id:'dock',   name:'THE DOCK',          x: 1150, y: 620, w: 450, h: 440 }
+];
+function zoneAt(x, y) {
+  for (var i = 0; i < ZONES.length; i++) {
+    var z = ZONES[i];
+    if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z;
+  }
+  return null;
+}
+
+/* solid things DD walks around (not while driving) */
+var SOLIDS = [
+  { x: 90,  y: 700, w: 210, h: 120 },   // house
+  { x: 180, y: 180, w: 70,  h: 70 },    // blast pot
+  { x: 330, y: 120, w: 130, h: 46 },    // scaffold
+  { x: 90,  y: 300, w: 90,  h: 60 },    // tanks
+  { x: 990, y: 110, w: 210, h: 130 },   // office building
+  { x: 1330, y: 800, w: 60,  h: 110 }   // boat hull (when afloat)
+];
+var WATER = { x: 1300, y: 600, w: 300, h: 460 };
+
+/* interact spots — glow when near */
+var SPOTS = {
+  pot:    { x: 215, y: 300, r: 62, label: 'WORK THE POT', sub: 'HOLD ACTION' },
+  boat:   { x: 1300, y: 855, r: 66, label: 'BOARD THE BOAT', sub: 'TAP ACTION' },
+  truck:  { x: 150, y: 505, r: 70, label: 'DRIVE THE ROAD', sub: 'TAP ACTION' },
+  sign:   { x: 1095, y: 285, r: 62, label: 'HANG THE SIGN', sub: 'TAP ACTION' },
+  officeDoor: { x: 1095, y: 250, r: 60, label: 'THE OFFICE', sub: 'LOCKED' }
+};
+
+/* ---------- state ---------- */
+var S;
+function resetState() {
+  S = {
+    mode: 'start',          // start | walk | work | drive | down | sunk | win
+    day: 1, earned: 0, heart: 0,
+    px: 200, py: 880, face: 1, walkT: 0, moving: false,
+    camX: 0, camY: 0,
+    workP: 0,                      // shift progress 0..1
+    drives: 0, boatDone: false, mackDone: false,
+    getups: 0, getupNeed: 0, downKind: '',
+    driveX: 0, driveLane: 0, driveT: 0, mackAt: -1,
+    boatSink: 0, signHung: false,
+    time: 0, zone: 'HOME'
+  };
+}
+resetState();
+
+/* ---------- little world life ---------- */
+var littleDD = { x: 330, y: 900, t: 0, tx: 330, ty: 900 };
+var dog      = { x: 370, y: 930, t: 0, tx: 370, ty: 930 };
+var whale    = { x: 1420, y: 720, t: 0 };
+var sparks = [];
+
+/* ---------- input ---------- */
+var keys = {};
+window.addEventListener('keydown', function (e) {
+  keys[e.key.toLowerCase()] = true;
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(e.key) >= 0) e.preventDefault();
+  if ((e.key === ' ' || e.key.toLowerCase() === 'e') && S.mode !== 'start') {
+    actDown = true; actTap();
+  }
+});
+window.addEventListener('keyup', function (e) {
+  keys[e.key.toLowerCase()] = false;
+  if (e.key === ' ' || e.key.toLowerCase() === 'e') actDown = false;
+});
+
+var joy = { x: 0, y: 0, id: null };
+var stick = document.getElementById('stick');
+var knob = document.getElementById('stickKnob');
+function stickVec(cx, cy) {
+  var r = stick.getBoundingClientRect();
+  var dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+  var m = Math.sqrt(dx * dx + dy * dy), max = r.width / 2;
+  if (m > max) { dx = dx / m * max; dy = dy / m * max; m = max; }
+  knob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+  joy.x = dx / max; joy.y = dy / max;
+  if (Math.abs(joy.x) < 0.14) joy.x = 0;
+  if (Math.abs(joy.y) < 0.14) joy.y = 0;
+}
+stick.addEventListener('touchstart', function (e) {
+  e.preventDefault();
+  var t = e.changedTouches[0]; joy.id = t.identifier; stickVec(t.clientX, t.clientY);
+}, { passive: false });
+stick.addEventListener('touchmove', function (e) {
+  e.preventDefault();
+  for (var i = 0; i < e.changedTouches.length; i++) {
+    var t = e.changedTouches[i];
+    if (t.identifier === joy.id) stickVec(t.clientX, t.clientY);
+  }
+}, { passive: false });
+function stickEnd(e) {
+  for (var i = 0; i < e.changedTouches.length; i++) {
+    if (e.changedTouches[i].identifier === joy.id) {
+      joy.id = null; joy.x = 0; joy.y = 0;
+      knob.style.transform = 'translate(-50%,-50%)';
+    }
+  }
+}
+stick.addEventListener('touchend', stickEnd);
+stick.addEventListener('touchcancel', stickEnd);
+stick.addEventListener('mousedown', function (e) {
+  joy.id = 'mouse'; stickVec(e.clientX, e.clientY);
+  var mv = function (ev) { if (joy.id === 'mouse') stickVec(ev.clientX, ev.clientY); };
+  var up = function () {
+    joy.id = null; joy.x = 0; joy.y = 0; knob.style.transform = 'translate(-50%,-50%)';
+    window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up);
+  };
+  window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+});
+
+var actDown = false, actBtn = document.getElementById('actBtn');
+actBtn.addEventListener('touchstart', function (e) { e.preventDefault(); actDown = true; actBtn.classList.add('held'); actTap(); }, { passive: false });
+actBtn.addEventListener('touchend', function (e) { e.preventDefault(); actDown = false; actBtn.classList.remove('held'); }, { passive: false });
+actBtn.addEventListener('mousedown', function (e) { e.preventDefault(); actDown = true; actBtn.classList.add('held'); actTap(); });
+window.addEventListener('mouseup', function () { actDown = false; actBtn.classList.remove('held'); });
+
+/* ---------- HUD / toast ---------- */
+var hudDay = document.getElementById('hudDay'), hudEarned = document.getElementById('hudEarned'),
+    hudPlace = document.getElementById('hudPlace'), zoneLine = document.getElementById('zoneLine'),
+    heartFill = document.getElementById('heartFill'), heartPct = document.getElementById('heartPct'),
+    toastEl = document.getElementById('toast'), workWrap = document.getElementById('workWrap'),
+    workFill = document.getElementById('workFill'), workLab = document.getElementById('workLab');
+var toastTimer = null;
+function toast(html, ms) {
+  toastEl.innerHTML = html;
+  toastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, ms || 3400);
+}
+function syncHUD() {
+  hudDay.textContent = S.day;
+  hudEarned.textContent = S.earned;
+  heartFill.style.width = S.heart + '%';
+  heartPct.textContent = S.heart + '%';
+  hudPlace.textContent = S.zone;
+}
+
+/* ---------- interaction logic ---------- */
+function nearSpot() {
+  if (S.mode !== 'walk') return null;
+  var names = ['pot', 'boat', 'truck', 'sign'];
+  for (var i = 0; i < names.length; i++) {
+    var sp = SPOTS[names[i]];
+    if (names[i] === 'sign' && S.earned < GOAL) continue;
+    var dx = S.px - sp.x, dy = S.py - sp.y;
+    if (Math.sqrt(dx * dx + dy * dy) < sp.r) return names[i];
+  }
+  if (S.earned < GOAL) {
+    var d = SPOTS.officeDoor, dx2 = S.px - d.x, dy2 = S.py - d.y;
+    if (Math.sqrt(dx2 * dx2 + dy2 * dy2) < d.r) return 'officeDoor';
+  }
+  return null;
+}
+
+function actTap() {
+  if (S.mode === 'down') { doGetUp(); return; }
+  if (S.mode === 'sunk') { doGetUp(); return; }
+  if (S.mode !== 'walk') return;
+  var n = nearSpot();
+  if (n === 'boat') startBoat();
+  else if (n === 'truck') startDrive();
+  else if (n === 'sign') hangSign();
+  else if (n === 'officeDoor') toast('The office is <span class="t-or">locked</span>. Earn ' + GOAL + ' shifts at the blast yard and the door opens.', 3600);
+}
+
+function startWork() { S.mode = 'work'; S.workP = 0; workWrap.style.display = 'block'; }
+function endWork() { workWrap.style.display = 'none'; }
+
+function finishShift() {
+  endWork();
+  S.mode = 'walk';
+  S.earned++; S.day++;
+  syncHUD();
+  if (S.earned === GOAL) {
+    toast('<span class="t-or">THE OFFICE IS OPEN.</span> Six shifts earned. Walk up to the office and hang the sign.', 5200);
+  } else if (S.earned === 1) {
+    toast('Shift done. <span class="t-or">DAY PAY — SHIFT 1 IN.</span> The dock and the road are waiting when you are.', 4200);
+  } else {
+    toast('Shift done. <span class="t-or">DAY PAY — SHIFT ' + S.earned + ' IN.</span> ' + (GOAL - S.earned) + ' more opens the office.', 3600);
+  }
+}
+
+function startBoat() {
+  if (S.boatDone) { toast('The river took the boat once. It did not take him.', 3000); return; }
+  S.mode = 'sunk'; S.boatSink = 0; S.getups = 0; S.getupNeed = 8; S.downKind = 'river';
+  toast('The boat is going under — <span class="t-or">TAP ACTION TO GET UP!</span>', 3600);
+}
+
+function startDrive() {
+  S.mode = 'drive'; S.drives++;
+  S.driveX = 150; S.driveLane = 0; S.driveT = 0;
+  S.mackAt = (!S.mackDone && S.drives >= 2) ? 0.45 + Math.random() * 0.15 : -1;
+  toast(S.drives === 1 ? 'On the road. Steer with the stick — ride it to the town sign.' :
+        'On the road again. Keep your eyes open.', 3200);
+}
+
+function goDown(kind) {
+  S.mode = 'down'; S.downKind = kind; S.getups = 0; S.getupNeed = 10;
+  toast(kind === 'mack' ? 'The Mack truck came out of nowhere — <span class="t-or">TAP ACTION TO GET UP!</span>' :
+                          '<span class="t-or">TAP ACTION TO GET UP!</span>', 4200);
+}
+
+function doGetUp() {
+  S.getups++;
+  if (S.downKind === 'river') S.boatSink = Math.max(0, 1 - S.getups / S.getupNeed);
+  if (S.getups >= S.getupNeed) {
+    if (S.downKind === 'river') {
+      S.boatDone = true; S.heart = Math.min(100, S.heart + 50);
+      S.px = 1245; S.py = 855; S.mode = 'walk';
+      toast('He went under on the James River. <span class="t-or">He got up.</span> Still Standing heart +50%.', 4600);
+    } else if (S.downKind === 'mack') {
+      S.mackDone = true; S.heart = Math.min(100, S.heart + 50);
+      S.px = 800; S.py = 640; S.mode = 'walk';
+      toast('The Mack truck put him down at Ruston. <span class="t-or">He got up.</span> Still Standing heart +50%.', 4600);
+    }
+    syncHUD();
+  }
+}
+
+function hangSign() {
+  if (S.signHung) return;
+  S.signHung = true; S.mode = 'win';
+  var parts = [];
+  parts.push('Days walked: ' + S.day + '. Shifts earned: ' + S.earned + '.');
+  if (S.boatDone) parts.push('The river put him under — he got up.');
+  if (S.mackDone) parts.push('The Mack truck put him down — he got up.');
+  parts.push('You did the whole life. He\'s still standing.');
+  document.getElementById('winText').textContent = parts.join(' ');
+  setTimeout(function () {
+    document.getElementById('winScreen').classList.remove('hide');
+    document.getElementById('controls').classList.remove('on');
+  }, 900);
+  toast('<span class="t-or">DISMUKES RECRUITING</span> — the sign is up.', 4200);
+}
+
+/* ---------- update ---------- */
+function collide(nx, ny) {
+  // world bounds + water (dock planks are walkable)
+  if (nx < 24 || nx > WORLD.w - 24 || ny < 24 || ny > WORLD.h - 24) return true;
+  var onDock = (nx > 1150 && nx < 1330 && ny > 800 && ny < 910);
+  if (nx > WATER.x && ny > WATER.y && !onDock) return true;
+  for (var i = 0; i < SOLIDS.length; i++) {
+    var s = SOLIDS[i];
+    if (S.boatDone && s.w === 60 && s.x === 1330) continue; // boat is gone
+    if (nx > s.x - 14 && nx < s.x + s.w + 14 && ny > s.y - 10 && ny < s.y + s.h + 16) return true;
+  }
+  return false;
+}
+
+var lastT = 0;
+function update(dt) {
+  S.time += dt;
+
+  /* wanderers */
+  wander(littleDD, 90, 640, 470, 990, dt);
+  wander(dog, 90, 640, 470, 990, dt);
+  whale.t += dt; whale.x = 1445 + Math.sin(whale.t * 0.35) * 95; whale.y = 730 + Math.sin(whale.t * 0.8) * 26;
+
+  /* sparks while working */
+  if (S.mode === 'work' && Math.random() < 0.6) {
+    sparks.push({ x: 215 + (Math.random() - 0.5) * 30, y: 215, vx: (Math.random() - 0.5) * 130,
+                  vy: -60 - Math.random() * 130, life: 0.5 + Math.random() * 0.4 });
+  }
+  for (var i = sparks.length - 1; i >= 0; i--) {
+    var sp = sparks[i]; sp.life -= dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 300 * dt;
+    if (sp.life <= 0) sparks.splice(i, 1);
+  }
+
+  var mx = joy.x, my = joy.y;
+  if (keys['arrowleft'] || keys['a']) mx -= 1;
+  if (keys['arrowright'] || keys['d']) mx += 1;
+  if (keys['arrowup'] || keys['w']) my -= 1;
+  if (keys['arrowdown'] || keys['s']) my += 1;
+  var mm = Math.sqrt(mx * mx + my * my);
+  if (mm > 1) { mx /= mm; my /= mm; }
+
+  if (S.mode === 'walk' || S.mode === 'work') {
+    if (S.mode === 'walk') {
+      var sp2 = 175, nx = S.px + mx * sp2 * dt, ny = S.py + my * sp2 * dt;
+      S.moving = (mx !== 0 || my !== 0);
+      if (S.moving) {
+        S.walkT += dt * 9;
+        if (mx !== 0) S.face = mx > 0 ? 1 : -1;
+        if (!collide(nx, S.py)) S.px = nx;
+        if (!collide(S.px, ny)) S.py = ny;
+      }
+      var n = nearSpot();
+      if (n === 'pot' && actDown) startWork();
+      setActionLabel(n);
+    } else { /* work */
+      if (!actDown || nearSpotSilent() !== 'pot') { endWork(); S.mode = 'walk'; }
+      else {
+        S.workP += dt / 2.6;
+        workFill.style.width = Math.min(100, S.workP * 100) + '%';
+        if (S.workP >= 1) finishShift();
+      }
+    }
+    var z = zoneAt(S.px, S.py);
+    var zn = z ? z.name : (S.py < 440 ? 'THE YARD ROAD' : 'OPEN GROUND');
+    if (zn !== S.zone) { S.zone = zn; syncHUD(); }
+  }
+
+  if (S.mode === 'sunk') {
+    S.boatSink = Math.min(1, S.boatSink + dt / 2.2);
+    setActionLabel('getup');
+  }
+  if (S.mode === 'down') setActionLabel('getup');
+
+  if (S.mode === 'drive') {
+    S.driveT += dt / 11;                       // ~11 second stretch
+    S.driveX = 150 + S.driveT * 1180;
+    S.driveLane += my * 130 * dt;
+    if (S.driveLane < -34) S.driveLane = -34;
+    if (S.driveLane > 34) S.driveLane = 34;
+    if (S.mackAt > 0 && S.driveT >= S.mackAt) {
+      S.mackAt = -1; goDown('mack');
+    } else if (S.driveT >= 1) {
+      S.mode = 'walk'; S.px = 1215; S.py = 640;
+      toast('Next town. Same work, same man. <span class="t-or">Keep standing.</span>', 3400);
+    }
+    setActionLabel(null);
+  }
+
+  /* camera */
+  var focusX = (S.mode === 'drive') ? S.driveX + 40 : S.px;
+  var focusY = (S.mode === 'drive') ? 505 + S.driveLane : S.py;
+  var tx = focusX - CW / 2, ty = focusY - CH / 2;
+  var maxX = Math.max(0, WORLD.w - CW), maxY = Math.max(0, WORLD.h - CH);
+  S.camX += (Math.max(0, Math.min(maxX, tx)) - S.camX) * Math.min(1, dt * 7);
+  S.camY += (Math.max(0, Math.min(maxY, ty)) - S.camY) * Math.min(1, dt * 7);
+}
+function nearSpotSilent() {
+  var sp = SPOTS.pot, dx = S.px - sp.x, dy = S.py - sp.y;
+  return (Math.sqrt(dx * dx + dy * dy) < sp.r + 14) ? 'pot' : null;
+}
+function wander(c, x0, x1, y0, y1, dt) {
+  c.t -= dt;
+  if (c.t <= 0) { c.t = 1.6 + Math.random() * 2.4; c.tx = x0 + Math.random() * (x1 - x0); c.ty = y0 + Math.random() * (y1 - y0); }
+  var dx = c.tx - c.x, dy = c.ty - c.y, d = Math.sqrt(dx * dx + dy * dy);
+  if (d > 4) { c.x += dx / d * 42 * dt; c.y += dy / d * 42 * dt; }
+}
+
+var actSub = actBtn.querySelector('small');
+function setActionLabel(n) {
+  if (n === 'getup') {
+    actBtn.firstChild.textContent = 'GET UP!';
+    actSub.textContent = 'TAP TAP TAP — ' + S.getups + ' / ' + S.getupNeed;
+    zoneLine.textContent = 'HE GOES DOWN — HE GETS UP';
+    return;
+  }
+  if (S.mode === 'drive') {
+    actBtn.firstChild.textContent = 'DRIVING';
+    actSub.textContent = 'STEER WITH THE STICK';
+    zoneLine.textContent = 'THE ROAD';
+    return;
+  }
+  if (n) {
+    var sp = SPOTS[n];
+    actBtn.firstChild.textContent = sp.label;
+    actSub.textContent = sp.sub;
+    zoneLine.textContent = sp.label + ' — ' + sp.sub;
+  } else {
+    actBtn.firstChild.textContent = 'ACTION';
+    actSub.textContent = 'WALK TO A GLOWING SPOT';
+    var z = zoneAt(S.px, S.py);
+    zoneLine.textContent = z ? z.name : 'WALK WITH THE STICK';
+  }
+}
+
+/* ---------- drawing ---------- */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function label(x, y, text, size, color) {
+  ctx.font = 'bold ' + size + 'px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,.55)';
+  ctx.fillText(text, x + 2, y + 2);
+  ctx.fillStyle = color || '#39FF14';
+  ctx.fillText(text, x, y);
+}
+function drawDD(x, y, s, face, walkT, down) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(face * s, s);
+  if (down) ctx.rotate(0.35);
+  var legSwing = down ? 0 : Math.sin(walkT) * 5;
+  // legs
+  ctx.fillStyle = '#1b1b1b';
+  ctx.fillRect(-7, 8, 6, 12 + legSwing * 0.4);
+  ctx.fillRect(2, 8, 6, 12 - legSwing * 0.4);
+  // boots
+  ctx.fillStyle = '#000';
+  ctx.fillRect(-8, 19 + legSwing * 0.4, 8, 4);
+  ctx.fillRect(1, 19 - legSwing * 0.4, 8, 4);
+  // body — dark hoodie
+  ctx.fillStyle = '#23282a'; rr(-11, -12, 22, 22, 6); ctx.fill();
+  ctx.strokeStyle = '#39FF14'; ctx.lineWidth = 1.4; rr(-11, -12, 22, 22, 6); ctx.stroke();
+  // head
+  ctx.fillStyle = '#c98d5f';
+  ctx.beginPath(); ctx.arc(0, -20, 8.5, 0, Math.PI * 2); ctx.fill();
+  // cap — black, worn his way
+  ctx.fillStyle = '#0a0a0a';
+  ctx.beginPath(); ctx.arc(0, -23, 8.5, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillRect(-14, -24, 7, 3);
+  ctx.restore();
+}
+function drawDog(x, y, t) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#7a5230';
+  rr(-13, -6, 26, 13, 6); ctx.fill();                       // body
+  ctx.beginPath(); ctx.arc(13, -8, 7, 0, Math.PI * 2); ctx.fill(); // head
+  ctx.fillStyle = '#5d3d22';
+  ctx.fillRect(9, -15, 4, 7);                                // ear
+  ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-13, -4);
+  ctx.quadraticCurveTo(-20, -10 + Math.sin(t * 6) * 3, -22, -6); ctx.stroke(); // tail
+  ctx.fillStyle = '#5d3d22';
+  ctx.fillRect(-10, 6, 4, 6); ctx.fillRect(7, 6, 4, 6);      // legs
+  ctx.restore();
+}
+function drawWhale(x, y, t) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#5b7d99';
+  ctx.beginPath(); ctx.ellipse(0, 0, 52, 17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath();                                        // tail
+  ctx.moveTo(-48, 0); ctx.lineTo(-70, -14 + Math.sin(t * 3) * 4); ctx.lineTo(-68, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#41617c';
+  ctx.beginPath(); ctx.ellipse(4, 5, 40, 10, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#dff2ff';                                 // spout
+  var ph = (t % 2.4);
+  if (ph < 0.7) {
+    ctx.globalAlpha = 0.8 - ph;
+    ctx.beginPath(); ctx.arc(-6, -22 - ph * 22, 3.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(3, -26 - ph * 26, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = '#0c2233';
+  ctx.beginPath(); ctx.arc(34, -4, 2.4, 0, Math.PI * 2); ctx.fill(); // eye
+  ctx.restore();
+}
+function drawTruck(x, y, big) {
+  var w = big ? 190 : 120, h = big ? 62 : 46;
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = big ? '#8a8f94' : '#20303c';
+  rr(-w / 2, -h / 2, w, h, 8); ctx.fill();
+  ctx.strokeStyle = big ? '#FF6A00' : '#39FF14'; ctx.lineWidth = 2; rr(-w / 2, -h / 2, w, h, 8); ctx.stroke();
+  ctx.fillStyle = '#bfe6ff';                                  // cab glass
+  rr(w / 2 - (big ? 52 : 34), -h / 2 + 6, big ? 34 : 22, h - 12, 5); ctx.fill();
+  ctx.fillStyle = '#10151a';                                  // wheels
+  [-w / 2 + 18, w / 2 - 20].forEach(function (wx) {
+    ctx.beginPath(); ctx.arc(wx, -h / 2 - 3, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(wx, h / 2 + 3, 8, 0, Math.PI * 2); ctx.fill();
+  });
+  if (big) { ctx.fillStyle = '#fff'; ctx.font = 'bold 17px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('MACK', 0, 6); }
+  ctx.restore();
+}
+function glowSpot(x, y, r) {
+  var p = 0.65 + Math.sin(S.time * 4) * 0.25;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(57,255,20,' + p + ')'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,106,0,' + (p * 0.7) + ')';
+  ctx.beginPath(); ctx.arc(x, y, r * 0.4, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.save();
+  ctx.translate(-Math.round(S.camX), -Math.round(S.camY));
+
+  /* ground */
+  ctx.fillStyle = '#12240f'; ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.fillStyle = '#162b11';
+  for (var gx = 0; gx < WORLD.w; gx += 80) for (var gy = 0; gy < WORLD.h; gy += 80)
+    if ((gx + gy) % 160 === 0) ctx.fillRect(gx, gy, 80, 80);
+
+  /* blast yard ground */
+  ctx.fillStyle = '#2c2c26'; ctx.fillRect(50, 50, 500, 350);
+  ctx.strokeStyle = '#4a4a3e'; ctx.strokeRect(50, 50, 500, 350);
+  /* home ground */
+  ctx.fillStyle = '#183114'; ctx.fillRect(50, 620, 430, 380);
+
+  /* water + dock */
+  ctx.fillStyle = '#0d3550'; ctx.fillRect(WATER.x, WATER.y, WATER.w, WATER.h);
+  ctx.strokeStyle = 'rgba(120,200,255,.35)'; ctx.lineWidth = 2;
+  for (var wy = WATER.y + 26; wy < WORLD.h; wy += 44) {
+    ctx.beginPath();
+    for (var wx = WATER.x + 8; wx < WATER.x + WATER.w - 8; wx += 16)
+      ctx.lineTo(wx, wy + Math.sin(wx * 0.05 + S.time * 2 + wy) * 3);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#6b4a2a'; ctx.fillRect(1150, 800, 180, 110);   // dock planks
+  ctx.strokeStyle = '#4a3018';
+  for (var px2 = 1162; px2 < 1330; px2 += 24) { ctx.beginPath(); ctx.moveTo(px2, 800); ctx.lineTo(px2, 910); ctx.stroke(); }
+  label(1240, 788, 'THE DOCK', 19, '#7ec8ff');
+  drawWhale(whale.x, whale.y, whale.t);
+
+  /* boat */
+  if (!S.boatDone) {
+    ctx.save(); ctx.translate(1360, 855);
+    ctx.rotate(S.mode === 'sunk' ? S.boatSink * 0.5 : Math.sin(S.time * 1.4) * 0.03);
+    ctx.translate(0, S.mode === 'sunk' ? S.boatSink * 26 : 0);
+    ctx.fillStyle = '#d8d5cc';
+    ctx.beginPath(); ctx.moveTo(-34, -8); ctx.lineTo(34, -8); ctx.lineTo(24, 12); ctx.lineTo(-24, 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#FF6A00'; ctx.fillRect(-16, -22, 30, 14);
+    ctx.restore();
+  }
+
+  /* road */
+  ctx.fillStyle = '#1c1c1c'; ctx.fillRect(0, 440, WORLD.w, 130);
+  ctx.strokeStyle = '#FF6A00'; ctx.lineWidth = 3; ctx.setLineDash([26, 20]);
+  ctx.beginPath(); ctx.moveTo(0, 505); ctx.lineTo(WORLD.w, 505); ctx.stroke();
+  ctx.setLineDash([]);
+  label(640, 428, 'THE ROAD', 20, '#d8d5cc');
+  /* town sign */
+  ctx.fillStyle = '#3a2c14'; ctx.fillRect(1216, 452, 8, 34);
+  ctx.fillStyle = '#0a1409'; ctx.fillRect(1178, 424, 84, 30);
+  ctx.strokeStyle = '#39FF14'; ctx.strokeRect(1178, 424, 84, 30);
+  ctx.fillStyle = '#39FF14'; ctx.font = 'bold 14px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('NEXT TOWN', 1220, 444);
+
+  /* house */
+  ctx.fillStyle = '#4a3421'; ctx.fillRect(90, 700, 210, 120);
+  ctx.fillStyle = '#2c1e12'; ctx.beginPath();
+  ctx.moveTo(78, 700); ctx.lineTo(195, 648); ctx.lineTo(312, 700); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#0a1409'; ctx.fillRect(178, 762, 34, 58);
+  ctx.fillStyle = '#ffd76a'; ctx.fillRect(112, 726, 26, 22); ctx.fillRect(248, 726, 26, 22);
+  label(195, 852, 'HOME', 20);
+  label(195, 640, '', 1);
+
+  /* blast yard gear */
+  ctx.fillStyle = '#555c60';                                     // blast pot
+  ctx.beginPath(); ctx.ellipse(215, 215, 34, 40, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#33383b'; ctx.fillRect(196, 168, 38, 16);
+  ctx.strokeStyle = '#222'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(240, 245); ctx.quadraticCurveTo(285, 285, 262, 318); ctx.stroke();
+  label(215, 292, 'BLAST POT', 14, '#d8d5cc');
+  ctx.strokeStyle = '#8a8f94'; ctx.lineWidth = 6;                 // scaffold
+  ctx.strokeRect(330, 120, 130, 46);
+  ctx.beginPath(); ctx.moveTo(330, 143); ctx.lineTo(460, 143); ctx.stroke();
+  ctx.fillStyle = '#6e4f2a'; ctx.fillRect(90, 300, 90, 60);        // tanks / crates
+  ctx.strokeStyle = '#4a3018'; ctx.strokeRect(90, 300, 90, 60);
+  label(300, 92, 'THE BLAST YARD', 21);
+  /* sparks */
+  sparks.forEach(function (s) {
+    ctx.fillStyle = 'rgba(255,' + (140 + Math.floor(Math.random() * 90)) + ',30,' + Math.min(1, s.life * 2) + ')';
+    ctx.fillRect(s.x, s.y, 3, 3);
+  });
+
+  /* office */
+  var open = S.earned >= GOAL;
+  ctx.fillStyle = open ? '#233018' : '#1d1d1d';
+  ctx.fillRect(990, 110, 210, 130);
+  ctx.strokeStyle = open ? '#39FF14' : '#555'; ctx.lineWidth = 3;
+  ctx.strokeRect(990, 110, 210, 130);
+  ctx.fillStyle = '#0a1409'; ctx.fillRect(1078, 196, 34, 44);
+  ctx.fillStyle = open ? '#ffd76a' : '#333';
+  ctx.fillRect(1010, 132, 30, 24); ctx.fillRect(1150, 132, 30, 24);
+  if (S.signHung) {
+    ctx.fillStyle = '#0a1409'; ctx.fillRect(1002, 66, 186, 36);
+    ctx.strokeStyle = '#39FF14'; ctx.lineWidth = 2; ctx.strokeRect(1002, 66, 186, 36);
+    ctx.fillStyle = '#39FF14'; ctx.font = 'bold 15px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('DISMUKES RECRUITING', 1095, 89);
+  } else if (!open) {
+    ctx.fillStyle = '#888'; ctx.font = 'bold 26px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('🔒', 1095, 92);
+  }
+  label(1095, 272, 'THE OFFICE' + (open ? '' : ' — LOCKED'), 19, open ? '#39FF14' : '#999');
+
+  /* truck (parked) */
+  if (S.mode !== 'drive') drawTruck(150, 505, false);
+  label(150, 578, 'HIS TRUCK', 13, '#d8d5cc');
+
+  /* glow spots */
+  if (S.mode === 'walk') {
+    glowSpot(SPOTS.pot.x, SPOTS.pot.y, SPOTS.pot.r);
+    if (!S.boatDone) glowSpot(1252, 855, 60);
+    glowSpot(SPOTS.truck.x, SPOTS.truck.y, SPOTS.truck.r);
+    if (open && !S.signHung) glowSpot(SPOTS.sign.x, SPOTS.sign.y, SPOTS.sign.r);
+  }
+
+  /* little DD + dog near home */
+  drawDD(littleDD.x, littleDD.y, 0.55, 1, S.time * 6, false);
+  drawDog(dog.x, dog.y, S.time);
+
+  /* driving */
+  if (S.mode === 'drive') {
+    drawTruck(S.driveX, 505 + S.driveLane, false);
+    if (S.mackAt > 0 && S.driveT > S.mackAt - 0.09) {
+      var mp = (S.driveT - (S.mackAt - 0.09)) / 0.09;
+      drawTruck(S.driveX + 260 - mp * 150, 470, true);
+    }
+  }
+
+  /* DD himself */
+  if (S.mode === 'drive') { /* in the truck */ }
+  else if (S.mode === 'down' || S.mode === 'sunk') {
+    var dxp = S.mode === 'sunk' ? 1300 : S.px, dyp = S.mode === 'sunk' ? 855 : S.py;
+    var bob = S.mode === 'sunk' ? Math.sin(S.time * 5) * 3 - S.getups * 1.2 : 0;
+    drawDD(dxp, dyp + bob, 1, S.face, 0, true);
+    if (S.mode === 'down' && S.downKind === 'mack') drawTruck(S.px + 90, S.py - 30, true);
+  } else {
+    drawDD(S.px, S.py, 1, S.face, S.moving ? S.walkT : 0, false);
+  }
+
+  /* crash / splash flash */
+  if ((S.mode === 'down' || S.mode === 'sunk') && S.getups === 0) {
+    ctx.fillStyle = 'rgba(255,240,220,' + (0.16 + Math.sin(S.time * 20) * 0.08) + ')';
+    ctx.fillRect(S.camX, S.camY, CW, CH);
+  }
+
+  ctx.restore();
+}
+
+/* ---------- main loop ---------- */
+function frame(ts) {
+  var dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016);
+  lastT = ts;
+  if (S.mode !== 'start' && S.mode !== 'win') update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- start / reset ---------- */
+document.getElementById('startBtn').addEventListener('click', function () {
+  document.getElementById('startScreen').classList.add('hide');
+  document.getElementById('controls').classList.add('on');
+  S.mode = 'walk';
+  syncHUD();
+  toast('There he is. Walk to the <span class="t-or">blast yard</span> — hold ACTION at the pot to work a shift.', 4600);
+});
+document.getElementById('againBtn').addEventListener('click', function () {
+  document.getElementById('winScreen').classList.add('hide');
+  resetState(); S.mode = 'walk';
+  document.getElementById('controls').classList.add('on');
+  syncHUD();
+  toast('A new day. Walk the life again.', 2800);
+});
+
+resize();
+syncHUD();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
