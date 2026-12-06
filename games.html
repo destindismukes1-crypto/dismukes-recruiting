@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>Take a Break — Little Games — Dismukes Recruiting</title>
-    <meta name="description" content="OG DD — the Kingdom Game, featured up top, plus DD Life — the story-choice game of Destin's life — and five little break games from Dismukes Recruiting: DD Truck Run, DD Does Every Trade, Spin the Trade Wheel, Guess the Pay, and Memory Match. Free to play." />
+    <meta name="description" content="OG DD — the Kingdom Game, featured up top, plus DD Life — the story-choice game of Destin's life — and the little break games from Dismukes Recruiting: DD Truck Run, DD Does Every Trade, Spin the Trade Wheel, Guess the Pay, and Memory Match — plus three crew games: Weld the Seam, Per Diem Catch, and Rust Blast. Free to play." />
     <meta property="og:title" content="Games — Play Free | Dismukes Recruiting" />
     <meta property="og:description" content="OG DD — the Kingdom Game, plus five little break games. Free to play at Dismukes Recruiting." />
     <meta property="og:image" content="https://dismukesrecruiting.com/art/poster-king-of-the-dark-holidays.webp" />
@@ -364,6 +364,20 @@
       .pick-name .accent { color: #39FF14; }
       .pick-desc { display: block; color: #d8d5cc; font-size: 1.05rem; margin: 0 2px 4px; }
     </style>
+    <style>
+      /* Crew games — Weld the Seam, Per Diem Catch, Rust Blast */
+      .seam-track { position: relative; height: 64px; margin: 14px 0; background: linear-gradient(#4a4f55, #33373c); border: 2px solid var(--line); border-radius: 10px; overflow: hidden; }
+      .seam-zone { position: absolute; top: 0; bottom: 0; background: rgba(57,255,20,0.4); border-left: 2px solid #39FF14; border-right: 2px solid #39FF14; }
+      .seam-gold { position: absolute; top: 0; bottom: 0; background: rgba(255,196,0,0.9); }
+      .seam-line { position: absolute; left: 3%; right: 3%; top: 50%; height: 6px; margin-top: -3px; background: #17181a; border-radius: 3px; }
+      .seam-beads { position: absolute; inset: 0; }
+      .seam-bead { position: absolute; top: 50%; height: 12px; margin-top: -6px; border-radius: 6px; }
+      .seam-torch { position: absolute; top: 3px; width: 6px; height: 42px; margin-left: -3px; background: #FF6A00; border-radius: 3px; box-shadow: 0 0 12px #FF6A00; }
+      .rust-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; padding: 10px; background: linear-gradient(#565d63, #3c4147); border: 2px solid var(--line); border-radius: 12px; }
+      .rust-cell { position: relative; min-height: 62px; }
+      .rust-spot { position: absolute; inset: 3px; border-radius: 50%; border: 2px solid #5d3410; background: radial-gradient(circle at 35% 35%, #d08a3e, #8a4b1f 60%, #6e3a14); cursor: pointer; padding: 0; touch-action: manipulation; }
+      .rust-spot.clean { background: radial-gradient(circle at 35% 35%, #eaffea, #a5e8ab 60%, #6fbf77); border-color: #39FF14; cursor: default; }
+    </style>
 </head>
   <body class="art-bg art-bg-auto art-bg-wars">
     <div class="wrap">
@@ -456,6 +470,18 @@
         <a class="pick-tile" href="#game-memory-match">
           <span class="pick-name">Memory <span class="accent">Match</span></span>
           <span class="pick-desc">Flip the cards and match all six pairs of trades. Plays below.</span>
+        </a>
+        <a class="pick-tile" href="#game-weld-seam">
+          <span class="pick-name">Weld the <span class="accent">Seam</span></span>
+          <span class="pick-desc">Stop the torch in the green zone to lay a good bead — dead center is a gold bead. Plays below.</span>
+        </a>
+        <a class="pick-tile" href="#game-per-diem-catch">
+          <span class="pick-name">Per Diem <span class="accent">Catch</span></span>
+          <span class="pick-desc">Catch the falling per-diem checks and lunch boxes in the hard hat — dodge the bills and wrenches. Plays below.</span>
+        </a>
+        <a class="pick-tile" href="#game-rust-blast">
+          <span class="pick-name">Rust <span class="accent">Blast</span></span>
+          <span class="pick-desc">Rust spots pop up on the steel plate — tap to blast them clean before they fade. Plays below.</span>
         </a>
       </div>
 
@@ -555,6 +581,50 @@
         <p class="game-msg" id="memMsg" aria-live="polite"></p>
         <p class="game-msg">Moves: <strong id="memMoves">0</strong></p>
         <button class="send small" type="button" id="memNew">Shuffle &amp; restart</button>
+      </section>
+
+      <section class="game" id="game-weld-seam" aria-label="Weld the Seam">
+        <h2>Weld the <span class="accent">Seam</span></h2>
+        <p class="sub">The torch sweeps back and forth over the seam. Tap STOP to lay your bead in the green zone — dead center is a GOLD BEAD. 5 seams a round.</p>
+        <div class="seam-track" id="weldTrack">
+          <div class="seam-zone" id="weldZone"></div>
+          <div class="seam-gold" id="weldGold"></div>
+          <div class="seam-line"></div>
+          <div class="seam-beads" id="weldBeads"></div>
+          <div class="seam-torch" id="weldTorch" style="left:0%"></div>
+        </div>
+        <p class="game-msg">Seam: <strong id="weldSeam">-</strong> &middot; Good beads: <strong id="weldScore">0</strong></p>
+        <p class="game-msg" id="weldMsg" aria-live="polite">Tap Start, then STOP the torch in the green.</p>
+        <button class="send" type="button" id="weldBtn">Start welding</button>
+      </section>
+
+      <section class="game" id="game-per-diem-catch" aria-label="Per Diem Catch">
+        <h2>Per Diem <span class="accent">Catch</span></h2>
+        <p class="sub">Catch the falling per-diem checks and lunch boxes in DD's hard hat. Bills and wrenches cost a life — let those drop. 3 lives.</p>
+        <p class="game-msg">Score: <strong id="catchScore">0</strong> &middot; Lives: <strong id="catchLives">3</strong></p>
+        <div class="truck-stage">
+          <canvas id="catchCanvas" width="360" height="480"></canvas>
+          <div class="truck-over" id="catchOver" hidden>
+            <p class="truck-over-title">Shift Over</p>
+            <p class="game-msg" id="catchFinal">Score: 0</p>
+            <button class="send small" type="button" id="catchRestart">Restart</button>
+          </div>
+        </div>
+        <div class="truck-controls">
+          <button class="send truck-btn" type="button" id="catchLeft" aria-label="Move left">&#8592; Left</button>
+          <button class="send truck-btn" type="button" id="catchRight" aria-label="Move right">Right &#8594;</button>
+        </div>
+        <button class="send" type="button" id="catchStart">Start catching</button>
+        <p class="game-msg" id="catchMsg" aria-live="polite">Tap Start, then hold Left / Right — or drag on the hat — to move.</p>
+      </section>
+
+      <section class="game" id="game-rust-blast" aria-label="Rust Blast">
+        <h2>Rust <span class="accent">Blast</span></h2>
+        <p class="sub">Rust spots pop up on the steel plate. Tap each one to blast it clean before it fades. 30 seconds a round.</p>
+        <div class="rust-grid" id="rustGrid"></div>
+        <p class="game-msg">Cleaned: <strong id="rustScore">0</strong> &middot; Missed: <strong id="rustMiss">0</strong> &middot; Time: <strong id="rustTime">30</strong>s</p>
+        <p class="game-msg" id="rustMsg" aria-live="polite">Tap Start, then blast every rust spot you see.</p>
+        <button class="send" type="button" id="rustBtn">Start blasting</button>
       </section>
 
       <script>
@@ -1310,6 +1380,345 @@
         }
         document.getElementById('memNew').addEventListener('click', newMemGame);
         newMemGame();
+      })();
+      </script>
+
+      <script>
+      (function () {
+        "use strict";
+
+        /* ---------- Weld the Seam ---------- */
+        var wTrack = document.getElementById('weldTrack');
+        if (wTrack) {
+          var wZone = document.getElementById('weldZone'),
+              wGold = document.getElementById('weldGold'),
+              wTorch = document.getElementById('weldTorch'),
+              wBeads = document.getElementById('weldBeads'),
+              wMsg = document.getElementById('weldMsg'),
+              wScoreEl = document.getElementById('weldScore'),
+              wSeamEl = document.getElementById('weldSeam'),
+              wBtn = document.getElementById('weldBtn');
+          var ZONE_W = 24, GOLD_W = 6;
+          var wState = 'idle', wPos = 0, wDir = 1, wSpeed = 55,
+              wRaf = null, wLast = 0, wSeam = 0, wScore = 0, wGolds = 0, wZoneC = 50;
+          function wPlaceZone() {
+            wZoneC = 16 + Math.random() * 68;
+            wZone.style.left = (wZoneC - ZONE_W / 2) + '%';
+            wZone.style.width = ZONE_W + '%';
+            wGold.style.left = (wZoneC - GOLD_W / 2) + '%';
+            wGold.style.width = GOLD_W + '%';
+          }
+          function wDrawBead(p, color) {
+            var b = document.createElement('div');
+            b.className = 'seam-bead';
+            b.style.left = (p - 5) + '%';
+            b.style.width = '10%';
+            b.style.background = color;
+            wBeads.appendChild(b);
+          }
+          function wLoop(t) {
+            if (wState !== 'sweep') { return; }
+            if (!wLast) { wLast = t; }
+            var dt = Math.min(50, t - wLast); wLast = t;
+            wPos += wDir * wSpeed * dt / 1000;
+            if (wPos >= 100) { wPos = 100; wDir = -1; }
+            if (wPos <= 0) { wPos = 0; wDir = 1; }
+            wTorch.style.left = wPos + '%';
+            wRaf = requestAnimationFrame(wLoop);
+          }
+          function wNextSeam() {
+            wSeam++;
+            wSeamEl.textContent = wSeam + ' / 5';
+            wPlaceZone();
+            wPos = 0; wDir = 1; wLast = 0;
+            wSpeed = 50 + wSeam * 9 + Math.random() * 12;
+            wState = 'sweep';
+            wBtn.textContent = 'STOP — LAY THE BEAD';
+            wMsg.textContent = 'Seam ' + wSeam + ' of 5 — stop the torch in the green zone. Dead center is a GOLD BEAD.';
+            if (wRaf) { cancelAnimationFrame(wRaf); }
+            wRaf = requestAnimationFrame(wLoop);
+          }
+          function wEndRound() {
+            wState = 'idle';
+            wSeamEl.textContent = '5 / 5';
+            wBtn.textContent = 'Play again';
+            wMsg.textContent = 'Round done! Score: ' + wScore + ' of 5 beads' +
+              (wGolds ? ' — with ' + wGolds + ' GOLD BEAD' + (wGolds > 1 ? 'S' : '') + '!' : '.') +
+              (wScore === 5 ? ' Perfect round — every seam laid clean.' : ' Tap Play again to run it back.');
+          }
+          wBtn.addEventListener('click', function () {
+            if (wState === 'idle') {
+              wSeam = 0; wScore = 0; wGolds = 0;
+              wBeads.innerHTML = '';
+              wScoreEl.textContent = '0';
+              wNextSeam();
+            } else if (wState === 'sweep') {
+              wState = 'stopped';
+              if (wRaf) { cancelAnimationFrame(wRaf); }
+              var d = Math.abs(wPos - wZoneC);
+              if (d <= GOLD_W / 2) {
+                wScore++; wGolds++;
+                wDrawBead(wPos, '#ffc400');
+                wMsg.textContent = 'GOLD BEAD! Dead center. ' + wScore + ' of 5 seams good.';
+              } else if (d <= ZONE_W / 2) {
+                wScore++;
+                wDrawBead(wPos, '#39FF14');
+                wMsg.textContent = 'Good bead! In the zone. ' + wScore + ' of 5 seams good.';
+              } else {
+                wDrawBead(wPos, '#b3261e');
+                wMsg.textContent = 'Missed the zone — that seam needs a rework.';
+              }
+              wScoreEl.textContent = String(wScore);
+              wBtn.textContent = wSeam >= 5 ? 'See the score' : 'Next seam';
+            } else if (wState === 'stopped') {
+              if (wSeam >= 5) { wEndRound(); } else { wNextSeam(); }
+            }
+          });
+          wPlaceZone();
+        }
+
+        /* ---------- Per Diem Catch ---------- */
+        var cCanvas = document.getElementById('catchCanvas');
+        if (cCanvas && cCanvas.getContext) {
+          var cCtx = cCanvas.getContext('2d');
+          var CW = 360, CH = 480;
+          var cScoreEl = document.getElementById('catchScore'),
+              cLivesEl = document.getElementById('catchLives'),
+              cMsg = document.getElementById('catchMsg'),
+              cOver = document.getElementById('catchOver'),
+              cFinal = document.getElementById('catchFinal'),
+              cStartBtn = document.getElementById('catchStart');
+          var cRunning = false, cRaf = null, cLast = 0, cElapsed = 0, cSpawnT = 0;
+          var cHatX = CW / 2, cScore = 0, cLives = 3, cItems = [];
+          var cHeldL = false, cHeldR = false, cDragX = null;
+          var C_KINDS = [
+            { kind: 'check', label: 'CHECK', bg: '#eaffea', bd: '#1d7a1d', tx: '#145214', good: true, pts: 10, w: 0.45 },
+            { kind: 'lunch', label: 'LUNCH', bg: '#FF6A00', bd: '#7a3400', tx: '#ffffff', good: true, pts: 5, w: 0.25 },
+            { kind: 'bill', label: 'BILL', bg: '#fde8e8', bd: '#b3261e', tx: '#b3261e', good: false, pts: 0, w: 0.15 },
+            { kind: 'wrench', label: 'WRENCH', bg: '#d7dde2', bd: '#444c52', tx: '#2b3136', good: false, pts: 0, w: 0.15 }
+          ];
+          function cPickKind() {
+            var r = Math.random(), acc = 0, i;
+            for (i = 0; i < C_KINDS.length; i++) { acc += C_KINDS[i].w; if (r <= acc) { return C_KINDS[i]; } }
+            return C_KINDS[0];
+          }
+          function cRoundRect(x, y, w, h, r) {
+            cCtx.beginPath();
+            cCtx.moveTo(x + r, y);
+            cCtx.arcTo(x + w, y, x + w, y + h, r);
+            cCtx.arcTo(x + w, y + h, x, y + h, r);
+            cCtx.arcTo(x, y + h, x, y, r);
+            cCtx.arcTo(x, y, x + w, y, r);
+            cCtx.closePath();
+          }
+          function cReset() {
+            cHatX = CW / 2; cScore = 0; cLives = 3; cItems = []; cElapsed = 0; cSpawnT = 300;
+            cScoreEl.textContent = '0'; cLivesEl.textContent = '3';
+          }
+          function cStart() {
+            cReset();
+            cRunning = true;
+            cOver.hidden = true;
+            cStartBtn.textContent = 'Restart the catch';
+            cMsg.textContent = 'Catch the checks and lunches — let the bills and wrenches fall!';
+            cLast = 0;
+            if (cRaf) { cancelAnimationFrame(cRaf); }
+            cRaf = requestAnimationFrame(cLoop);
+          }
+          function cGameOver() {
+            cRunning = false;
+            cFinal.textContent = 'Score: ' + cScore;
+            cOver.hidden = false;
+            cMsg.textContent = 'Shift over! Tap Restart to catch again.';
+          }
+          function cSpawn() {
+            cItems.push({
+              k: cPickKind(),
+              x: 8 + Math.random() * (CW - 74), y: -34, w: 58, h: 30,
+              vy: 130 + Math.random() * 60 + Math.min(120, cElapsed / 1000 * 3)
+            });
+          }
+          function cLoop(t) {
+            if (!cRunning) { return; }
+            if (!cLast) { cLast = t; }
+            var dt = Math.min(50, t - cLast); cLast = t;
+            cElapsed += dt;
+            if (cHeldL) { cHatX -= 300 * dt / 1000; }
+            if (cHeldR) { cHatX += 300 * dt / 1000; }
+            if (cDragX !== null) { cHatX += (cDragX - cHatX) * Math.min(1, dt / 60); }
+            cHatX = Math.max(38, Math.min(CW - 38, cHatX));
+            cSpawnT -= dt;
+            if (cSpawnT <= 0) { cSpawn(); cSpawnT = Math.max(400, 760 - cElapsed / 1000 * 6) + Math.random() * 220; }
+            var i, it;
+            for (i = cItems.length - 1; i >= 0; i--) {
+              it = cItems[i];
+              it.y += it.vy * dt / 1000;
+              if (it.y > CH + 40) { cItems.splice(i, 1); continue; }
+              if (it.y + it.h >= CH - 56 && it.y + it.h <= CH - 4 && Math.abs(it.x + it.w / 2 - cHatX) < 48) {
+                cItems.splice(i, 1);
+                if (it.k.good) {
+                  cScore += it.k.pts; cScoreEl.textContent = String(cScore);
+                  cMsg.textContent = it.k.kind === 'check' ? 'Per-diem check caught! +10 points.' : 'Lunch box caught! +5 points.';
+                } else {
+                  cLives--; cLivesEl.textContent = String(cLives);
+                  cMsg.textContent = it.k.kind === 'bill' ? 'A bill landed in the hat — that costs a life!' : 'Wrench in the hat — that costs a life!';
+                  if (cLives <= 0) { cDraw(); cGameOver(); return; }
+                }
+              }
+            }
+            cDraw();
+            cRaf = requestAnimationFrame(cLoop);
+          }
+          function cDrawItem(it) {
+            cRoundRect(it.x, it.y, it.w, it.h, 5);
+            cCtx.fillStyle = it.k.bg; cCtx.fill();
+            cCtx.lineWidth = 2; cCtx.strokeStyle = it.k.bd; cCtx.stroke();
+            cCtx.fillStyle = it.k.tx;
+            cCtx.font = '700 11px Barlow, sans-serif';
+            cCtx.textAlign = 'center'; cCtx.textBaseline = 'middle';
+            cCtx.fillText(it.k.label, it.x + it.w / 2, it.y + it.h / 2 + 1);
+          }
+          function cDrawHat() {
+            var y = CH - 34;
+            cCtx.fillStyle = '#FF6A00';
+            cCtx.beginPath(); cCtx.arc(cHatX, y, 26, Math.PI, 0); cCtx.fill();
+            cCtx.fillRect(cHatX - 37, y - 3, 74, 7);
+            cCtx.fillStyle = '#c24e06';
+            cCtx.fillRect(cHatX - 37, y + 4, 74, 3);
+            cCtx.fillStyle = '#17181a';
+            cCtx.font = '700 12px Barlow, sans-serif';
+            cCtx.textAlign = 'center'; cCtx.textBaseline = 'middle';
+            cCtx.fillText('DD', cHatX, y - 12);
+          }
+          function cDraw() {
+            cCtx.fillStyle = '#26262a'; cCtx.fillRect(0, 0, CW, CH);
+            cCtx.fillStyle = '#1b1b1e'; cCtx.fillRect(0, CH - 14, CW, 14);
+            cCtx.fillStyle = '#39FF14'; cCtx.fillRect(0, CH - 16, CW, 2);
+            var i;
+            for (i = 0; i < cItems.length; i++) { cDrawItem(cItems[i]); }
+            cDrawHat();
+          }
+          function cBindHold(id, isLeft) {
+            var b = document.getElementById(id);
+            b.addEventListener('pointerdown', function (e) {
+              e.preventDefault();
+              if (isLeft) { cHeldL = true; cHatX -= 22; } else { cHeldR = true; cHatX += 22; }
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+              b.addEventListener(ev, function () { if (isLeft) { cHeldL = false; } else { cHeldR = false; } });
+            });
+          }
+          cBindHold('catchLeft', true);
+          cBindHold('catchRight', false);
+          function cCanvasPos(e) {
+            var r = cCanvas.getBoundingClientRect();
+            return (e.clientX - r.left) * (CW / r.width);
+          }
+          cCanvas.style.touchAction = 'none';
+          cCanvas.addEventListener('pointerdown', function (e) { cDragX = cCanvasPos(e); });
+          cCanvas.addEventListener('pointermove', function (e) { if (cDragX !== null) { cDragX = cCanvasPos(e); } });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+            cCanvas.addEventListener(ev, function () { cDragX = null; });
+          });
+          window.addEventListener('keydown', function (e) {
+            if (!cRunning) { return; }
+            var t = e.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) { return; }
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { cHeldL = true; }
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { cHeldR = true; }
+          });
+          window.addEventListener('keyup', function (e) {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { cHeldL = false; }
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { cHeldR = false; }
+          });
+          cStartBtn.addEventListener('click', cStart);
+          document.getElementById('catchRestart').addEventListener('click', cStart);
+          cReset();
+          cDraw();
+        }
+
+        /* ---------- Rust Blast ---------- */
+        var rGrid = document.getElementById('rustGrid');
+        if (rGrid) {
+          var rScoreEl = document.getElementById('rustScore'),
+              rMissEl = document.getElementById('rustMiss'),
+              rTimeEl = document.getElementById('rustTime'),
+              rMsg = document.getElementById('rustMsg'),
+              rBtn = document.getElementById('rustBtn');
+          var rCells = [], rPlaying = false, rCleaned = 0, rMissed = 0, rTimeLeft = 30;
+          var rTickId = null, rSpawnId = null, rRound = 0, ri;
+          for (ri = 0; ri < 16; ri++) {
+            var rc = document.createElement('div');
+            rc.className = 'rust-cell';
+            rGrid.appendChild(rc);
+            rCells.push(rc);
+          }
+          function rClearSpots() {
+            for (var j = 0; j < rCells.length; j++) { rCells[j].innerHTML = ''; }
+          }
+          function rSpawn(myRound) {
+            if (!rPlaying || myRound !== rRound) { return; }
+            var empty = [], j;
+            for (j = 0; j < rCells.length; j++) { if (!rCells[j].firstChild) { empty.push(rCells[j]); } }
+            if (empty.length) {
+              var cell = empty[Math.floor(Math.random() * empty.length)];
+              var s = document.createElement('button');
+              s.type = 'button';
+              s.className = 'rust-spot';
+              s.setAttribute('aria-label', 'Rust spot — tap to blast it clean');
+              var alive = true;
+              var exp = setTimeout(function () {
+                if (alive && rPlaying && myRound === rRound) {
+                  alive = false;
+                  rMissed++; rMissEl.textContent = String(rMissed);
+                  if (s.parentNode) { s.parentNode.removeChild(s); }
+                }
+              }, 1050);
+              s.addEventListener('click', function () {
+                if (!rPlaying || !alive || myRound !== rRound) { return; }
+                alive = false;
+                clearTimeout(exp);
+                rCleaned++; rScoreEl.textContent = String(rCleaned);
+                s.classList.add('clean');
+                s.disabled = true;
+                setTimeout(function () { if (s.parentNode) { s.parentNode.removeChild(s); } }, 200);
+              });
+              cell.appendChild(s);
+            }
+            var delay = Math.max(340, 640 - (30 - rTimeLeft) * 12);
+            rSpawnId = setTimeout(function () { rSpawn(myRound); }, delay + Math.random() * 160);
+          }
+          function rEndRound() {
+            rPlaying = false;
+            if (rTickId) { clearInterval(rTickId); rTickId = null; }
+            if (rSpawnId) { clearTimeout(rSpawnId); rSpawnId = null; }
+            rClearSpots();
+            rTimeEl.textContent = '0';
+            rBtn.disabled = false;
+            rBtn.textContent = 'Play again';
+            rMsg.textContent = 'Time! You blasted ' + rCleaned + ' rust spots clean' +
+              (rMissed ? ', ' + rMissed + ' got away' : ' — and none got away') + '. ' +
+              (rCleaned >= 25 ? 'That plate is ready to coat!' : 'Tap Play again to beat your score.');
+          }
+          rBtn.addEventListener('click', function () {
+            rRound++;
+            var myRound = rRound;
+            rCleaned = 0; rMissed = 0; rTimeLeft = 30;
+            rScoreEl.textContent = '0'; rMissEl.textContent = '0'; rTimeEl.textContent = '30';
+            rClearSpots();
+            rPlaying = true;
+            rBtn.disabled = true;
+            rBtn.textContent = 'Blasting…';
+            rMsg.textContent = 'Blast every rust spot before it fades!';
+            rSpawn(myRound);
+            if (rTickId) { clearInterval(rTickId); }
+            rTickId = setInterval(function () {
+              rTimeLeft = Math.max(0, rTimeLeft - 0.1);
+              rTimeEl.textContent = String(Math.ceil(rTimeLeft));
+              if (rTimeLeft <= 0) { rEndRound(); }
+            }, 100);
+          });
+        }
       })();
       </script>
 
