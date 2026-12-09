@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="data:," />
+    <title>Watch Hawk — Door Watch — Dismukes Recruiting</title>
+    <meta name="description" content="The Watch Hawk is on the doors. Tap the crew members in fast, keep the trouble out, and do not let a worker slip past. Free game from Dismukes Recruiting." />
+    <style>
+      :root { --green:#39FF14; --orange:#FF6A00; --panel:#111; --line:#2c2c2c; }
+      * { box-sizing:border-box; }
+      body { margin:0; background:#000; color:#f2f2f2; font-family:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif; }
+      .wrap { max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+      .back { color:var(--green); font-weight:700; text-decoration:none; }
+      h1 { font-size:clamp(1.9rem,8vw,2.7rem); line-height:1.02; margin:12px 0 6px; text-transform:uppercase; }
+      h1 .accent { color:var(--orange); }
+      .sub { color:#c9c9c9; margin:0 0 12px; }
+      .hud { display:flex; gap:18px; flex-wrap:wrap; font-size:1.05rem; margin:0 0 10px; }
+      .hud strong { font-size:1.3rem; color:var(--green); }
+      .stage { position:relative; border:2px solid var(--line); border-radius:14px; overflow:hidden; background:#0d141b; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+      canvas { display:block; width:100%; height:auto; }
+      .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:rgba(0,0,0,.85); padding:20px; }
+      .overlay[hidden] { display:none; }
+      .overlay h2 { margin:0 0 8px; font-size:1.7rem; text-transform:uppercase; }
+      .overlay p { margin:0 0 16px; color:#ddd; max-width:30em; }
+      .big-btn { background:var(--green); color:#000; border:0; border-radius:999px; padding:16px 38px; font-size:1.25rem; font-weight:800; cursor:pointer; min-height:56px; }
+      .big-btn:active { transform:scale(.97); }
+      .share { margin-top:18px; text-align:center; color:#c9c9c9; font-size:.98rem; }
+      .share a { color:var(--orange); font-weight:700; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <a class="back" href="../games.html">&larr; All games</a>
+      <h1>Watch Hawk — <span class="accent">Door Watch</span></h1>
+      <p class="sub">Three doors, one hawk. When a door opens, look fast: hard hat means crew — tap the door to wave them in. Red means trouble — leave that door alone.</p>
+      <p class="hud">Crew in: <strong id="score">0</strong> &middot; Time: <strong id="time">45</strong>s &middot; Lives: <strong id="lives">3</strong> &middot; <span id="msg">The watch never sleeps.</span></p>
+      <div class="stage">
+        <canvas id="cv" width="360" height="400"></canvas>
+        <div class="overlay" id="startOver">
+          <h2>Door Watch</h2>
+          <p>Doors open for a heartbeat. Tap a door with a crew member (hard hat) to let them in — miss one and it costs a life. Trouble in red? Let it close on its own. Tapping trouble costs a life too. 45 seconds on the watch.</p>
+          <button class="big-btn" id="startBtn" type="button">START</button>
+        </div>
+        <div class="overlay" id="endOver" hidden>
+          <h2 id="endTitle">Shift Over</h2>
+          <p id="finalMsg"></p>
+          <button class="big-btn" id="againBtn" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
+      <p class="share">From <strong>Dismukes Recruiting</strong> — Watch Hawk watches the doors so crews work safe. Call <a href="tel:+14235239361">(423) 523-9361</a> &middot; <a href="../apply.html">Apply free</a></p>
+    </div>
+    <script>
+      var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+      var W = 360, H = 400;
+      var running = false, score = 0, lives = 3, timeLeft = 45, timer = null, spawnTimer = null;
+      var scoreEl = document.getElementById('score'), timeEl = document.getElementById('time'),
+          livesEl = document.getElementById('lives'), msgEl = document.getElementById('msg');
+      // doors: x centers; each may hold an open event {kind:'crew'|'trouble', until:timestamp}
+      var doors = [
+        { x: 62,  open: null },
+        { x: 180, open: null },
+        { x: 298, open: null }
+      ];
+      var DW = 92, DH = 190, DY = 130;
+
+      function drawFigure(cx, cy, kind) {
+        if (kind === 'crew') {
+          // worker: hard hat, hi-vis vest
+          ctx.fillStyle = '#f5b921';
+          ctx.beginPath(); ctx.arc(cx, cy - 26, 15, Math.PI, 0); ctx.fill();
+          ctx.fillRect(cx - 19, cy - 26, 38, 5);
+          ctx.fillStyle = '#d8c9a3'; ctx.beginPath(); ctx.arc(cx, cy - 18, 11, 0, 7); ctx.fill();
+          ctx.fillStyle = '#39FF14'; ctx.fillRect(cx - 16, cy - 6, 32, 42);
+          ctx.fillStyle = '#c9ced4'; ctx.fillRect(cx - 16, cy + 6, 32, 6); ctx.fillRect(cx - 3, cy - 6, 6, 42);
+          ctx.fillStyle = '#22252a'; ctx.fillRect(cx - 16, cy + 36, 13, 30); ctx.fillRect(cx + 3, cy + 36, 13, 30);
+        } else {
+          // trouble: red hood, dark shape
+          ctx.fillStyle = '#c22';
+          ctx.beginPath(); ctx.arc(cx, cy - 20, 16, Math.PI, 0); ctx.fill();
+          ctx.fillRect(cx - 16, cy - 20, 32, 14);
+          ctx.fillStyle = '#e8b9a0'; ctx.beginPath(); ctx.arc(cx, cy - 14, 10, 0, 7); ctx.fill();
+          ctx.fillStyle = '#191919'; ctx.fillRect(cx - 5, cy - 16, 3.4, 3); ctx.fillRect(cx + 2, cy - 16, 3.4, 3);
+          ctx.fillStyle = '#2a2d33'; ctx.fillRect(cx - 17, cy - 4, 34, 70);
+          ctx.fillStyle = '#c22'; ctx.fillRect(cx - 17, cy + 18, 34, 6);
+        }
+      }
+      function draw() {
+        var g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#101c26'); g.addColorStop(1, '#1d1a12');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // hawk perched top center, watching
+        ctx.fillStyle = 'rgba(57,255,20,.9)';
+        ctx.beginPath(); ctx.ellipse(168, 42, 17, 7, -0.35, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(194, 36, 13, 5, 0.5, 0, 7); ctx.fill();
+        ctx.fillStyle = '#0d141b'; ctx.beginPath(); ctx.arc(161, 39, 2.4, 0, 7); ctx.fill();
+        ctx.fillStyle = '#8a929c'; ctx.fillRect(120, 58, 120, 5);
+        // floor
+        ctx.fillStyle = '#3a3527'; ctx.fillRect(0, DY + DH, W, H - DY - DH);
+        doors.forEach(function (d, i) {
+          var x0 = d.x - DW / 2;
+          // door frame
+          ctx.fillStyle = '#4a5058'; ctx.fillRect(x0 - 5, DY - 8, DW + 10, DH + 8);
+          if (d.open) {
+            // open doorway: lit interior + figure
+            ctx.fillStyle = d.open.kind === 'crew' ? '#233d1e' : '#3d1e1e';
+            ctx.fillRect(x0, DY, DW, DH);
+            drawFigure(d.x, DY + 74, d.open.kind);
+            ctx.strokeStyle = d.open.kind === 'crew' ? '#39FF14' : '#ff4444';
+            ctx.lineWidth = 4; ctx.strokeRect(x0, DY, DW, DH);
+          } else {
+            // closed door
+            ctx.fillStyle = '#5d4a2f'; ctx.fillRect(x0, DY, DW, DH);
+            ctx.strokeStyle = '#3c2f1d'; ctx.lineWidth = 3; ctx.strokeRect(x0 + 8, DY + 14, DW - 16, DH - 60);
+            ctx.fillStyle = '#f5b921'; ctx.beginPath(); ctx.arc(x0 + DW - 14, DY + DH / 2, 4.5, 0, 7); ctx.fill();
+          }
+          ctx.fillStyle = '#c9c9c9'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('DOOR ' + (i + 1), d.x, DY + DH + 26);
+        });
+      }
+      function openWindowMs() { return Math.max(620, 1250 - score * 35); }
+      function spawn() {
+        if (!running) return;
+        var closed = doors.filter(function (d) { return !d.open; });
+        if (closed.length) {
+          var d = closed[Math.floor(Math.random() * closed.length)];
+          d.open = { kind: Math.random() < 0.68 ? 'crew' : 'trouble', until: Date.now() + openWindowMs() };
+          draw();
+          setTimeout(function () {
+            if (d.open && Date.now() >= d.open.until - 5) {
+              var was = d.open.kind; d.open = null;
+              if (was === 'crew' && running) {
+                lives--; livesEl.textContent = lives;
+                msgEl.textContent = 'A crew member slipped past — the hawk missed one.';
+                if (lives <= 0) { endRun(false); return; }
+              }
+              draw();
+            }
+          }, openWindowMs() + 20);
+        }
+        spawnTimer = setTimeout(spawn, 380 + Math.random() * 520);
+      }
+      function endRun(timeUp) {
+        running = false;
+        clearInterval(timer); clearTimeout(spawnTimer);
+        document.getElementById('endTitle').textContent = timeUp ? 'Shift Over' : 'The Watch Broke';
+        document.getElementById('finalMsg').textContent =
+          'You waved in ' + score + ' crew ' + (score === 1 ? 'member' : 'members') + '. ' +
+          (score >= 15 ? 'Hawk eyes, sharp as they come.' : score >= 8 ? 'Good watch — the doors stayed safe.' : 'The hawk wants another shift. Run it back.');
+        document.getElementById('endOver').hidden = false;
+        draw();
+      }
+      function tick() {
+        timeLeft--; timeEl.textContent = timeLeft;
+        if (timeLeft <= 0) endRun(true);
+      }
+      cv.addEventListener('pointerdown', function (e) {
+        if (!running) return;
+        var r = cv.getBoundingClientRect();
+        var x = (e.clientX - r.left) * (W / r.width), y = (e.clientY - r.top) * (H / r.height);
+        doors.forEach(function (d) {
+          if (!d.open) return;
+          if (Math.abs(x - d.x) <= DW / 2 + 6 && y >= DY - 8 && y <= DY + DH + 6) {
+            if (d.open.kind === 'crew') {
+              score++; scoreEl.textContent = score;
+              msgEl.textContent = 'Crew in safe. Good eye.';
+            } else {
+              lives--; livesEl.textContent = lives;
+              msgEl.textContent = 'That was trouble — never wave red in!';
+            }
+            d.open = null; draw();
+            if (lives <= 0) endRun(false);
+          }
+        });
+      });
+      function start() {
+        doors.forEach(function (d) { d.open = null; });
+        score = 0; scoreEl.textContent = '0';
+        lives = 3; livesEl.textContent = '3';
+        timeLeft = 45; timeEl.textContent = '45';
+        msgEl.textContent = 'The watch never sleeps.';
+        document.getElementById('startOver').hidden = true;
+        document.getElementById('endOver').hidden = true;
+        running = true;
+        clearInterval(timer); timer = setInterval(tick, 1000);
+        clearTimeout(spawnTimer); spawnTimer = setTimeout(spawn, 500);
+        draw();
+      }
+      document.getElementById('startBtn').addEventListener('click', start);
+      document.getElementById('againBtn').addEventListener('click', start);
+      draw();
+    </script>
+  </body>
+</html>
