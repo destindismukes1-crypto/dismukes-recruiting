@@ -61,6 +61,10 @@
   .partImg { position:absolute; background-repeat:no-repeat; }
   .sprite { position:absolute; will-change:transform; }
   .sprite img { width:100%; height:100%; display:block; }
+  /* NPC name label (Black Cowboy DD) */
+  .npcLabel { position:absolute; left:0; top:0; pointer-events:none; white-space:nowrap; will-change:transform;
+    background:rgba(8,8,16,.66); border:1.5px solid rgba(232,185,62,.85); border-radius:999px;
+    padding:3px 11px; font-size:13.5px; letter-spacing:1.6px; color:#ffe9a8; text-shadow:0 1px 3px #000; }
   /* wisps */
   .wisp { position:absolute; width:56px; height:56px; will-change:transform; }
   .wisp .body { position:absolute; inset:0; border-radius:50% 50% 46% 46%;
@@ -1301,6 +1305,35 @@ function unlockChar(key, name, desc){
   buildMenu();
 }
 
+/* ---------------- BLACK COWBOY DD — NPC on Pennsylvania Avenue ----------------
+   The first face of the house, standing his post just past the crown steps.
+   Photo sprite cut from Destin's approved Black Cowboy DD picture —
+   all black, cowboy hat, bull buckle, gold shades, OGDD chain. */
+const cowboy = makeEntity('cowboy', 2620, 0.62);
+Object.assign(cowboy, makeSprite('img/black-cowboy-dd.webp', 283/880));
+cowboy.shadow = shadowEl(80); cowboy.talked = false;
+const cowboyLabel = document.createElement('div');
+cowboyLabel.className = 'npcLabel'; cowboyLabel.textContent = 'BLACK COWBOY DD';
+mainL.appendChild(cowboyLabel);
+function animCowboy(dt){
+  const bob = Math.sin(state.t*1.7 + cowboy.seed) * 2;
+  placeSprite(cowboy, charH(cowboy.d), bob, 0);
+  const h = charH(cowboy.d), fy = feetY(cowboy.d);
+  cowboyLabel.style.transform = `translate(${cowboy.x}px, ${fy - h - 38 + bob}px) translateX(-50%)`;
+  cowboyLabel.style.zIndex = Math.round(fy) + 2;
+}
+function talkCowboy(){
+  cowboy.talked = true;
+  cowboy.facing = leader.x < cowboy.x ? -1 : 1;
+  showBanner('BLACK COWBOY DD', "I'm Black Cowboy DD. Second chances, honest pay — that's the house I stand for.", 3800);
+  sfx('click');
+}
+cowboy.el.addEventListener('pointerdown', ()=>{
+  if (!state.started || state.menuOpen) return;
+  if (Math.abs(leader.x - cowboy.x) < 220) talkCowboy();
+});
+animCowboy(0);
+
 /* ---------------- PARKED CARS YOU CAN DRIVE ---------------- */
 const parkedCars = [];
 function buildParkedCar(x, d, color, type){
@@ -1577,6 +1610,8 @@ function storyTick(dt){
   else animFigure(krampus, dt);
   if (!grinch.active) { grinch.vx = 0; animFigure(grinch, dt); }
   else animFigure(grinch, dt);
+  // Black Cowboy DD holds his post on Pennsylvania Avenue
+  animCowboy(dt);
   // pearls
   if (state.underwater){
     for (const p of pearls){
@@ -1731,6 +1766,7 @@ function storyTick(dt){
   else {
     const car = parkedCars.find(c => Math.abs(x - c.x) < 170);
     if (car) setAction('GET IN — DRIVE', ()=>enterCar(car));
+    else if (Math.abs(x - cowboy.x) < 150 && Math.abs(leader.d - cowboy.d) < 0.32) setAction('TALK — BLACK COWBOY DD', talkCowboy);
     else setAction(null);
   }
   updatePearls();
@@ -1757,6 +1793,9 @@ Object.assign(window.OGDD_TEST, {
   setLife: n => { S.life = n; updateLife(); },
   camInfo: ()=>({ camX: Math.round(camX), camY: Math.round(camY), leaderScreenX: Math.round(leader.x - camX) }),
   underwater: ()=> !!state.underwater,
+  cowboy: ()=>({ x: Math.round(cowboy.x), talked: cowboy.talked, near: Math.abs(leader.x - cowboy.x) < 150,
+                 label: cowboyLabel.textContent, visible: cowboy.el.style.display !== 'none' && !!cowboy.el.querySelector('img').src }),
+  talkCowboy,
   unlocked: ()=> CHAR_META.map(m => m[0])
 });
 const _warp0 = window.OGDD_TEST.warp;
