@@ -3962,6 +3962,103 @@
     <button type="button" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#39FF14;color:#000000;text-decoration:none;font-weight:700;font-size:16px;border:0;cursor:pointer;font-family:inherit;line-height:1.2;" onclick="var b=this;if(navigator.clipboard){navigator.clipboard.writeText('https://dismukesrecruiting.com/').then(function(){b.textContent='Link copied \u2713';});}">Copy link</button>
   </div>
 </section>
+<!-- ===== Wake-Up Takeover (Destin's order, 2026-12-09) =====
+     First visit of the day: Black Cowboy DD takes over the full screen,
+     talks his promo through the page's own voice player, then steps
+     aside. Once a day per browser (localStorage day-flag); deep links
+     with a #hash skip it. The homepage underneath is untouched. -->
+<style>
+  .dd-takeover { position: fixed; inset: 0; z-index: 9999; background: radial-gradient(120% 90% at 50% 0%, #0d1a08 0%, #000000 55%); color: #ffffff; display: flex; flex-direction: column; align-items: center; overflow-y: auto; overflow-x: hidden; padding: max(18px, env(safe-area-inset-top)) 18px max(22px, env(safe-area-inset-bottom)); text-align: center; font-family: "Barlow", system-ui, sans-serif; }
+  .dd-takeover[hidden] { display: none; }
+  .dd-takeover .tk-brand { font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; letter-spacing: .14em; font-size: 15px; color: var(--good, #39FF14); margin: 4px 0 2px; }
+  .dd-takeover .tk-brand span { color: var(--accent, #FF6A00); }
+  .dd-takeover .tk-img { height: min(46vh, 480px); width: auto; max-width: 92vw; object-fit: contain; filter: drop-shadow(0 14px 34px rgba(0,0,0,.65)); animation: tkIn .45s ease-out; }
+  @keyframes tkIn { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .dd-takeover .tk-img { animation: none; } }
+  .dd-takeover .tk-name { font-family: "Barlow Condensed", "Barlow", sans-serif; font-size: clamp(30px, 8.5vw, 44px); font-weight: 700; letter-spacing: .06em; margin: 6px 0 4px; color: #ffffff; }
+  .dd-takeover .tk-name b { color: var(--good, #39FF14); font-weight: 700; }
+  .dd-takeover .tk-says { max-width: 560px; font-size: clamp(16px, 4.4vw, 19px); line-height: 1.45; color: var(--ink-soft, #D9D9D9); margin: 4px auto 6px; }
+  .dd-takeover .tk-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 420px; margin-top: 12px; }
+  .dd-takeover .tk-btn { display: block; padding: 15px 18px; border-radius: 12px; font-weight: 700; font-size: 18px; text-decoration: none; line-height: 1.2; border: 0; cursor: pointer; font-family: inherit; }
+  .dd-takeover .tk-call { background: var(--good, #39FF14); color: #000000; }
+  .dd-takeover .tk-jobs { background: var(--accent, #FF6A00); color: #000000; }
+  .dd-takeover .tk-enter { background: #111111; color: #ffffff; border: 2px solid var(--good, #39FF14); }
+  .dd-takeover .tk-hear { margin-top: 12px; background: none; border: 0; color: var(--ink-soft, #D9D9D9); font-size: 15px; font-weight: 600; text-decoration: underline; cursor: pointer; font-family: inherit; }
+  .dd-takeover .tk-hint { margin-top: 6px; font-size: 13px; opacity: .65; }
+</style>
+<div class="dd-takeover" id="ddTakeover" role="dialog" aria-modal="true" aria-label="Black Cowboy DD — Dismukes Recruiting welcome" hidden>
+  <p class="tk-brand">DISMUKES <span>RECRUITING</span></p>
+  <img class="tk-img" src="assets/site/outfit-cowboy.webp" alt="Black Cowboy DD — Destin Dismukes: black cowboy hat, gold sunglasses, all-black suit, silver bull belt buckle, OGDD chain and black boots" />
+  <h2 class="tk-name">BLACK COWBOY <b>DD</b></h2>
+  <p class="tk-says">&ldquo;Hey &mdash; Dismukes Recruiting. I&rsquo;m Black Cowboy DD. You need work, we got the jobs &mdash; pay printed up front, no guessing. You need a crew, one call gets it done. Second chances, honest pay, workers from everywhere. Call me &mdash; 423-523-9361.&rdquo;</p>
+  <div class="tk-btns">
+    <a class="tk-btn tk-call" href="tel:+14235239361">&#128222; Call DD &mdash; (423) 523-9361</a>
+    <a class="tk-btn tk-jobs" href="#jobs" id="tkJobsBtn">See the Jobs</a>
+    <button class="tk-btn tk-enter" type="button" id="tkEnterBtn">Enter the Site</button>
+  </div>
+  <button class="tk-hear" type="button" id="tkHearBtn">&#128266; Hear DD again</button>
+  <p class="tk-hint">Tap anywhere &mdash; DD talks.</p>
+</div>
+<script>
+  // Wake-Up Takeover logic: show once a day, talk through the page's own
+  // voice player (window.__ddPlay — the same recorded-voice system the
+  // whole page reads with). Autoplay gets one try; if the browser blocks
+  // it, the visitor's first tap anywhere on the takeover starts the voice.
+  (function () {
+    var overlay = document.getElementById("ddTakeover");
+    if (!overlay) return;
+    var KEY = "ddTakeoverSeenDay";
+    function todayStr() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+    var seen = null;
+    try { seen = window.localStorage.getItem(KEY); } catch (e) {}
+    if (seen === todayStr()) return;           // already had today's takeover
+    if (window.location.hash) return;          // deep link — don't fight the anchor
+    try { window.localStorage.setItem(KEY, todayStr()); } catch (e) {}
+
+    var PROMO_SRC = "assets/voice/takeover-promo.mp3";
+    var PROMO_LINE = "Hey \u2014 Dismukes Recruiting. I\u2019m Black Cowboy DD. You need work, we got the jobs \u2014 pay printed up front, no guessing. You need a crew, one call gets it done. Second chances, honest pay, workers from everywhere. Call me \u2014 423-523-9361.";
+    var attempted = false, pending = false, lastTry = 0;
+
+    function tryTalk() {
+      if (!window.__ddPlay) return;
+      var now = Date.now();
+      if (now - lastTry < 1200) return;
+      lastTry = now; attempted = true; pending = false;
+      try { window.__ddPlay(PROMO_SRC, PROMO_LINE, "Black Cowboy DD is talking\u2026"); } catch (e) { pending = true; return; }
+      // The page player reports a blocked/failed play on #readStatus.
+      setTimeout(function () {
+        var st = document.getElementById("readStatus");
+        if (st && /could not play/i.test(st.textContent || "")) pending = true;
+      }, 800);
+    }
+
+    function closeTakeover() {
+      overlay.hidden = true;
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+    }
+
+    overlay.hidden = false;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    setTimeout(tryTalk, 350);   // one autoplay try — may be blocked, that's fine
+
+    // First tap anywhere starts the voice if autoplay was blocked.
+    overlay.addEventListener("pointerdown", function () {
+      if (!attempted || pending) tryTalk();
+    });
+    document.getElementById("tkHearBtn").addEventListener("click", function () { lastTry = 0; tryTalk(); });
+    document.getElementById("tkEnterBtn").addEventListener("click", closeTakeover);
+    document.getElementById("tkJobsBtn").addEventListener("click", function (e) {
+      e.preventDefault();
+      closeTakeover();
+      var jobs = document.getElementById("jobs");
+      if (jobs) jobs.scrollIntoView();
+      try { history.replaceState(null, "", "#jobs"); } catch (err) {}
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !overlay.hidden) closeTakeover(); });
+  })();
+</script>
 <script src="assets/site/persistent-song.js" defer></script>
 
 </body>
