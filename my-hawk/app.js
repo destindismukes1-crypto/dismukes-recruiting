@@ -16,6 +16,7 @@ import {
   plainError,
   planWording,
   secondAlertEmailCheck,
+  signInError,
   weeklyProofState,
 } from "./logic.js";
 
@@ -33,6 +34,7 @@ let checksByDoor = new Map();
 let latestByDoor = new Map();
 let weeklyProofRows = []; // null when the status could not be loaded
 let notice = null; // { text, kind: "notice" | "error" }
+let loginEmail = "";
 
 function noticeHtml() {
   if (!notice) return "";
@@ -102,7 +104,7 @@ function renderSignedOut() {
       <p>Put in your email. We send you a sign-in link. No password to make up, and we never ask for your mailbox password.</p>
       <form id="sign-in">
         <label for="login-email">Your email</label>
-        <input id="login-email" type="email" autocomplete="email" required>
+        <input id="login-email" type="email" autocomplete="email" required value="${escapeHtml(loginEmail)}">
         <button type="submit">Email me a sign-in link</button>
       </form>
     </section>
@@ -112,6 +114,7 @@ function renderSignedOut() {
   document.querySelector("#sign-in").addEventListener("submit", async (event) => {
     event.preventDefault();
     const email = normalizeEmail(document.querySelector("#login-email").value);
+    loginEmail = email;
     if (!isValidEmail(email)) {
       notice = { kind: "error", text: "That email does not look complete. Check it and try again." };
       return renderSignedOut();
@@ -121,7 +124,7 @@ function renderSignedOut() {
       options: { emailRedirectTo: window.location.href.split("#")[0] },
     });
     notice = error
-      ? { kind: "error", text: plainError(error) }
+      ? { kind: "error", text: signInError(error) }
       : {
           kind: "notice",
           text: "Check that inbox and tap the sign-in link. If it is not there in a few minutes, check spam, then ask for a new link.",
@@ -404,7 +407,7 @@ function bindDashboard() {
     const { error } = await supabase.from("profiles")
       .upsert({ id: user.id, backup_email: check.email }, { onConflict: "id" });
     await refresh(error
-      ? { kind: "error", text: plainError(error) }
+      ? { kind: "error", text: signInError(error) }
       : {
           kind: "notice",
           text: check.email
@@ -417,7 +420,7 @@ function bindDashboard() {
     const { error } = await supabase.from("profiles")
       .upsert({ id: user.id, second_alert_email: email }, { onConflict: "id" });
     await refresh(error
-      ? { kind: "error", text: plainError(error) }
+      ? { kind: "error", text: signInError(error) }
       : {
           kind: "notice",
           text: email
@@ -442,7 +445,7 @@ function bindDashboard() {
         { onConflict: "id" },
       );
     await refresh(error
-      ? { kind: "error", text: plainError(error) }
+      ? { kind: "error", text: signInError(error) }
       : {
           kind: "notice",
           text: phone
@@ -574,7 +577,7 @@ function bindDashboard() {
         kind: "owner",
       });
       await refresh(error
-        ? { kind: "error", text: plainError(error) }
+        ? { kind: "error", text: signInError(error) }
         : { kind: "notice", text: "Confirmation recorded. The next check can use it. This alone does not turn the light green." });
     });
   });
@@ -583,7 +586,7 @@ function bindDashboard() {
     button.addEventListener("click", async () => {
       const { error } = await supabase.rpc("acknowledge_alert", { alert_id: button.dataset.id });
       await refresh(error
-        ? { kind: "error", text: plainError(error) }
+        ? { kind: "error", text: signInError(error) }
         : { kind: "notice", text: "Marked as seen." });
     });
   });

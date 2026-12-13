@@ -339,6 +339,31 @@ export function planWording(entitlement) {
   return { title: "Free", detail: "1 hawk and 1 door." };
 }
 
+/** Sign-in link errors, kept separate so an email rate limit is never read as a plan limit. */
+export function signInError(error) {
+  const raw = String(error?.message ?? error ?? "").toLowerCase();
+  const code = String(error?.code ?? "").toLowerCase();
+  const status = Number(error?.status ?? 0);
+  const seconds = raw.match(/after (\d+) seconds?/)?.[1];
+  if (seconds) return `Too soon for another sign-in link. Wait ${seconds} seconds, then tap once. No new link was sent.`;
+  if (code === "over_email_send_rate_limit" || raw.includes("email rate limit")) {
+    return "The sign-in email limit was hit, so no new link was sent. Wait a while before asking again — tapping more will not speed it up.";
+  }
+  if (code === "over_request_rate_limit" || status === 429 || raw.includes("too many requests")) {
+    return "Too many sign-in tries too fast, so no new link was sent. Wait a few minutes, then tap once.";
+  }
+  if (raw.includes("email address not authorized") || code === "email_address_not_authorized") {
+    return "Sign-in email is not open to this address yet. The email sender still needs setting up. No link was sent.";
+  }
+  if (raw.includes("error sending") || raw.includes("magic link email") || status >= 500) {
+    return "The sign-in email service failed to send the link. This is not your email or your plan. No link was sent.";
+  }
+  if (raw.includes("fetch") || raw.includes("network")) {
+    return "The page could not reach the sign-in service. Check your connection. No link was sent.";
+  }
+  return "The sign-in link did not go through, and the service did not say why. Nothing was charged.";
+}
+
 /** Turn database errors (including plan-limit triggers) into plain words. */
 export function plainError(error, context = "") {
   const raw = String(error?.message ?? error ?? "").toLowerCase();
