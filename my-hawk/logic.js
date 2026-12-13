@@ -33,11 +33,11 @@ export function isValidEmail(value) {
  * down, an alert sent to it would never reach the owner. An empty box
  * clears the backup (email: null). This never proves a mailbox exists.
  */
-export function backupEmailCheck(value, doors = []) {
+function alertEmailCheck(value, doors, label) {
   const email = normalizeEmail(value);
   if (!email) return { ok: true, email: null };
   if (!isValidEmail(email)) {
-    return { ok: false, error: "That backup email does not look complete. Check it and try again." };
+    return { ok: false, error: `That ${label} email does not look complete. Check it and try again.` };
   }
   if ((doors || []).some((door) => normalizeEmail(door?.email) === email)) {
     return {
@@ -47,6 +47,195 @@ export function backupEmailCheck(value, doors = []) {
     };
   }
   return { ok: true, email };
+}
+
+export function backupEmailCheck(value, doors = []) {
+  return alertEmailCheck(value, doors, "backup");
+}
+
+/**
+ * Same locks for the second alert person: a real-looking address, never a
+ * watched door, and an empty box clears it. Saving an address never proves
+ * the mailbox exists, and email only goes out once email alerts are connected.
+ */
+export function secondAlertEmailCheck(value, doors = []) {
+  return alertEmailCheck(value, doors, "second alert person");
+}
+
+/** Paid features open only for a founder or an active paid record. */
+export function hasPaidAccess(entitlement) {
+  return (
+    entitlement?.plan === "founder" ||
+    (entitlement?.plan === "paid" && entitlement?.status === "active")
+  );
+}
+
+/**
+ * Plain words for a check-now reply. Success is claimed only when the
+ * checker answers 200 with ok set true; anything else stays an error.
+ */
+export function checkNowResult(status, body = {}) {
+  const data = body && typeof body === "object" ? body : {};
+  if (status === 200 && data.ok === true) {
+    if (!Number.isFinite(Number(data.doors_checked))) {
+      return { ok: true, text: "Check finished. The doors below are refreshed." };
+    }
+    const checked = Math.max(0, Math.trunc(Number(data.doors_checked)));
+    const failures = Array.isArray(data.failures)
+      ? data.failures.length
+      : Number.isFinite(Number(data.failures))
+        ? Math.max(0, Math.trunc(Number(data.failures)))
+        : 0;
+    if (!checked && !failures) {
+      return { ok: true, text: "The check ran, but there were no doors to check." };
+    }
+    return {
+      ok: true,
+      text:
+        `Check finished: ${checked} ${checked === 1 ? "door" : "doors"} checked` +
+        (failures ? `, ${failures} ${failures === 1 ? "failure" : "failures"} reported` : "") +
+        ". The doors below are refreshed.",
+    };
+  }
+  if (status === 403) {
+    return {
+      ok: false,
+      text: "Check now is for paid and founder accounts, so no check ran for this account.",
+    };
+  }
+  if (status === 429) {
+    const seconds = Number(data.retry_after_seconds);
+    const wait = Number.isFinite(seconds) && seconds > 0
+      ? seconds < 60
+        ? `about ${Math.ceil(seconds)} seconds`
+        : `about ${Math.ceil(seconds / 60)} ${Math.ceil(seconds / 60) === 1 ? "minute" : "minutes"}`
+      : "a little while";
+    return { ok: false, text: `Too soon for another check. No check ran. Try again in ${wait}.` };
+  }
+  if (status === 401) {
+    return { ok: false, text: "Your sign-in ran out, so no check ran. Sign in again with a new link." };
+  }
+  return {
+    ok: false,
+    text: "The check did not finish, so nothing below was refreshed from it. Try again in a little while.",
+  };
+}
+
+/**
+ * A phone number in international form (+1...), or null when it does not
+ * look like one. Plain ten-digit numbers are read as United States numbers.
+ * This never proves the number is yours or can receive texts.
+ */
+export function normalizePhoneE164(value) {
+  const raw = String(value ?? "").trim();
+  if (!raw || /[a-z]/i.test(raw)) return null;
+  const plus = raw.startsWith("+");
+  if (raw.slice(1).includes("+")) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (plus) {
+    return digits.length >= 8 && digits.length <= 15 && !digits.startsWith("0") ? `+${digits}` : null;
+  }
+  if (digits.length === 10 && !/^[01]/.test(digits)) return `+1${digits}`;
+  if (digits.length === 11 && digits.startsWith("1") && !/^[01]/.test(digits.slice(1))) {
+    return `+${digits}`;
+  }
+  return null;
+}
+
+/**
+ * Text alerts save only with the consent box ticked. An empty box clears
+ * the number and the consent together.
+ */
+export function alertPhoneCheck(value, consentChecked) {
+  if (!String(value ?? "").trim()) return { ok: true, phone: null };
+  const phone = normalizePhoneE164(value);
+  if (!phone) {
+    return {
+      ok: false,
+      error: "That phone number does not look complete. Use ten digits, or start with + and the country code.",
+    };
+  }
+  if (!consentChecked) {
+    return {
+      ok: false,
+      error: "Tick the consent box first. No number is saved without it.",
+    };
+  }
+  return { ok: true, phone };
+}
+
+export function formatApproxDuration(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  if (total < 60) return `${total}m`;
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (hours < 48) return rest ? `${hours}h ${rest}m` : `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const restHours = hours % 24;
+  return restHours ? `${days}d ${restHours}h` : `${days}d`;
+}
+
+/**
+ * Outage clock from one door's check history, newest or any order.
+ * Checks run about every 30 minutes, so every time here is about, never
+ * exact: a problem can start between checks. Red is a confirmed problem.
+ * Yellow after red is still can't tell, so it is never called recovered;
+ * only a green latest check earns that word. `truncated` means the red run
+ * reaches the oldest check we loaded, so it may have started earlier.
+ */
+export function outageClock(checks = [], now = new Date()) {
+  const rows = (checks || [])
+    .map((check) => ({ light: check?.light, at: new Date(check?.checked_at).getTime() }))
+    .filter((check) => Number.isFinite(check.at))
+    .sort((a, b) => b.at - a.at);
+  if (!rows.length) return null;
+  const nowAt = new Date(now).getTime();
+  if (!Number.isFinite(nowAt)) return null;
+
+  const firstRed = rows.findIndex((check) => check.light === "red");
+  if (firstRed === -1) return null;
+  let lastRed = firstRed;
+  while (lastRed + 1 < rows.length && rows[lastRed + 1].light === "red") lastRed += 1;
+  const since = rows[lastRed].at;
+  const truncated = lastRed === rows.length - 1;
+
+  if (firstRed === 0) {
+    return {
+      state: "down",
+      since: new Date(since).toISOString(),
+      minutes: Math.max(0, Math.round((nowAt - since) / 60000)),
+      truncated,
+    };
+  }
+
+  // The check right after the red run is when red was first no longer found.
+  const until = rows[firstRed - 1].at;
+  if (nowAt - until > 7 * 24 * 60 * 60000) return null; // not recent
+  return {
+    state: rows[0].light === "green" ? "recovered" : "unclear_after_problem",
+    since: new Date(since).toISOString(),
+    until: new Date(until).toISOString(),
+    minutes: Math.max(0, Math.round((until - since) / 60000)),
+    truncated,
+  };
+}
+
+/**
+ * Weekly proof note status. Sent is claimed only for a row marked sent
+ * with a sent time on it; a row in any other state is named as it is.
+ */
+export function weeklyProofState(rows = []) {
+  const list = (rows || []).filter((row) => row && row.week_start);
+  if (!list.length) return { state: "none" };
+  const byWeek = [...list].sort((a, b) => String(b.week_start).localeCompare(String(a.week_start)));
+  const sent = byWeek.find((row) => row.status === "sent" && row.sent_at);
+  if (sent) return { state: "sent", week_start: sent.week_start, sent_at: sent.sent_at };
+  const latest = byWeek[0];
+  return {
+    state: "recorded",
+    week_start: latest.week_start,
+    status: String(latest.status || "not marked sent").replaceAll("_", " "),
+  };
 }
 
 export const WATCH_HAWK_PAYMENT_LINK =
@@ -177,6 +366,9 @@ export function plainError(error, context = "") {
   }
   if (raw.includes("row-level security") || raw.includes("row level security") || code === "42501") {
     return "That was not allowed for your account. Make sure you are signed in as the owner.";
+  }
+  if (raw.includes("sms") || raw.includes("alert_phone")) {
+    return "That phone number was not saved. Check the number, tick the consent box, and try again.";
   }
   if (raw.includes("consent")) {
     return "Tick the box that says this door is yours or you control it for your business.";

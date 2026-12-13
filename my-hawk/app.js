@@ -1,19 +1,27 @@
 import {
+  alertPhoneCheck,
   backupEmailCheck,
+  checkNowResult,
   checkoutUrl,
   HAWK_COLORS,
   escapeHtml,
+  formatApproxDuration,
+  hasPaidAccess,
   isConfigUsable,
   isValidEmail,
   isValidHawkColor,
   lightWording,
   normalizeEmail,
+  outageClock,
   plainError,
   planWording,
+  secondAlertEmailCheck,
+  weeklyProofState,
 } from "./logic.js";
 
 const root = document.querySelector("#app");
 
+let config = null;
 let supabase = null;
 let user = null;
 let entitlement = null;
@@ -21,7 +29,9 @@ let profile = null;
 let hawks = [];
 let doors = [];
 let alerts = [];
+let checksByDoor = new Map();
 let latestByDoor = new Map();
+let weeklyProofRows = []; // null when the status could not be loaded
 let notice = null; // { text, kind: "notice" | "error" }
 
 function noticeHtml() {
@@ -43,15 +53,13 @@ function limitsBox() {
 
 function paidShapeBox() {
   const url = user ? checkoutUrl(user) : null;
-  const alreadyPaid =
-    entitlement?.plan === "founder" ||
-    (entitlement?.plan === "paid" && entitlement?.status === "active");
+  const alreadyPaid = hasPaidAccess(entitlement);
   return `
   <section class="card">
     <h2>Free, or $15 a month</h2>
-    <p><strong>Free:</strong> 1 hawk and 1 door.</p>
-    <p><strong>$15 a month:</strong> the paid record is set for up to 3 hawks and 3 doors.</p>
-    <p class="small">Check-now, a second alert person, and an outage clock are future paid ideas. They are not working here yet.</p>
+    <p><strong>Free:</strong> 1 hawk and 1 door, the checks, and a weekly proof note once email alerts are connected.</p>
+    <p><strong>$15 a month:</strong> the paid record is set for up to 3 hawks and 3 doors, plus check now, a second alert person, and an outage clock on each door.</p>
+    <p class="small">Check now, the second alert person box, and the outage clock are built here for active paid and founder records. Alert emails and texts still depend on those services being connected — the dashboard says exactly where that stands.</p>
     <p><strong>Straight truth:</strong> the checkout is real, but the automatic upgrade is not live yet. Paying will not unlock extra hawks or doors by itself until that connection is finished.</p>
     <p class="small">The checkout may say <strong>Dismukes Recruiting Subscription</strong>. That is Destin's same $15 a month link.</p>
     ${alreadyPaid
@@ -179,6 +187,7 @@ function doorHtml(door) {
             : '<span class="pill">You said this door is yours</span>'}
         </p>
         ${door.verification_status === "verified" ? "" : '<p class="small">It has not been verified another way yet.</p>'}
+        ${outageHtml(door)}
       </div>
     </div>
     <div class="actions">
@@ -200,6 +209,103 @@ function alertHtml(alert) {
   </div>`;
 }
 
+function formatDay(value) {
+  const match = String(value ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return "a week on record";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+}
+
+function paidUpsell(feature) {
+  return `<p class="small"><strong>${escapeHtml(feature)}</strong> is part of $15 a month. The $15 link is below. Straight truth: the automatic upgrade is not live yet, so paying will not turn it on by itself until that connection is finished.</p>`;
+}
+
+function outageHtml(door) {
+  if (!hasPaidAccess(entitlement)) return paidUpsell("The outage clock");
+  const checks = checksByDoor.get(door.id) || [];
+  if (!checks.length) return '<p class="small"><strong>Outage clock:</strong> no checks loaded for this door yet.</p>';
+  const clock = outageClock(checks);
+  if (!clock) {
+    return '<p class="small"><strong>Outage clock:</strong> no confirmed problem in the recent checks loaded.</p>';
+  }
+  const since = `${clock.truncated ? "at least " : ""}${formatTime(clock.since)}`;
+  const about = `<p class="small">Based on checks about every 30 minutes, so this is not exact. A problem can start or end between checks.</p>`;
+  if (clock.state === "down") {
+    return `<p><strong>Outage clock:</strong> Down since ${escapeHtml(since)} — about ${escapeHtml(formatApproxDuration(clock.minutes))}.</p>${about}`;
+  }
+  const span = `red from ${escapeHtml(since)}, first no longer red at ${escapeHtml(formatTime(clock.until))} — about ${escapeHtml(formatApproxDuration(clock.minutes))}`;
+  return clock.state === "recovered"
+    ? `<p><strong>Outage clock:</strong> Last outage ${span}. The latest check is green.</p>${about}`
+    : `<p><strong>Outage clock:</strong> Last confirmed problem ${span}. The latest check still can't tell, so that is not proof it recovered.</p>${about}`;
+}
+
+function checkNowHtml() {
+  if (!hasPaidAccess(entitlement)) return paidUpsell("Check now");
+  if (!doors.length) return '<p class="small"><strong>Check now:</strong> add a door first, then this can check it.</p>';
+  return `
+    <button type="button" id="check-now">Check now</button>
+    <p class="small">Runs the outside checks on your doors right away, instead of waiting for the next round about every 30 minutes. It may ask you to wait between checks.</p>`;
+}
+
+function weeklyProofHtml() {
+  if (weeklyProofRows === null) {
+    return '<p class="small"><strong>Weekly proof note:</strong> the status could not be loaded, so nothing is claimed here.</p>';
+  }
+  const proof = weeklyProofState(weeklyProofRows);
+  if (proof.state === "sent") {
+    return `<p class="small"><strong>Weekly proof note:</strong> last sent for the week of ${escapeHtml(formatDay(proof.week_start))}, sent ${escapeHtml(formatTime(proof.sent_at))}.</p>`;
+  }
+  if (proof.state === "recorded") {
+    return `<p class="small"><strong>Weekly proof note:</strong> the week of ${escapeHtml(formatDay(proof.week_start))} is on record as ${escapeHtml(proof.status)}. It is not marked sent.</p>`;
+  }
+  return '<p class="small"><strong>Weekly proof note:</strong> none on record yet. The weekly proof note goes to your backup email once email alerts are connected.</p>';
+}
+
+function secondAlertHtml() {
+  const saved = profile?.second_alert_email || "";
+  return `
+    <section class="card">
+      <h2>Second alert person</h2>
+      <p>One more person who gets the alert if a door goes red, so it does not rest on one inbox.</p>
+      <p class="small">Never a watched door itself. ${saved ? `Saved now: ${escapeHtml(saved)}` : "Nobody saved yet."} Email alerts only go out once email alerts are connected, so saving a person here is not proof an email was sent.</p>
+      ${hasPaidAccess(entitlement) ? `
+      <form id="second-alert-email">
+        <label for="second-alert-input">Second alert person email</label>
+        <input id="second-alert-input" type="email" autocomplete="email" value="${escapeHtml(saved)}" placeholder="them@anotheremail.com">
+        <button type="submit">Save second alert person</button>
+      </form>
+      <p class="small">Leave the box empty and save to clear it.</p>` : `
+      ${paidUpsell("A second alert person")}
+      ${saved ? '<button type="button" id="clear-second-alert" class="secondary">Clear the saved second alert person</button>' : ""}`}
+    </section>`;
+}
+
+function textAlertsHtml() {
+  const saved = profile?.alert_phone || "";
+  return `
+    <section class="card">
+      <h2>Text alerts</h2>
+      <p><strong>Straight truth: texts are not on yet.</strong> Texts are not on until the texting service is connected. Saving a number here does not turn texts on, and no text is sent from this page.</p>
+      <p class="small">A trial texting service can only text verified numbers. Customer texts need a paid upgrade of that service plus carrier A2P registration first.</p>
+      <p class="small">${saved
+        ? `Saved now: ${escapeHtml(saved)}${profile?.sms_consent_at ? `, consent given ${escapeHtml(formatTime(profile.sms_consent_at))}` : ""}.`
+        : "No phone number saved yet."}</p>
+      <form id="text-alerts">
+        <label for="alert-phone-input">Phone number for alert texts</label>
+        <input id="alert-phone-input" type="tel" autocomplete="tel" value="${escapeHtml(saved)}" placeholder="423-555-0100">
+        <label class="check">
+          <input id="sms-consent" type="checkbox">
+          <span>I agree Watch Hawk can text this number alert texts about my doors when texting is connected. Message and data rates may apply. You can turn this off here anytime.</span>
+        </label>
+        <button type="submit">Save phone number</button>
+      </form>
+      <p class="small">The consent box must be ticked each time a number is saved or changed. Leave the number empty and save, or use the turn-off button, to clear the number and the consent together.</p>
+      ${saved ? '<button type="button" id="clear-text-alerts" class="secondary">Turn text alerts off and clear my number</button>' : ""}
+    </section>`;
+}
+
 function renderDashboard() {
   const plan = planWording(entitlement);
   root.innerHTML = `
@@ -213,7 +319,7 @@ function renderDashboard() {
 
     <section class="card">
       <h2>Backup email for alerts</h2>
-      <p>Alert emails go to this backup email — <strong>never to the watched door itself</strong>. If a door goes down, an alert sent to that door would never reach you.</p>
+      <p>When email alerts are connected, they go to this backup email — <strong>never to the watched door itself</strong>. If a door goes down, an alert sent to that door would never reach you.</p>
       <p class="small">Use a different email you can still open. ${profile?.backup_email ? `Saved now: ${escapeHtml(profile.backup_email)}` : "No backup email saved yet, so no alert email can be sent."}</p>
       <form id="backup-email">
         <label for="backup-email-input">Backup email</label>
@@ -221,7 +327,11 @@ function renderDashboard() {
         <button type="submit">Save backup email</button>
       </form>
       <p class="small">Leave the box empty and save to clear it.</p>
+      ${weeklyProofHtml()}
     </section>
+
+    ${secondAlertHtml()}
+    ${textAlertsHtml()}
 
     <section class="card">
       <h2>Your hawks</h2>
@@ -238,6 +348,7 @@ function renderDashboard() {
     <section class="card">
       <h2>Your doors</h2>
       <p class="small">A door is a business email address you need working.</p>
+      ${checkNowHtml()}
       ${doors.length ? doors.map(doorHtml).join("") : "<p>No door yet.</p>"}
       ${hawks.length ? `
       <form id="new-door">
@@ -293,9 +404,91 @@ function bindDashboard() {
       : {
           kind: "notice",
           text: check.email
-            ? "Backup email saved. Alert emails go there, never to the watched door."
+            ? "Backup email saved. When email alerts are connected, they go there, never to the watched door."
             : "Backup email cleared. No alert email can be sent until you save one.",
         });
+  });
+
+  async function saveSecondAlert(email) {
+    const { error } = await supabase.from("profiles")
+      .upsert({ id: user.id, second_alert_email: email }, { onConflict: "id" });
+    await refresh(error
+      ? { kind: "error", text: plainError(error) }
+      : {
+          kind: "notice",
+          text: email
+            ? "Second alert person saved. Email alerts only go out once email alerts are connected."
+            : "Second alert person cleared.",
+        });
+  }
+
+  document.querySelector("#second-alert-email")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const check = secondAlertEmailCheck(document.querySelector("#second-alert-input").value, doors);
+    if (!check.ok) return refresh({ kind: "error", text: check.error });
+    await saveSecondAlert(check.email);
+  });
+
+  document.querySelector("#clear-second-alert")?.addEventListener("click", () => saveSecondAlert(null));
+
+  async function saveTextAlerts(phone) {
+    const { error } = await supabase.from("profiles")
+      .upsert(
+        { id: user.id, alert_phone: phone, sms_consent_at: phone ? new Date().toISOString() : null },
+        { onConflict: "id" },
+      );
+    await refresh(error
+      ? { kind: "error", text: plainError(error) }
+      : {
+          kind: "notice",
+          text: phone
+            ? "Phone number and consent saved. Texts are still not on until the texting service is connected."
+            : "Text alerts turned off. The number and the consent are both cleared.",
+        });
+  }
+
+  document.querySelector("#text-alerts").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const check = alertPhoneCheck(
+      document.querySelector("#alert-phone-input").value,
+      document.querySelector("#sms-consent").checked,
+    );
+    if (!check.ok) return refresh({ kind: "error", text: check.error });
+    await saveTextAlerts(check.phone);
+  });
+
+  document.querySelector("#clear-text-alerts")?.addEventListener("click", () => saveTextAlerts(null));
+
+  document.querySelector("#check-now")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Checking…";
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) {
+      return refresh({ kind: "error", text: checkNowResult(401).text });
+    }
+    let result;
+    try {
+      const response = await fetch(
+        `${String(config.SUPABASE_URL).replace(/\/+$/, "")}/functions/v1/watch-hawk-checker`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            apikey: config.SUPABASE_ANON_KEY,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ action: "check_now" }),
+        },
+      );
+      result = checkNowResult(response.status, await response.json().catch(() => ({})));
+    } catch {
+      result = { ok: false, text: "Check now could not be reached, so no check is claimed. Check your connection and try again." };
+    }
+    // Success and failure both reload the doors straight from the database,
+    // so the page never shows a result the checker did not write.
+    await refresh({ kind: result.ok ? "notice" : "error", text: result.text });
   });
 
   document.querySelector("#new-hawk").addEventListener("submit", async (event) => {
@@ -399,23 +592,33 @@ function bindDashboard() {
 }
 
 async function loadData() {
-  const [planResult, profileResult, hawkResult, doorResult, alertResult] = await Promise.all([
-    supabase.from("entitlements")
-      .select("plan,status,current_period_end")
-      .eq("user_id", user.id).maybeSingle(),
-    supabase.from("profiles")
-      .select("backup_email")
-      .eq("id", user.id).maybeSingle(),
-    supabase.from("hawks").select("id,name,color,created_at").order("created_at", { ascending: true }),
-    supabase.from("doors")
-      .select("id,hawk_id,email,label,verification_status,paused,created_at")
-      .order("created_at", { ascending: true }),
-    supabase.from("alerts")
-      .select("id,door_id,kind,message,created_at,acknowledged_at")
-      .order("created_at", { ascending: false }).limit(50),
-  ]);
+  const [planResult, profileResult, hawkResult, doorResult, alertResult, checkResult, weeklyResult] =
+    await Promise.all([
+      supabase.from("entitlements")
+        .select("plan,status,current_period_end")
+        .eq("user_id", user.id).maybeSingle(),
+      supabase.from("profiles")
+        .select("backup_email,second_alert_email,alert_phone,sms_consent_at")
+        .eq("id", user.id).maybeSingle(),
+      supabase.from("hawks").select("id,name,color,created_at").order("created_at", { ascending: true }),
+      supabase.from("doors")
+        .select("id,hawk_id,email,label,verification_status,paused,created_at")
+        .order("created_at", { ascending: true }),
+      supabase.from("alerts")
+        .select("id,door_id,kind,message,created_at,acknowledged_at")
+        .order("created_at", { ascending: false }).limit(50),
+      // Recent check history for this account (row security scopes it to the
+      // owner): latest light per door plus the outage clock, no view assumed.
+      supabase.from("checks")
+        .select("id,door_id,checked_at,light,summary")
+        .order("checked_at", { ascending: false }).limit(200),
+      supabase.from("weekly_proof_notes")
+        .select("week_start,status,sent_at")
+        .order("week_start", { ascending: false }).limit(12),
+    ]);
 
-  const firstError = [planResult, profileResult, hawkResult, doorResult, alertResult].find((r) => r.error)?.error;
+  const firstError = [planResult, profileResult, hawkResult, doorResult, alertResult, checkResult]
+    .find((r) => r.error)?.error;
   if (firstError && !notice) notice = { kind: "error", text: plainError(firstError) };
 
   entitlement = planResult.data || null;
@@ -423,17 +626,15 @@ async function loadData() {
   hawks = hawkResult.data || [];
   doors = doorResult.data || [];
   alerts = alertResult.data || [];
+  weeklyProofRows = weeklyResult.error ? null : weeklyResult.data || [];
 
-  // Latest check per door, straight from checks. No view assumed.
+  checksByDoor = new Map();
   latestByDoor = new Map();
-  await Promise.all(doors.map(async (door) => {
-    const { data } = await supabase.from("checks")
-      .select("id,door_id,checked_at,light,summary")
-      .eq("door_id", door.id)
-      .order("checked_at", { ascending: false })
-      .limit(1).maybeSingle();
-    if (data) latestByDoor.set(door.id, data);
-  }));
+  for (const check of checkResult.data || []) {
+    if (!checksByDoor.has(check.door_id)) checksByDoor.set(check.door_id, []);
+    checksByDoor.get(check.door_id).push(check);
+    if (!latestByDoor.has(check.door_id)) latestByDoor.set(check.door_id, check);
+  }
 }
 
 async function showForSession(session) {
@@ -443,7 +644,6 @@ async function showForSession(session) {
   renderDashboard();
 }
 
-let config = null;
 try {
   config = await import("./config.js");
 } catch {
