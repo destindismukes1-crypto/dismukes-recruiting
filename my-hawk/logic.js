@@ -244,8 +244,9 @@ export const WATCH_HAWK_PAYMENT_LINK =
 /**
  * Destin's existing $15 a month payment link, tied to the signed-in account.
  * The checkout may say "Dismukes Recruiting Subscription" — that is the same
- * link. This only builds the address; it does not prove payment, and the
- * account does not upgrade by itself until the payment webhook is live.
+ * link. This only builds the address; it does not prove payment. Paid
+ * features turn on automatically after Stripe confirms payment, which may
+ * take a moment.
  */
 export function checkoutUrl(user) {
   const id = String(user?.id ?? "").trim();
@@ -346,13 +347,13 @@ export function plainError(error, context = "") {
   // Door first: the database message starts "Watch Hawk plan limit:",
   // so a hawk check first would misread a door limit.
   if (raw.includes("door") && (raw.includes("limit") || raw.includes("maximum") || raw.includes("only"))) {
-    return "You have reached the door limit for your plan. Free is 1 door. Remove a door first. The $15 link is below, but payment does not unlock extra doors by itself yet.";
+    return "You have reached the door limit for your plan. Free is 1 door. Remove a door first, or use the $15 link below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh after checkout.";
   }
   if (raw.includes("hawk") && (raw.includes("limit") || raw.includes("maximum") || raw.includes("only"))) {
-    return "You have reached the hawk limit for your plan. Free is 1 hawk. Remove a hawk first. The $15 link is below, but payment does not unlock extra hawks by itself yet.";
+    return "You have reached the hawk limit for your plan. Free is 1 hawk. Remove a hawk first, or use the $15 link below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh after checkout.";
   }
   if (raw.includes("limit") || raw.includes("plan")) {
-    return "That goes past the limit for your plan. Free is 1 hawk and 1 door. The $15 link is below, but payment does not unlock extra hawks or doors by itself yet.";
+    return "That goes past the limit for your plan. Free is 1 hawk and 1 door. The $15 link is below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh after checkout.";
   }
   if (code === "23505" || raw.includes("duplicate") || raw.includes("unique")) {
     return context === "door"

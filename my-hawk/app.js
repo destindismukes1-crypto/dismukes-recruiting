@@ -60,7 +60,7 @@ function paidShapeBox() {
     <p><strong>Free:</strong> 1 hawk and 1 door, the checks, and a weekly proof note once email alerts are connected.</p>
     <p><strong>$15 a month:</strong> the paid record is set for up to 3 hawks and 3 doors, plus check now, a second alert person, and an outage clock on each door.</p>
     <p class="small">Check now, the second alert person box, and the outage clock are built here for active paid and founder records. Alert emails and texts still depend on those services being connected — the dashboard says exactly where that stands.</p>
-    <p><strong>Straight truth:</strong> the checkout is real, but the automatic upgrade is not live yet. Paying will not unlock extra hawks or doors by itself until that connection is finished.</p>
+    <p><strong>Straight truth:</strong> the $15 checkout is real, and paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh this page after checkout.</p>
     <p class="small">The checkout may say <strong>Dismukes Recruiting Subscription</strong>. That is Destin's same $15 a month link.</p>
     ${alreadyPaid
       ? "<p><strong>Your account already has the paid or founder record, so there is no payment button here.</strong></p>"
@@ -219,7 +219,7 @@ function formatDay(value) {
 }
 
 function paidUpsell(feature) {
-  return `<p class="small"><strong>${escapeHtml(feature)}</strong> is part of $15 a month. The $15 link is below. Straight truth: the automatic upgrade is not live yet, so paying will not turn it on by itself until that connection is finished.</p>`;
+  return `<p class="small"><strong>${escapeHtml(feature)}</strong> is part of $15 a month. The $15 link is below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh this page after checkout.</p>`;
 }
 
 function outageHtml(door) {
