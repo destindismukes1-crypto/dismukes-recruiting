@@ -36,7 +36,7 @@ let notice = null; // { text, kind: "notice" | "error" }
 
 function noticeHtml() {
   if (!notice) return "";
-  return `<section class="card ${notice.kind === "error" ? "error" : "notice"}"><p>${escapeHtml(notice.text)}</p></section>`;
+  return `<section id="page-notice" class="card ${notice.kind === "error" ? "error" : "notice"}"><p>${escapeHtml(notice.text)}</p></section>`;
 }
 
 function limitsBox() {
@@ -314,6 +314,9 @@ function renderDashboard() {
       <h2>Your Watch Hawk</h2>
       <p class="small">Signed in as ${escapeHtml(user.email || "your account")}</p>
       <p><strong>Plan: ${escapeHtml(plan.title)}</strong><br><span class="muted">${escapeHtml(plan.detail)}</span></p>
+      ${hawks.length && !doors.length
+        ? '<p><strong>One step left:</strong> your hawk has no door yet. <a href="#your-doors"><strong>Add your door</strong></a></p>'
+        : ""}
       <button type="button" id="sign-out" class="secondary">Sign out</button>
     </section>
 
@@ -345,13 +348,13 @@ function renderDashboard() {
       </form>
     </section>
 
-    <section class="card">
+    <section class="card" id="your-doors">
       <h2>Your doors</h2>
       <p class="small">A door is a business email address you need working.</p>
       ${checkNowHtml()}
       ${doors.length ? doors.map(doorHtml).join("") : "<p>No door yet.</p>"}
       ${hawks.length ? `
-      <form id="new-door">
+      <form id="new-door" novalidate>
         <label for="door-hawk">Which hawk watches it?</label>
         <select id="door-hawk" required>
           ${hawks.map((h) => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.name)}</option>`).join("")}
@@ -364,7 +367,8 @@ function renderDashboard() {
           <input id="door-consent" type="checkbox" required>
           <span>This door is mine or I control it for my business</span>
         </label>
-        <button type="submit">Add this door</button>
+        <p id="door-error" class="card error" role="alert" hidden></p>
+        <button type="submit" id="add-door">Add this door</button>
       </form>` : "<p>Make a hawk first, then add a door.</p>"}
     </section>
 
@@ -522,15 +526,30 @@ function bindDashboard() {
 
   document.querySelector("#new-door")?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    // Errors stay right here at the door form. A full refresh used to put
+    // them at the top of a long page and wipe what was typed, so on a phone
+    // a failed add could look like nothing happened at all.
+    const errorBox = document.querySelector("#door-error");
+    const showDoorError = (text) => {
+      errorBox.textContent = text;
+      errorBox.hidden = false;
+      errorBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
     const email = normalizeEmail(document.querySelector("#door-email").value);
     const label = document.querySelector("#door-label").value.trim() || null;
     const hawk_id = document.querySelector("#door-hawk").value;
+    if (!hawk_id) {
+      return showDoorError("Pick which hawk watches this door first.");
+    }
     if (!isValidEmail(email)) {
-      return refresh({ kind: "error", text: "That email does not look complete. Check it and try again." });
+      return showDoorError("That email does not look complete. Check it and tap Add this door again.");
     }
     if (!document.querySelector("#door-consent").checked) {
-      return refresh({ kind: "error", text: "Tick the box that says this door is yours or you control it for your business." });
+      return showDoorError("Tick the box that says this door is yours or you control it for your business, then tap Add this door again.");
     }
+    const button = document.querySelector("#add-door");
+    button.disabled = true;
+    button.textContent = "Adding…";
     const { error } = await supabase.from("doors").insert({
       owner_id: user.id,
       hawk_id,
@@ -538,9 +557,13 @@ function bindDashboard() {
       label,
       consent_attested_at: new Date().toISOString(),
     });
-    await refresh(error
-      ? { kind: "error", text: plainError(error, "door") }
-      : { kind: "notice", text: "Door added. It stays yellow until a check runs — yellow means can't tell yet." });
+    if (error) {
+      button.disabled = false;
+      button.textContent = "Add this door";
+      return showDoorError(`Door not added. ${plainError(error, "door")}`);
+    }
+    await refresh({ kind: "notice", text: "Door added. It stays yellow until a check runs — yellow means can't tell yet." });
+    document.querySelector("#page-notice")?.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
   document.querySelectorAll(".confirm-door").forEach((button) => {
