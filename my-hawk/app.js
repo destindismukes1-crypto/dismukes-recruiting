@@ -1,0 +1,423 @@
+import {
+  HAWK_COLORS,
+  escapeHtml,
+  isConfigUsable,
+  isValidEmail,
+  isValidHawkColor,
+  lightWording,
+  normalizeEmail,
+  plainError,
+  planWording,
+} from "./logic.js";
+
+const root = document.querySelector("#app");
+
+let supabase = null;
+let user = null;
+let entitlement = null;
+let hawks = [];
+let doors = [];
+let alerts = [];
+let latestByDoor = new Map();
+let notice = null; // { text, kind: "notice" | "error" }
+
+function noticeHtml() {
+  if (!notice) return "";
+  return `<section class="card ${notice.kind === "error" ? "error" : "notice"}"><p>${escapeHtml(notice.text)}</p></section>`;
+}
+
+function limitsBox() {
+  return `
+  <section class="card">
+    <h2>The honest limits</h2>
+    <p><strong>Outside checks only.</strong> Watch Hawk never asks for your mailbox password, a sign-in code, or permission to read your mail.</p>
+    <p>DNS looking fine does <strong>not</strong> prove a mailbox is alive. Mail being accepted, or not bouncing, does not prove it either.</p>
+    <p><strong>Green</strong> only means outside checks passed <em>and</em> a real confirmation for that door is on record in the window.</p>
+    <p><strong>Yellow</strong> means can't tell. <strong>Red</strong> means a confirmed problem, re-checked first.</p>
+    <p class="small">No promise that every problem gets caught, or caught the minute it starts.</p>
+  </section>`;
+}
+
+function paidShapeBox() {
+  return `
+  <section class="card">
+    <h2>Free now. Paid shape coming.</h2>
+    <p><strong>Free:</strong> 1 hawk and 1 door.</p>
+    <p><strong>$15 a month, coming — not open yet:</strong> the recommended shape is up to 3 hawks and 3 doors. Destin still has to confirm that number.</p>
+    <p class="small">Check-now, a second alert person, and an outage clock are future paid ideas. They are not working here yet.</p>
+    <p><strong>There is no checkout on this page and nothing here can charge you.</strong></p>
+  </section>`;
+}
+
+function renderSetup() {
+  root.innerHTML = `
+    <section class="card notice">
+      <h2>Setup needed</h2>
+      <p>Watch Hawk is not connected to its database yet, so there is no dashboard to show. Nothing below is pretend data.</p>
+      <p>Whoever sets this up: create the Supabase project, run the database setup, then build the public web config:</p>
+      <pre>SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co \\
+SUPABASE_ANON_KEY=YOUR-ANON-OR-PUBLISHABLE-KEY \\
+node scripts/build.mjs</pre>
+      <p class="small">See <code>web/config.example.js</code>. The anon / publishable key is public by design. A service-role key must never go in <code>web/</code>.</p>
+      <p class="small">Also add this page's address to the Supabase sign-in redirect list, or the email link will not bring people back here.</p>
+    </section>
+    ${limitsBox()}`;
+}
+
+function renderLibraryError() {
+  root.innerHTML = `
+    <section class="card error">
+      <h2>The sign-in library did not load</h2>
+      <p>Check your connection and refresh. No data was shown and nothing was charged.</p>
+    </section>
+    ${limitsBox()}`;
+}
+
+function renderSignedOut() {
+  root.innerHTML = `
+    ${noticeHtml()}
+    <section class="card">
+      <h2>Get your own Watch Hawk</h2>
+      <p>Put in your email. We send you a sign-in link. No password to make up, and we never ask for your mailbox password.</p>
+      <form id="sign-in">
+        <label for="login-email">Your email</label>
+        <input id="login-email" type="email" autocomplete="email" required>
+        <button type="submit">Email me a sign-in link</button>
+      </form>
+    </section>
+    ${paidShapeBox()}
+    ${limitsBox()}`;
+
+  document.querySelector("#sign-in").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = normalizeEmail(document.querySelector("#login-email").value);
+    if (!isValidEmail(email)) {
+      notice = { kind: "error", text: "That email does not look complete. Check it and try again." };
+      return renderSignedOut();
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.href.split("#")[0] },
+    });
+    notice = error
+      ? { kind: "error", text: plainError(error) }
+      : {
+          kind: "notice",
+          text: "Check that inbox and tap the sign-in link. If it is not there in a few minutes, check spam, then ask for a new link.",
+        };
+    renderSignedOut();
+  });
+}
+
+function formatTime(value) {
+  if (!value) return "Not checked yet";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Time not clear";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function swatches(name, selected = HAWK_COLORS[0].value) {
+  return `<div class="swatches">${HAWK_COLORS.map((c) => `
+    <label class="swatch">
+      <input type="radio" name="${escapeHtml(name)}" value="${c.value}" ${c.value === selected ? "checked" : ""}>
+      <i style="background:${c.value}"></i>${c.name}
+    </label>`).join("")}</div>`;
+}
+
+function hawkHtml(hawk) {
+  const color = isValidHawkColor(hawk.color) ? hawk.color : HAWK_COLORS[0].value;
+  const doorCount = doors.filter((d) => d.hawk_id === hawk.id).length;
+  return `
+  <div class="item">
+    <div class="row"><span class="hawk-chip" style="background:${color}"></span>
+      <div><h3>${escapeHtml(hawk.name)}</h3>
+      <p class="small">${doorCount === 1 ? "1 door" : `${doorCount} doors`} on this hawk</p></div>
+    </div>
+    <details>
+      <summary>Rename or recolor this hawk</summary>
+      <form class="edit-hawk" data-id="${escapeHtml(hawk.id)}">
+        <label>Hawk name <input type="text" name="name" maxlength="60" required value="${escapeHtml(hawk.name)}"></label>
+        <label>Color</label>${swatches(`color-${hawk.id}`, color)}
+        <button type="submit" class="secondary">Save hawk</button>
+      </form>
+    </details>
+    <button type="button" class="danger delete-hawk" data-id="${escapeHtml(hawk.id)}">Remove this hawk</button>
+  </div>`;
+}
+
+function doorHtml(door) {
+  const check = latestByDoor.get(door.id) || null;
+  const wording = lightWording(check?.light);
+  const hawk = hawks.find((h) => h.id === door.hawk_id);
+  return `
+  <div class="item">
+    <div class="row"><span class="dot ${wording.light}"></span>
+      <div>
+        <h3>${escapeHtml(door.label || door.email)}</h3>
+        ${door.label ? `<p>${escapeHtml(door.email)}</p>` : ""}
+        <p><strong>${escapeHtml(wording.title)}</strong></p>
+        <p class="muted">${escapeHtml(wording.detail)}</p>
+        ${check?.summary ? `<p>${escapeHtml(check.summary)}</p>` : ""}
+        <p class="small">Last checked: ${escapeHtml(check ? formatTime(check.checked_at) : "Not checked yet")}</p>
+        <p class="small">Hawk: ${escapeHtml(hawk?.name || "not found")}
+          ${door.paused ? '<span class="pill">Paused</span>' : ""}
+          ${door.verification_status === "verified"
+            ? '<span class="pill">Verified</span>'
+            : '<span class="pill">You said this door is yours</span>'}
+        </p>
+        ${door.verification_status === "verified" ? "" : '<p class="small">It has not been verified another way yet.</p>'}
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="confirm-door" data-id="${escapeHtml(door.id)}">I got mail at this door</button>
+      <button type="button" class="danger delete-door" data-id="${escapeHtml(door.id)}">Remove this door</button>
+    </div>
+    <p class="small">Tap “I got mail at this door” only when real mail reached you there. It records your confirmation for the next check. It does not turn the light green by itself.</p>
+  </div>`;
+}
+
+function alertHtml(alert) {
+  const door = doors.find((d) => d.id === alert.door_id);
+  return `
+  <div class="item">
+    <p><strong>${escapeHtml(door?.email || "A door")}</strong></p>
+    <p>${escapeHtml(alert.message)}</p>
+    <p class="small">${escapeHtml(formatTime(alert.created_at))}${alert.acknowledged_at ? " · Seen" : ""}</p>
+    ${alert.acknowledged_at ? "" : `<button type="button" class="secondary ack-alert" data-id="${escapeHtml(alert.id)}">I saw this</button>`}
+  </div>`;
+}
+
+function renderDashboard() {
+  const plan = planWording(entitlement);
+  root.innerHTML = `
+    ${noticeHtml()}
+    <section class="card">
+      <h2>Your Watch Hawk</h2>
+      <p class="small">Signed in as ${escapeHtml(user.email || "your account")}</p>
+      <p><strong>Plan: ${escapeHtml(plan.title)}</strong><br><span class="muted">${escapeHtml(plan.detail)}</span></p>
+      <button type="button" id="sign-out" class="secondary">Sign out</button>
+    </section>
+
+    <section class="card">
+      <h2>Your hawks</h2>
+      ${hawks.length ? hawks.map(hawkHtml).join("") : "<p>No hawk yet. Name your first one below.</p>"}
+      <form id="new-hawk">
+        <label for="hawk-name">Name your hawk</label>
+        <input id="hawk-name" type="text" maxlength="60" required placeholder="Example: Goldie">
+        <label>Pick a color</label>
+        ${swatches("new-hawk-color")}
+        <button type="submit">Make my hawk</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Your doors</h2>
+      <p class="small">A door is a business email address you need working.</p>
+      ${doors.length ? doors.map(doorHtml).join("") : "<p>No door yet.</p>"}
+      ${hawks.length ? `
+      <form id="new-door">
+        <label for="door-hawk">Which hawk watches it?</label>
+        <select id="door-hawk" required>
+          ${hawks.map((h) => `<option value="${escapeHtml(h.id)}">${escapeHtml(h.name)}</option>`).join("")}
+        </select>
+        <label for="door-email">Business email door</label>
+        <input id="door-email" type="email" required placeholder="you@yourbusiness.com">
+        <label for="door-label">Name for this door (optional)</label>
+        <input id="door-label" type="text" maxlength="80" placeholder="Example: Jobs inbox">
+        <label class="check">
+          <input id="door-consent" type="checkbox" required>
+          <span>This door is mine or I control it for my business</span>
+        </label>
+        <button type="submit">Add this door</button>
+      </form>` : "<p>Make a hawk first, then add a door.</p>"}
+    </section>
+
+    <section class="card">
+      <h2>Alerts</h2>
+      ${alerts.length ? alerts.map(alertHtml).join("") : "<p>No alerts on record.</p>"}
+    </section>
+
+    ${paidShapeBox()}
+    ${limitsBox()}`;
+
+  bindDashboard();
+}
+
+async function refresh(message = null) {
+  notice = message;
+  await loadData();
+  renderDashboard();
+}
+
+function bindDashboard() {
+  document.querySelector("#sign-out").addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    user = null;
+    notice = { kind: "notice", text: "Signed out." };
+    renderSignedOut();
+  });
+
+  document.querySelector("#new-hawk").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = document.querySelector("#hawk-name").value.trim();
+    const color = document.querySelector('input[name="new-hawk-color"]:checked')?.value;
+    if (!name || !isValidHawkColor(color)) {
+      return refresh({ kind: "error", text: "Give your hawk a name and pick a color." });
+    }
+    const { error } = await supabase.from("hawks").insert({ owner_id: user.id, name, color });
+    await refresh(error
+      ? { kind: "error", text: plainError(error, "hawk") }
+      : { kind: "notice", text: `${name} is yours.` });
+  });
+
+  document.querySelectorAll(".edit-hawk").forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const id = form.dataset.id;
+      const name = form.elements.name.value.trim();
+      const color = form.querySelector('input[type="radio"]:checked')?.value;
+      if (!name || !isValidHawkColor(color)) {
+        return refresh({ kind: "error", text: "Give your hawk a name and pick a color." });
+      }
+      const { error } = await supabase.from("hawks").update({ name, color }).eq("id", id);
+      await refresh(error
+        ? { kind: "error", text: plainError(error, "hawk") }
+        : { kind: "notice", text: "Hawk saved." });
+    });
+  });
+
+  document.querySelector("#new-door")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const email = normalizeEmail(document.querySelector("#door-email").value);
+    const label = document.querySelector("#door-label").value.trim() || null;
+    const hawk_id = document.querySelector("#door-hawk").value;
+    if (!isValidEmail(email)) {
+      return refresh({ kind: "error", text: "That email does not look complete. Check it and try again." });
+    }
+    if (!document.querySelector("#door-consent").checked) {
+      return refresh({ kind: "error", text: "Tick the box that says this door is yours or you control it for your business." });
+    }
+    const { error } = await supabase.from("doors").insert({
+      owner_id: user.id,
+      hawk_id,
+      email,
+      label,
+      consent_attested_at: new Date().toISOString(),
+    });
+    await refresh(error
+      ? { kind: "error", text: plainError(error, "door") }
+      : { kind: "notice", text: "Door added. It stays yellow until a check runs — yellow means can't tell yet." });
+  });
+
+  document.querySelectorAll(".confirm-door").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const { error } = await supabase.from("confirmations").insert({
+        owner_id: user.id,
+        door_id: button.dataset.id,
+        kind: "owner",
+      });
+      await refresh(error
+        ? { kind: "error", text: plainError(error) }
+        : { kind: "notice", text: "Confirmation recorded. The next check can use it. This alone does not turn the light green." });
+    });
+  });
+
+  document.querySelectorAll(".ack-alert").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const { error } = await supabase.rpc("acknowledge_alert", { alert_id: button.dataset.id });
+      await refresh(error
+        ? { kind: "error", text: plainError(error) }
+        : { kind: "notice", text: "Marked as seen." });
+    });
+  });
+
+  document.querySelectorAll(".delete-door").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const door = doors.find((d) => d.id === button.dataset.id);
+      if (!window.confirm(`Remove ${door?.email || "this door"}? Its check history may go with it.`)) return;
+      const { error } = await supabase.from("doors").delete().eq("id", button.dataset.id);
+      await refresh(error
+        ? { kind: "error", text: plainError(error, "door") }
+        : { kind: "notice", text: "Door removed." });
+    });
+  });
+
+  document.querySelectorAll(".delete-hawk").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const hawk = hawks.find((h) => h.id === button.dataset.id);
+      if (doors.some((d) => d.hawk_id === button.dataset.id)) {
+        return refresh({ kind: "error", text: "That hawk still has doors on it. Remove its doors first." });
+      }
+      if (!window.confirm(`Remove ${hawk?.name || "this hawk"}?`)) return;
+      const { error } = await supabase.from("hawks").delete().eq("id", button.dataset.id);
+      await refresh(error
+        ? { kind: "error", text: plainError(error, "hawk") }
+        : { kind: "notice", text: "Hawk removed." });
+    });
+  });
+}
+
+async function loadData() {
+  const [planResult, hawkResult, doorResult, alertResult] = await Promise.all([
+    supabase.from("entitlements")
+      .select("plan,status,current_period_end")
+      .eq("user_id", user.id).maybeSingle(),
+    supabase.from("hawks").select("id,name,color,created_at").order("created_at", { ascending: true }),
+    supabase.from("doors")
+      .select("id,hawk_id,email,label,verification_status,paused,created_at")
+      .order("created_at", { ascending: true }),
+    supabase.from("alerts")
+      .select("id,door_id,kind,message,created_at,acknowledged_at")
+      .order("created_at", { ascending: false }).limit(50),
+  ]);
+
+  const firstError = [planResult, hawkResult, doorResult, alertResult].find((r) => r.error)?.error;
+  if (firstError && !notice) notice = { kind: "error", text: plainError(firstError) };
+
+  entitlement = planResult.data || null;
+  hawks = hawkResult.data || [];
+  doors = doorResult.data || [];
+  alerts = alertResult.data || [];
+
+  // Latest check per door, straight from checks. No view assumed.
+  latestByDoor = new Map();
+  await Promise.all(doors.map(async (door) => {
+    const { data } = await supabase.from("checks")
+      .select("id,door_id,checked_at,light,summary")
+      .eq("door_id", door.id)
+      .order("checked_at", { ascending: false })
+      .limit(1).maybeSingle();
+    if (data) latestByDoor.set(door.id, data);
+  }));
+}
+
+async function showForSession(session) {
+  user = session?.user || null;
+  if (!user) return renderSignedOut();
+  await loadData();
+  renderDashboard();
+}
+
+let config = null;
+try {
+  config = await import("./config.js");
+} catch {
+  config = null; // Missing config is a setup screen, never pretend data.
+}
+
+if (!isConfigUsable(config)) {
+  renderSetup();
+} else if (!window.supabase?.createClient) {
+  renderLibraryError();
+} else {
+  supabase = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
+  const { data } = await supabase.auth.getSession();
+  await showForSession(data.session);
+  let shownUserId = data.session?.user?.id || null;
+  supabase.auth.onAuthStateChange(async (_event, session) => {
+    const nextId = session?.user?.id || null;
+    if (nextId === shownUserId) return;
+    shownUserId = nextId;
+    await showForSession(session);
+  });
+}
