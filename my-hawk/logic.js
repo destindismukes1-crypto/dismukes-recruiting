@@ -27,6 +27,49 @@ export function isValidEmail(value) {
   return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email);
 }
 
+/**
+ * Check a backup email before saving it.
+ * Alert emails go to the backup, never to a watched door: if that door is
+ * down, an alert sent to it would never reach the owner. An empty box
+ * clears the backup (email: null). This never proves a mailbox exists.
+ */
+export function backupEmailCheck(value, doors = []) {
+  const email = normalizeEmail(value);
+  if (!email) return { ok: true, email: null };
+  if (!isValidEmail(email)) {
+    return { ok: false, error: "That backup email does not look complete. Check it and try again." };
+  }
+  if ((doors || []).some((door) => normalizeEmail(door?.email) === email)) {
+    return {
+      ok: false,
+      error:
+        "That is a watched door, so alerts cannot go there. Use a different email you can still open if the door goes down.",
+    };
+  }
+  return { ok: true, email };
+}
+
+export const WATCH_HAWK_PAYMENT_LINK =
+  "https://buy.stripe.com/3cI8wQ1vqfhI2X4cUCgfu00";
+
+/**
+ * Destin's existing $15 a month payment link, tied to the signed-in account.
+ * The checkout may say "Dismukes Recruiting Subscription" — that is the same
+ * link. This only builds the address; it does not prove payment, and the
+ * account does not upgrade by itself until the payment webhook is live.
+ */
+export function checkoutUrl(user) {
+  const id = String(user?.id ?? "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return null;
+  }
+  const url = new URL(WATCH_HAWK_PAYMENT_LINK);
+  url.searchParams.set("client_reference_id", id);
+  const email = normalizeEmail(user?.email);
+  if (isValidEmail(email)) url.searchParams.set("prefilled_email", email);
+  return url.toString();
+}
+
 export function isValidHawkColor(value) {
   return HAWK_COLORS.some((c) => c.value === value);
 }
@@ -80,7 +123,7 @@ export function planWording(entitlement) {
   if (!entitlement) {
     return {
       title: "Plan record not found yet",
-      detail: "Your plan record is missing. Nothing here will charge you. Try signing out and back in.",
+      detail: "Your plan record is missing. Try signing out and back in before paying for anything.",
     };
   }
   const plan = entitlement.plan;
@@ -100,7 +143,7 @@ export function planWording(entitlement) {
   if (plan === "paid") {
     return {
       title: "Paid record on file",
-      detail: "This page does not take payment and has no checkout.",
+      detail: "Up to 3 hawks and 3 doors while this record is active.",
     };
   }
   return { title: "Free", detail: "1 hawk and 1 door." };
@@ -114,13 +157,13 @@ export function plainError(error, context = "") {
   // Door first: the database message starts "Watch Hawk plan limit:",
   // so a hawk check first would misread a door limit.
   if (raw.includes("door") && (raw.includes("limit") || raw.includes("maximum") || raw.includes("only"))) {
-    return "You have reached the door limit for your plan. Free is 1 door. Remove a door first, or wait for the paid shape — it is not open yet and nothing here charges you.";
+    return "You have reached the door limit for your plan. Free is 1 door. Remove a door first. The $15 link is below, but payment does not unlock extra doors by itself yet.";
   }
   if (raw.includes("hawk") && (raw.includes("limit") || raw.includes("maximum") || raw.includes("only"))) {
-    return "You have reached the hawk limit for your plan. Free is 1 hawk. Remove a hawk first, or wait for the paid shape — it is not open yet and nothing here charges you.";
+    return "You have reached the hawk limit for your plan. Free is 1 hawk. Remove a hawk first. The $15 link is below, but payment does not unlock extra hawks by itself yet.";
   }
   if (raw.includes("limit") || raw.includes("plan")) {
-    return "That goes past the limit for your plan. Free is 1 hawk and 1 door. The paid shape is not open yet, and nothing here charges you.";
+    return "That goes past the limit for your plan. Free is 1 hawk and 1 door. The $15 link is below, but payment does not unlock extra hawks or doors by itself yet.";
   }
   if (code === "23505" || raw.includes("duplicate") || raw.includes("unique")) {
     return context === "door"

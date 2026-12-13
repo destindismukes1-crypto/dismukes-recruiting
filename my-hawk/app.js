@@ -1,4 +1,6 @@
 import {
+  backupEmailCheck,
+  checkoutUrl,
   HAWK_COLORS,
   escapeHtml,
   isConfigUsable,
@@ -15,6 +17,7 @@ const root = document.querySelector("#app");
 let supabase = null;
 let user = null;
 let entitlement = null;
+let profile = null;
 let hawks = [];
 let doors = [];
 let alerts = [];
@@ -39,13 +42,23 @@ function limitsBox() {
 }
 
 function paidShapeBox() {
+  const url = user ? checkoutUrl(user) : null;
+  const alreadyPaid =
+    entitlement?.plan === "founder" ||
+    (entitlement?.plan === "paid" && entitlement?.status === "active");
   return `
   <section class="card">
-    <h2>Free now. Paid shape coming.</h2>
+    <h2>Free, or $15 a month</h2>
     <p><strong>Free:</strong> 1 hawk and 1 door.</p>
-    <p><strong>$15 a month, coming — not open yet:</strong> the recommended shape is up to 3 hawks and 3 doors. Destin still has to confirm that number.</p>
+    <p><strong>$15 a month:</strong> the paid record is set for up to 3 hawks and 3 doors.</p>
     <p class="small">Check-now, a second alert person, and an outage clock are future paid ideas. They are not working here yet.</p>
-    <p><strong>There is no checkout on this page and nothing here can charge you.</strong></p>
+    <p><strong>Straight truth:</strong> the checkout is real, but the automatic upgrade is not live yet. Paying will not unlock extra hawks or doors by itself until that connection is finished.</p>
+    <p class="small">The checkout may say <strong>Dismukes Recruiting Subscription</strong>. That is Destin's same $15 a month link.</p>
+    ${alreadyPaid
+      ? "<p><strong>Your account already has the paid or founder record, so there is no payment button here.</strong></p>"
+      : url
+        ? `<p><a href="${escapeHtml(url)}"><strong>Get $15 a month</strong></a></p>`
+        : "<p><strong>Sign in first</strong> so the $15 link is tied to your own Watch Hawk account.</p>"}
   </section>`;
 }
 
@@ -199,6 +212,18 @@ function renderDashboard() {
     </section>
 
     <section class="card">
+      <h2>Backup email for alerts</h2>
+      <p>Alert emails go to this backup email — <strong>never to the watched door itself</strong>. If a door goes down, an alert sent to that door would never reach you.</p>
+      <p class="small">Use a different email you can still open. ${profile?.backup_email ? `Saved now: ${escapeHtml(profile.backup_email)}` : "No backup email saved yet, so no alert email can be sent."}</p>
+      <form id="backup-email">
+        <label for="backup-email-input">Backup email</label>
+        <input id="backup-email-input" type="email" autocomplete="email" value="${escapeHtml(profile?.backup_email || "")}" placeholder="you@anotheremail.com">
+        <button type="submit">Save backup email</button>
+      </form>
+      <p class="small">Leave the box empty and save to clear it.</p>
+    </section>
+
+    <section class="card">
       <h2>Your hawks</h2>
       ${hawks.length ? hawks.map(hawkHtml).join("") : "<p>No hawk yet. Name your first one below.</p>"}
       <form id="new-hawk">
@@ -255,6 +280,22 @@ function bindDashboard() {
     user = null;
     notice = { kind: "notice", text: "Signed out." };
     renderSignedOut();
+  });
+
+  document.querySelector("#backup-email").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const check = backupEmailCheck(document.querySelector("#backup-email-input").value, doors);
+    if (!check.ok) return refresh({ kind: "error", text: check.error });
+    const { error } = await supabase.from("profiles")
+      .upsert({ id: user.id, backup_email: check.email }, { onConflict: "id" });
+    await refresh(error
+      ? { kind: "error", text: plainError(error) }
+      : {
+          kind: "notice",
+          text: check.email
+            ? "Backup email saved. Alert emails go there, never to the watched door."
+            : "Backup email cleared. No alert email can be sent until you save one.",
+        });
   });
 
   document.querySelector("#new-hawk").addEventListener("submit", async (event) => {
@@ -358,10 +399,13 @@ function bindDashboard() {
 }
 
 async function loadData() {
-  const [planResult, hawkResult, doorResult, alertResult] = await Promise.all([
+  const [planResult, profileResult, hawkResult, doorResult, alertResult] = await Promise.all([
     supabase.from("entitlements")
       .select("plan,status,current_period_end")
       .eq("user_id", user.id).maybeSingle(),
+    supabase.from("profiles")
+      .select("backup_email")
+      .eq("id", user.id).maybeSingle(),
     supabase.from("hawks").select("id,name,color,created_at").order("created_at", { ascending: true }),
     supabase.from("doors")
       .select("id,hawk_id,email,label,verification_status,paused,created_at")
@@ -371,10 +415,11 @@ async function loadData() {
       .order("created_at", { ascending: false }).limit(50),
   ]);
 
-  const firstError = [planResult, hawkResult, doorResult, alertResult].find((r) => r.error)?.error;
+  const firstError = [planResult, profileResult, hawkResult, doorResult, alertResult].find((r) => r.error)?.error;
   if (firstError && !notice) notice = { kind: "error", text: plainError(firstError) };
 
   entitlement = planResult.data || null;
+  profile = profileResult.data || null;
   hawks = hawkResult.data || [];
   doors = doorResult.data || [];
   alerts = alertResult.data || [];
