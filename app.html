@@ -619,12 +619,7 @@
       .dd-hero-photo img.dd-shoulder-hawk { width: 46%; height: auto; }
       .dd-shoulder-hawk.landed { opacity: 1; visibility: visible; pointer-events: auto; cursor: pointer; }
       .dd-shoulder-hawk.landed:active { transform: translate(-51%, -99%) rotate(-5deg) scale(.92); }
-      #appFlyHawk {
-        position: fixed; left: 0; top: 0; width: 92px; height: auto; z-index: 90;
-        opacity: 0; pointer-events: none; will-change: transform;
-      }
       @media (prefers-reduced-motion: reduce) {
-        #appFlyHawk { display: none; }
         .dd-shoulder-hawk { opacity: 1; visibility: visible; transition: none; }
       }
       /* The Kingdom Crew at the door — the dog with little DD riding, and ANKH */
@@ -758,7 +753,7 @@
             <div class="dd-hero-photo">
               <span class="dd-fig-wrap">
                 <img id="heroDdImg" src="assets/app/outfit-default.webp" alt="DD — Destin Dismukes himself, full body, in his regular fit" />
-                <img class="dd-shoulder-hawk" id="ddShoulderHawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap him and he flies the app and lands back on DD's shoulder." title="Watch Hawk — DD's hawk. Tap him and he flies, then lands back on DD's shoulder" role="button" tabindex="0" aria-label="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap to watch him fly and land back here" />
+                <img class="dd-shoulder-hawk landed" id="ddShoulderHawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap him and he flies the app and lands back on DD's shoulder." title="Watch Hawk — DD's hawk. Tap him and he flies, then lands back on DD's shoulder" role="button" tabindex="0" aria-label="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap to watch him fly and land back here" />
               </span>
               <div class="dd-next-bar" data-next-bar>
                 <span class="dd-next-name" data-next-name>Regular DD</span>
@@ -2691,168 +2686,6 @@
       <p class="t-cap">2015 pearl white lifted Silverado — DD in the driver's seat.</p>
       <a href="#ddWalk">See DD &amp; the truck</a>
     </div>
-  <img id="appFlyHawk" src="watchhawk/hawk-flight.png" alt="" aria-hidden="true" />
-  <script>
-    // Watch Hawk — DD's hawk, the same bird as the website: he lives on
-    // DD's shoulder in the app. Tap him and he lifts straight off the
-    // shoulder, circles over the top of the app, swoops down over the
-    // kingdom crew and the Daily Job Alert, then lands back on the
-    // shoulder. A wheel or a touch-drag while he's flying calls him
-    // straight home. He is pointer-events:none the whole flight — he
-    // never blocks a tap. (Same flight machinery as the homepage:
-    // flyTo / flyHome / landHome / flyFromShoulder.)
-    (function () {
-      var fly = document.getElementById("appFlyHawk");
-      var shoulder = document.getElementById("ddShoulderHawk");
-      var ddImg = document.getElementById("heroDdImg");
-      if (!fly || !shoulder || !ddImg) return;
-      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced || !fly.animate) { shoulder.classList.add("landed"); return; }
-      // DD's shoulder, as a fraction of the hero photo (matches the
-      // .dd-shoulder-hawk anchor: left 27%, top 23% of the photo box —
-      // the bare shoulder beside his head, measured on the outfit
-      // photos themselves).
-      var SHOULDER_X = 0.27, SHOULDER_Y = 0.23;
-      var flying = false, touring = false, homing = false, heroVisible = true;
-      var tourToken = 0, tourAnim = null, tourTimers = [];
-      var curX = 0, curY = 0, tourScale = 0.72;
-      function later(fn, ms) { var t = setTimeout(fn, ms); tourTimers.push(t); return t; }
-      function clearTourTimers() { tourTimers.forEach(clearTimeout); tourTimers = []; }
-      function shoulderPos() {
-        var dr = ddImg.getBoundingClientRect();
-        return { x: dr.left + dr.width * SHOULDER_X - 46, y: dr.top + dr.height * SHOULDER_Y - 94 };
-      }
-      function flyTo(x, y, scale, ms, token, next) {
-        if (token !== tourToken) return;
-        var anim = fly.animate([
-          { transform: "translate(" + curX + "px," + curY + "px) scale(" + tourScale + ")", opacity: 1 },
-          { transform: "translate(" + x + "px," + y + "px) scale(" + scale + ")", opacity: 1 }
-        ], { duration: ms, easing: "ease-in-out", fill: "forwards" });
-        tourAnim = anim;
-        anim.onfinish = function () {
-          if (token !== tourToken) return;
-          curX = x; curY = y; tourScale = scale;
-          anim.oncancel = null;
-          anim.cancel();
-          fly.style.opacity = 1;
-          fly.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
-          if (next) next();
-        };
-        anim.oncancel = function () {};
-      }
-      function landHome() {
-        if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
-        clearTourTimers();
-        fly.style.opacity = 0;
-        fly.style.transform = "";
-        shoulder.classList.add("landed");
-        flying = false; touring = false; homing = false;
-      }
-      function flyHome(token) {
-        homing = true;
-        var heroEl = document.querySelector(".dd-hero") || ddImg;
-        heroEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        later(function () {
-          if (token !== tourToken) return;
-          var s = shoulderPos();
-          flyTo(s.x + 34, s.y - 56, 0.85, 900, token, function () {
-            flyTo(s.x, s.y, 0.72, 700, token, function () { landHome(); });
-          });
-        }, 850);
-      }
-      function abortTour() {
-        if (!touring || homing) return;
-        tourToken++;
-        clearTourTimers();
-        if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
-        flyHome(tourToken);
-      }
-      function swoop(sel, token, next) {
-        var el = document.querySelector(sel);
-        if (!el) { next(); return; }
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        later(function () {
-          if (token !== tourToken) return;
-          var r = el.getBoundingClientRect();
-          var W = window.innerWidth, H = window.innerHeight;
-          var hx = Math.max(8, Math.min(r.left + r.width / 2 - 46, W - 100));
-          var hy = r.top > 150 ? r.top - 116 : Math.max(8, Math.min(r.top + 14, H - 150));
-          flyTo(hx, hy, 0.95, 1200, token, function () {
-            later(next, 800);
-          });
-        }, 850);
-      }
-      // TAP THE SHOULDER HAWK: he lifts straight off the shoulder,
-      // circles over the top of the app (the logo), swoops the crew and
-      // the Daily Job Alert, then lands back on the shoulder.
-      function flyFromShoulder() {
-        if (flying || touring || !heroVisible) return;
-        var dr = ddImg.getBoundingClientRect();
-        if (!dr.width) return;
-        window.__ddShoulderFlights = (window.__ddShoulderFlights || 0) + 1;
-        flying = true; touring = true; homing = false;
-        var token = ++tourToken;
-        var s = shoulderPos();
-        curX = s.x; curY = s.y; tourScale = 0.72;
-        shoulder.classList.remove("landed");
-        fly.style.opacity = 1;
-        fly.style.transform = "translate(" + curX + "px," + curY + "px) scale(0.72)";
-        // Lift-off — he rises off the shoulder right away (the tap answers).
-        flyTo(curX + 18, curY - 88, 0.95, 450, token, function () {
-          circleTop(token, function () {
-            swoop(".crew-sec", token, function () {
-              swoop(".job-alert", token, function () { flyHome(token); });
-            });
-          });
-        });
-        function circleTop(token, next) {
-          var logo = document.querySelector(".logoblock") || ddImg;
-          logo.scrollIntoView({ behavior: "smooth", block: "center" });
-          later(function () {
-            if (token !== tourToken) return;
-            var r = logo.getBoundingClientRect();
-            var gx = r.left + r.width / 2, gy = r.top + r.height / 2;
-            flyTo(gx - 46, gy - 62 - 84, 0.95, 650, token, function () {
-              flyTo(gx - 46 + 88, gy - 62, 0.95, 650, token, function () {
-                flyTo(gx - 46, gy - 62 + 84, 0.95, 650, token, function () {
-                  flyTo(gx - 46 - 88, gy - 62, 0.95, 650, token, function () {
-                    flyTo(gx - 46, gy - 62 - 84, 0.95, 550, token, function () {
-                      later(next, 350);
-                    });
-                  });
-                });
-              });
-            });
-          }, 800);
-        }
-      }
-      if (window.IntersectionObserver) {
-        var heroWatch = document.querySelector(".dd-hero") || ddImg;
-        new IntersectionObserver(function (entries) {
-          heroVisible = !!entries[0].isIntersecting;
-        }, { threshold: 0.05 }).observe(heroWatch);
-      }
-      document.addEventListener("visibilitychange", function () {
-        if (document.hidden && touring) {
-          tourToken++;
-          clearTourTimers();
-          if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
-          fly.style.opacity = 0;
-          fly.style.transform = "";
-          shoulder.classList.add("landed");
-          flying = false; touring = false; homing = false;
-        }
-      });
-      ["wheel", "touchmove"].forEach(function (evName) {
-        window.addEventListener(evName, function () { if (touring) abortTour(); }, { passive: true });
-      });
-      function onShoulderTap() { if (touring) abortTour(); else flyFromShoulder(); }
-      shoulder.addEventListener("click", onShoulderTap);
-      shoulder.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onShoulderTap(); } });
-      // He starts perched on the shoulder, like the website after landing.
-      shoulder.classList.add("landed");
-    })();
-  </script>
   <script>
     // The Kingdom Crew at the door — tap-answers life: the dog BARKS
     // (a real bark sound, played right inside the tap handler, plus the

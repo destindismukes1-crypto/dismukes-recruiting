@@ -739,10 +739,6 @@
       }
       .hawk-play-link:active .hawk-play-btn,
       .hawk-play-link:focus .hawk-play-btn { background: #39FF14; }
-      #homeFlyHawk {
-        position: fixed; left: 0; top: 0; width: 92px; height: auto; z-index: 90;
-        opacity: 0; pointer-events: none; will-change: transform;
-      }
       /* DD's hawk: after the flight he lands on DD's shoulder and stays there.
          Big on purpose: the full tri-color hawk, about as tall as DD's head,
          feet (51% / 99% inside the hawk art) planted on the shoulder at
@@ -780,10 +776,6 @@
       .dd-fig img.dd-closet-hawk { width: 26%; height: auto; margin: 0; }
       .dd-closet-hawk:active { transform: translate(-51%, -99%) rotate(-5deg) scale(.92); }
       .dd-closet-hawk.away { opacity: 0; visibility: hidden; }
-      #closetFlyHawk {
-        position: fixed; left: 0; top: 0; width: 110px; height: auto; z-index: 91;
-        opacity: 0; pointer-events: none; will-change: transform;
-      }
       /* The hawk helps DD get dressed — his button over the closet */
       .hawk-fit-note { color: #d7dee4; font-size: 1rem; margin: 16px 0 0; }
       .hawk-fit-btn {
@@ -818,11 +810,9 @@
       .dd-next-btn:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
       .dd-next-btn:active { transform: scale(.93); background: var(--accent-strong); border-color: var(--accent-strong); }
       @media (prefers-reduced-motion: reduce) {
-        #closetFlyHawk { display: none; }
         .dd-closet-hawk { transition: none; }
       }
       @media (prefers-reduced-motion: reduce) {
-        #homeFlyHawk { display: none; }
         .hawk-perch { transition: none; }
         .dd-shoulder-hawk { opacity: 1; visibility: visible; transition: none; }
       }
@@ -977,7 +967,7 @@
           <figure class="hero-dd">
             <span class="dd-fig-wrap">
               <img id="ddHeroImg" src="assets/site/outfit-cowboy.webp" alt="DD — Destin Dismukes himself, full-body: cowboy hat, gold sunglasses, all-black suit, silver bull belt buckle, OGDD chain and black boots" />
-              <img class="dd-shoulder-hawk" id="ddShoulderHawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap him and he flies the page and lands back on DD's shoulder." title="Watch Hawk — DD's hawk. Tap him and he flies, then lands back on DD's shoulder" role="button" tabindex="0" aria-label="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap to watch him fly and land back here" />
+              <img class="dd-shoulder-hawk landed" id="ddShoulderHawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap him and he flies the page and lands back on DD's shoulder." title="Watch Hawk — DD's hawk. Tap him and he flies, then lands back on DD's shoulder" role="button" tabindex="0" aria-label="Watch Hawk — DD's hawk, perched on DD's shoulder. Tap to watch him fly and land back here" />
             </span>
             <div class="dd-next-bar" data-next-bar>
               <span class="dd-next-name" data-next-name>Cowboy</span>
@@ -3478,309 +3468,6 @@
       })();
     </script>
   <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
-  <img id="homeFlyHawk" src="watchhawk/hawk-flight.png" alt="" aria-hidden="true" />
-  <img id="closetFlyHawk" src="watchhawk/hawk-flight.png" alt="" aria-hidden="true" />
-  <script>
-    // Watch Hawk — DD's hawk. He flies down the homepage, over its sections,
-    // watching — then lands on DD's shoulder. He doesn't sit forever: on a
-    // gentle loop he takes off, circles the top of the page, and lands back
-    // on the shoulder.
-    (function () {
-      var fly = document.getElementById("homeFlyHawk");
-      var perch = document.getElementById("hawkPerch");
-      var shoulder = document.getElementById("ddShoulderHawk");
-      var ddImg = document.querySelector(".hero-dd img");
-      if (!fly || !perch || !shoulder || !ddImg) return;
-      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduced || !fly.animate) { shoulder.classList.add("landed"); return; }
-      var flying = false;
-      // DD's shoulder, as a fraction of the hero figure (matches the
-      // .dd-shoulder-hawk anchor: left 22.5%, top 21.5% of the figure
-      // box — the bare shoulder beside his head, where the big hawk's
-      // feet sit; measured on the figure art, not guessed).
-      var SHOULDER_X = 0.225, SHOULDER_Y = 0.215;
-      function flyPage() {
-        if (flying) return;
-        clearTimeout(lapTimer);
-        fly.style.transform = "";
-        shoulder.classList.remove("landed");
-        var r = perch.getBoundingClientRect();
-        var dr = ddImg.getBoundingClientRect();
-        var W = window.innerWidth, H = window.innerHeight;
-        var sx = Math.max(0, r.left + r.width / 2 - 46), sy = Math.max(0, r.top);
-        // Where the flight ends: feet down on DD's shoulder.
-        var px = dr.left + dr.width * SHOULDER_X, py = dr.top + dr.height * SHOULDER_Y;
-        var lx = px - 46, ly = py - 94;
-        // Down the page in swoops, pausing over each stretch like he's checking it —
-        // then he comes home and lands on DD's shoulder.
-        var frames = [
-          { transform: "translate(" + sx + "px," + sy + "px) scale(1)", opacity: 1, offset: 0 },
-          { transform: "translate(" + (W * 0.62) + "px," + (H * 0.22) + "px) scale(1)", opacity: 1, offset: 0.2 },
-          { transform: "translate(" + (W * 0.18) + "px," + (H * 0.45) + "px) scale(1)", opacity: 1, offset: 0.42 },
-          { transform: "translate(" + (W * 0.66) + "px," + (H * 0.66) + "px) scale(1)", opacity: 1, offset: 0.62 },
-          { transform: "translate(" + (W * 0.30) + "px," + (H * 0.82) + "px) scale(1)", opacity: 1, offset: 0.8 },
-          { transform: "translate(" + (lx + 34) + "px," + (ly - 56) + "px) scale(0.85)", opacity: 1, offset: 0.92 },
-          { transform: "translate(" + lx + "px," + ly + "px) scale(0.72)", opacity: 1, offset: 1 }
-        ];
-        flying = true;
-        var anim = fly.animate(frames, { duration: 7000, easing: "ease-in-out", fill: "forwards" });
-        anim.onfinish = function () {
-          flying = false;
-          // Cancel first: the filled final frame would otherwise override the
-          // inline opacity and leave a ghost hawk frozen at the landing spot.
-          anim.oncancel = null;
-          anim.cancel();
-          fly.style.opacity = 0;
-          shoulder.classList.add("landed");
-          scheduleLap();
-        };
-        anim.oncancel = function () { flying = false; };
-      }
-      // THE GUIDE LAP — on a gentle loop the hawk takes off and GUIDES:
-      // he circles DD's world (the globe at the top of the hero), then
-      // swings by the page's own stops in turn — the games, DD's Astrology
-      // Corner, the Hot Job of the Day, and the Watch Hawk strip — hovering
-      // a beat at each like he's showing it, then lands back on the
-      // shoulder. The page scrolls gently to follow him; ANY wheel,
-      // touch-drag, or tap on him stops the tour and he flies straight
-      // home. He is pointer-events:none the whole time — he never blocks a
-      // tap. The lap only starts while the hero is on screen and the tab
-      // is showing; reduced motion never reaches here (it returned above).
-      var lapTimer = null, heroVisible = true;
-      var touring = false, homing = false, tourToken = 0;
-      var curX = 0, curY = 0, tourScale = 0.72, tourAnim = null, tourTimers = [];
-      function scheduleLap() {
-        clearTimeout(lapTimer);
-        lapTimer = setTimeout(flyLap, 30000);
-      }
-      function later(fn, ms) { var t = setTimeout(fn, ms); tourTimers.push(t); return t; }
-      function clearTourTimers() { tourTimers.forEach(clearTimeout); tourTimers = []; }
-      function shoulderPos() {
-        var dr = ddImg.getBoundingClientRect();
-        return { x: dr.left + dr.width * SHOULDER_X - 46, y: dr.top + dr.height * SHOULDER_Y - 94 };
-      }
-      function flyTo(x, y, scale, ms, token, next) {
-        if (token !== tourToken) return;
-        var anim = fly.animate([
-          { transform: "translate(" + curX + "px," + curY + "px) scale(" + tourScale + ")", opacity: 1 },
-          { transform: "translate(" + x + "px," + y + "px) scale(" + scale + ")", opacity: 1 }
-        ], { duration: ms, easing: "ease-in-out", fill: "forwards" });
-        tourAnim = anim;
-        anim.onfinish = function () {
-          if (token !== tourToken) return;
-          curX = x; curY = y; tourScale = scale;
-          anim.oncancel = null;
-          anim.cancel();
-          // Hold the end pose as a static transform while he hovers.
-          fly.style.opacity = 1;
-          fly.style.transform = "translate(" + x + "px," + y + "px) scale(" + scale + ")";
-          if (next) next();
-        };
-        anim.oncancel = function () {};
-      }
-      function landHome() {
-        if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
-        clearTourTimers();
-        fly.style.opacity = 0;
-        fly.style.transform = "";
-        shoulder.classList.add("landed");
-        flying = false; touring = false; homing = false;
-        scheduleLap();
-      }
-      function flyHome(token) {
-        homing = true;
-        var heroEl = document.querySelector(".hero") || ddImg;
-        heroEl.scrollIntoView({ behavior: "smooth", block: "start" });
-        later(function () {
-          if (token !== tourToken) return;
-          var s = shoulderPos();
-          flyTo(s.x + 34, s.y - 56, 0.85, 900, token, function () {
-            flyTo(s.x, s.y, 0.72, 700, token, function () { landHome(); });
-          });
-        }, 850);
-      }
-      function abortTour() {
-        if (!touring || homing) return;
-        tourToken++;
-        clearTourTimers();
-        if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
-        flyHome(tourToken);
-      }
-      // TAP THE SHOULDER HAWK (Destin 2026-11-30): tapping the bird on
-      // DD's shoulder sends HIM off — he lifts straight off the shoulder
-      // (not from the menu perch), circles DD's world, swoops down over
-      // the kingdom crew and the Hot Job of the Day, then lands back on
-      // the shoulder. Runs on the same tour machinery as the guide lap,
-      // so a wheel / touch-drag still calls him straight home.
-      function flyFromShoulder() {
-        if (flying || touring || !heroVisible) return;
-        var dr = ddImg.getBoundingClientRect();
-        if (!dr.width) return;
-        window.__ddShoulderFlights = (window.__ddShoulderFlights || 0) + 1;
-        flying = true; touring = true; homing = false;
-        var token = ++tourToken;
-        var s = shoulderPos();
-        curX = s.x; curY = s.y; tourScale = 0.72;
-        shoulder.classList.remove("landed");
-        fly.style.opacity = 1;
-        fly.style.transform = "translate(" + curX + "px," + curY + "px) scale(0.72)";
-        // Lift-off — he rises off the shoulder right away (the tap answers).
-        flyTo(curX + 18, curY - 88, 0.95, 450, token, function () {
-          circleGlobe(token, function () {
-            swoop(".crew-sec", token, function () {
-              swoop(".hotjob-card", token, function () { flyHome(token); });
-            });
-          });
-        });
-        function circleGlobe(token, next) {
-          var globe = document.getElementById("topGlobe");
-          if (!globe) { next(); return; }
-          globe.scrollIntoView({ behavior: "smooth", block: "center" });
-          later(function () {
-            if (token !== tourToken) return;
-            var r = globe.getBoundingClientRect();
-            var gx = r.left + r.width / 2, gy = r.top + r.height / 2;
-            flyTo(gx - 46, gy - 62 - 84, 0.95, 650, token, function () {
-              flyTo(gx - 46 + 88, gy - 62, 0.95, 650, token, function () {
-                flyTo(gx - 46, gy - 62 + 84, 0.95, 650, token, function () {
-                  flyTo(gx - 46 - 88, gy - 62, 0.95, 650, token, function () {
-                    flyTo(gx - 46, gy - 62 - 84, 0.95, 550, token, function () {
-                      later(next, 350);
-                    });
-                  });
-                });
-              });
-            });
-          }, 800);
-        }
-        function swoop(sel, token, next) {
-          var el = document.querySelector(sel);
-          if (!el) { next(); return; }
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          later(function () {
-            if (token !== tourToken) return;
-            var r = el.getBoundingClientRect();
-            var W = window.innerWidth, H = window.innerHeight;
-            var hx = Math.max(8, Math.min(r.left + r.width / 2 - 46, W - 100));
-            var hy = r.top > 150 ? r.top - 116 : Math.max(8, Math.min(r.top + 14, H - 150));
-            flyTo(hx, hy, 0.95, 1200, token, function () {
-              later(next, 800);
-            });
-          }, 850);
-        }
-      }
-      function flyLap() {
-        if (flying || touring || !heroVisible || document.hidden) { scheduleLap(); return; }
-        var dr = ddImg.getBoundingClientRect();
-        if (!dr.width) { scheduleLap(); return; }
-        flying = true; touring = true; homing = false;
-        var token = ++tourToken;
-        var s = shoulderPos();
-        curX = s.x; curY = s.y; tourScale = 0.72;
-        shoulder.classList.remove("landed");
-        fly.style.opacity = 1;
-        fly.style.transform = "translate(" + curX + "px," + curY + "px) scale(0.72)";
-        var stops = [];
-        var globe = document.getElementById("topGlobe");
-        if (globe) stops.push({ el: globe, kind: "globe" });
-        var games = document.getElementById("games");
-        if (games) stops.push({ el: games, kind: "section" });
-        var astro = document.getElementById("astrology");
-        if (astro) stops.push({ el: astro, kind: "section" });
-        var hot = document.querySelector(".hotjob-card");
-        if (hot) stops.push({ el: hot, kind: "section" });
-        var strip = document.querySelector(".hawk-strip");
-        if (strip) stops.push({ el: strip, kind: "strip" });
-        runStop(0);
-        function runStop(i) {
-          if (token !== tourToken) return;
-          if (i >= stops.length) { flyHome(token); return; }
-          var stop = stops[i];
-          if (stop.kind === "globe") {
-            stop.el.scrollIntoView({ behavior: "smooth", block: "center" });
-            later(function () {
-              if (token !== tourToken) return;
-              var r = stop.el.getBoundingClientRect();
-              var gx = r.left + r.width / 2, gy = r.top + r.height / 2;
-              // A full circle around the world: top, right, bottom, left, top.
-              flyTo(gx - 46, gy - 62 - 84, 0.95, 700, token, function () {
-                flyTo(gx - 46 + 88, gy - 62, 0.95, 700, token, function () {
-                  flyTo(gx - 46, gy - 62 + 84, 0.95, 700, token, function () {
-                    flyTo(gx - 46 - 88, gy - 62, 0.95, 700, token, function () {
-                      flyTo(gx - 46, gy - 62 - 84, 0.95, 600, token, function () {
-                        later(function () { runStop(i + 1); }, 450);
-                      });
-                    });
-                  });
-                });
-              });
-            }, 800);
-          } else if (stop.kind === "strip") {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-            later(function () {
-              if (token !== tourToken) return;
-              var r = stop.el.getBoundingClientRect();
-              flyTo(r.left + r.width / 2 - 46, Math.max(6, r.top - 108), 0.9, 1100, token, function () {
-                later(function () { runStop(i + 1); }, 900);
-              });
-            }, 750);
-          } else {
-            stop.el.scrollIntoView({ behavior: "smooth", block: "center" });
-            later(function () {
-              if (token !== tourToken) return;
-              var r = stop.el.getBoundingClientRect();
-              var W = window.innerWidth, H = window.innerHeight;
-              var hx = Math.max(8, Math.min(r.left + r.width / 2 - 46, W - 100));
-              var hy = r.top > 150 ? r.top - 116 : Math.max(8, Math.min(r.top + 14, H - 150));
-              flyTo(hx, hy, 0.95, 1300, token, function () {
-                later(function () { runStop(i + 1); }, 1000);
-              });
-            }, 850);
-          }
-        }
-      }
-      if (window.IntersectionObserver) {
-        // Watch the whole hero (headline + figure), not just the figure:
-        // the figure sits below the first screen, and the lap should be
-        // allowed whenever any of the hero is on screen, page top included.
-        // The observer only gates STARTING a lap — a running tour scrolls
-        // away from the hero on purpose and is never killed by it.
-        var heroWatch = document.querySelector(".hero") || ddImg;
-        new IntersectionObserver(function (entries) {
-          heroVisible = !!entries[0].isIntersecting;
-          if (heroVisible) { if (!flying && !touring && shoulder.classList.contains("landed")) scheduleLap(); }
-          else clearTimeout(lapTimer);
-        }, { threshold: 0.05 }).observe(heroWatch);
-      }
-      document.addEventListener("visibilitychange", function () {
-        if (document.hidden) {
-          clearTimeout(lapTimer);
-          if (touring) {
-            tourToken++;
-            clearTourTimers();
-            if (tourAnim) { tourAnim.oncancel = null; try { tourAnim.cancel(); } catch (e) {} tourAnim = null; }
-            fly.style.opacity = 0;
-            fly.style.transform = "";
-            shoulder.classList.add("landed");
-            flying = false; touring = false; homing = false;
-          }
-        }
-        else if (!flying && !touring && shoulder.classList.contains("landed")) scheduleLap();
-      });
-      // A wheel or a touch-drag while he's touring = the visitor wants the
-      // page back. He stops showing and flies straight home.
-      ["wheel", "touchmove"].forEach(function (evName) {
-        window.addEventListener(evName, function () { if (touring) abortTour(); }, { passive: true });
-      });
-      function onHawkTap() { if (touring) abortTour(); else flyPage(); }
-      function onShoulderTap() { if (touring) abortTour(); else flyFromShoulder(); }
-      perch.addEventListener("click", onHawkTap);
-      perch.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onHawkTap(); } });
-      shoulder.addEventListener("click", onShoulderTap);
-      shoulder.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onShoulderTap(); } });
-      setTimeout(flyPage, 1200);
-    })();
-  </script>
   <script>
     // Listen bar at the very top: plays ONE pre-recorded clip in DD's voice
     // (assets/voice/listen-how-it-works.mp3). Never device speech. Starting
@@ -3877,69 +3564,15 @@
     })();
   </script>
   <script>
-    // The hawk helps DD get dressed (Destin 2026-11-30): the hawk lives
-    // on the BIG DD's shoulder in the Career Closet. Any fit change —
-    // a closet button, a job-card tap, his own button, or a tap on the
-    // hawk himself — sends him flying: off the shoulder, over to the
-    // closet buttons to present the fit, then home to the shoulder of
-    // the newly dressed DD. The fit itself changes through the closet's
-    // own setOutfit (window.__ddSetOutfit), so the voice read-out, the
-    // caption and the corner dock all stay in step. He is
-    // pointer-events:none while he flies — he never blocks a tap.
+    // The hawk stays perched on the BIG DD's shoulder in the Career
+    // Closet. Fit changes still run through the closet's own
+    // setOutfit (window.__ddSetOutfit), so the voice read-out, the
+    // caption and the corner dock all stay in step; no bird flies.
     (function () {
       var perched = document.getElementById("ddClosetHawk");
-      var fly = document.getElementById("closetFlyHawk");
       var mainImg = document.getElementById("ddMainImg");
-      var btnsWrap = document.querySelector(".dd-fig .dd-next-bar");
-      if (!perched || !fly || !mainImg) return;
-      // DD's bare shoulder in the figure art — the same measured point
-      // the CSS anchor (.dd-closet-hawk) uses.
-      var SX = 0.225, SY = 0.215;
-      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var helping = false;
-      function shoulderXY() {
-        var r = mainImg.getBoundingClientRect();
-        return { x: r.left + r.width * SX, y: r.top + r.height * SY };
-      }
-      window.__ddHawkHelp = function () {
-        if (reduced || helping || !fly.animate) return;
-        helping = true;
-        var FW = 110; // the fly element's CSS width
-        var s = shoulderXY();
-        var startX = s.x - FW * 0.51, startY = s.y - FW * 0.99;
-        var br = btnsWrap ? btnsWrap.getBoundingClientRect() : null;
-        var hx = br ? br.left + br.width / 2 - FW * 0.5 : startX;
-        var hy = br ? Math.max(8, br.top - FW - 30) : startY - 170;
-        perched.classList.add("away");
-        fly.style.opacity = 1;
-        var a1 = fly.animate([
-          { transform: "translate(" + startX + "px," + startY + "px) scale(0.95)", opacity: 1 },
-          { transform: "translate(" + hx + "px," + hy + "px) scale(1)", opacity: 1 }
-        ], { duration: 850, easing: "ease-in-out", fill: "forwards" });
-        a1.onfinish = function () {
-          a1.oncancel = null; a1.cancel();
-          fly.style.transform = "translate(" + hx + "px," + hy + "px) scale(1)";
-          // He hovers over the buttons a beat, presenting the fit…
-          setTimeout(function () {
-            var s2 = shoulderXY();
-            var ex = s2.x - FW * 0.51, ey = s2.y - FW * 0.99;
-            var a2 = fly.animate([
-              { transform: "translate(" + hx + "px," + hy + "px) scale(1)", opacity: 1 },
-              { transform: "translate(" + (ex + 26) + "px," + (ey - 44) + "px) scale(0.92)", opacity: 1, offset: 0.8 },
-              { transform: "translate(" + ex + "px," + ey + "px) scale(0.88)", opacity: 1 }
-            ], { duration: 850, easing: "ease-in-out", fill: "forwards" });
-            a2.onfinish = function () {
-              a2.oncancel = null; a2.cancel();
-              fly.style.opacity = 0;
-              fly.style.transform = "";
-              perched.classList.remove("away");
-              helping = false;
-            };
-            a2.oncancel = function () { helping = false; };
-          }, 550);
-        };
-        a1.oncancel = function () { helping = false; };
-      };
+      if (!perched || !mainImg) return;
+      window.__ddHawkHelp = function () {};
       function currentKey() {
         var src = mainImg.getAttribute("src") || "";
         var m = src.match(/outfit-([a-z]+)\.webp/);
