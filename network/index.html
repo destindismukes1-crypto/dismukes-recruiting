@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-title" content="Dismukes Recruiting">
 <script>window.__ddInstall=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;});</script>
 <title>DD Trade Network — Workers and Companies | Dismukes Recruiting</title>
-<meta name="description" content="DD Trade Network on Dismukes Recruiting: make your own free account and publish your own worker or company profile. Contact is never public; connections go through Dismukes Recruiting.">
+<meta name="description" content="DD Trade Network on Dismukes Recruiting: sign in or make your own free account and publish your own worker or company profile. Contact is never public; connections go through Dismukes Recruiting.">
 <link rel="canonical" href="https://dismukesrecruiting.com/network/">
 <meta property="og:title" content="DD Trade Network — Workers and Companies">
-<meta property="og:description" content="Our own trade network. Make your own account. Publish your own profile. Workers free.">
+<meta property="og:description" content="Our own trade network. Sign in or make your own account. Publish your own profile. Workers free.">
 <meta property="og:url" content="https://dismukesrecruiting.com/network/">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
@@ -73,15 +73,21 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 </svg><p class="easy-kicker">OUR OWN TRADE NETWORK</p>
 <p class="easy-lead">Workers and companies, seen for the work they really do.</p>
 <nav class="easy-actions" aria-label="Trade Network doors">
-<a class="easy-btn" href="#make-my-profile">MAKE MY ACCOUNT</a>
+<a class="easy-btn" id="accountBtn" href="#make-my-profile">SIGN IN / MAKE MY ACCOUNT</a>
 <a class="easy-btn orange" href="#work-feed">WORK FEED</a>
 <a class="easy-btn" href="#all-our-doors">🕸️🚪 ALL OUR DOORS</a>
 </nav>
 <div class="steps" aria-label="Four easy steps"><div><b>1</b>Your email</div><div><b>2</b>Tap the link</div><div><b>3</b>Worker or company</div><div><b>4</b>Publish</div></div>
 <p class="easy-price"><strong>Workers free.</strong><br>Companies free too. No approval line.</p>
 <p class="easy-state">Your account, your profile. Nobody made up.</p>
+<p><strong>Already have an account? Same button — put your email, tap the link, your profile opens. It will not make a second account.</strong></p>
 </section>
 
+
+<section id="my-profile-first" hidden>
+<h2>✅ Your profile</h2>
+<div class="card" id="myProfileCard"></div>
+</section>
 
 <section id="put-dd-on-my-phone">
 <div class="card orange">
@@ -143,14 +149,16 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 </section>
 
 <section id="make-my-profile">
-<h2>Your account</h2>
+<h2 id="accountHeading">Sign in / make your account</h2>
 <div class="card" id="authCard">
 <p class="step-head">STEP 1 — YOUR EMAIL</p>
 <p><strong>Free. No password.</strong> Put in your email.</p>
+<p><strong>Already have an account? Same button — put your email, tap the link, your profile opens. It will not make a second account.</strong></p>
+<p class="small">Same sign-in as My Hawk. If this phone or browser is not signed in yet, the email link is the one step that proves it is you.</p>
 <form id="authForm"><label for="authEmail">Your email</label><input id="authEmail" type="email" autocomplete="email" required>
-<button type="submit">SEND MY LINK</button></form>
+<button type="submit">SEND MY SIGN-IN LINK</button></form>
 <p class="step-head">STEP 2 — TAP THE LINK</p>
-<p>Open that email and tap the sign-in link. <strong>Your login stays saved on this phone or browser</strong> until you tap SIGN OUT or clear your browser data.</p>
+<p>Open that email on this phone and tap the sign-in link. Your profile opens here. <strong>Your login stays saved on this phone or browser</strong> until you tap SIGN OUT or clear your browser data.</p>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
 </div>
@@ -251,6 +259,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <script>
 (function(){
 "use strict";
+var cameFromLink=/(?:access_token|refresh_token|type=magiclink|[?&]code=)/.test(location.hash+location.search);
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 var profiles=[],user=null,kind="worker";
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
@@ -272,7 +281,7 @@ function render(){
   +'<a class="btn" href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject='+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+'&body='+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:")+'">CONNECT THROUGH DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +'<p><a href="'+report+'">Report this profile</a> · <button type="button" data-hide="'+esc(p.profile_id)+'">Hide on my phone</button></p></div>';}).join("")
-  :"<p><strong>No public profiles match yet.</strong> Make the first real one below.</p>";
+  :"<p><strong>No public profiles match yet.</strong> Sign in or make yours below.</p>";
  [].forEach.call(document.querySelectorAll("[data-hide]"),function(b){b.onclick=function(){hidden.push(b.dataset.hide);localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));render();};});
 }
 async function loadDir(){var r=await db.rpc("network_directory");
@@ -291,7 +300,7 @@ el("lookingQuick").onclick=function(){el("looking").value=kind==="company"?"Good
 el("authForm").addEventListener("submit",async function(e){e.preventDefault();
  el("authStatus").textContent="Sending your link…";
  var r=await db.auth.signInWithOtp({email:v("authEmail"),options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
- el("authStatus").textContent=r.error?"That link did not send. Check the email and try again.":"Check that inbox and tap the sign-in link. Check spam too.";});
+ el("authStatus").textContent=r.error?"That link did not send. Check the email and try again.":"Check that inbox on this phone and tap the sign-in link. Your profile opens — it will not make a second account. Check spam too.";});
 el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reload();};
 var CONTACT_BAD=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|@[A-Z0-9._]{2,}|https?:\/\/|www\.|\b[A-Z0-9-]+\.(?:com|net|org|io|co|me|us|biz|info)\b|(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b|\b\d{3}[-.]\d{4}\b/i;
 function publicProblem(){
@@ -300,12 +309,21 @@ function publicProblem(){
  for(var i=0;i<fields.length;i++) if(bad.test(v(fields[i][0]))) return fields[i][1];
  return null;}
 async function loadMine(){var r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();
- if(!r.data)return; var p=r.data; pick(p.kind);
+ if(!r.data)return null; var p=r.data; pick(p.kind);
  el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place||"";
  el("travel").value=p.travel||"";el("years").value=p.years==null?"":p.years;el("certs").value=p.certs||"";
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
  if(p.travel||p.years!=null||p.certs||p.skills||p.private_contact)el("moreFields").open=true;
- el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";}
+ el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";return p;}
+function renderMine(p){
+ el("my-profile-first").hidden=!user; if(!user)return;
+ el("myProfileCard").innerHTML=p
+  ?'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong> \u00b7 '+esc(p.place)+' \u00b7 '+kindLabel(p.kind)+'</p>'
+   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
+   +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
+   +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
+  :'<p><strong>You are signed in.</strong> No profile on this account yet \u2014 4 boxes and you are in.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';}
+async function refreshMine(){renderMine(user?await loadMine():null);}
 function showProblem(msg,id){var x=el("formStatus");x.className="status error";x.textContent=msg;if(id)el(id).focus();x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function saveProfile(makePublic){if(!user)return;
  var need=[["name","your name"],["trade","your trade"],["place","your city and state"],["looking","what you are looking for"]];
@@ -319,15 +337,15 @@ async function saveProfile(makePublic){if(!user)return;
   show_contact:false,is_public:makePublic};
  var r=await db.from("network_profiles").upsert(row,{onConflict:"owner_id"});
  if(r.error){showProblem("Did not save: "+r.error.message);return;}
- el("formStatus").textContent=makePublic?"✅ Published. It is in the directory.":"Saved private. Only you can see it.";loadDir();}
+ el("formStatus").textContent=makePublic?"✅ Published. It is in the directory.":"Saved private. Only you can see it.";loadDir();refreshMine();}
 el("profileForm").addEventListener("submit",function(e){e.preventDefault();saveProfile(true);});
 el("savePrivateBtn").onclick=function(){saveProfile(false);};
 el("hideBtn").onclick=async function(){var r=await db.from("network_profiles").update({is_public:false}).eq("owner_id",user.id);
- el("formStatus").textContent=r.error?"Could not hide it.":"Hidden. Only you can see it.";loadDir();};
+ el("formStatus").textContent=r.error?"Could not hide it.":"Hidden. Only you can see it.";loadDir();refreshMine();};
 el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for good?"))return;
  var r=await db.from("network_profiles").delete().eq("owner_id",user.id);
  el("formStatus").textContent=r.error?"Could not delete it.":"Profile deleted. Your sign-in still works if you want a new one.";
- if(!r.error){el("profileForm").reset();el("moreFields").open=false;pick("worker");loadDir();}};
+ if(!r.error){el("profileForm").reset();el("moreFields").open=false;pick("worker");loadDir();refreshMine();}};
 
 var feedHidden=[]; try{feedHidden=JSON.parse(localStorage.getItem("dd-feed-hidden")||"[]");}catch(e){}
 async function loadFeed(){var r=await db.rpc("network_feed");
@@ -356,7 +374,7 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
  if(r.error){el("feedStatus").textContent=/function|schema|network_create_post/i.test(r.error.message)?"The Work Feed is switching on. Profiles still work below.":"Did not post: "+r.error.message;return;}
  el("postBody").value="";loadFeed();});
 el("shareBtn").onclick=function(){var url="https://dismukesrecruiting.com/network/",s=el("shareStatus");
- if(navigator.share)navigator.share({title:"DD Trade Network",text:"DD Trade Network — make your own worker or company profile, free: "+url,url:url}).catch(function(){s.textContent=url;});
+ if(navigator.share)navigator.share({title:"DD Trade Network",text:"DD Trade Network — sign in or make your own worker or company profile, free: "+url,url:url}).catch(function(){s.textContent=url;});
  else if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){s.textContent="Copied.";});
  else s.textContent=url;};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
@@ -372,10 +390,21 @@ el("installBtn").onclick=async function(){
   if(!c||c.outcome!=="accepted")el("installSteps").hidden=false;return;}
  el("installSteps").hidden=false;
  el("installStatus").textContent="Your phone did not pop the install box. Do these 3 taps:";};
-(async function(){var r=await db.auth.getSession(); user=r.data.session?r.data.session.user:null;
- if(user){el("authForm").hidden=true;el("signOutBtn").hidden=false;el("profileForm").hidden=false;el("postForm").hidden=false;
-  el("authStatus").textContent="✅ Signed in and saved on this phone. Go to Step 3 below.";loadMine();}
- loadDir();loadFeed();})();
+var shownId=undefined;
+async function applySession(session){
+ var id=session&&session.user?session.user.id:null;
+ if(id===shownId)return; shownId=id; user=session?session.user:null;
+ el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
+ el("accountBtn").textContent=user?"✅ MY PROFILE":"SIGN IN / MAKE MY ACCOUNT";
+ el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
+ el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
+ if(user){el("authStatus").textContent="✅ Signed in and saved on this phone. Your profile is at the top.";
+  await refreshMine();
+  if(cameFromLink){cameFromLink=false;el("my-profile-first").scrollIntoView({behavior:"smooth",block:"start"});}}
+ else renderMine(null);
+ loadDir();loadFeed();}
+db.auth.onAuthStateChange(function(_event,session){setTimeout(function(){applySession(session);},0);});
+(async function(){var r=await db.auth.getSession();applySession(r.data.session);})();
 })();
 
 </script>
