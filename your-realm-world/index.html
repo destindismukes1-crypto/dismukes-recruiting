@@ -52,10 +52,8 @@ a{color:#39ff14}
 <label>Pick your form</label><div class="bar" id="forms"></div>
 <label>Pick your look / job clothes</label><div class="outfits" id="outfits"></div>
 <label>Pick a pet to follow you</label><div class="bar" id="pets"></div>
-<label for="selfie">Optional selfie face</label><input id="selfie" type="file" accept="image/*" capture="user">
-<p class="small">Your selfie stays only on this phone for this visit. It is never uploaded, stored, sent to other players, or used for facial recognition or identity matching. Other players see only the outfit you picked.</p>
 <div class="rules small"><b>World rules:</b> be decent. No threats, hate, sexual talk with minors, scams, spam, or anybody's private phone, address, passwords or bank info. Chat is live and not saved by this game. There is no human moderator watching — block anybody you don't want to see.</div>
-<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. A selfie is never saved. Left stick moves, drag the right side to look around, green button does things.</p>
+<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things.</p>
 <button class="big" id="enter">ENTER THE 3D WORLD</button>
 <button id="reset" type="button" style="margin-top:10px;background:none;border:1px solid #7a4a4a;color:#ffb4b4;border-radius:10px;padding:9px 12px;font-weight:800">Reset my save on this device</button>
 <p class="small" id="joinErr"></p>
@@ -65,15 +63,15 @@ a{color:#39ff14}
 <div id="c"></div><div id="cam"></div>
 <canvas id="map" class="hud" width="276" height="212"></canvas>
 <div id="top" class="hud"><span class="pill" id="zoneName">DD City</span><span class="pill" id="money"></span><span class="pill" id="online">…</span></div>
-<div id="btns" class="hud"><button id="chatBtn">💬 Chat</button><button id="powBtn">⚡ Powers</button><button id="fullBtn">⛶</button></div>
+<div id="btns" class="hud"><button id="chatBtn">💬 Chat</button><button id="powBtn">⚡ Powers</button><button id="rideBtn">↻ RIDE</button><button id="fullBtn">⛶</button></div>
 <div id="sideTip" class="hud">↻ Turn your phone sideways</div>
 <div id="toast" class="hud"></div><div id="prog" class="hud"><i></i></div><div id="prompt" class="hud"></div>
 <div id="stick" class="hud"><div id="knob"></div></div>
 <button class="rbtn" id="fire">FOAM</button><button class="rbtn" id="up">⬆<br>JUMP</button><button class="rbtn" id="dn">⬇</button><button class="rbtn" id="act">DO IT</button>
 
 <section class="panel" id="chatPanel"><h2>💬 Real players</h2>
-<div id="voiceRow"><button id="voiceBtn">🎙️ Join voice (mic off until you tap)</button><button id="muteBtn" style="display:none">🔇 Mute me</button>
-<p class="small" id="voiceStatus">Voice is off. No recording, nothing stored. Only nearby-zone players who also join voice can hear you.</p></div>
+<div id="voiceRow"><button id="voiceBtn">🎙️ Join voice (mic off until you tap)</button><button id="muteBtn" style="display:none">🔇 Mute me</button><button id="voiceRetry" style="display:none">↻ Retry voice</button>
+<p class="small" id="voiceStatus">Voice is off. No recording, nothing stored. Real players anywhere in the world who also join voice can hear you.</p></div>
 <div id="log" aria-live="polite"></div>
 <div id="sendRow"><input id="text" type="text" maxlength="120" placeholder="Talk to real players…"><button id="send">SEND</button></div>
 <p class="small">120 letters, one message every 2 seconds. Block hides a player on your phone; report-hide does the same here and does not send a report to a moderator. <a href="../games.html">All games</a></p></section>
@@ -97,7 +95,7 @@ const STARTER=['speed','fly','call','foam'],SAVE_KEY='your-realm-world-dd-device
 let S={};try{S=JSON.parse(localStorage.getItem(SAVE_KEY)||localStorage.getItem('your-realm-world-dd-device-v2')||'{}')}catch(e){}
 const fresh=!Number.isFinite(S.wx);
 let outfit=OUTFITS.includes(S.outfit)?S.outfit:'cowboy',form=FORMS[S.form]?S.form:'human',
- pet=PETS.some(x=>x[0]===S.pet)?S.pet:'dog',selfieURL='';
+ pet=PETS.some(x=>x[0]===S.pet)?S.pet:'dog';
 if(S.name)$('name').value=S.name;
 Object.entries(FORMS).forEach(([k,n])=>{const b=document.createElement('button');b.dataset.f=k;b.textContent=n;if(k===form)b.className='on';
  b.onclick=()=>{form=k;document.querySelectorAll('#forms button').forEach(x=>x.classList.toggle('on',x.dataset.f===k))};$('forms').append(b)});
@@ -105,21 +103,23 @@ PETS.forEach(([e,n])=>{const b=document.createElement('button');b.textContent=n;
  b.onclick=()=>{pet=e;document.querySelectorAll('#pets button').forEach(x=>x.classList.remove('on'));b.classList.add('on')};$('pets').append(b)});
 OUTFITS.forEach(o=>{const b=document.createElement('button');b.dataset.o=o;if(o===outfit)b.className='on';
  b.innerHTML=`<img src="art/${o}.webp" alt="">${o}`;b.onclick=()=>{outfit=o;document.querySelectorAll('.outfits button').forEach(x=>x.classList.toggle('on',x.dataset.o===o))};$('outfits').append(b)});
-$('selfie').onchange=e=>{if(selfieURL)URL.revokeObjectURL(selfieURL);selfieURL=e.target.files[0]?URL.createObjectURL(e.target.files[0]):''};
 $('reset').onclick=()=>{if(confirm('Erase Your Realm World save on this device?')){localStorage.removeItem(SAVE_KEY);localStorage.removeItem('your-realm-world-dd-device-v2');location.reload()}};
 
 /* ============ state ============ */
-const me={id:crypto.randomUUID(),name:'',outfit,form,pet,x:fresh?-10:clamp(S.wx,-255,255),y:fresh?0:(+S.wy||0),
- z:fresh?24:clamp(S.wz,-195,195),yaw:+S.yaw||Math.PI,region:S.region==='space'?'space':'earth',ride:'',power:'',voice:false};
+const me={id:crypto.randomUUID(),name:'',outfit,form,pet,x:fresh?-10:clamp(S.wx,-388,368),y:fresh?0:(+S.wy||0),
+ z:fresh?24:clamp(S.wz,-308,308),yaw:+S.yaw||Math.PI,region:S.region==='space'?'space':'earth',ride:'',power:'',voice:false};
 let money=Number.isFinite(S.money)?Math.max(0,S.money):100,house=!!S.house,biz=!!S.biz,treasure=!!S.treasure,
  owned=new Set([...STARTER,...(Array.isArray(S.powers)?S.powers.filter(k=>POWER[k]):[])]),
  ch,players=new Map(),blocked=new Set(),entered=false,vehicle=null,vy=0,vel={x:0,z:0},
  camYaw=0,camPitch=.24,speedUntil=0,flyUntil=0,night=false,weather=S.weather||'',lastReward=0,lastSend=0,lastPos=0,working=null,tool='foam';
+if(me.region==='earth'&&me.y<-2&&S.ride!=='sub'&&me.form!=='mermaid'&&me.form!=='merman'){me.x=145;me.z=10;me.y=1.6} // never restore stranded underwater
+if(me.region==='space')me.y=clamp(me.y,130.4,190);
 function zoneOf(x=me.x,z=me.z){if(me.region==='space')return'space';
- if(x>130)return z>40?'atlantis':(z<-80?'carrier':'ocean');
+ if(x>130)return Math.hypot(x-305,z+225)<34?'island':(z>40?'atlantis':(z<-80&&x<270?'carrier':'ocean'));
+ if(z<-205)return'north'; if(x<-262)return'country'; if(z>205)return'trails';
  if(x<-196&&z<-100)return'yard'; if(z<-118&&x>0)return'airport';
  if(z>96&&x<-30)return'mud'; if(z>96)return'market'; return'city'}
-const ZN={city:'🏙️ DD City',yard:'👷 Job Yard',airport:'✈️ Airport',mud:'🛞 Mud & Stables',market:'🌙 Midnight Market',ocean:'🌊 The Water',carrier:'🚢 Flight Carrier',atlantis:'🏛️ Atlantis',space:'🚀 DD Station'};
+const ZN={city:'🏙️ DD City',north:'🌆 North DD City',country:'🌾 Country Roads',trails:'🌲 South Trails',island:'🏝️ DD Island',yard:'👷 Job Yard',airport:'✈️ Airport',mud:'🛞 Mud & Stables',market:'🌙 Midnight Market',ocean:'🌊 The Water',carrier:'🚢 Flight Carrier',atlantis:'🏛️ Atlantis',space:'🚀 DD Station'};
 function save(){if(!entered)return;localStorage.setItem(SAVE_KEY,JSON.stringify({name:me.name,form:me.form,outfit:me.outfit,pet:me.pet,
  wx:Math.round(me.x*10)/10,wy:Math.round(me.y*10)/10,wz:Math.round(me.z*10)/10,yaw:me.yaw,region:me.region,money,house,biz,
  powers:[...owned],ride:vehicle?vehicle.id:'',treasure,weather}))}
@@ -128,7 +128,7 @@ function hud(){$('money').textContent='🪙 '+money+(house?' 🏠':'')+(biz?' �
  const n=1+[...players.values()].filter(p=>!blocked.has(p.id)).length;$('online').textContent='🟢 '+n+' real';}
 
 /* ============ three setup ============ */
-let renderer,scene,camera,sun,hemi,water,stars,rain,playerG,playerPlane,facePlane,petG,beam;
+let renderer,scene,camera,sun,hemi,water,stars,rain,playerG,playerPlane,petG,beam;const staticCull=[];let slowT=0,lastRide='';
 const colliders=[],vehicles=[],npcs=[],traffic=[],spinners=[],projectiles=[],robots=[],billboards=[],interacts=[];
 const texCache={},matCache={};
 function ctex(w,h,fn,key){if(key&&texCache[key])return texCache[key];
@@ -241,7 +241,7 @@ function house3d(x,z,c,sign='',ry=0){
  scene.add(g);colliders.push({x,z,hw:5.5,hd:4.5});return g}
 function inst(geo,mat,list,fn){const q=new THREE.InstancedMesh(geo,mat,list.length);const d=new THREE.Object3D();
  list.forEach((p,i)=>{d.position.set(0,0,0);d.rotation.set(0,0,0);d.scale.set(1,1,1);fn(d,p,i);d.updateMatrix();q.setMatrixAt(i,d.matrix)});
- q.castShadow=true;scene.add(q);return q}
+ q.castShadow=true;q.userData.noCull=1;scene.add(q);return q}
 function onRoad(x,z,m=9){return ROADS_V.some(r=>Math.abs(x-r)<m&&z>-125&&z<118)||ROADS_H.some(r=>Math.abs(z-r)<m&&x>-220&&x<112)||Math.abs(x-105)<m}
 function nature(){
  const trees=[];let guard=0;
@@ -372,16 +372,16 @@ function buildAirport(){
 }
 function buildSeaSpace(){
  // seabed + water
- const bed=new THREE.Mesh(new THREE.PlaneGeometry(140,400),new THREE.MeshLambertMaterial({map:ctex(512,1024,g=>{
+ const bed=new THREE.Mesh(new THREE.PlaneGeometry(252,640),new THREE.MeshLambertMaterial({map:ctex(512,1024,g=>{
    g.fillStyle='#2e6b6e';g.fillRect(0,0,512,1024);
    for(let i=0;i<1600;i++){g.fillStyle=`rgba(${180+rnd()*60|0},${190+rnd()*40|0},140,${.15+rnd()*.4})`;
     g.beginPath();g.ellipse(rnd()*512,rnd()*1024,4+rnd()*26,3+rnd()*9,rnd()*3,0,7);g.fill()}
    for(let i=0;i<240;i++){g.fillStyle=['#e2725b','#e8a2c0','#3fae8a','#d9c08d'][(rnd()*4)|0];
     g.beginPath();g.arc(rnd()*512,rnd()*1024,2+rnd()*5,0,7);g.fill()}})}));
- bed.rotation.x=-Math.PI/2;bed.position.set(198,-16,0);bed.receiveShadow=true;scene.add(bed);
- water=new THREE.Mesh(new THREE.PlaneGeometry(142,404,28,40),
+ bed.rotation.x=-Math.PI/2;bed.position.set(256,-16,0);bed.receiveShadow=true;bed.userData.noCull=1;scene.add(bed);
+ water=new THREE.Mesh(new THREE.PlaneGeometry(252,640,24,36),
   new THREE.MeshLambertMaterial({color:0x1479a8,transparent:true,opacity:.66}));
- water.rotation.x=-Math.PI/2;water.position.set(199,.15,0);scene.add(water);
+ water.rotation.x=-Math.PI/2;water.position.set(256,.15,0);water.userData.noCull=1;scene.add(water);
  // coral + rocks
  const cor=[];for(let i=0;i<110;i++)cor.push([140+rnd()*115,-190+rnd()*380,.6+rnd()*1.6]);
  inst(new THREE.ConeGeometry(.8,2.6,7),M(0xe2725b),cor,(d,p)=>{d.position.set(p[0],-15,p[1]);d.scale.setScalar(p[2])});
@@ -428,8 +428,110 @@ function buildSeaSpace(){
   pts.push(Math.cos(a)*Math.cos(e)*r,130+Math.sin(e)*r*.7,-160+Math.sin(a)*Math.cos(e)*r)}
  sg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
  stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false}));
- stars.visible=false;scene.add(stars);
+ stars.visible=false;stars.userData.noCull=1;scene.add(stars);
 }
+
+
+/* ============ bigger world: instanced expansion districts ============ */
+function buildExpansion(){
+ const tex=ctex(1170,960,g=>{const X=x=>(x+400)*1.5,Z=z=>(z+320)*1.5;
+  g.fillStyle='#466b3c';g.fillRect(0,0,1170,960);
+  for(let i=0;i<2200;i++){g.fillStyle=`rgba(${35+rnd()*55|0},${80+rnd()*55|0},${30+rnd()*30|0},.35)`;
+   g.beginPath();g.ellipse(rnd()*1170,rnd()*960,5+rnd()*24,3+rnd()*10,rnd()*3,0,7);g.fill()}
+  const R=(x,z,w,d,c)=>{g.fillStyle=c;g.fillRect(X(x),Z(z),w*1.5,d*1.5)};
+  R(-390,-310,520,105,'#68655e');R(-390,-205,128,515,'#55703f');R(-262,205,392,105,'#4d6338');
+  R(112,-320,18,640,'#d9c08d');
+  for(let i=0;i<44;i++){const west=i<26,x=west?-388+rnd()*105:-255+rnd()*350,z=west?-195+rnd()*490:208+rnd()*82;
+   R(x,z,24+rnd()*34,14+rnd()*20,['#6d7d35','#7d6c3c','#3f6034','#8a7a48'][i%4]);
+   g.strokeStyle='rgba(35,50,25,.45)';g.lineWidth=1.4;
+   for(let q=0;q<9;q++){g.beginPath();g.moveTo(X(x+q*4),Z(z));g.lineTo(X(x+q*4),Z(z+18));g.stroke()}}
+  function rd(x1,z1,x2,z2,w=10,dirt=0){g.lineCap='round';
+   g.strokeStyle=dirt?'#6d5133':'#96928a';g.lineWidth=(w+2.6)*1.5;
+   g.beginPath();g.moveTo(X(x1),Z(z1));g.lineTo(X(x2),Z(z2));g.stroke();
+   g.strokeStyle=dirt?'#86663f':'#2e3134';g.lineWidth=w*1.5;
+   g.beginPath();g.moveTo(X(x1),Z(z1));g.lineTo(X(x2),Z(z2));g.stroke();
+   if(!dirt){g.strokeStyle='#f2c94c';g.lineWidth=2;g.setLineDash([12,10]);
+    g.beginPath();g.moveTo(X(x1),Z(z1));g.lineTo(X(x2),Z(z2));g.stroke();g.setLineDash([])}}
+  rd(105,-312,105,312,10);rd(-370,-225,105,-225,11);rd(-370,-272,80,-272,9);
+  rd(-370,235,105,235,10);rd(-340,-300,-340,300,10);rd(-285,-300,-285,300,10);
+  for(const x of[-230,-180,-130,-80,-30,20,70])rd(x,-305,x,-205,8);
+  rd(-285,-100,-212,-100,10);rd(-285,110,-212,110,10);rd(-70,190,-70,235,9);rd(50,-205,50,-225,9);
+  rd(-340,285,90,285,8,1);rd(-365,-40,-285,40,7,1);rd(-365,160,-285,235,7,1);
+  rd(-230,235,-180,300,7,1);rd(-120,235,-60,300,7,1);rd(0,235,70,295,7,1);
+  g.strokeStyle='#5d3d24';g.lineWidth=15;g.beginPath();g.ellipse(X(-165),Z(268),62*1.5,24*1.5,0,0,7);g.stroke();
+  g.strokeStyle='#4a2f1c';g.lineWidth=5;g.beginPath();g.ellipse(X(-165),Z(268),62*1.5,24*1.5,0,0,7);g.stroke();
+ });
+ const base=new THREE.Mesh(new THREE.PlaneGeometry(780,640),new THREE.MeshLambertMaterial({map:tex}));
+ base.rotation.x=-Math.PI/2;base.position.set(-10,-.04,0);base.receiveShadow=true;base.userData.noCull=1;scene.add(base);
+ // North/west/south blocks: 3 instanced draws, real colliders
+ const B=[];
+ for(const bx of[-315,-258,-205,-155,-105,-55,-5,45,82])for(const bz of[-292,-250])
+  for(const o of[-11,11])if(rnd()>.12)B.push([bx+o,bz+(rnd()-.5)*4,15+rnd()*6,13+rnd()*4,10+rnd()*22]);
+ for(const bx of[-362,-312])for(const bz of[-185,-145,-65,-15,35,82,145])if(rnd()>.18)
+  B.push([bx,bz,14+rnd()*5,12+rnd()*4,7+rnd()*9]);
+ for(const bx of[-225,-25,72])for(const bz of[258,292])B.push([bx,bz,16,13,8+rnd()*7]);
+ inst(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({map:facade('#788089','',.38,5)}),B,
+  (d,p)=>{d.position.set(p[0],p[4]/2,p[1]);d.scale.set(p[2],p[4],p[3])});
+ inst(new THREE.BoxGeometry(1,1,1),M(0x33383c),B,(d,p)=>{d.position.set(p[0],p[4]+.25,p[1]);d.scale.set(p[2]+.7,.5,p[3]+.7)});
+ B.forEach(p=>colliders.push({x:p[0],z:p[1],hw:p[2]/2,hd:p[3]/2}));
+ building(-105,-238,26,15,13,'#31505a','NORTH DD CITY');building(-330,52,22,14,8,'#7c6a4e','COUNTRY STORE');
+ building(72,252,22,14,8,'#3d2c52','TRAIL CAMP');
+ // country houses, silos, trees, lamps — instanced
+ const H=[];for(let i=0;i<34;i++)H.push([-378+rnd()*105,-190+rnd()*470]);for(let i=0;i<16;i++)H.push([-250+rnd()*340,214+rnd()*82]);
+ inst(new THREE.BoxGeometry(10,5.2,8.5),new THREE.MeshLambertMaterial({map:facade('#c9b8a0','',.55,2)}),H,(d,p)=>d.position.set(p[0],2.6,p[1]));
+ inst(new THREE.ConeGeometry(8,3.5,4),M(0x5a3a2c),H,(d,p)=>{d.position.set(p[0],7,p[1]);d.rotation.y=Math.PI/4;d.scale.set(1.05,1,.86)});
+ H.forEach(p=>colliders.push({x:p[0],z:p[1],hw:5,hd:4.3}));
+ const silos=[];for(let i=0;i<14;i++)silos.push([-380+rnd()*100,-180+rnd()*450]);
+ inst(new THREE.CylinderGeometry(2.4,2.4,12,12),M(0xb9c0c4),silos,(d,p)=>d.position.set(p[0],6,p[1]));
+ silos.forEach(p=>collide(p[0],p[1],2.8));
+ const T=[];let guard=0;
+ while(T.length<230&&guard++<3000){const a=rnd();let x,z;
+  if(a<.45){x=-390+rnd()*125;z=-310+rnd()*620}else if(a<.75){x=-390+rnd()*500;z=205+rnd()*105}
+  else{x=-390+rnd()*500;z=-312+rnd()*100}
+  if([ -340,-285,105].some(r=>Math.abs(x-r)<10)||[-272,-225,235].some(r=>Math.abs(z-r)<10))continue;
+  T.push([x,z,.85+rnd()*.95])}
+ inst(new THREE.CylinderGeometry(.22,.34,2.6,7),M(0x5a4030),T,(d,p)=>{d.position.set(p[0],1.3*p[2],p[1]);d.scale.setScalar(p[2])});
+ inst(new THREE.SphereGeometry(2.2,8,6),M(0x2c5730),T,(d,p)=>{d.position.set(p[0],4.6*p[2],p[1]);d.scale.set(p[2],p[2]*1.18,p[2])});
+ T.forEach(p=>collide(p[0],p[1],.7));
+ const L=[];for(let z=-290;z<300;z+=34)L.push([-278,z],[98,z]);
+ for(let x=-350;x<100;x+=36)L.push([x,-218],[x,242]);
+ inst(new THREE.CylinderGeometry(.09,.12,6.4,6),M(0x2b3136),L,(d,p)=>d.position.set(p[0],3.2,p[1]));
+ inst(new THREE.SphereGeometry(.34,8,7),new THREE.MeshBasicMaterial({color:0xffe6a8}),L,(d,p)=>d.position.set(p[0],6.6,p[1]));
+ // bigger Atlantis + island
+ const cols=[];
+ for(const[cx,cz,r,n] of[[300,185,17,14],[330,55,12,10],[285,275,10,9]])
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2;cols.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r])}
+ inst(new THREE.CylinderGeometry(.8,1,12,10),M(0xe3d8bc),cols,(d,p)=>d.position.set(p[0],-10,p[1]));
+ for(const[x,z,r] of[[300,185,21],[330,55,15],[285,275,13]]){
+  scene.add(cyl(r,r+2,1.6,0xcfc4a5,x,-15.2,z,24));
+  scene.add(sph(r*.55,new THREE.MeshLambertMaterial({color:0x2e8b9a,transparent:true,opacity:.8}),x,-3.5,z,1,.6,1));
+  scene.add(cone(1.3,5,new THREE.MeshBasicMaterial({color:0x54e0d4}),x,-11,z))}
+ const cor=[];for(let i=0;i<105;i++)cor.push([140+rnd()*225,-305+rnd()*610,.6+rnd()*1.7]);
+ inst(new THREE.ConeGeometry(.8,2.8,6),M(0xe2725b),cor,(d,p)=>{d.position.set(p[0],-14.8,p[1]);d.scale.setScalar(p[2])});
+ const isl=cyl(29,35,2.2,0xd9c08d,305,-.3,-225,28);isl.userData.noCull=1;scene.add(isl);
+ scene.add(box(30,.7,6,0x7a6248,272,1.1,-225));
+ const palms=[];for(let i=0;i<24;i++){const a=rnd()*7,r=7+rnd()*19;palms.push([305+Math.cos(a)*r,-225+Math.sin(a)*r])}
+ inst(new THREE.CylinderGeometry(.16,.26,6,7),M(0x7a6248),palms,(d,p)=>{d.position.set(p[0],3.6,p[1]);d.rotation.z=.14});
+ inst(new THREE.SphereGeometry(2.3,9,7),M(0x1f7a4a),palms,(d,p)=>{d.position.set(p[0]+.8,7,p[1]);d.scale.set(1.25,.38,1.25)});
+ palms.forEach(p=>collide(p[0],p[1],.6));
+ // bigger station ring, alien market and repair bay
+ const ring=cyl(60,56,1.7,0x39434a,40,129.15,-160,40);ring.userData.noCull=1;scene.add(ring);
+ const deck2=new THREE.Mesh(new THREE.CircleGeometry(59.5,40),M(0x454e55));
+ deck2.rotation.x=-Math.PI/2;deck2.position.set(40,130.02,-160);deck2.receiveShadow=true;deck2.userData.noCull=1;scene.add(deck2);
+ const crates=[];for(let i=0;i<36;i++){const a=rnd()*7,r=40+rnd()*15;crates.push([40+Math.cos(a)*r,-160+Math.sin(a)*r])}
+ inst(new THREE.BoxGeometry(2.2,1.8,2.2),M(0x6b7a82),crates,(d,p)=>d.position.set(p[0],131.3,p[1]));
+ for(const[x,z] of[[-8,-196],[88,-196],[88,-124],[-8,-124]]){
+  scene.add(sph(7,new THREE.MeshLambertMaterial({color:0x8fd8ff,transparent:true,opacity:.25,side:THREE.DoubleSide}),x,130.4,z,1,.7,1));
+  scene.add(box(8,4,6,0xb9c0c4,x,132.4,z))}
+ for(const s of[-1,1]){const q=box(24,.25,8,0x1e3a8a,40+s*68,137,-160);q.rotation.z=s*.16;scene.add(q)}
+ robot(-105,-218);robot(-330,72);robot(-165,238);
+}
+function cullStatic(){for(const o of staticCull){
+ o.visible=(me.region==='space'?o.position.y>80:o.position.y<100)&&
+  Math.hypot(o.position.x-me.x,o.position.y-me.y,o.position.z-me.z)<235}
+ for(const v of vehicles)v.g.visible=v===vehicle||
+  ((me.region==='space')===(v.mode==='space')&&Math.hypot(v.x-me.x,v.y-me.y,v.z-me.z)<235);
+ for(const n of npcs)n.g.visible=Math.hypot(n.g.position.x-me.x,n.g.position.y-me.y,n.g.position.z-me.z)<180}
 
 /* ============ people ============ */
 const loader=new THREE.TextureLoader();
@@ -609,7 +711,7 @@ function ufoMesh(){const g=new THREE.Group();
 
 function addVehicle(id,name,mesh,x,z,yaw,mode,speed,y=0,seat=1){
  mesh.position.set(x,y,z);mesh.rotation.y=yaw;scene.add(mesh);
- const v={id,name,g:mesh,x,z,y,yaw,mode,speed,seat,ai:null};vehicles.push(v);return v}
+ const v={id,name,g:mesh,x,z,y,yaw,mode,speed,seat,ai:null,abandonedAt:0,home:{x,z,y,yaw},homeAi:null};vehicles.push(v);return v}
 function buildVehicles(){
  const cols=[0xb91c1c,0x2563eb,0xe8b400,0x166534,0xe5e7e4,0x22282c,0x7c3aed,0xd97706];
  [[-18,-28,0],[-62,22,Math.PI],[42,-58,0],[-122,78,Math.PI/2],[58,78,Math.PI/2],[-18,82,0]].forEach((p,i)=>
@@ -636,6 +738,13 @@ function buildVehicles(){
   [[101,-160],[101,160],[109,160],[109,-160]],[[-14,106],[46,106],[46,61],[-14,61]]];
  loops.forEach((lp,i)=>{const v=addVehicle('traffic'+i,'car',carMesh(cols[(i+3)%8],i===4?'pickup':'car'),
    lp[0][0],lp[0][1],0,'land',25,0,.9);v.ai={lp,i:1,s:9+i*1.3}});
+ // rides waiting in the bigger districts too
+ addVehicle('northcar','car',carMesh(0x2563eb),-92,-218,Math.PI/2,'land',26,0,.9);
+ addVehicle('countrytruck','country truck',carMesh(0x6d4c2f,'pickup'),-318,62,0,'land',24,0,1.2);
+ addVehicle('trailatv','ATV',bikeMesh(true),-150,238,1,'land',23,0,1);
+ addVehicle('trailhorse','horse',horseMesh(1,0x3a2a20),-190,242,.5,'land',15,0,2.35);
+ addVehicle('islandboat','boat',boatMesh(),268,-212,1.4,'water',22,0,1.4);
+ vehicles.forEach(v=>v.homeAi=v.ai?JSON.parse(JSON.stringify(v.ai)):null);
 }
 function buildPeople(){
  // street life: clearly ambience, no nameplates, never counted as online
@@ -655,7 +764,7 @@ function buildPeople(){
 }
 function init3D(){
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.3));
+ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.15));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
  $('c').append(renderer.domElement);
  scene=new THREE.Scene();scene.background=new THREE.Color(0x87b5d6);
@@ -668,17 +777,16 @@ function init3D(){
  scene.add(sun,sun.target);
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(390,400),
   new THREE.MeshLambertMaterial({map:groundTexture()}));
- ground.rotation.x=-Math.PI/2;ground.position.set(-65,0,0);ground.receiveShadow=true;scene.add(ground);
+ ground.rotation.x=-Math.PI/2;ground.position.set(-65,0,0);ground.receiveShadow=true;ground.userData.noCull=1;scene.add(ground);
  // distant hills
  for(let i=0;i<16;i++){const a=i/16*Math.PI*2;
   if(Math.cos(a)>.45)continue;
-  const h=cone(55+rnd()*45,26+rnd()*24,i%2?0x3d5c46:0x4a6a50,Math.cos(a)*360-30,8,Math.sin(a)*300);
+  const h=cone(55+rnd()*45,26+rnd()*24,i%2?0x3d5c46:0x4a6a50,Math.cos(a)*470-20,8,Math.sin(a)*390);
   h.castShadow=false;scene.add(h)}
- buildCity();buildYard();buildSouth();buildAirport();buildSeaSpace();nature();buildVehicles();buildPeople();
+ buildCity();buildYard();buildSouth();buildAirport();buildSeaSpace();nature();buildExpansion();
+ scene.children.forEach(o=>{if(!o.userData.noCull&&(o.isMesh||o.isGroup||o.isSprite))staticCull.push(o)});
+ buildVehicles();buildPeople();cullStatic();
  playerG=makePerson(me.form,me.outfit,me.name);playerPlane=playerG.userData.plane;scene.add(playerG);
- if(selfieURL){const t=loader.load(selfieURL);
-  facePlane=new THREE.Mesh(new THREE.CircleGeometry(.17,20),new THREE.MeshBasicMaterial({map:t}));
-  facePlane.position.set(0,1.68,.06);playerG.add(facePlane);billboards.push(facePlane)}
  petG=makePet(me.pet);petG.scale.setScalar(.78);scene.add(petG);
  beam=new THREE.Mesh(new THREE.CylinderGeometry(1.2,2.6,18,16,1,true),
   new THREE.MeshBasicMaterial({color:0x54e0d4,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false}));
@@ -725,30 +833,61 @@ function buildInteracts(){
   if(!owned.has('map'))return toast('Something glows in the temple. The Midnight Market map knows where.');
   treasure=true;money+=150;toast('💎 Treasure found. +150 DD Coins.');hud();save()});
  point(28,-120,9,()=>'✈️ DD Airport',()=>toast('Plane on the runway, helicopter on the apron, rocket at the far pad. Walk up and take one.'));
- point(150,10,10,()=>'⚓ Harbor',()=>toast('Boat and submarine at the pier. Sub dives to Atlantis, east and south.'));
+ point(150,10,10,()=>'⚓ Harbor',()=>toast('Boat and submarine at the pier. Sub dives to Atlantis, east and south. ↻ RIDE brings a lost ride back.'));
+ point(192,92,11,()=>'🫧 Bubble lift to the harbor',()=>{if(vehicle)dismount();me.x=145;me.z=10;me.y=1.6;vel={x:0,z:0};loop.init=0;toast('Bubble lift up. You are back at the harbor.');hud();save();sendPos(true)},()=>me.region==='earth'&&me.y<-2);
+ point(-105,-218,10,()=>'🌆 North City delivery (+20)',()=>reward(20,'Delivery done in North DD City.'));
+ point(-330,62,10,()=>'🌾 Country fence job (+20)',()=>reward(20,'Fence fixed out in the country.'));
+ point(-165,238,11,()=>'🌲 South trail run (+15)',()=>reward(15,vehicle?'South trail run done.':'You ran the south trail on foot.'));
+ point(305,-225,12,()=>'🏝️ Island shell hunt (+15)',()=>reward(15,'Shells found on DD Island.'));
+ point(300,185,14,()=>'🏛️ East Atlantis temple (+25)',()=>reward(25,'East temple explored.'));
+ point(82,-182,11,()=>'🛠️ Station repair bay (+25)',()=>reward(25,'Station repair done.'),()=>me.region==='space');
+ point(-2,-196,10,()=>'👽 Alien market',()=>toast('Alien market. Real players can meet you here — voice works across the whole world.'),()=>me.region==='space');
 }
 function travel(to){
  if(vehicle)dismount();
  if(to==='space'){me.region='space';me.x=24;me.z=-176;me.y=130.4;toast('🚀 DD Station. Aliens, a UFO, and Earth below you.',3600)}
  else{me.region='earth';me.x=92;me.z=-168;me.y=0;toast('Back on Earth at the airport.')}
  vel={x:0,z:0};vy=0;loop.init=0;hud();save();sendPos(true);ch?.track(publicMe());voiceZoneChanged()}
-function mount(v,quiet){vehicle=v;v.ai=null;me.ride=v.id;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=v.yaw;
+function mount(v,quiet){vehicle=v;v.ai=null;v.abandonedAt=0;lastRide=v.id;me.ride=v.id;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=v.yaw;
  if(!quiet)toast((v.mode==='land'?'You took the ':'You are in the ')+v.name+'. '+
   (v.mode==='fly'||v.mode==='space'?'⬆ climbs, ⬇ drops.':v.mode==='sub'?'⬇ dives, ⬆ surfaces.':'Green button gets you out.'));
  save();sendPos(true)}
-function dismount(){if(!vehicle)return;const v=vehicle;vehicle=null;me.ride='';
+function dismount(){if(!vehicle)return;const v=vehicle;vehicle=null;me.ride='';v.abandonedAt=Date.now();
  me.x=v.x+Math.cos(v.yaw)*3;me.z=v.z-Math.sin(v.yaw)*3;
  if(v.mode==='fly'||v.mode==='space')me.y=Math.max(groundAt(me.x,me.z),Math.min(me.y,groundAt(me.x,me.z)+2));
  vel={x:0,z:0};save();sendPos(true)}
+
+function respawnVehicle(v){if(!v||v===vehicle)return false;
+ Object.assign(v,v.home);v.ai=v.homeAi?JSON.parse(JSON.stringify(v.homeAi)):null;v.abandonedAt=0;return true}
+function checkRespawns(now=Date.now()){let n=0;
+ for(const v of vehicles){if(v===vehicle||!v.abandonedAt||v.ai)continue;
+  const age=now-v.abandonedAt;
+  if(age>90000||(age>25000&&dist2(me,v)>35)){if(respawnVehicle(v))n++}}
+ return n}
+function respawnRide(){if(vehicle)return toast('You are already in the '+vehicle.name+'.');
+ let v=null;
+ if(me.region==='space')v=vehicles.find(q=>q.id==='ufo');
+ else if(me.y<-2)v=vehicles.find(q=>q.id==='sub');
+ else if(me.x>132&&Math.hypot(me.x-305,me.z+225)>32)v=vehicles.find(q=>q.id==='boat');
+ else{v=vehicles.find(q=>q.id===lastRide&&q.mode==='land')||
+  vehicles.filter(q=>q.mode==='land'&&!q.ai).sort((a,b)=>dist2(me,a)-dist2(me,b))[0]}
+ if(!v)return toast('No ride found.');
+ v.ai=null;v.abandonedAt=Date.now();lastRide=v.id;
+ if(v.id==='sub'){v.x=clamp(me.x+6,136,366);v.z=clamp(me.z,-304,304);v.y=clamp(me.y+1,-13,-.6)}
+ else if(v.mode==='water'){v.x=clamp(me.x+6,136,366);v.z=clamp(me.z,-304,304);v.y=0}
+ else if(v.mode==='space'){v.x=clamp(me.x+6,-14,94);v.z=clamp(me.z,-214,-106);v.y=me.y}
+ else{v.x=clamp(me.x+Math.sin(me.yaw)*6,-384,124);v.z=clamp(me.z+Math.cos(me.yaw)*6,-304,304);v.y=groundAt(v.x,v.z)}
+ v.yaw=me.yaw;toast('↻ Your '+v.name+' respawned right here. Walk to it and get in.',3400);save();return v}
 function nearestAction(){
  if(vehicle)return{label:'🚶 Get out of the '+vehicle.name,fn:()=>dismount()};
  let best=null,bd=1e9;
- for(const q of interacts){if(q.cond&&!q.cond())continue;
-  const d=Math.hypot(me.x-q.x,me.z-q.z);if(d<q.r&&d<bd){bd=d;best={label:q.label(),fn:q.fn}}}
  for(const v of vehicles){if(me.region==='space'&&v.mode!=='space')continue;
   if(me.region==='earth'&&v.mode==='space')continue;
   const d=Math.hypot(me.x-v.x,me.z-v.z);
-  if(d<7.5&&d<bd){bd=d;best={label:'🔑 '+(v.id.startsWith('horse')?'Ride':'Hijack')+' the '+v.name,fn:()=>mount(v)}}}
+  if(d<7.5&&d<bd){bd=d;best={label:'🔑 '+(v.id.startsWith('horse')||v.id==='trailhorse'?'Ride':'Hijack')+' the '+v.name,fn:()=>mount(v)}}}
+ if(best)return best;
+ for(const q of interacts){if(q.cond&&!q.cond())continue;
+  const d=Math.hypot(me.x-q.x,me.z-q.z);if(d<q.r&&d<bd){bd=d;best={label:q.label(),fn:q.fn}}}
  return best}
 
 /* ============ powers, shop, controls ============ */
@@ -763,10 +902,7 @@ function fire(k=tool){tool=k;$('fire').textContent=k.toUpperCase();
 function usePower(k){
  if(k==='speed'){speedUntil=Date.now()+12000;setPower('⚡ Speed','Speed burst on.')}
  else if(k==='fly'){flyUntil=Date.now()+16000;setPower('🪽 Flying','You can fly or swim — ⬆ and ⬇ move you up and down.')}
- else if(k==='call'){if(vehicle)return toast('You are already in a ride.');
-  const v=vehicles.filter(q=>q.mode==='land'&&!q.ai).sort((a,b)=>dist2(me,a)-dist2(me,b))[0];
-  if(v){v.x=me.x+Math.sin(me.yaw)*6;v.z=me.z+Math.cos(me.yaw)*6;v.y=groundAt(v.x,v.z);v.yaw=me.yaw;
-   setPower('📟 Ride Called','Your '+v.name+' pulled up in front of you.')}}
+ else if(k==='call'){respawnRide()}
  else if(k==='shift'){const a=Object.keys(FORMS);me.form=a[(a.indexOf(me.form)+1)%a.length];
   setPerson(playerG,me.form,me.outfit);setPower('🌀 '+FORMS[me.form],'You shapeshifted.');save()}
  else if(k==='night'){night=!night;setPower(night?'🌙 Night Vision':'','Night vision '+(night?'on.':'off.'),0)}
@@ -792,6 +928,7 @@ $('chatBtn').onclick=()=>{const p=$('chatPanel');p.style.display=p.style.display
 $('powBtn').onclick=()=>{renderPowers();const p=$('powPanel');p.style.display=p.style.display==='block'?'none':'block';$('chatPanel').style.display='none'};
 $('fullBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})};
 $('fire').onclick=()=>fire();
+$('rideBtn').onclick=()=>respawnRide();
 $('act').onclick=()=>{const a=nearestAction();if(a)a.fn()};
 
 const input={x:0,y:0},keys={},held=new Set();
@@ -823,6 +960,7 @@ function groundAt(x,z){
  if(x>126&&x<166&&z>6&&z<14)return 1.6;                       // pier
  const dx=x-206,dz=z+132,c=Math.cos(-.35),s=Math.sin(-.35);
  if(Math.abs(dx*c-dz*s)<10.5&&Math.abs(dx*s+dz*c)<39&&me.y>2.5)return 4.7;  // carrier deck
+ if(Math.hypot(x-305,z+225)<29)return .8;
  if(x>130)return Math.hypot(x-208,z-108)<19?-13.8:-16;
  return 0}
 function jump(){if(!entered||vehicle||Date.now()<flyUntil)return;
@@ -847,8 +985,8 @@ function step(dt,t){
   me.yaw+=d*Math.min(1,dt*(vehicle?3.2:11))}
  let nx=me.x+vel.x*dt,nz=me.z+vel.z*dt;
  if(me.region==='space'&&mode!=='space'){
-  const d=Math.hypot(nx-40,nz+160);if(d>33){nx=40+(nx-40)/d*33;nz=-160+(nz+160)/d*33}}
- nx=clamp(nx,-256,258);nz=clamp(nz,-196,196);
+  const d=Math.hypot(nx-40,nz+160);if(d>57){nx=40+(nx-40)/d*57;nz=-160+(nz+160)/d*57}}
+ nx=clamp(nx,-388,370);nz=clamp(nz,-308,308);
  if(mode==='land'&&nx>126&&!(nz>6&&nz<14))nx=126;
  if((mode==='water'||mode==='sub')&&nx<129)nx=129;
  me.x=nx;me.z=nz;
@@ -867,7 +1005,7 @@ function step(dt,t){
   me.y=clamp(me.y,me.region==='space'?130.4:g,me.region==='space'?190:95);vy=0;
  }else if(mode==='sub'){me.y=clamp(me.y+((up?7:0)-(dn?7:0))*dt,-13.5,-.4)}
  else if(mode==='water'){me.y=lerp(me.y,0,dt*4)}
- else if(!vehicle&&me.x>130&&me.region==='earth'){           // swimming
+ else if(!vehicle&&me.x>130&&me.region==='earth'&&g<-2){      // swimming
   const canDive=me.form==='mermaid'||me.form==='merman'||flying;
   me.y=clamp(me.y+((up?6:0)-(dn&&canDive?6:0))*dt,g,-1.1);
   if(!dn&&!canDive)me.y=lerp(me.y,-1.1,dt*3);
@@ -967,10 +1105,11 @@ function loop(now){requestAnimationFrame(loop);
  const a=nearestAction(),pr=$('prompt');
  if(a){pr.textContent=a.label;pr.style.display='block';$('act').style.opacity=1}
  else{pr.style.display='none';$('act').style.opacity=.45}
+ if(now-slowT>600){slowT=now;checkRespawns();cullStatic()}
  if(now-mapT>160){mapT=now;drawMap();hud()}
  renderer.render(scene,camera)}
 function drawMap(){const g=$('map').getContext('2d'),W=276,H=212;
- const X=x=>(x+260)/520*W,Z=z=>(z+200)/400*H;
+ const X=x=>(x+400)/780*W,Z=z=>(z+320)/640*H;
  g.fillStyle='#2e5c3a';g.fillRect(0,0,W,H);
  g.fillStyle='#14648c';g.fillRect(X(130),0,W-X(130),H);
  g.fillStyle='#6d6a63';g.fillRect(X(-212),Z(-118),X(80)-X(-212),Z(90)-Z(-118));
@@ -982,7 +1121,7 @@ function drawMap(){const g=$('map').getContext('2d'),W=276,H=212;
  for(const z of ROADS_H){g.beginPath();g.moveTo(X(-212),Z(z));g.lineTo(X(105),Z(z));g.stroke()}
  g.beginPath();g.moveTo(X(105),0);g.lineTo(X(105),H);g.stroke();
  g.font='11px system-ui';
- for(const[e,x,z] of[['👷',-228,-148],['✈️',55,-160],['🐎',-190,150],['🌙',35,148],['🏛️',208,108],['🚢',206,-132],['🏠',-100,42],['🚀',98,-182]])
+ for(const[e,x,z] of[['👷',-228,-148],['✈️',55,-160],['🐎',-190,150],['🌙',35,148],['🏛️',208,108],['🚢',206,-132],['🏠',-100,42],['🚀',98,-182],['🌆',-105,-248],['🌾',-330,52],['🌲',-165,268],['🏝️',305,-225],['🏛️',300,185]])
   g.fillText(e,X(x)-6,Z(z)+4);
  if(owned.has('map')&&!treasure){g.fillStyle='#ffd700';g.beginPath();g.arc(X(208),Z(108),5,0,7);g.fill()}
  g.fillStyle='#54e0d4';
@@ -999,7 +1138,7 @@ function publicMe(){return{id:me.id,name:me.name,outfit:me.outfit,form:me.form,p
 function norm(p){return{id:p.id,name:clean(p.name,18)||'Player',
  outfit:OUTFITS.includes(p.outfit)?p.outfit:'street',form:FORMS[p.form]?p.form:'human',
  pet:PETS.some(x=>x[0]===p.pet)?p.pet:'',region:p.region==='space'?'space':'earth',
- zone:clean(p.zone,12),x:clamp(+p.x||0,-258,260),y:clamp(+p.y||0,-18,195),z:clamp(+p.z||0,-198,198),
+ zone:clean(p.zone,12),x:clamp(+p.x||0,-390,372),y:clamp(+p.y||0,-18,195),z:clamp(+p.z||0,-310,310),
  yaw:+p.yaw||0,ride:clean(p.ride,16),power:clean(p.power,24),voice:!!p.voice}}
 function sendPos(force){const n=Date.now();if(!ch||(!force&&n-lastPos<130))return;lastPos=n;
  ch.send({type:'broadcast',event:'pos',payload:publicMe()})}
@@ -1019,52 +1158,107 @@ function sendChat(){const t=clean($('text').value,120);if(!t||!ch)return;
 $('send').onclick=sendChat;
 $('text').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
 
-// Opt-in WebRTC voice: Supabase carries signaling only, audio is peer to
-// peer and never recorded or stored. STUN only, so strict networks may fail.
-let mic=null,peers=new Map(),muted=false;window.__realmPeers=peers;
-function vstatus(){const n=[...peers.values()].filter(p=>p.pc.connectionState==='connected').length;
- $('voiceStatus').textContent=me.voice?('🎙️ Voice on in this zone · '+n+' voice connection'+(n===1?'':'s')+' · not recorded')
- :'Voice is off. No recording, nothing stored.'}
-function sig(to,type,data){ch?.send({type:'broadcast',event:'rtc',payload:{from:me.id,to,type,data,zone:zoneOf()}})}
-function closePeer(id){const p=peers.get(id);if(!p)return;p.pc.close();p.audio.remove();peers.delete(id);vstatus()}
+// Opt-in WebRTC voice, whole world (not zone-locked): Supabase carries
+// signaling only, audio is peer to peer, never recorded or stored.
+// STUN only — some carrier NATs need a TURN relay and will say so.
+let mic=null,peers=new Map(),muted=false,voiceCtx=null;const voiceTry=new Map();
+window.__realmPeers=peers;
+function vstatus(extra=''){
+ const a=[...peers.values()],n=a.filter(p=>p.pc.connectionState==='connected').length,
+  bad=a.some(p=>p.failed||p.blocked);
+ $('voiceRetry').style.display=me.voice&&(bad||extra)?'':'none';
+ $('voiceStatus').textContent=!me.voice?'Voice is off. No recording, nothing stored.':
+  extra||(n?('🎙️ Voice connected · '+n+' real player'+(n===1?'':'s')+' · not recorded'):
+  a.length?'🎙️ Mic on — connecting to real players…':
+  '🎙️ Mic on. Nobody else has joined voice yet — text chat still works.')}
+function sig(to,type,data){ch?.send({type:'broadcast',event:'rtc',payload:{from:me.id,to,type,data}})}
+function closePeer(id){const p=peers.get(id);if(!p)return;clearTimeout(p.timer);
+ try{p.pc.close()}catch(e){}p.audio.srcObject=null;p.audio.remove();peers.delete(id);vstatus()}
+function playAudio(p){p.audio.muted=false;p.audio.volume=1;
+ const q=p.audio.play();if(q)q.then(()=>{p.blocked=false;vstatus()}).catch(()=>{
+  p.blocked=true;vstatus('🎙️ Voice connected, but this phone blocked the sound. Tap ↻ Retry voice.')})}
 function makePeer(id){if(peers.has(id))return peers.get(id);
- const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
- const audio=document.createElement('audio');audio.autoplay=true;audio.style.display='none';document.body.append(audio);
- mic.getTracks().forEach(t=>pc.addTrack(t,mic));
- pc.ontrack=e=>{audio.srcObject=e.streams[0]};
+ const pc=new RTCPeerConnection({iceServers:[
+  {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']},
+  {urls:'stun:stun.cloudflare.com:3478'}],bundlePolicy:'max-bundle'});
+ const audio=document.createElement('audio');
+ audio.autoplay=true;audio.playsInline=true;audio.setAttribute('playsinline','');
+ audio.style.display='none';document.body.append(audio);
+ const p={pc,audio,ice:[],chain:Promise.resolve(),failed:false,blocked:false,timer:0};
+ peers.set(id,p);setTimeout(vstatus,0);
+ mic.getAudioTracks().forEach(t=>pc.addTrack(t,mic));
+ pc.ontrack=e=>{if(e.streams[0]&&audio.srcObject!==e.streams[0])audio.srcObject=e.streams[0];
+  else if(!audio.srcObject)audio.srcObject=new MediaStream([e.track]);
+  playAudio(p)};
  pc.onicecandidate=e=>{if(e.candidate)sig(id,'ice',e.candidate.toJSON())};
- pc.onconnectionstatechange=vstatus;
- const p={pc,audio};peers.set(id,p);return p}
-async function offerTo(id){if(peers.has(id))return;const p=makePeer(id);
- const o=await p.pc.createOffer();await p.pc.setLocalDescription(o);sig(id,'offer',o)}
-async function onRTC(p){if(!me.voice||!mic||blocked.has(p.from)||p.zone!==zoneOf())return;
- try{
-  if(p.type==='hello'&&p.to==='all'){if(p.from===me.id)return;
-   if(me.id<p.from)await offerTo(p.from);else sig(p.from,'ready',{});return}
-  if(p.type==='bye')return closePeer(p.from);
-  if(p.to!==me.id)return;
-  if(p.type==='ready'){await offerTo(p.from);return}
-  if(p.type==='offer'&&peers.has(p.from)&&peers.get(p.from).pc.signalingState==='have-local-offer'){
-   if(me.id<p.from)return;closePeer(p.from)}
-  const peer=makePeer(p.from);
-  if(p.type==='offer'){await peer.pc.setRemoteDescription(p.data);const a=await peer.pc.createAnswer();
-   await peer.pc.setLocalDescription(a);sig(p.from,'answer',a)}
-  else if(p.type==='answer'){if(peer.pc.signalingState==='have-local-offer')await peer.pc.setRemoteDescription(p.data)}
-  else if(p.type==='ice')await peer.pc.addIceCandidate(p.data);
- }catch(e){console.warn('voice',e.message)}}
-function voiceZoneChanged(){if(!me.voice)return;[...peers.keys()].forEach(closePeer);sig('all','hello',{})}
+ pc.onconnectionstatechange=()=>{
+  if(pc.connectionState==='connected'){voiceTry.delete(id);p.failed=false;playAudio(p);vstatus()}
+  else if(pc.connectionState==='failed')scheduleVoiceRetry(id,p);
+  else if(pc.connectionState==='disconnected'){clearTimeout(p.timer);
+   p.timer=setTimeout(()=>{if(peers.get(id)===p&&pc.connectionState!=='connected')scheduleVoiceRetry(id,p)},6000);vstatus()}
+  else vstatus()};
+ return p}
+function scheduleVoiceRetry(id,p){const n=(voiceTry.get(id)||0)+1;voiceTry.set(id,n);
+ if(n>3){p.failed=true;
+  return vstatus('🎙️ Voice could not get through this network. Some carrier networks need a TURN relay this game does not have. Text chat still works — tap ↻ Retry voice to try again.')}
+ vstatus('🎙️ Voice connection dropped — retrying…');clearTimeout(p.timer);
+ p.timer=setTimeout(()=>{if(me.voice&&peers.get(id)===p){closePeer(id);connectVoice(id)}},1800*n)}
+async function offerTo(id){if(peers.has(id)||me.id>id)return;const p=makePeer(id);
+ try{const o=await p.pc.createOffer({offerToReceiveAudio:true});
+  await p.pc.setLocalDescription(o);sig(id,'offer',{type:p.pc.localDescription.type,sdp:p.pc.localDescription.sdp})}
+ catch(e){scheduleVoiceRetry(id,p)}}
+function connectVoice(id){if(!me.voice||!mic||id===me.id||blocked.has(id)||peers.has(id))return;
+ if(me.id<id)offerTo(id);else sig(id,'want',{})}
+function voicePeerSeen(q){if(!me.voice||blocked.has(q.id))return;
+ if(q.voice)connectVoice(q.id);else if(peers.has(q.id))closePeer(q.id)}
+function syncVoice(){[...players.values()].forEach(voicePeerSeen);vstatus()}
+async function flushIce(p){if(!p.pc.remoteDescription)return;
+ for(const c of p.ice.splice(0))try{await p.pc.addIceCandidate(c)}catch(e){}}
+function onRTC(m){if(!me.voice||!mic||blocked.has(m.from)||m.from===me.id)return;
+ if(m.type==='bye')return closePeer(m.from);
+ if(m.type==='hello'&&m.to==='all')return connectVoice(m.from);
+ if(m.to!==me.id)return;
+ if(m.type==='want')return connectVoice(m.from);
+ let p=peers.get(m.from);
+ if(m.type==='offer'&&p&&p.pc.signalingState==='have-local-offer'){
+  if(me.id<m.from)return;closePeer(m.from);p=null}
+ p=p||makePeer(m.from);
+ p.chain=p.chain.then(async()=>{
+  if(m.type==='offer'){await p.pc.setRemoteDescription(m.data);await flushIce(p);
+   const a=await p.pc.createAnswer();await p.pc.setLocalDescription(a);
+   sig(m.from,'answer',{type:p.pc.localDescription.type,sdp:p.pc.localDescription.sdp})}
+  else if(m.type==='answer'){if(p.pc.signalingState==='have-local-offer'){
+   await p.pc.setRemoteDescription(m.data);await flushIce(p)}}
+  else if(m.type==='ice'){if(p.pc.remoteDescription){
+    try{await p.pc.addIceCandidate(m.data)}catch(e){}}else p.ice.push(m.data)}
+ }).catch(e=>{console.warn('voice',e.message);scheduleVoiceRetry(m.from,p)})}
+function voiceZoneChanged(){if(me.voice){sig('all','hello',{});syncVoice()}}
+$('voiceRetry').onclick=()=>{if(!me.voice)return;voiceCtx?.resume();
+ [...peers.entries()].forEach(([id,p])=>{
+  if(p.failed||['failed','closed'].includes(p.pc.connectionState)){voiceTry.delete(id);closePeer(id)}
+  else playAudio(p)});
+ sig('all','hello',{});syncVoice()};
 $('voiceBtn').onclick=async()=>{
- if(me.voice){sig('all','bye',{});[...peers.keys()].forEach(closePeer);
+ if(me.voice){sig('all','bye',{});[...peers.keys()].forEach(closePeer);voiceTry.clear();
   mic?.getTracks().forEach(t=>t.stop());mic=null;me.voice=false;
-  $('voiceBtn').textContent='🎙️ Join voice (mic off until you tap)';$('muteBtn').style.display='none';
+  $('voiceBtn').textContent='🎙️ Join voice (mic off until you tap)';
+  $('muteBtn').style.display='none';$('voiceRetry').style.display='none';
   ch?.track(publicMe());sendPos(true);vstatus();return}
- try{mic=await navigator.mediaDevices.getUserMedia({audio:true,video:false})}
- catch(e){$('voiceStatus').textContent='Microphone was not allowed, so voice stayed off.';return}
+ if(!navigator.mediaDevices?.getUserMedia)
+  return vstatus('This browser cannot open a microphone here. Text chat still works.');
+ try{voiceCtx=voiceCtx||new (window.AudioContext||window.webkitAudioContext)();
+  await voiceCtx.resume();
+  mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})}
+ catch(e){$('voiceStatus').textContent=e.name==='NotAllowedError'?
+  'Microphone was blocked. Allow the mic for this site in your browser, then tap Join voice again.':
+  e.name==='NotFoundError'?'No microphone was found on this device. Text chat still works.':
+  'Microphone could not start ('+e.name+'). Text chat still works.';return}
  me.voice=true;muted=false;$('voiceBtn').textContent='📴 Leave voice';
  $('muteBtn').style.display='';$('muteBtn').textContent='🔇 Mute me';
- await ch?.track(publicMe());sendPos(true);sig('all','hello',{});vstatus()};
+ await ch?.track(publicMe());sendPos(true);sig('all','hello',{});syncVoice()};
 $('muteBtn').onclick=()=>{muted=!muted;mic?.getAudioTracks().forEach(t=>t.enabled=!muted);
- $('muteBtn').textContent=muted?'🎙️ Unmute me':'🔇 Mute me'};
+ $('muteBtn').textContent=muted?'🎙️ Unmute me':'🔇 Mute me';
+ if(me.voice)vstatus(muted?'🔇 You are muted. You can still hear real players.':'')};
 
 $('enter').onclick=async()=>{
  me.name=clean($('name').value,18);me.outfit=outfit;me.pet=pet;me.form=form;
@@ -1075,9 +1269,10 @@ $('enter').onclick=async()=>{
   ch=s.channel('your-realm-world-dd-v2',{config:{presence:{key:me.id},broadcast:{self:false,ack:true}}});
   ch.on('presence',{event:'sync'},()=>{const seen=new Set();
    Object.values(ch.presenceState()).flat().forEach(p=>{if(p.id&&p.id!==me.id){seen.add(p.id);
-     if(!players.has(p.id))players.set(p.id,norm(p))}});
-   [...players.keys()].forEach(id=>{if(!seen.has(id))players.delete(id)});if(entered)hud()});
-  ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id))players.set(p.id,norm(p))});
+     const q=norm(p);if(players.has(p.id))players.get(p.id).voice=q.voice;else players.set(p.id,q);
+     voicePeerSeen(players.get(p.id))}});
+   [...players.keys()].forEach(id=>{if(!seen.has(id)){players.delete(id);closePeer(id)}});if(entered)hud()});
+  ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id)){const q=norm(p);players.set(p.id,q);voicePeerSeen(q)}});
   ch.on('broadcast',{event:'chat'},({payload:p})=>addMsg(p,false));
   ch.on('broadcast',{event:'rtc'},({payload:p})=>onRTC(p));
   await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('connection timed out')),15000);
@@ -1092,7 +1287,7 @@ $('enter').onclick=async()=>{
  }catch(e){$('enter').disabled=false;
   $('joinErr').textContent='Could not connect to the live server: '+e.message+'. Nothing fake was opened.'}};
 window.__realm={me,players,vehicles,get vehicle(){return vehicle},get money(){return money},
- get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,
+ get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,respawnRide,respawnVehicle,checkRespawns,peers,syncVoice,
  tp(x,z,y,region){if(vehicle)dismount();if(region)me.region=region;me.x=x;me.z=z;
   me.y=y===undefined?groundAt(x,z):y;vel={x:0,z:0};loop.init=0;sendPos(true);ch?.track(publicMe())},
  cam(y,p){if(y!==undefined)camYaw=y;if(p!==undefined)camPitch=p;return[camYaw,camPitch]},
