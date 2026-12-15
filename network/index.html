@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DD Trade Network — Workers and Companies | Dismukes Recruiting</title>
-<meta name="description" content="DD Trade Network on Dismukes Recruiting: make your own free account and publish your own worker or company profile. Contact stays private unless you choose to show it.">
+<meta name="description" content="DD Trade Network on Dismukes Recruiting: make your own free account and publish your own worker or company profile. Contact is never public; connections go through Dismukes Recruiting.">
 <link rel="canonical" href="https://dismukesrecruiting.com/network/">
 <meta property="og:title" content="DD Trade Network — Workers and Companies">
 <meta property="og:description" content="Our own trade network. Make your own account. Publish your own profile. Workers free.">
@@ -55,7 +55,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="directory">
 <h2>The directory</h2>
-<p>Profiles people published themselves. Contact shows only when that person chose to show it.</p>
+<p>Profiles people published themselves. <strong>Contact never shows here.</strong> To reach somebody, connect through Dismukes Recruiting.</p>
 <div class="card">
 <div class="filters">
 <label for="fType">Show</label>
@@ -76,7 +76,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <section id="make-my-profile">
 <h2>Your account</h2>
 <div class="card" id="authCard">
-<p><strong>Workers and companies free.</strong> Put in your email and we send a sign-in link. No password to make up. Then you fill in, publish, hide, or delete your own profile — you do not have to go through us.</p>
+<p><strong>Workers and companies free.</strong> Put in your email and we send a sign-in link. No password to make up. Then you fill in, publish, hide, or delete your own profile yourself — no approval check. Connections still go through Dismukes Recruiting.</p>
 <form id="authForm"><label for="authEmail">Your email</label><input id="authEmail" type="email" autocomplete="email" required>
 <button type="submit">EMAIL ME MY SIGN-IN LINK</button></form>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
@@ -99,9 +99,8 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <label for="skills">Skills (optional)</label><textarea id="skills" rows="3"></textarea>
 <label for="looking" id="lookingLabel">What work are you looking for?</label><textarea id="looking" rows="3" required></textarea>
 <p class="step-head">STEP 3 — PRIVATE CONTACT + YOUR SAY</p>
-<label for="contact">Best contact — private unless you tick show it</label><input id="contact" placeholder="Phone or email">
+<label for="contact">Best contact — private, never shown in the directory</label><input id="contact" placeholder="Phone or email">
 <label class="check"><input type="checkbox" id="isPublic"><span><strong>Publish my profile</strong> in the public directory. Unticked means private — only I can see it.</span></label>
-<label class="check"><input type="checkbox" id="showContact"><span>Also show my contact above publicly. Unticked is safer — contact stays private.</span></label>
 <button type="submit">SAVE MY PROFILE</button>
 <button class="clear" id="hideBtn" type="button">HIDE MY PROFILE</button>
 <button class="clear" id="deleteBtn" type="button">DELETE MY PROFILE</button>
@@ -115,7 +114,9 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <ul>
 <li>Workers are people, not products. Nobody is for sale here.</li>
 <li>You publish, hide, and delete your own profile. Say only what is true — certifications you really hold.</li>
-<li>Contact is private by default and shows only if you tick it. A profile is not a way around a signed agreement.</li>
+<li><strong>Contact is never public.</strong> Do not put phone numbers, emails, links, or social handles in any public part of a profile.</li>
+<li>To reach or hire a worker found here, a company connects through Dismukes Recruiting, signs the Dismukes agreement at <a href="../sign/">dismukesrecruiting.com/sign/</a>, and the company pays under that agreement. Workers never pay.</li>
+<li>Using this network to bypass Dismukes Recruiting is against the network rules, and a profile may be removed. A profile is not a way around a signed agreement.</li>
 <li>No job, crew, connection, income, or result is promised. Profiles are written by their owners, not checked or endorsed by Dismukes Recruiting.</li>
 <li>See something wrong? Use Report on that profile. You can also hide it on your own phone.</li>
 </ul>
@@ -150,7 +151,9 @@ function render(){
   return '<div class="card"><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong> · '+esc(p.place)+(p.kind==="company"?" · Company":" · Worker")+'</p>'
   +(p.years!=null?"<p>"+esc(p.years)+" years</p>":"")+(p.travel?"<p>Travel: "+esc(p.travel)+"</p>":"")
   +(p.certs?"<p>"+esc(p.certs)+"</p>":"")+(p.skills?"<p>"+esc(p.skills)+"</p>":"")+"<p>"+esc(p.looking)+"</p>"
-  +(p.contact?"<p><strong>Contact:</strong> "+esc(p.contact)+"</p>":'<p class="small">Contact private.</p>')
+  +'<p class="small">Contact private — never shown.</p>'
+  +'<a class="btn" href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject='+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+'&body='+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:")+'">CONNECT THROUGH DISMUKES</a>'
+  +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +'<p><a href="'+report+'">Report this profile</a> · <button type="button" data-hide="'+esc(p.profile_id)+'">Hide on my phone</button></p></div>';}).join("")
   :"<p><strong>No public profiles match yet.</strong> Make the first real one below.</p>";
  [].forEach.call(document.querySelectorAll("[data-hide]"),function(b){b.onclick=function(){hidden.push(b.dataset.hide);localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));render();};});
@@ -170,18 +173,23 @@ el("authForm").addEventListener("submit",async function(e){e.preventDefault();
  var r=await db.auth.signInWithOtp({email:v("authEmail"),options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
  el("authStatus").textContent=r.error?"That link did not send. Check the email and try again.":"Check that inbox and tap the sign-in link. Check spam too.";});
 el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reload();};
+function publicProblem(){
+ var fields=[["name","name"],["trade","trade"],["place","city and state"],["travel","travel"],["certs","certifications"],["skills","skills"],["looking","what you are looking for"]];
+ var bad=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|@[A-Z0-9._]{2,}|https?:\/\/|www\.|\b[A-Z0-9-]+\.(?:com|net|org|io|co|me|us|biz|info)\b|(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b|\b\d{3}[-.]\d{4}\b/i;
+ for(var i=0;i<fields.length;i++) if(bad.test(v(fields[i][0]))) return fields[i][1];
+ return null;}
 async function loadMine(){var r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();
  if(!r.data)return; var p=r.data; pick(p.kind);
  el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place||"";
  el("travel").value=p.travel||"";el("years").value=p.years==null?"":p.years;el("certs").value=p.certs||"";
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
- el("isPublic").checked=!!p.is_public;el("showContact").checked=!!p.show_contact;}
+ el("isPublic").checked=!!p.is_public;}
 el("profileForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
- if(el("showContact").checked&&!v("contact")){el("formStatus").textContent="Put a contact in first, or untick show contact.";return;}
+ var prob=publicProblem(); if(prob){el("formStatus").textContent="Take the phone number, email, link, or social handle out of "+prob+". Contact is never public — connections go through Dismukes.";return;}
  var row={owner_id:user.id,kind:kind,display_name:v("name"),trade:v("trade"),place:v("place"),
   travel:v("travel")||null,years:v("years")?parseInt(v("years"),10):null,certs:v("certs")||null,
   skills:v("skills")||null,looking:v("looking"),private_contact:v("contact")||null,
-  show_contact:el("showContact").checked,is_public:el("isPublic").checked};
+  show_contact:false,is_public:el("isPublic").checked};
  var r=await db.from("network_profiles").upsert(row,{onConflict:"owner_id"});
  el("formStatus").textContent=r.error?"Did not save: "+r.error.message:(row.is_public?"Saved and published. It is in the directory.":"Saved private. Only you can see it.");
  if(!r.error)loadDir();});
