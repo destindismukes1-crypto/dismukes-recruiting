@@ -269,6 +269,22 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 .endorse-btn{width:100%;min-height:72px;border:3px solid #FFD21F;border-radius:13px;background:#171300;color:#fff;font:900 22px Arial,sans-serif;cursor:pointer;margin:10px 0 4px}
 .endorse-btn[aria-pressed="true"]{background:#FFD21F;color:#000}
 .endorse-btn:active{filter:brightness(1.5)}
+/* v20: one compact TODAY card -- ready check-in, jobs first, your people. */
+.today-card{border:3px solid #39FF14!important}
+.today-card h3{margin-top:2px}
+.today-people{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.today-one{display:inline-flex;align-items:center;border:2px solid #39FF14;border-radius:999px;padding:3px 12px 3px 4px;background:#071207}
+.today-one .profile-tap{display:inline-flex;gap:7px;align-items:center;color:#fff}
+.today-one .avatar-wrap,.today-one .avatar-wrap .avatar,.today-one .avatar-wrap .avatar-img{width:36px;height:36px;flex-basis:36px}
+.today-one .avatar{font-size:13px}
+.today-jobs{border:3px solid #FF6A00;border-radius:13px;background:#190d02;padding:12px;margin:12px 0;font-size:19px}
+.ready-today-btn,.jobs-first-btn{width:100%;min-height:70px;margin-top:10px;border-radius:13px;font:900 21px Arial,sans-serif;cursor:pointer}
+.ready-today-btn{border:3px solid #39FF14;background:#071207;color:#fff}
+.ready-today-btn[aria-pressed="true"]{background:#39FF14;color:#000}
+.jobs-first-btn{border:3px solid #FF6A00;background:#190d02;color:#fff}
+.jobs-first-btn[aria-pressed="true"]{background:#FF6A00;color:#000}
+.ready-today-btn:active,.jobs-first-btn:active{filter:brightness(1.5)}
+.today-people-moving{border-top:2px solid #333;margin-top:14px;padding-top:4px}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -315,7 +331,12 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Search + Trade Rooms + Saved + Endorse v19.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Ready Today + Jobs First v20.</p>
+<div class="card today-card" id="todayCard">
+<h3>🌅 TODAY</h3>
+<div id="todayBox"><p>Loading today…</p></div>
+<p class="status" id="todayStatus" role="status" aria-live="polite"></p>
+</div>
 <div class="card" id="storiesCard">
 <h3>⭕ Stories — the last 24 hours</h3>
 <div class="stories-row" id="storiesRow"><p>Loading stories…</p></div>
@@ -654,6 +675,7 @@ var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={}
 var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=false,storyView={groups:[],g:0,i:0},postTags={},storyTags={};
 var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="posts",profileReturnTab="feed",profilePushed=false;
 var mySaves=null,activeRoom=null,endorsementCounts=null;
+var readyToday=null,myCheckin=null,jobsFirst=false;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -1521,6 +1543,106 @@ function renderExplore(){
 el("networkSearch").addEventListener("input",function(){
  if(this.value.trim())activeRoom=null;
  renderExplore();});
+/* v20: one compact TODAY card, jobs in the middle. The check-in day
+   comes from the server (Eastern), never the phone; no streaks, no
+   ranks, no traps. Jobs First only reorders the real crew requests
+   already loaded, and Your People Moving only counts real loaded
+   work from followed people -- the Following feed stays the one place
+   those cards live. */
+async function loadReadyToday(){
+ var r=await db.rpc("network_ready_today");
+ readyToday=r.error?null:(r.data||[]);
+ if(!user){myCheckin=null;return;}
+ var m=await db.rpc("network_my_ready_checkin");
+ myCheckin=(!m.error&&m.data&&m.data[0])||null;}
+function dayText(day){
+ if(!day)return "";
+ return new Date(day+"T12:00:00Z").toLocaleDateString("en-US",
+  {weekday:"long",month:"long",day:"numeric",timeZone:"UTC"});}
+function followingIdMap(){
+ var ids={};
+ if(followCounts)Object.keys(followCounts).forEach(function(id){
+  if(followCounts[id].mine)ids[id]=true;});
+ return ids;}
+function renderToday(){
+ var box=el("todayBox");if(!box)return;
+ var crews=visibleCrews().slice().sort(function(a,b){
+  return new Date(b.created_at)-new Date(a.created_at);});
+ var people=(readyToday||[]).filter(function(x){return hidden.indexOf(x.profile_id)<0;});
+ var mine=people.some(function(x){return x.mine;})
+  ||!!(myCheckin&&myCheckin.last_day&&myCheckin.last_day===myCheckin.server_day);
+ var html="";
+ if(!readyToday)html+='<p><strong>🟢 Ready Today could not load.</strong> Nothing was counted or made up. The feed still works.</p>';
+ else{
+  html+='<p class="count">🟢 READY TODAY ('+people.length+')</p>'
+   +'<p class="small">One tap a day, workers only. Today is the server\'s Eastern day'
+   +(myCheckin&&myCheckin.server_day?' — '+esc(dayText(myCheckin.server_day)):"")
+   +'. No streaks, no pressure. Contact stays private; connections go through Dismukes.</p>'
+   +(people.length?'<div class="today-people">'+people.slice(0,12).map(function(x){
+      return '<span class="today-one">'+profileTap(x.profile_id,
+       avatar(x.display_name,x.avatar_path)+esc(x.display_name),
+       "Open "+x.display_name+" page")+'</span>';}).join("")
+     +(people.length>12?'<span class="today-one">+'+(people.length-12)+' more real hands</span>':"")+'</div>'
+    :'<p><strong>Nobody checked in yet today.</strong> The first real hand goes here.</p>');
+  if(user&&mine)html+='<button class="ready-today-btn" type="button" data-ready-today aria-pressed="true">✅ READY TODAY — TAP TO UNDO</button>';
+  else if(!user)html+='<p class="small">Sign in with a public worker profile to check in.</p>';
+  else if(!myProfile)html+='<p class="small">Make your profile first — tap Me below — then check in.</p>';
+  else if(myProfile.kind==="company")html+='<p class="small">READY TODAY is for workers. Companies post 🚨 NEED A CREW.</p>';
+  else if(!myProfile.is_public)html+='<p class="small">Publish your public profile first — tap Me below — then check in.</p>';
+  else html+='<button class="ready-today-btn" type="button" data-ready-today aria-pressed="'+mine+'">'
+   +"🟢 I'M READY TODAY"+'</button>';
+  if(user&&myCheckin&&myCheckin.last_day)
+   html+='<p class="small">Your last check-in: '+esc(dayText(myCheckin.last_day))+'.</p>';}
+ html+=crews.length
+  ?'<div class="today-jobs"><strong>🚨 '+crews.length+' real crew job'+(crews.length===1?"":"s")+' up.</strong> Newest: '
+   +esc(crews[0].trade)+' · '+esc(crews[0].place)+' · needs '+esc(crews[0].crew_count)+'</div>'
+  :'<p><strong>🚨 0 crew jobs up yet.</strong> When a company posts NEED A CREW, it lands here first.</p>';
+ html+='<button class="jobs-first-btn" type="button" data-jobs-first aria-pressed="'+jobsFirst+'">'
+  +(jobsFirst?"🕸️ BACK TO NEWEST FIRST":"🚨 JOBS FIRST ("+crews.length+")")+'</button>';
+ if(user){
+  var ids=followingIdMap(),n=Object.keys(ids).length;
+  var pPosts=visibleOriginals().filter(function(x){return !!ids[x.profile_id];}).length;
+  var pCrews=crews.filter(function(x){return !!ids[x.profile_id];}).length;
+  var pStories=stories.filter(function(x){
+   return !!ids[x.profile_id]&&hidden.indexOf(x.profile_id)<0;}).length;
+  html+='<div class="today-people-moving"><p class="explore-section">👥 YOUR PEOPLE MOVING</p>'
+   +(!followCounts?'<p><strong>Following could not load.</strong> Everybody still works.</p>'
+    :!n?'<p><strong>You are not following anybody yet.</strong> Tap ➕ FOLLOW on a real person and their work shows up here.</p>'
+    :!(pPosts+pCrews+pStories)?'<p><strong>Nothing from your '+n+' '+(n===1?"person":"people")+' in the newest loaded work yet.</strong></p>'
+    :'<p><strong>'+pPosts+' posts · '+pStories+' stories · '+pCrews+' crew jobs</strong> from your '+n+' '+(n===1?"person":"people")+', in the newest loaded work.</p>'
+     +'<button class="jobs-first-btn" type="button" data-your-people>👥 SEE YOUR PEOPLE</button>')
+   +'</div>';}
+ box.innerHTML=html;
+ var rb=box.querySelector("[data-ready-today]");
+ if(rb)rb.onclick=async function(){
+  rb.disabled=true;
+  var r=await db.rpc("network_toggle_ready_today");
+  var st=el("todayStatus");
+  if(r.error){rb.disabled=false;st.className="status error";
+   st.textContent="That check-in did not go through: "+r.error.message;return;}
+  await loadReadyToday();renderToday();
+  st.className="status";
+  st.textContent=r.data?"✅ You are ready today.":"Check-in taken off for today.";};
+ var jb=box.querySelector("[data-jobs-first]");
+ if(jb)jb.onclick=function(){
+  jobsFirst=!jobsFirst;
+  if(jobsFirst){activeRoom=null;el("networkSearch").value="";
+   feedWho="everybody";
+   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
+    x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
+   if(feedMode!=="feed"){setFeedMode("feed");}
+   else renderAllPosts();
+   el("feedCard").scrollIntoView({behavior:"smooth",block:"start"});}
+  else renderAllPosts();};
+ var yb=box.querySelector("[data-your-people]");
+ if(yb)yb.onclick=function(){
+  jobsFirst=false;activeRoom=null;el("networkSearch").value="";
+  feedWho="following";
+  [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
+   x.setAttribute("aria-pressed",x.dataset.feedWho==="following");});
+  if(feedMode!=="feed")setFeedMode("feed");else renderAllPosts();
+  el("feedCard").scrollIntoView({behavior:"smooth",block:"start"});};
+ hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
  posts.filter(function(x){return x.item_kind==="post";}).forEach(function(x){
@@ -1542,7 +1664,7 @@ function renderRespectBoard(posts){
 var feedMode="feed",clipsWatcher=null;
 function pauseClips(){[].forEach.call(el("feedList").querySelectorAll("video"),function(v){try{v.pause();}catch(e){}});}
 function setFeedMode(mode){
- feedMode=mode==="clips"?"clips":"feed";pauseClips();
+ feedMode=mode==="clips"?"clips":"feed";if(feedMode==="clips")jobsFirst=false;pauseClips();
  [].forEach.call(document.querySelectorAll("[data-feed-mode]"),function(b){
   b.setAttribute("aria-pressed",b.dataset.feedMode===feedMode);});
  el("feedExtras").hidden=feedMode==="clips";
@@ -1551,7 +1673,7 @@ function setFeedMode(mode){
 [].forEach.call(document.querySelectorAll("[data-feed-mode]"),function(b){
  b.onclick=function(){setFeedMode(b.dataset.feedMode);};});
 [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(b){
- b.onclick=function(){feedWho=b.dataset.feedWho==="following"?"following":"everybody";
+ b.onclick=function(){jobsFirst=false;feedWho=b.dataset.feedWho==="following"?"following":"everybody";
   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
    x.setAttribute("aria-pressed",x.dataset.feedWho===feedWho);});
   renderAllPosts();};});
@@ -1591,26 +1713,43 @@ function renderAllPosts(){
   var originals=posts.filter(function(x){return x.item_kind==="post";}).length,shares=posts.length-originals;
   el("feedStatus").textContent=(feedWho==="following"?"👥 FOLLOWING ("+followedCount+") · ":"")
    +originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" · "+crews.length+" crew request"+(crews.length===1?"":"s")+" inside DD Trade Network.";
+  if(jobsFirst&&feedWho!=="following"){
+   /* Jobs in the middle: every real crew job first, newest first,
+      I'M IN intact, then the work feed under it. Nothing hidden. */
+   var jobRows=crews.filter(function(x){return hidden.indexOf(x.profile_id)<0;})
+    .slice().sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});
+   var feedRows=posts.slice().sort(function(a,b){
+    return new Date(b.feed_at||b.created_at)-new Date(a.feed_at||a.created_at);});
+   el("feedStatus").textContent="🚨 JOBS FIRST · "+jobRows.length+" real crew job"
+    +(jobRows.length===1?"":"s")+", newest first, then the work feed.";
+   list.innerHTML='<p class="explore-section">🚨 CREW JOBS ('+jobRows.length+')</p>'
+    +(jobRows.length?jobRows.map(crewCard).join("")
+     :'<p><strong>0 crew jobs up yet.</strong> The first real NEED A CREW goes here.</p>')
+    +'<p class="explore-section">🕸️ WORK FEED</p>'
+    +(feedRows.length?feedRows.map(function(x){return postCards([x],"");}).join("")
+     :'<p><strong>No work posts yet.</strong> The first real one goes here.</p>');
+  }else{
   var merged=posts.map(function(x){return {at:x.feed_at||x.created_at,html:postCards([x],"")};})
    .concat(crews.map(function(x){return {at:x.created_at,html:crewCard(x)};}))
    .sort(function(a,b){return new Date(b.at)-new Date(a.at);});
   list.innerHTML=merged.length?merged.map(function(x){return x.html;}).join("")
    :postCards([],feedWho==="following"?whoEmpty:"No work posts yet. The first real one goes here.");
+  }
  }
- bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();}
-async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();await loadSaves();
+ bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();}
+async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();await loadSaves();await loadReadyToday();
  var fr=await db.rpc("network_friday_pick");
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
  var cr=await db.rpc("network_crew_requests_feed");crewRequests=cr.error?[]:(cr.data||[]);
  var r=await db.rpc("network_feed");
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
   .concat(fridayPost?[fridayPost.post_id]:[]));
  renderAllPosts();}
 function openWantedPost(){
  if(!user||!wantedPost)return;
- activeRoom=null;el("networkSearch").value="";renderExplore();
+ jobsFirst=false;activeRoom=null;el("networkSearch").value="";renderExplore();
  if(feedWho!=="everybody"||feedMode!=="feed"){feedWho="everybody";
   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
    x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
@@ -1724,11 +1863,11 @@ function renderStories(){
   b.onclick=function(){openStories(b.dataset.storyPerson);};});
  hydrateImages(el("storiesRow"));}
 async function loadStories(){var r=await db.rpc("network_stories_feed");
- if(r.error){stories=[];renderStories();render();renderCurrentProfile();
+ if(r.error){stories=[];renderStories();render();renderCurrentProfile();renderToday();
   storySay("Stories could not load. The feed still works.");return;}
  stories=r.data||[];
  storyTags=await loadTagsFor("story",stories.map(function(x){return x.story_id;}));
- renderStories();render();renderCurrentProfile();}
+ renderStories();render();renderCurrentProfile();renderToday();}
 /* v17 viewer: finish one and it rolls to that person's next, then the
    next person, in the circles' order. Videos advance when they end;
    pictures get 5 seconds once loaded. Big Close/Back/Next/Pause stay,
