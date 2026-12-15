@@ -285,6 +285,26 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 .jobs-first-btn[aria-pressed="true"]{background:#FF6A00;color:#000}
 .ready-today-btn:active,.jobs-first-btn:active{filter:brightness(1.5)}
 .today-people-moving{border-top:2px solid #333;margin-top:14px;padding-top:4px}
+/* v21: Crew Map board, full-screen Clips, Work Card. */
+.crew-map-btn{width:100%;min-height:76px;border:3px solid #39FF14;border-radius:14px;background:#071207;color:#fff;font:900 22px Arial,sans-serif;cursor:pointer}
+.crew-map-btn[aria-expanded="true"]{background:#39FF14;color:#000}
+.crew-map-btn:active,.map-row:active,.clip-play:active,.work-card-copy:active{filter:brightness(1.5)}
+.map-state{border-top:3px solid #FF6A00;margin-top:18px;padding-top:4px}
+.map-row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#050505;color:#fff;border:2px solid #39FF14;border-radius:14px;padding:12px;margin:9px 0;font:inherit;cursor:pointer;box-sizing:border-box}
+.map-row.job{border-color:#FF6A00;background:#190d02}
+.map-row strong{display:block;font-size:19px}.map-row span{min-width:0}
+.map-pin{font-size:34px;flex:0 0 auto}
+body.clips-open{overflow:hidden}
+#feedCard.clips-full{position:fixed;inset:0;z-index:103;margin:0;border:0;border-radius:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:#000;display:flex;flex-direction:column;box-sizing:border-box}
+#feedCard.clips-full #feedStatus{margin:8px 2px}
+#feedCard.clips-full #feedList.clips{flex:1 1 auto;height:auto;min-height:0}
+#clipsClose{flex:0 0 auto}
+.clip-play{width:100%;min-height:68px;margin:10px 0 2px;border:3px solid #39FF14;border-radius:13px;background:#123d08;color:#39FF14;font:900 21px Arial,sans-serif;cursor:pointer;flex:0 0 auto}
+.work-card{border:3px solid #FFD21F;border-radius:16px;background:linear-gradient(135deg,#071207,#190d02);padding:16px;margin:16px 0}
+.work-card-top{display:flex;gap:15px;align-items:center}
+.work-card-top h3{margin:0;font-size:26px}.work-card p{margin:7px 0}
+.work-card-kicker{color:#FFD21F;font-weight:900;letter-spacing:.06em}
+.work-card-copy{width:100%;min-height:66px;margin-top:12px;border:3px solid #FFD21F;border-radius:12px;background:#171300;color:#fff;font:900 19px Arial,sans-serif;cursor:pointer}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -331,7 +351,7 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Ready Today + Jobs First v20.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Crew Map + Clips full-screen + Work Card v21.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -372,6 +392,11 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 <div class="trade-rooms" id="tradeRooms"><p>Loading real trades…</p></div>
 <div id="exploreResults" hidden></div>
 </div>
+<div class="card" id="crewMapCard">
+<h3>📍 CREW MAP</h3>
+<p class="small">Real Ready hands and real crew jobs, grouped by the town and state people wrote. No pins, no exact addresses, nothing guessed.</p>
+<div id="crewMapBox"><p>Loading the Crew Map…</p></div>
+</div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
 <button type="button" data-feed-who="everybody" aria-pressed="true">🕸️ EVERYBODY</button>
 <button type="button" data-feed-who="following" aria-pressed="false">👥 FOLLOWING</button>
@@ -404,6 +429,7 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 </article>
 </div>
 <div class="card" id="feedCard">
+<button class="viewer-close" type="button" id="clipsClose" hidden>✕ CLOSE CLIPS</button>
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
 </div>
@@ -676,6 +702,7 @@ var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=f
 var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="posts",profileReturnTab="feed",profilePushed=false;
 var mySaves=null,activeRoom=null,endorsementCounts=null;
 var readyToday=null,myCheckin=null,jobsFirst=false;
+var crewMapOpen=false,crewMapLoaded=false,crewBad=false;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -755,6 +782,68 @@ el("galleryClose").onclick=function(){el("galleryViewer").hidden=true;el("galler
 function kindLabel(k){return k==="owner"?"🤠 Owner":k==="company"?"🤝 Company":"👷 Worker";}
 function v(id){return el(id).value.trim();}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+/* v21 place + Work Card. A place is only ever shown as town/state:
+   street parts, house numbers, and ZIP codes people may have typed
+   into a town box are dropped, never mapped or guessed at. */
+var DD_STATES="AL Alabama|AK Alaska|AZ Arizona|AR Arkansas|CA California|CO Colorado|CT Connecticut|DE Delaware|DC District of Columbia|FL Florida|GA Georgia|HI Hawaii|ID Idaho|IL Illinois|IN Indiana|IA Iowa|KS Kansas|KY Kentucky|LA Louisiana|ME Maine|MD Maryland|MA Massachusetts|MI Michigan|MN Minnesota|MS Mississippi|MO Missouri|MT Montana|NE Nebraska|NV Nevada|NH New Hampshire|NJ New Jersey|NM New Mexico|NY New York|NC North Carolina|ND North Dakota|OH Ohio|OK Oklahoma|OR Oregon|PA Pennsylvania|RI Rhode Island|SC South Carolina|SD South Dakota|TN Tennessee|TX Texas|UT Utah|VT Vermont|VA Virginia|WA Washington|WV West Virginia|WI Wisconsin|WY Wyoming".split("|").map(function(x){
+ return {abbr:x.slice(0,2),name:x.slice(3)};});
+function stateOf(words){
+ var clean=String(words||"").replace(/\b\d{5}(?:-\d{4})?\b/g,"")
+  .replace(/\b(?:USA|U\.S\.A\.|United States)\b/gi,"").trim().replace(/\s+/g," ");
+ return DD_STATES.filter(function(x){
+  return clean.toUpperCase()===x.abbr||clean.toLowerCase()===x.name.toLowerCase();})[0]||null;}
+function streetish(words){
+ return /\d/.test(words)||/\b(?:street|road|avenue|drive|lane|highway|boulevard|court|place|trail|parkway|apartment|suite)\b/i.test(words)
+  ||/\b(?:p\.?\s*o\.?\s*box|apt\.?|ste\.?|hwy\.?|blvd\.?)\b/i.test(words);}
+function safePlace(place){
+ var raw=String(place||"").trim().replace(/\s+/g," ");
+ var none={label:"",group:"Town / state not listed",sort:2};
+ if(!raw||/^not listed$/i.test(raw))return none;
+ var parts=raw.split(",").map(function(x){return x.trim();}).filter(function(x){
+  return x&&!/^(?:USA|U\.S\.A\.|United States|\d{5}(?:-\d{4})?)$/i.test(x);});
+ var state=null,town="";
+ if(parts.length>1){
+  state=stateOf(parts[parts.length-1]);
+  if(state)town=parts[parts.length-2];
+ }else{
+  state=stateOf(raw);
+  if(!state){
+   /* "Mobile Alabama" or "Mobile AL" with no comma. */
+   var byName=DD_STATES.slice().sort(function(a,b){return b.name.length-a.name.length;});
+   for(var i=0;i<byName.length&&!state;i++){
+    var m=new RegExp("^(.+?)\\s+"+byName[i].name+"$","i").exec(raw);
+    if(m){state=byName[i];town=m[1];}}
+   if(!state){
+    var tail=/^(.+?)\s+([A-Z]{2})$/.exec(raw);
+    if(tail){state=stateOf(tail[2]);if(state)town=tail[1];}}}}
+ if(state){
+  if(streetish(town))town="";
+  return {label:town?town+", "+state.abbr:state.name,group:state.name,sort:0};}
+ var clean=parts.filter(function(x){return !streetish(x);});
+ if(!clean.length)return none;
+ var label=clean.slice(-2).join(", ");
+ return {label:label,group:label,sort:1};}
+function workCardHtml(p){
+ var place=safePlace(p.place);
+ var c=profileRespect?(profileRespect[p.profile_id]||{like:0,super:0}):null;
+ var ready=!!(readyIds[p.profile_id]||p.ready_to_work);
+ var today=(readyToday||[]).some(function(x){return x.profile_id===p.profile_id;});
+ var isPublic=p.is_public===undefined?true:!!p.is_public;
+ var years=p.years!=null&&p.years!==""?String(p.years):"";
+ return '<div class="work-card"><p class="work-card-kicker">🪪 WORK CARD · DD TRADE NETWORK</p>'
+  +'<div class="work-card-top">'+avatar(p.display_name,p.avatar_path,true)
+  +'<div><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong> · '+kindLabel(p.kind)+'</p>'
+  +(place.label?'<p>📍 '+esc(place.label)+'</p>':"")+'</div></div>'
+  +(years?'<p>🧰 <strong>'+esc(years)+' year'+(years==="1"?"":"s")+' doing it</strong></p>':"")
+  +(p.certs?'<p>📜 '+esc(p.certs)+'</p>':"")
+  +(today?'<p><span class="ready-light">🟢 READY TODAY</span></p>':"")
+  +(ready&&!today?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
+  +'<p><strong>'+(c?'🔥 '+esc(c.super)+' Super Likes · 👍 '+esc(c.like)+' Likes':'🔥 Respect could not load')+'</strong></p>'
+  +'<p class="small">Owner-written, not checked or endorsed by Dismukes Recruiting. No contact on this card — connections go through Dismukes Recruiting, (423) 523-9361.</p>'
+  +(isPublic?'<button class="work-card-copy" type="button" data-copy-card="'+esc(p.profile_id)+'">📋 COPY THIS PAGE DOOR</button>'
+     +'<p class="status" data-card-status role="status" aria-live="polite"></p>'
+    :'<p class="small"><strong>Private profile.</strong> Publish it before this card has a page door to copy.</p>')
+  +'</div>';}
 /* v17 tags + profile taps. Tags are picked public profiles only,
    never typed handles; contact guards and private contact untouched. */
 function profileTap(id,inner,label){
@@ -890,7 +979,7 @@ function renderProfilePage(p){
      :'<span>🔥 Respect could not load</span>')
   +(d?'<span><strong>🏅 '+esc(d.count)+'</strong>Endorsements</span>'
      :'<span>🏅 Endorsements could not load</span>')
-  +'</div>'
+  +'</div>'+workCardHtml(p)
   +(own?'<button class="bigbtn" type="button" id="profileMyControls">🤠 EDIT / MY CONTROLS</button>'
        +'<p class="small">This is your page the way people see it. Your picture, wallpaper, Ready light, and every Me control are still under Me.</p>'
       :followBtn(p,true)
@@ -926,6 +1015,7 @@ async function goProfile(id,fromHistory){
  if(!fromHistory&&document.body.dataset.tab==="profile"&&id===currentProfileId){
   closeStoryViewer();window.scrollTo(0,0);return;}
  closeStoryViewer();el("galleryViewer").hidden=true;el("galleryViewerBody").innerHTML="";
+ if(feedMode==="clips")setFeedMode("feed");
  if(!profiles.some(function(x){return x.profile_id===id;}))await loadDir();
  await loadStories();
  if(document.body.dataset.tab!=="profile")profileReturnTab=document.body.dataset.tab||"feed";
@@ -984,6 +1074,16 @@ document.addEventListener("click",async function(e){
   var er=await db.rpc("network_toggle_endorsement",{p_profile:en.dataset.endorse});
   if(er.error){en.disabled=false;alert("That endorsement did not go through: "+er.error.message);return;}
   await loadEndorsements();renderCurrentProfile();return;}
+ var cp=e.target.closest?e.target.closest("[data-copy-card]"):null;
+ if(cp){e.preventDefault();
+  var door="https://dismukesrecruiting.com/network/#profile/"+cp.dataset.copyCard;
+  var note=cp.parentElement.querySelector("[data-card-status]");
+  try{
+   if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error("no clipboard");
+   await navigator.clipboard.writeText(door);
+   if(note)note.textContent="✅ Page door copied. Paste it anywhere — it carries no contact.";
+  }catch(err){if(note)note.textContent="Copy this door: "+door;}
+  return;}
  var go=e.target.closest?e.target.closest("[data-go-profile]"):null;
  if(go){e.preventDefault();goProfile(go.dataset.goProfile);return;}
  var rm=e.target.closest?e.target.closest("[data-remove-tag]"):null;
@@ -1030,7 +1130,7 @@ async function loadDir(){await loadRespectCounts();await loadFollows();await loa
  readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
  var r=await db.rpc("network_directory");
  if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";return;}
- profiles=r.data||[];render();renderExplore();}
+ profiles=r.data||[];render();renderExplore();renderCrewMap();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});render();};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
@@ -1103,7 +1203,7 @@ function renderMine(p){
    +'<button class="clear" type="button" id="cancelPhotoBtn">CANCEL</button></div>'
    +(p.avatar_path?'<button class="clear" type="button" id="removeAvatarBtn">REMOVE PROFILE PICTURE</button>':"")
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
-   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
+   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")+workCardHtml(p)
    +((p.kind==="worker"||p.kind==="owner")
      ?'<button class="bigbtn ready-btn" type="button" id="readyBtn" aria-pressed="'+!!p.ready_to_work+'">'
       +(p.ready_to_work?"🟢 READY TO WORK — TAP TO TURN OFF":"🟢 READY TO WORK")+'</button>'
@@ -1532,7 +1632,7 @@ function renderExplore(){
  var active=!!rows;
  box.hidden=!active;
  [].forEach.call(document.querySelectorAll(".feed-mode"),function(x){x.hidden=active;});
- el("feedCard").hidden=active;
+ el("feedCard").hidden=active;el("crewMapCard").hidden=active;
  el("feedExtras").hidden=active||feedMode==="clips"||feedWho==="following";
  if(!active){box.innerHTML="";return;}
  box.innerHTML=exploreHtml(title,rows,empty);
@@ -1620,7 +1720,7 @@ function renderToday(){
   var st=el("todayStatus");
   if(r.error){rb.disabled=false;st.className="status error";
    st.textContent="That check-in did not go through: "+r.error.message;return;}
-  await loadReadyToday();renderToday();
+  await loadReadyToday();renderToday();renderCrewMap();renderCurrentProfile();if(myProfile)renderMine(myProfile);
   st.className="status";
   st.textContent=r.data?"✅ You are ready today.":"Check-in taken off for today.";};
  var jb=box.querySelector("[data-jobs-first]");
@@ -1643,6 +1743,70 @@ function renderToday(){
   if(feedMode!=="feed")setFeedMode("feed");else renderAllPosts();
   el("feedCard").scrollIntoView({behavior:"smooth",block:"start"});};
  hydrateImages(box);}
+/* v21 Crew Map: an honest town/state board, not a pin map. Only real
+   public Ready / Ready Today hands and the real crew jobs already
+   loaded, grouped by state as written. No geocoding, no coordinates,
+   no exact address, no contact. A hand opens just their Page; a job
+   opens Jobs First on that real card, I'M IN intact. */
+function renderCrewMap(){
+ var box=el("crewMapBox");if(!box||!crewMapLoaded)return;
+ var todayIds={};(readyToday||[]).forEach(function(x){todayIds[x.profile_id]=true;});
+ var hands=visiblePeople().filter(function(p){
+  return (p.kind==="worker"||p.kind==="owner")
+   &&!!(readyIds[p.profile_id]||todayIds[p.profile_id]);});
+ var jobs=crewBad?[]:visibleCrews();
+ var html='<button class="crew-map-btn" type="button" data-crew-map aria-expanded="'+crewMapOpen+'">'
+  +'📍 CREW MAP · '+hands.length+' READY · '+jobs.length+' CREW JOB'+(jobs.length===1?"":"S")+'</button>';
+ if(!readyToday)html+='<p class="small">🟢 Ready Today could not load, so hands here are the Ready light only. Nothing was made up.</p>';
+ if(crewBad)html+='<p class="small">🚨 Crew jobs could not load, so no job is counted here.</p>';
+ if(crewMapOpen){
+  if(!hands.length&&!jobs.length)
+   html+='<p><strong>0 Ready hands · 0 crew jobs on the map yet.</strong> The first real hand who taps READY, or the first real NEED A CREW, lands here by town and state.</p>';
+  else{
+   var groups={};
+   function groupOf(place){
+    var g=groups[place.group]||(groups[place.group]={name:place.group,sort:place.sort,hands:[],jobs:[]});
+    return g;}
+   hands.forEach(function(p){groupOf(safePlace(p.place)).hands.push(p);});
+   jobs.forEach(function(x){groupOf(safePlace(x.place)).jobs.push(x);});
+   html+=Object.keys(groups).map(function(k){return groups[k];})
+    .sort(function(a,b){return a.sort-b.sort||a.name.localeCompare(b.name);})
+    .map(function(g){
+     return '<div class="map-state"><p class="explore-section">📍 '+esc(g.name)
+      +' · '+g.hands.length+' ready · '+g.jobs.length+' crew job'+(g.jobs.length===1?"":"s")+'</p>'
+      +g.hands.map(function(p){
+        var place=safePlace(p.place);
+        return '<button class="map-row" type="button" data-go-profile="'+esc(p.profile_id)
+         +'" aria-label="Open '+esc(p.display_name)+' page">'
+         +avatar(p.display_name,p.avatar_path)
+         +'<span><strong>'+esc(p.display_name)+'</strong>'+esc(p.trade)
+         +(place.label?' · '+esc(place.label):"")
+         +'<br>'+(todayIds[p.profile_id]?"🟢 READY TODAY":"🟢 READY TO WORK")+'</span></button>';}).join("")
+      +g.jobs.map(function(x){
+        var place=safePlace(x.place);
+        return '<button class="map-row job" type="button" data-map-job="'+esc(x.request_id)+'">'
+         +'<span class="map-pin">🚨</span><span><strong>'+esc(x.crew_count)+' × '+esc(x.trade)+'</strong>'
+         +(place.label?esc(place.label)+' · ':"")+'starts '+esc(x.start_text)
+         +(x.pay?' · 💵 '+esc(x.pay):"")+(x.per_diem?' · 🏨 '+esc(x.per_diem):"")
+         +'<br>Tap for the real job card.</span></button>';}).join("")
+      +'</div>';}).join("");}
+  html+='<p class="small">Newest loaded crew jobs only, same as the feed. Town and state as people wrote them; contact is never public and hiring goes through Dismukes Recruiting.</p>';}
+ box.innerHTML=html;
+ box.querySelector("[data-crew-map]").onclick=function(){
+  crewMapOpen=!crewMapOpen;renderCrewMap();};
+ [].forEach.call(box.querySelectorAll("[data-map-job]"),function(b){
+  b.onclick=function(){
+   jobsFirst=true;activeRoom=null;el("networkSearch").value="";feedWho="everybody";
+   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
+    x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
+   if(feedMode!=="feed")setFeedMode("feed");else renderAllPosts();
+   var card=null;
+   [].forEach.call(el("feedList").querySelectorAll("[data-crew-card]"),function(x){
+    if(x.dataset.crewCard===b.dataset.mapJob)card=x;});
+   if(card){card.classList.add("post-highlight");
+    card.scrollIntoView({behavior:"smooth",block:"center"});}
+   else el("feedCard").scrollIntoView({behavior:"smooth",block:"start"});};});
+ hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
  posts.filter(function(x){return x.item_kind==="post";}).forEach(function(x){
@@ -1663,6 +1827,37 @@ function renderRespectBoard(posts){
    starts on its own, and a clip pauses when it snaps away. */
 var feedMode="feed",clipsWatcher=null;
 function pauseClips(){[].forEach.call(el("feedList").querySelectorAll("video"),function(v){try{v.pause();}catch(e){}});}
+/* v21: Clips take the whole screen -- same real cards, one snap
+   screen at a time, ✕ always up top. Tap the clip or its big button
+   to play or pause; nothing autoplays and no sound starts alone. */
+function syncClips(){
+ var open=feedMode==="clips";
+ el("feedCard").classList.toggle("clips-full",open);
+ el("clipsClose").hidden=!open;
+ document.body.classList.toggle("clips-open",open);}
+function bindClipVideos(list){
+ if(feedMode!=="clips")return;
+ [].forEach.call(list.querySelectorAll("video[data-video-path]"),function(video){
+  video.removeAttribute("controls");
+  var btn=document.createElement("button");
+  btn.type="button";btn.className="clip-play";btn.textContent="▶ PLAY CLIP";
+  video.insertAdjacentElement("afterend",btn);
+  function paint(){btn.textContent=video.paused?"▶ PLAY CLIP":"⏸ PAUSE CLIP";}
+  function toggle(){
+   if(video.paused){
+    [].forEach.call(list.querySelectorAll("video"),function(v){
+     if(v!==video){try{v.pause();}catch(e){}}});
+    var play=video.play();
+    if(play&&play.catch)play.catch(function(){paint();});
+   }else video.pause();
+   paint();}
+  video.onclick=toggle;btn.onclick=toggle;
+  video.addEventListener("play",paint);
+  video.addEventListener("pause",paint);
+  video.addEventListener("ended",paint);});}
+el("clipsClose").onclick=function(){setFeedMode("feed");};
+document.addEventListener("keydown",function(e){
+ if(e.key==="Escape"&&feedMode==="clips")setFeedMode("feed");});
 function setFeedMode(mode){
  feedMode=mode==="clips"?"clips":"feed";if(feedMode==="clips")jobsFirst=false;pauseClips();
  [].forEach.call(document.querySelectorAll("[data-feed-mode]"),function(b){
@@ -1700,7 +1895,8 @@ function renderAllPosts(){
  var whoEmpty=!followCounts?"👥 Following could not load. EVERYBODY still works."
   :!followedCount?"You are not following anybody yet. Tap ➕ FOLLOW on a real person in People and their posts land here."
   :"No posts or crew requests from people you follow yet.";
- var list=el("feedList");list.classList.toggle("clips",feedMode==="clips");
+ var list=el("feedList"),clipScroll=feedMode==="clips"?list.scrollTop:0;
+ list.classList.toggle("clips",feedMode==="clips");syncClips();
  el("feedExtras").hidden=feedMode==="clips"||feedWho==="following";
  if(feedMode==="clips"){
   var clips=posts.filter(function(x){return x.item_kind==="post"&&x.media_kind==="video"&&x.media_path;});
@@ -1736,13 +1932,15 @@ function renderAllPosts(){
    :postCards([],feedWho==="following"?whoEmpty:"No work posts yet. The first real one goes here.");
   }
  }
- bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();}
+ bindPosts(list);bindCrew(list);bindClipVideos(list);hydrateImages(list);watchClips();
+ if(feedMode==="clips")list.scrollTop=clipScroll;
+ renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();}
 async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();await loadSaves();await loadReadyToday();
  var fr=await db.rpc("network_friday_pick");
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
- var cr=await db.rpc("network_crew_requests_feed");crewRequests=cr.error?[]:(cr.data||[]);
+ var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();renderCrewMap();syncClips();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
   .concat(fridayPost?[fridayPost.post_id]:[]));
@@ -2122,6 +2320,7 @@ function showTab(name,noPush){
  if(!noPush&&profileHashId()&&window.history&&history.pushState){
   history.pushState({ddTab:name},"",location.pathname+location.search);
   profilePushed=false;currentProfileId=null;}
+ if(name!=="feed"&&feedMode==="clips")setFeedMode("feed");
  document.body.dataset.tab=name;
  [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.setAttribute("aria-pressed",b.dataset.appTab===name);});
  window.scrollTo(0,0);
@@ -2146,7 +2345,7 @@ async function applySession(session){
   var mine=await refreshMine();
   showTab(!mine||cameFromLink||goStraight?"me":"feed",true);cameFromLink=false;goStraight=false;}
  else renderMine(null);
- await loadDir();await loadFeed();await loadStories();await loadNotices();
+ await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();
  if(user&&profileHashId())goProfile(profileHashId(),true);else openWantedPost();}
 function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
