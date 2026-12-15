@@ -125,6 +125,8 @@ video.post-media{aspect-ratio:16/10}
 .post-actions button[aria-pressed="true"]{background:#39FF14;color:#000}
 .post-small{font-size:14px;margin:12px 0 0}.post-small button{background:none;border:0;color:#39FF14;text-decoration:underline;font:700 14px Arial,sans-serif;min-height:44px;cursor:pointer;padding:4px}
 .post-highlight{outline:5px solid #FF6A00;outline-offset:3px}
+.share-head{display:flex;gap:13px;align-items:center;border-bottom:2px solid #FF6A00;padding-bottom:13px;margin-bottom:15px}.share-head p{margin:0;font-size:19px;font-weight:800}
+#postBodyLabel{font-size:20px;font-weight:900}
 .profile-posts{margin-top:12px}.profile-posts .post-card{border-color:#555}
 footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 </style>
@@ -173,7 +175,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. No private messages yet.</strong></p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Share stays inside DD Trade Network. No private messages yet.</strong></p><p class="small">Inside Share v5.</p>
 <div class="card">
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
@@ -302,8 +304,6 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <li>Work Feed posts are owner-written words, pictures, or videos. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show. No private messages yet.</li>
 <li>See something wrong? Use Report on that profile or post. You can also hide it on your own phone.</li>
 </ul>
-<button class="bigbtn" id="shareBtn" type="button">SHARE DD TRADE NETWORK</button>
-<p class="status" id="shareStatus" role="status" aria-live="polite"></p>
 </section>
 
 <section id="all-our-doors">
@@ -460,7 +460,7 @@ function bindGalleries(root){if(!root)return;
   var grid=b.nextElementSibling;grid.hidden=!grid.hidden;b.setAttribute("aria-expanded",!grid.hidden);
   if(!grid.hidden)hydrateImages(grid);};});
  [].forEach.call(root.querySelectorAll("[data-gallery-post]"),function(b){b.onclick=function(){
-  var post=feedPosts.filter(function(x){return x.post_id===b.dataset.galleryPost;})[0];if(!post)return;
+  var post=feedPosts.filter(function(x){return x.item_kind==="post"&&x.post_id===b.dataset.galleryPost;})[0];if(!post)return;
   el("galleryViewerBody").innerHTML=postCards([post],"");
   el("galleryViewer").hidden=false;bindPosts(el("galleryViewerBody"));hydrateImages(el("galleryViewerBody"));};});
  [].forEach.call(root.querySelectorAll("[data-gallery-image]"),function(b){b.onclick=function(){
@@ -477,7 +477,7 @@ function render(){
  el("dirCount").textContent=hits.length+" public profile"+(hits.length===1?"":"s")+".";
  el("dirList").innerHTML=hits.length?hits.map(function(p){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network report "+p.profile_id);
-  var mine=feedPosts.filter(function(x){return x.profile_id===p.profile_id&&feedHidden.indexOf(x.post_id)<0;});
+  var mine=profileFeedItems(p.profile_id),originals=profileOriginals(p.profile_id);
   var open=!!openProfilePosts[p.profile_id];
   return '<div class="card">'+profileTop(p,false)
   +(p.years!=null?"<p>"+esc(p.years)+" years</p>":"")+(p.travel?"<p>Travel: "+esc(p.travel)+"</p>":"")
@@ -487,7 +487,7 @@ function render(){
   +'<div class="profile-posts" data-profile-post-list="'+esc(p.profile_id)+'"'+(open?"":" hidden")+'>'+(open?postCards(mine,"No posts on this profile yet."):"")+'</div>'
   +'<a class="btn" href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject='+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+'&body='+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:")+'">CONNECT THROUGH DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
-  +galleryHtml(p,mine)
+  +galleryHtml(p,originals)
   +'<p><a href="'+report+'">Report this profile</a> · <button type="button" data-hide="'+esc(p.profile_id)+'">Hide on my phone</button></p></div>';}).join("")
   :"<p><strong>No public profiles match yet.</strong> Sign in or make yours below.</p>";
  [].forEach.call(document.querySelectorAll("[data-hide]"),function(b){b.onclick=function(){hidden.push(b.dataset.hide);localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));render();};});
@@ -646,8 +646,8 @@ function bindPhotoControls(p){
    await refreshMine();loadDir();loadFeed();photoSay("Removed.");};});}
 function renderMyPosts(){
  if(!user||!myProfile){el("myPosts").innerHTML="";return;}
- var mine=feedPosts.filter(function(x){return x.profile_id===myProfile.profile_id&&feedHidden.indexOf(x.post_id)<0;});
- el("myPosts").innerHTML=galleryHtml(myProfile,mine)+'<h2>🕸️ My Posts</h2>'
+ var mine=profileFeedItems(myProfile.profile_id);
+ el("myPosts").innerHTML=galleryHtml(myProfile,profileOriginals(myProfile.profile_id))+'<h2>🕸️ My Posts</h2>'
   +(myProfile.is_public?postCards(mine,"No posts yet. Tap Post below when you are ready.")
     :'<p class="warn">Publish your profile for your posts to show in the Feed and here.</p>');
  bindPosts(el("myPosts"));bindGalleries(el("myPosts"));hydrateImages(el("myPosts"));}
@@ -681,11 +681,14 @@ el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for go
  if(!r.error){el("profileForm").reset();el("moreFields").open=false;pick("worker");loadDir();refreshMine();}};
 
 var feedHidden=[]; try{feedHidden=JSON.parse(localStorage.getItem("dd-feed-hidden")||"[]");}catch(e){}
+function profileFeedItems(id){return feedPosts.filter(function(x){return feedHidden.indexOf(x.post_id)<0&&((x.item_kind==="post"&&x.profile_id===id)||(x.item_kind==="share"&&x.sharer_profile_id===id));});}
+function profileOriginals(id){return feedPosts.filter(function(x){return x.item_kind==="post"&&x.profile_id===id&&feedHidden.indexOf(x.post_id)<0;});}
 function postCards(posts,empty){
  if(!posts.length)return "<p><strong>"+esc(empty)+"</strong></p>";
  return posts.map(function(x){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Work Feed report "+x.post_id);
-  return '<article class="card post-card" data-post-card="'+esc(x.post_id)+'">'
+  return '<article class="card post-card" data-post-card="'+esc(x.post_id)+'" data-feed-item="'+esc(x.item_kind+":"+x.item_id)+'">'
+  +(x.item_kind==="share"?'<div class="share-head">'+avatar(x.sharer_display_name,x.sharer_avatar_path)+'<p>🔁 '+esc(x.sharer_display_name)+' shared this</p></div>':"")
   +(x.media_kind==="video"&&x.media_path?'<video class="post-media" data-video-path="'+esc(x.media_path)+'" controls playsinline preload="metadata"></video>'
     :x.media_kind==="picture"&&x.media_path?'<img class="post-media" data-media-path="'+esc(x.media_path)+'" alt="Posted picture" hidden>':"")
   +(x.body?'<p class="post-body">'+esc(x.body)+'</p>':"")
@@ -693,9 +696,9 @@ function postCards(posts,empty){
   +'<p><strong>'+esc(x.trade)+'</strong> · '+kindLabel(x.kind)+'</p>'
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
   +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
-  +'<button type="button" data-share-post="'+esc(x.post_id)+'">🔁 Share</button></div>'
+  +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button></div>'
   +'<p class="status" data-share-status role="status" aria-live="polite"></p>'
-  +'<p class="post-small">'+(x.mine?'<button type="button" data-delpost="'+esc(x.post_id)+'">Delete my post</button> · ':"")
+  +'<p class="post-small">'+(x.mine&&x.item_kind==="post"?'<button type="button" data-delpost="'+esc(x.post_id)+'">Delete my post</button> · ':"")
   +'<a href="'+report+'">Report</a> · <button type="button" data-hidepost="'+esc(x.post_id)+'">Hide on my phone</button></p></article>';}).join("");}
 function bindPosts(root){
  if(!root)return;
@@ -707,15 +710,14 @@ function bindPosts(root){
    else loadFeed();};});
  [].forEach.call(root.querySelectorAll("[data-share-post]"),function(b){b.onclick=async function(){
    var card=b.closest("[data-post-card]"),note=card?card.querySelector("[data-share-status]"):null;
-   var url="https://dismukesrecruiting.com/network/?post="+encodeURIComponent(b.dataset.sharePost);
-   try{
-    if(navigator.share)await navigator.share({title:"DD Trade Network",text:"See this post on DD Trade Network.",url:url});
-    else if(navigator.clipboard){await navigator.clipboard.writeText(url);if(note)note.textContent="✅ Link copied.";}
-    else if(note)note.textContent=url;
-   }catch(e){if(e&&e.name!=="AbortError"&&note)note.textContent=url;}};});
+   if(!user){if(note)note.textContent="Sign in first, then tap Share.";el("feedStatus").textContent="Sign in first, then tap Share.";return;}
+   b.disabled=true;if(note)note.textContent="Sharing inside DD Trade Network…";
+   var r=await db.rpc("network_toggle_share",{p_post:b.dataset.sharePost});
+   if(r.error){b.disabled=false;if(note)note.textContent="That Share did not go through: "+r.error.message;}
+   else{el("galleryViewer").hidden=true;await loadFeed();}};});
  [].forEach.call(root.querySelectorAll("[data-delpost]"),function(b){b.onclick=async function(){
    if(!confirm("Delete your post for good?"))return;
-   var post=feedPosts.filter(function(x){return x.post_id===b.dataset.delpost;})[0];
+   var post=feedPosts.filter(function(x){return x.item_kind==="post"&&x.post_id===b.dataset.delpost;})[0];
    var r=await db.rpc("network_delete_post",{p_post:b.dataset.delpost});
    if(r.error)el("feedStatus").textContent="Could not delete it.";
    else{if(post&&post.media_path)await db.storage.from("network-post-media").remove([post.media_path]);
@@ -724,7 +726,8 @@ function bindPosts(root){
    feedHidden.push(b.dataset.hidepost);localStorage.setItem("dd-feed-hidden",JSON.stringify(feedHidden));renderAllPosts();};});}
 function renderAllPosts(){
  var posts=feedPosts.filter(function(x){return feedHidden.indexOf(x.post_id)<0;});
- el("feedStatus").textContent=posts.length+" work post"+(posts.length===1?"":"s")+".";
+ var originals=posts.filter(function(x){return x.item_kind==="post";}).length,shares=posts.length-originals;
+ el("feedStatus").textContent=originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" inside DD Trade Network.";
  el("feedList").innerHTML=postCards(posts,"No work posts yet. The first real one goes here.");
  bindPosts(el("feedList"));hydrateImages(el("feedList"));renderMyPosts();render();}
 async function loadFeed(){var r=await db.rpc("network_feed");
@@ -737,11 +740,11 @@ function openWantedPost(){
  [].forEach.call(el("feedList").querySelectorAll("[data-post-card]"),function(x){
   if(x.dataset.postCard===wantedPost)card=x;});
  if(card){card.classList.add("post-highlight");card.scrollIntoView({behavior:"smooth",block:"center"});}
- else el("feedStatus").textContent="That shared post is not showing. It may be hidden or deleted.";}
+ else el("feedStatus").textContent="That post is not showing. It may be hidden or deleted.";}
 function postSay(msg,bad){var x=el("postStatus");x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 function clearPostMedia(){if(pendingPostMedia)URL.revokeObjectURL(pendingPostMedia.url);pendingPostMedia=null;
  el("postMediaPreview").hidden=true;el("postPreviewImg").hidden=true;el("postPreviewVideo").hidden=true;
- el("postPreviewVideo").removeAttribute("src");el("postBodyLabel").textContent="What work are you doing?";}
+ el("postPreviewVideo").removeAttribute("src");el("postBodyLabel").textContent="What work are you doing?";el("postBody").placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one.";}
 el("chooseWords").onclick=function(){clearPostMedia();el("postWords").hidden=false;postSay("Tap inside the box when you are ready to type.");};
 el("removePostMedia").onclick=function(){clearPostMedia();el("postWords").hidden=true;postSay("");};
 el("postPictureFile").onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
@@ -750,7 +753,7 @@ el("postPictureFile").onchange=async function(){var file=this.files&&this.files[
   pendingPostMedia={kind:"picture",blob:blob,ext:"jpg",contentType:"image/jpeg",url:URL.createObjectURL(blob)};
   el("postPreviewImg").src=pendingPostMedia.url;el("postPreviewImg").hidden=false;
   el("postMediaText").textContent="Your picture";el("postMediaPreview").hidden=false;
-  el("postBodyLabel").textContent="Words with it? You can leave this empty.";el("postWords").hidden=false;
+  el("postBodyLabel").textContent="CAPTION — write under it. You can leave this empty.";el("postBody").placeholder="Write your caption here.";el("postWords").hidden=false;
   postSay("Looks good? Tap POST.");
  }catch(e){postSay(e.message||"That picture did not work.",true);}};
 el("postVideoFile").onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
@@ -768,7 +771,7 @@ el("postVideoFile").onchange=async function(){var file=this.files&&this.files[0]
   pendingPostMedia={kind:"video",blob:file,ext:ext,contentType:ext==="mp4"?"video/mp4":"video/webm",url:url};
   el("postPreviewVideo").src=url;el("postPreviewVideo").hidden=false;
   el("postMediaText").textContent="Your video";el("postMediaPreview").hidden=false;
-  el("postBodyLabel").textContent="Words with it? You can leave this empty.";el("postWords").hidden=false;
+  el("postBodyLabel").textContent="CAPTION — write under it. You can leave this empty.";el("postBody").placeholder="Write your caption here.";el("postWords").hidden=false;
   postSay("Looks good? Tap POST.");
  }catch(e){postSay(e.message||"That video did not work.",true);}};
 el("postForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
@@ -789,10 +792,6 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
  if(r.error){postSay("Did not post: "+r.error.message,true);return;}
  el("postBody").value="";clearPostMedia();el("postWords").hidden=true;postSay("\u2705 Posted.");
  await loadFeed();showTab("feed");});
-el("shareBtn").onclick=function(){var url="https://dismukesrecruiting.com/network/",s=el("shareStatus");
- if(navigator.share)navigator.share({title:"DD Trade Network",text:"DD Trade Network — sign in or make your own worker or company profile, free: "+url,url:url}).catch(function(){s.textContent=url;});
- else if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){s.textContent="Copied.";});
- else s.textContent=url;};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
 function installedAlready(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
 if(installedAlready())el("installStatus").textContent="✅ You are in the app right now.";
