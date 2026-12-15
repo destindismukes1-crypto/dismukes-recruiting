@@ -77,6 +77,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <a class="easy-btn orange" href="#work-feed">WORK FEED</a>
 <a class="easy-btn" href="#all-our-doors">🕸️🚪 ALL OUR DOORS</a>
 </nav>
+<p class="status" id="linkStatus" role="alert" aria-live="polite"></p>
 <p class="easy-price"><strong>Workers free. Companies free too.</strong><br>Email and a password you make, then publish. No approval line.</p>
 </section>
 
@@ -262,8 +263,25 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <script>
 (function(){
 "use strict";
-var cameFromLink=/(?:access_token|refresh_token|type=(?:magiclink|signup)|[?&]code=)/.test(location.hash+location.search);
-var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+/* Email links must work when requested on one device and tapped on
+   another, so this public static page pins the implicit flow (PKCE's
+   verifier lives only in the requesting browser) and handles the
+   callback itself instead of letting errors vanish. Tokens are read
+   once, stripped from the address bar, and handed to Supabase, which
+   validates and saves the session on this phone. */
+function readAuthCallback(hash,search){
+ var q=new URLSearchParams(String(search||"").replace(/^\?/,""));
+ var h=new URLSearchParams(String(hash||"").replace(/^#/,""));
+ function get(k){return h.get(k)||q.get(k)||"";}
+ var c={accessToken:get("access_token"),refreshToken:get("refresh_token"),
+  code:get("code"),tokenHash:get("token_hash"),type:get("type"),
+  error:get("error_description")||get("error")};
+ c.present=!!(c.accessToken||c.refreshToken||c.code||c.tokenHash||c.error);
+ return c;}
+var authCallback=readAuthCallback(location.hash,location.search);
+var cameFromLink=authCallback.present;
+if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
+var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 var profiles=[],user=null,kind="worker";
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
@@ -437,8 +455,31 @@ async function applySession(session){
   if(cameFromLink||goStraight){cameFromLink=false;goStraight=false;el(mine?"my-profile-first":"make-my-profile").scrollIntoView({behavior:"smooth",block:"start"});}}
  else renderMine(null);
  loadDir();loadFeed();}
-db.auth.onAuthStateChange(function(_event,session){setTimeout(function(){applySession(session);},0);});
-(async function(){var r=await db.auth.getSession();applySession(r.data.session);})();
+function linkProblem(detail){
+ var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
+ el("linkStatus").className="status error";el("linkStatus").textContent=msg;
+ el("authStatus").className="status error";el("authStatus").textContent=msg;}
+(async function(){
+ var session=null,r=null;
+ try{
+  if(authCallback.error)linkProblem(authCallback.error);
+  else if(authCallback.accessToken&&authCallback.refreshToken)
+   r=await db.auth.setSession({access_token:authCallback.accessToken,refresh_token:authCallback.refreshToken});
+  else if(authCallback.tokenHash&&/^(magiclink|signup|recovery|invite|email|email_change)$/.test(authCallback.type))
+   r=await db.auth.verifyOtp({token_hash:authCallback.tokenHash,type:authCallback.type});
+  else if(authCallback.code)
+   /* A code link made before this fix can only finish in the browser
+      that requested it; try, then say so plainly if it cannot. */
+   r=await db.auth.exchangeCodeForSession(authCallback.code);
+  else if(authCallback.present)linkProblem("the link was incomplete");
+  if(r&&r.error)linkProblem(authCallback.code?"that old link was tied to the browser that sent it":r.error.message);
+  if(r&&r.data)session=r.data.session||null;
+  if(!session){var g=await db.auth.getSession();session=g.data?g.data.session:null;}
+ }catch(e){if(authCallback.present)linkProblem(e&&e.message);}
+ db.auth.onAuthStateChange(function(_event,s){setTimeout(function(){applySession(s);},0);});
+ if(session&&authCallback.present&&!el("linkStatus").textContent)el("linkStatus").textContent="✅ Signed in and saved on this phone.";
+ applySession(session);
+})();
 })();
 
 </script>
