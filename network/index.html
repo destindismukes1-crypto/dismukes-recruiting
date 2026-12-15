@@ -409,24 +409,34 @@ function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
  +(path?'<img class="avatar-img" data-img-path="'+esc(path)+'" alt="" hidden>':"")+'</span>';}
 function cover(path){return '<div class="profile-cover">'+(path?'<img data-img-path="'+esc(path)+'" alt="" hidden>':"")+'</div>';}
 var imageCache={},videoCache={};
+function imageProblem(msg){var x=el("photoStatus")||el("feedStatus");if(!x)return;
+ x.className="status error";x.textContent="Picture is saved, but it could not load: "+msg;}
 function privateImage(path,bucket){bucket=bucket||"network-profile-images";var key=bucket+"/"+path;
- if(!imageCache[key])imageCache[key]=db.storage.from(bucket).download(path)
-  .then(function(r){return r.error||!r.data?null:URL.createObjectURL(r.data);}).catch(function(){return null;});
+ if(!imageCache[key])imageCache[key]=db.storage.from(bucket).createSignedUrl(path,3600)
+  .then(function(r){if(r.error||!r.data){delete imageCache[key];
+     return {url:null,error:r.error?r.error.message:"no picture link came back"};}
+    return {url:r.data.signedUrl,error:null};})
+  .catch(function(e){delete imageCache[key];return {url:null,error:e.message||"network error"};});
  return imageCache[key];}
 function signedVideo(path){
  if(!videoCache[path])videoCache[path]=db.storage.from("network-post-media").createSignedUrl(path,3600)
-  .then(function(r){return r.error||!r.data?null:r.data.signedUrl;}).catch(function(){return null;});
+  .then(function(r){if(r.error||!r.data){delete videoCache[path];
+     return {url:null,error:r.error?r.error.message:"no video link came back"};}
+    return {url:r.data.signedUrl,error:null};})
+  .catch(function(e){delete videoCache[path];return {url:null,error:e.message||"network error"};});
  return videoCache[path];}
 function hydrateImages(root){root=root||document;
- [].forEach.call(root.querySelectorAll("[data-img-path]"),function(img){
-  if(img.dataset.loading)return;img.dataset.loading="1";
-  privateImage(img.dataset.imgPath).then(function(url){if(url){img.src=url;img.hidden=false;}});});
- [].forEach.call(root.querySelectorAll("[data-media-path]"),function(img){
-  if(img.dataset.loading)return;img.dataset.loading="1";
-  privateImage(img.dataset.mediaPath,"network-post-media").then(function(url){if(url){img.src=url;img.hidden=false;}});});
+ [["data-img-path","imgPath","network-profile-images"],["data-media-path","mediaPath","network-post-media"]].forEach(function(kind){
+  [].forEach.call(root.querySelectorAll("["+kind[0]+"]"),function(img){
+   if(img.dataset.loading)return;img.dataset.loading="1";
+   privateImage(img.dataset[kind[1]],kind[2]).then(function(r){
+    if(r.url){img.onload=function(){img.hidden=false;};
+     img.onerror=function(){imageProblem("the picture link did not open.");};img.src=r.url;}
+    else imageProblem(r.error);});});});
  [].forEach.call(root.querySelectorAll("[data-video-path]"),function(video){
   if(video.dataset.loading)return;video.dataset.loading="1";
-  signedVideo(video.dataset.videoPath).then(function(url){if(url)video.src=url;});});}
+  signedVideo(video.dataset.videoPath).then(function(r){
+   if(r.url)video.src=r.url;else imageProblem(r.error);});});}
 function profileTop(p,own){
  var coverImg=p.wallpaper_path?'<img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden>':"";
  var coverHtml=own?'<label class="profile-cover cover-tap" for="wallpaperFile" aria-label="Add or change wallpaper">'+coverImg+'<span class="camera-mark cover-camera">📷</span></label>'
@@ -562,7 +572,7 @@ function renderMine(p){
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
    +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
-   +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v3.</p>'
+   +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v4.</p>'
    +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
  if(p)bindPhotoControls(p);
@@ -623,7 +633,8 @@ function bindPhotoControls(p){
   if(r.error||!r.data||r.data[column]!==path){await db.storage.from("network-profile-images").remove([path]);this.disabled=false;
    photoSay("Did not save: "+(r.error?r.error.message:"your profile row did not take the picture. Sign out, sign back in, and try again."),true);return;}
   if(old)await db.storage.from("network-profile-images").remove([old]);
-  URL.revokeObjectURL(pendingPhoto.url);pendingPhoto=null;
+  imageCache["network-profile-images/"+path]=Promise.resolve({url:pendingPhoto.url,error:null});
+  pendingPhoto=null;
   await refreshMine();loadDir();loadFeed();photoSay("✅ Picture saved.");};
  [["avatar","removeAvatarBtn"],["wallpaper","removeWallpaperBtn"]].forEach(function(x){
   var b=el(x[1]);if(!b)return;b.onclick=async function(){
