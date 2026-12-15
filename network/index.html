@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dismukes Recruiting">
-<script>window.__ddInstall=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;});</script>
+<script>window.__ddInstall=null;setTimeout(function(){if(document.body&&document.body.dataset.auth==="checking")document.body.dataset.auth="out";},7000);window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;});</script>
 <title>DD Trade Network — Workers and Companies | Dismukes Recruiting</title>
 <meta name="description" content="DD Trade Network on Dismukes Recruiting: sign in or make your own free account and publish your own worker or company profile. Contact is never public; connections go through Dismukes Recruiting.">
 <link rel="canonical" href="https://dismukesrecruiting.com/network/">
@@ -44,15 +44,43 @@ button:active{transform:translateY(2px);filter:brightness(1.25)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{min-height:54px;padding:10px 14px;border:2px solid #39FF14;border-radius:999px;background:#050505;color:#fff;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
 details{border:2px solid #555;border-radius:14px;padding:6px 14px 14px;margin:18px 0}summary{min-height:58px;display:flex;align-items:center;font-size:19px;font-weight:800;cursor:pointer}
 .error{color:#fff;background:#4a0000;border:2px solid #ff3b30;border-radius:12px;padding:12px;font-weight:800}
+/* Phone-first app: one screen at a time. Signed out is just the
+   sign-in; signed in is five big bottom tabs. No fake photos,
+   camera, snaps, or private messages are shown or claimed. */
+#appTabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(5,1fr);background:#050505;border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom)}
+#appTabs[hidden]{display:none}
+#appTabs button{min-height:74px;border:0;border-right:1px solid #222;background:#050505;color:#fff;font:800 14px Arial,sans-serif;cursor:pointer;padding:6px 2px}
+#appTabs button span{display:block;font-size:27px;line-height:1.15}
+#appTabs button[aria-pressed="true"]{background:#123d08;color:#39FF14;box-shadow:inset 0 4px #39FF14}
+#appTabs button:active{filter:brightness(1.6)}
+body[data-auth="in"]{padding-bottom:104px} body[data-auth="in"] h1{font-size:30px;margin:4px 0}
+body[data-auth="in"] .easy-start,body[data-auth="in"] footer{display:none}
+body[data-auth="checking"] main>section,body[data-auth="out"] main>section{display:none}
+body[data-auth="out"] #make-my-profile{display:block}
+body[data-auth="out"] h1{text-align:center} body[data-auth="out"] .brand{text-align:center}
+body[data-auth="out"] #make-my-profile>p.warn{display:none}
+body[data-auth="in"] main>section{display:none}
+body[data-auth="in"][data-tab="feed"] #work-feed,
+body[data-auth="in"][data-tab="people"] #directory,
+body[data-auth="in"][data-tab="post"] #post-tab,
+body[data-auth="in"][data-tab="doors"] #all-our-doors,
+body[data-auth="in"][data-tab="doors"] #put-dd-on-my-phone,
+body[data-auth="in"][data-tab="me"] #my-profile-first,
+body[data-auth="in"][data-tab="me"] #make-my-profile,
+body[data-auth="in"][data-tab="me"] #plain-rules{display:block}
+.small-link{display:block;margin:14px auto 0;border:0;background:none;color:#39FF14;font:700 16px Arial,sans-serif;text-decoration:underline;min-height:48px;cursor:pointer}
+.avatar{width:58px;height:58px;border-radius:50%;background:#123d08;border:3px solid #39FF14;color:#39FF14;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800;float:left;margin:0 13px 8px 0}
+.card{overflow:hidden} #postBody{font-size:20px;min-height:150px}
 footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
-<body class="easy-board">
+<body class="easy-board" data-auth="checking" data-tab="feed">
 <main class="wrap">
 <nav class="easy-topbar" aria-label="All boards, home, and call"><a href="../boards/">ALL BOARDS</a><a href="../">HOME</a><a href="tel:+14235239361">CALL</a></nav>
 <p class="brand">DISMUKES RECRUITING</p>
 <h1>DD TRADE <span>NETWORK</span></h1>
+<p class="status" id="linkStatus" role="alert" aria-live="polite"></p>
 <section class="easy-start" aria-label="Pick one">
 <p class="easy-kicker" style="font-size:30px">🕸️ 🚪</p><svg viewBox="0 0 340 170" role="img" aria-label="A glowing web of workers and companies inside an open door, with DD in the middle" style="display:block;width:min(340px,92%);height:auto;margin:4px auto 2px">
 <rect x="105" y="6" width="130" height="158" rx="8" fill="#04140a" stroke="#FF6A00" stroke-width="6"/>
@@ -77,7 +105,6 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <a class="easy-btn orange" href="#work-feed">WORK FEED</a>
 <a class="easy-btn" href="#all-our-doors">🕸️🚪 ALL OUR DOORS</a>
 </nav>
-<p class="status" id="linkStatus" role="alert" aria-live="polite"></p>
 <p class="easy-price"><strong>Workers free. Companies free too.</strong><br>Email and a password you make, then publish. No approval line.</p>
 </section>
 
@@ -87,58 +114,43 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <div class="card" id="myProfileCard"></div>
 </section>
 
-<section id="put-dd-on-my-phone">
-<div class="card orange">
-<h2 style="margin-top:0">📲 Put DD on my phone</h2>
-<p><strong>Free.</strong> One tap puts the Dismukes Recruiting app on your home screen — Trade Network, jobs, bids, rooms, the hawk, games, everything. Your login stays saved. <strong>It is not in the Play Store yet</strong> — this puts it straight on your phone from here.</p>
-<button class="bigbtn" id="installBtn" type="button">📲 DOWNLOAD THE APP — PUT DD ON MY PHONE</button>
-<p class="status" id="installStatus" role="status" aria-live="polite"></p>
-<div id="installSteps" hidden>
-<h3>Android — Chrome</h3>
-<ol>
-<li>Tap the <strong>⋮ three dots</strong> at the top right of Chrome.</li>
-<li>Tap <strong>Install app</strong> — or <strong>Add to Home screen</strong>.</li>
-<li>Tap <strong>Install</strong> or <strong>Add</strong>. DD is on your home screen.</li>
-</ol>
-<h3>iPhone — Safari</h3>
-<ol>
-<li>Tap the <strong>Share</strong> button at the bottom — the square with the arrow going up.</li>
-<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-<li>Tap <strong>Add</strong>. DD is on your home screen.</li>
-</ol>
-<p class="small">Already put it on? Open DD from your home screen.</p>
-</div>
-</div>
-</section>
 
 <section id="work-feed">
-<h2>🕸️ Work Feed</h2>
-<p>Short work updates from people with a public profile, newest first. They post it themselves — no approval line. <strong>Text only for now: no photos, no comments, no private messages.</strong> No phone numbers, emails, links, or social handles in a post. Connections go through Dismukes Recruiting.</p>
+<h2>🕸️ Feed</h2>
+<p>Real work updates, newest first. <strong>Words only — no photos or private messages yet.</strong></p>
 <div class="card">
-<form id="postForm" hidden>
-<label for="postBody">Your work update</label>
-<textarea id="postBody" rows="3" maxlength="500" required placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one."></textarea>
-<button type="submit">POST IT MYSELF</button>
-<p class="small">You need a published public profile first. If you hide or delete your profile, your posts come off the public feed.</p>
-</form>
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
 </div>
 </section>
 
+<section id="post-tab">
+<h2>➕ Post</h2>
+<div class="card">
+<form id="postForm" hidden>
+<label for="postBody">What work are you doing?</label>
+<textarea id="postBody" rows="3" maxlength="500" required placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one."></textarea>
+<button type="submit">✅ POST</button>
+<p class="small">You need a published public profile first. If you hide or delete your profile, your posts come off the public feed.</p>
+</form>
+<p class="status" id="postStatus" role="status" aria-live="polite"></p>
+<p class="small">Words only for now — no photos, camera, snaps, or private messages. No contact details; connections go through Dismukes Recruiting.</p>
+</div>
+</section>
+
 <section id="directory">
-<h2>The directory</h2>
-<p>Profiles people published themselves. <strong>Contact never shows here.</strong> To reach somebody, connect through Dismukes Recruiting.</p>
+<h2>👷 People</h2>
+<p>Workers and companies. <strong>Contact never shows</strong> — connect through Dismukes.</p>
 <div class="card">
 <div class="filters">
+<label for="fSearch">🔎 Search people or trades</label>
+<input id="fSearch" placeholder="Name, trade, skill, or city" autocomplete="off">
 <label for="fType">Show</label>
 <select id="fType"><option value="">Owner, workers and companies</option><option value="owner">Owner</option><option value="worker">Workers only</option><option value="company">Companies only</option></select>
 <label for="fTrade">Trade or field</label>
 <select id="fTrade"><option value="">Every trade</option><option>Painters &amp; Coatings</option><option>Blasters</option><option>Welders</option><option>Shipyard</option><option>Construction</option><option>Industrial</option><option>Other trades</option></select>
 <label for="fState">State</label>
 <input id="fState" placeholder="Example: TN or Tennessee" autocomplete="off">
-<label for="fSearch">Search words</label>
-<input id="fSearch" placeholder="Skill, city, or trade" autocomplete="off">
 </div>
 <button class="clear" id="fClear" type="button">CLEAR THE FILTERS</button>
 <p class="count" id="dirCount" role="status" aria-live="polite">0 public profiles yet.</p>
@@ -156,7 +168,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <button type="submit" id="createAccountBtn">CREATE MY ACCOUNT</button>
 <button class="bigbtn" id="signInBtn" type="button" style="background:#FF6A00">SIGN IN</button>
 <p class="small" style="margin-top:18px">No password yet, or forgot it? Old My Hawk sign-ins have no password — use this:</p>
-<button class="clear" id="emailLinkBtn" type="button">Email me a sign-in link instead</button>
+<button class="small-link" id="emailLinkBtn" type="button">Email me a sign-in link instead</button>
 </form>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
 <details><summary>How it works</summary>
@@ -208,7 +220,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <p class="warn">Never put a Social Security number, ID numbers, bank or card numbers, or passwords in the profile form.</p>
 </section>
 
-<section>
+<section id="plain-rules">
 <h2>Plain rules</h2>
 <ul>
 <li>Workers are people, not products. Nobody is for sale here.</li>
@@ -259,7 +271,37 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 </nav>
 </section>
 <footer><p>Dismukes Recruiting · Business line <a href="tel:+14235239361">(423) 523-9361</a></p></footer>
+<section id="put-dd-on-my-phone">
+<div class="card orange">
+<h2 style="margin-top:0">📲 Put DD on my phone</h2>
+<p><strong>Free.</strong> One tap puts the Dismukes Recruiting app on your home screen — Trade Network, jobs, bids, rooms, the hawk, games, everything. Your login stays saved. <strong>It is not in the Play Store yet</strong> — this puts it straight on your phone from here.</p>
+<button class="bigbtn" id="installBtn" type="button">📲 DOWNLOAD THE APP — PUT DD ON MY PHONE</button>
+<p class="status" id="installStatus" role="status" aria-live="polite"></p>
+<div id="installSteps" hidden>
+<h3>Android — Chrome</h3>
+<ol>
+<li>Tap the <strong>⋮ three dots</strong> at the top right of Chrome.</li>
+<li>Tap <strong>Install app</strong> — or <strong>Add to Home screen</strong>.</li>
+<li>Tap <strong>Install</strong> or <strong>Add</strong>. DD is on your home screen.</li>
+</ol>
+<h3>iPhone — Safari</h3>
+<ol>
+<li>Tap the <strong>Share</strong> button at the bottom — the square with the arrow going up.</li>
+<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+<li>Tap <strong>Add</strong>. DD is on your home screen.</li>
+</ol>
+<p class="small">Already put it on? Open DD from your home screen.</p>
+</div>
+</div>
+</section>
 </main>
+<nav id="appTabs" aria-label="DD Trade Network" hidden>
+<button type="button" data-app-tab="feed" aria-pressed="true"><span>🕸️</span>Feed</button>
+<button type="button" data-app-tab="people" aria-pressed="false"><span>👷</span>People</button>
+<button type="button" data-app-tab="post" aria-pressed="false"><span>➕</span>Post</button>
+<button type="button" data-app-tab="doors" aria-pressed="false"><span>🚪</span>Doors</button>
+<button type="button" data-app-tab="me" aria-pressed="false"><span>🤠</span>Me</button>
+</nav>
 <script>
 (function(){
 "use strict";
@@ -285,6 +327,7 @@ var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","
 var profiles=[],user=null,kind="worker";
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
+function avatar(n){var a=String(n||"DD").trim().split(/\s+/);return '<div class="avatar" aria-hidden="true">'+esc(((a[0]||"D")[0]+((a[1]||"")[0]||"")).toUpperCase())+'</div>';}
 function kindLabel(k){return k==="owner"?"🤠 Owner":k==="company"?"Company":"Worker";}
 function v(id){return el(id).value.trim();}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -295,7 +338,7 @@ function render(){
  el("dirCount").textContent=hits.length+" public profile"+(hits.length===1?"":"s")+".";
  el("dirList").innerHTML=hits.length?hits.map(function(p){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network report "+p.profile_id);
-  return '<div class="card"><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" · "+esc(p.place):"")+" · "+kindLabel(p.kind)+'</p>'
+  return '<div class="card">'+avatar(p.display_name)+'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" · "+esc(p.place):"")+" · "+kindLabel(p.kind)+'</p>'
   +(p.years!=null?"<p>"+esc(p.years)+" years</p>":"")+(p.travel?"<p>Travel: "+esc(p.travel)+"</p>":"")
   +(p.certs?"<p>"+esc(p.certs)+"</p>":"")+(p.skills?"<p>"+esc(p.skills)+"</p>":"")+"<p>"+esc(p.looking)+"</p>"
   +'<p class="small">Contact private — never shown.</p>'
@@ -406,7 +449,7 @@ async function loadFeed(){var r=await db.rpc("network_feed");
  el("feedStatus").textContent=posts.length+" work post"+(posts.length===1?"":"s")+".";
  el("feedList").innerHTML=posts.length?posts.map(function(x){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Work Feed report "+x.post_id);
-  return '<div class="card"><h3>'+esc(x.display_name)+'</h3><p><strong>'+esc(x.trade)+'</strong>'+" · "+kindLabel(x.kind)+' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p><p>'+esc(x.body)+'</p>'
+  return '<div class="card">'+avatar(x.display_name)+'<h3>'+esc(x.display_name)+'</h3><p><strong>'+esc(x.trade)+'</strong>'+" · "+kindLabel(x.kind)+' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p><p>'+esc(x.body)+'</p>'
   +'<button class="clear" type="button" data-respect="'+esc(x.post_id)+'">'+(x.i_respected?"✓ RESPECT GIVEN":"🤙 RESPECT")+' ('+esc(x.respect_count)+')</button>'
   +(x.mine?'<button class="clear" type="button" data-delpost="'+esc(x.post_id)+'">DELETE MY POST</button>':"")
   +'<p><a href="'+report+'">Report this post</a> · <button type="button" data-hidepost="'+esc(x.post_id)+'">Hide on my phone</button></p></div>';}).join("")
@@ -421,10 +464,10 @@ async function loadFeed(){var r=await db.rpc("network_feed");
    if(r.error)el("feedStatus").textContent="Could not delete it."; else loadFeed();};});
  [].forEach.call(document.querySelectorAll("[data-hidepost]"),function(b){b.onclick=function(){feedHidden.push(b.dataset.hidepost);localStorage.setItem("dd-feed-hidden",JSON.stringify(feedHidden));loadFeed();};});}
 el("postForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
- if(CONTACT_BAD.test(v("postBody"))){el("feedStatus").textContent="Take the phone number, email, link, or social handle out of that post. Contact is never public — connections go through Dismukes.";return;}
+ if(CONTACT_BAD.test(v("postBody"))){el("postStatus").textContent="Take the phone number, email, link, or social handle out of that post. Contact is never public — connections go through Dismukes.";return;}
  var r=await db.rpc("network_create_post",{p_body:v("postBody")});
- if(r.error){el("feedStatus").textContent=/function|schema|network_create_post/i.test(r.error.message)?"The Work Feed is switching on. Profiles still work below.":"Did not post: "+r.error.message;return;}
- el("postBody").value="";loadFeed();});
+ if(r.error){el("postStatus").textContent=/function|schema|network_create_post/i.test(r.error.message)?"The Work Feed is switching on. Profiles still work below.":"Did not post: "+r.error.message;return;}
+ el("postBody").value="";el("postStatus").textContent="✅ Posted.";await loadFeed();showTab("feed");});
 el("shareBtn").onclick=function(){var url="https://dismukesrecruiting.com/network/",s=el("shareStatus");
  if(navigator.share)navigator.share({title:"DD Trade Network",text:"DD Trade Network — sign in or make your own worker or company profile, free: "+url,url:url}).catch(function(){s.textContent=url;});
  else if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){s.textContent="Copied.";});
@@ -442,17 +485,29 @@ el("installBtn").onclick=async function(){
   if(!c||c.outcome!=="accepted")el("installSteps").hidden=false;return;}
  el("installSteps").hidden=false;
  el("installStatus").textContent="Your phone did not pop the install box. Do these 3 taps:";};
+function showTab(name){
+ if(["feed","people","post","doors","me"].indexOf(name)<0)name="feed";
+ document.body.dataset.tab=name;
+ [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.setAttribute("aria-pressed",b.dataset.appTab===name);});
+ window.scrollTo(0,0);
+ if(name==="post"&&user)el("postBody").focus();}
+[].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.onclick=function(){showTab(b.dataset.appTab);};});
+document.addEventListener("click",function(e){
+ var a=e.target.closest?e.target.closest('a[href^="#"]'):null; if(!a||!user)return;
+ var map={"#work-feed":"feed","#directory":"people","#post-tab":"post","#all-our-doors":"doors","#put-dd-on-my-phone":"doors","#my-profile-first":"me","#make-my-profile":"me"};
+ if(map[a.getAttribute("href")]){e.preventDefault();showTab(map[a.getAttribute("href")]);}});
 var shownId=undefined;
 async function applySession(session){
  var id=session&&session.user?session.user.id:null;
  if(id===shownId)return; shownId=id; user=session?session.user:null;
+ document.body.dataset.auth=user?"in":"out";el("appTabs").hidden=!user;
  el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
  el("accountBtn").textContent=user?"✅ MY PROFILE":"SIGN IN / MAKE MY ACCOUNT";
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
  if(user){el("authStatus").textContent="✅ Signed in and saved on this phone. Your profile is at the top.";
   var mine=await refreshMine();
-  if(cameFromLink||goStraight){cameFromLink=false;goStraight=false;el(mine?"my-profile-first":"make-my-profile").scrollIntoView({behavior:"smooth",block:"start"});}}
+  showTab(!mine||cameFromLink||goStraight?"me":"feed");cameFromLink=false;goStraight=false;}
  else renderMine(null);
  loadDir();loadFeed();}
 function linkProblem(detail){
