@@ -192,9 +192,30 @@
   fab.innerHTML = '<span class="dd-hands" aria-hidden="true">🙏</span><span aria-hidden="true">▶</span>';
   fab.setAttribute('aria-label', 'Play the song — J Truth, Show Mix');
 
+  /* Pages with NO floating/bottom hands (2026-12-15): the main
+     recruiting homepage (top banner/menu hands only) and DD Trade
+     Network (the button covered the Me tab when the in-page router
+     carried it in). Checked by path AND by the page's own DOM, so
+     it holds on a direct load, under a repo subpath, and the moment
+     the router swaps a new body in — before the URL even changes.
+     The homepage is the only page with both #menuBtn and #the-song;
+     the network is the only page with #appTabs. */
+  function noFabPage() {
+    var p = location.pathname;
+    if (p === '/' || p === '/index.html') return true;
+    if (/\/network\/?$/.test(p) || /\/network\/index\.html$/.test(p)) return true;
+    if (document.getElementById('appTabs')) return true;
+    if (document.getElementById('menuBtn') && document.getElementById('the-song')) return true;
+    return false;
+  }
+  function syncFabMount() {
+    if (noFabPage()) { if (fab.parentNode) fab.parentNode.removeChild(fab); }
+    else if (!document.getElementById('dd-song-fab')) document.body.appendChild(fab);
+  }
+
   function mount() {
     if (!document.getElementById('dd-song-holder')) document.body.appendChild(holder);
-    if (!document.getElementById('dd-song-fab')) document.body.appendChild(fab);
+    syncFabMount();
     document.body.classList.add('dd-song-on');
     layoutStack();
     injectHeadBtn();
@@ -277,6 +298,7 @@
   window.addEventListener('resize', layoutStack);
   window.addEventListener('load', layoutStack);
   document.addEventListener('dd-spa-navigated', function () {
+    syncFabMount();
     layoutStack();
     injectHeadBtn();
     setTimeout(layoutStack, 350);
@@ -740,7 +762,9 @@
         var newBody = document.importNode(doc.body, true);
         document.body.replaceWith(newBody);
         document.body.appendChild(holder);
-        document.body.appendChild(fab);
+        /* Floating hands only where they belong: never carried into
+           the homepage or DD Trade Network (2026-12-15). */
+        syncFabMount();
         park.remove();
         if (doc.body.getAttribute('class')) document.body.setAttribute('class', doc.body.getAttribute('class'));
         document.body.classList.add('dd-song-on');

@@ -50,6 +50,8 @@ details{border:2px solid #555;border-radius:14px;padding:6px 14px 14px;margin:18
    and wallpaper only; messages go through Dismukes Recruiting. */
 #appTabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#050505;border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom)}
 #appTabs[hidden]{display:none}
+/* No floating song hands in the network — they covered the Me tab (2026-12-15). The shared song script no longer mounts them here; this also stops a cached copy. */
+#dd-song-fab{display:none!important}
 #appTabs button,#appTabs a{min-width:0;min-height:74px;border:0;border-right:1px solid #222;background:#050505;color:#fff;font:800 clamp(10px,3vw,12px) Arial,sans-serif;letter-spacing:-.2px;white-space:nowrap;cursor:pointer;padding:6px 0;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box}
 #appTabs button span,#appTabs a span{display:block;font-size:clamp(20px,6vw,24px);line-height:1.15}
 #appTabs button[aria-pressed="true"]{background:#123d08;color:#39FF14;box-shadow:inset 0 4px #39FF14}
@@ -139,6 +141,17 @@ video.post-media{aspect-ratio:16/10}
 .profile-posts{margin-top:12px}.profile-posts .post-card{border-color:#555}
 footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
+/* DD Clips (2026-12-15): short work videos, one at a time, inside
+   the network only. Real posted videos, tap to play, never autoplay. */
+.feed-mode{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.feed-mode button{min-height:64px;border:3px solid #555;border-radius:14px;background:#050505;color:#fff;font:900 19px Arial,sans-serif;cursor:pointer}
+.feed-mode button[aria-pressed="true"]{border-color:#39FF14;background:#123d08;color:#39FF14;box-shadow:0 0 8px rgba(57,255,20,.7)}
+.feed-mode button:active{filter:brightness(1.5)}
+#feedList.clips{height:min(760px,calc(100dvh - 180px));min-height:460px;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;border-radius:14px;background:#000}
+#feedList.clips .post-card{height:100%;margin:0;overflow-y:auto;display:flex;flex-direction:column;scroll-snap-align:start;scroll-snap-stop:always}
+#feedList.clips .post-media{flex:1 1 240px;min-height:200px;width:100%;object-fit:contain;background:#000}
+#feedList.clips .clips-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px}
+#feedList.clips .clips-empty span{font-size:64px}
 .feed-extras{display:grid;gap:12px;margin:14px 0}.feed-extra{margin:0;padding:16px}.feed-extra h3{margin:0 0 6px;font-size:21px}.feed-extra p{margin:5px 0}.tip-title{color:#39FF14;font-size:22px;font-weight:900}.respect-row{display:flex;gap:11px;align-items:center;padding:9px 0;border-top:1px solid #333}.respect-row:first-of-type{border-top:0}.respect-rank{font-size:22px;font-weight:900;color:#FF6A00;min-width:34px}.respect-main{flex:1;min-width:0}.respect-main strong{display:block;font-size:18px}.respect-count{font-weight:900;color:#39FF14;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
@@ -185,8 +198,12 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Tip + Respect v8.</p>
-<div class="feed-extras">
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Tip + Respect v9.</p>
+<div class="feed-mode" role="group" aria-label="Feed or DD Clips">
+<button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
+<button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
+</div>
+<div class="feed-extras" id="feedExtras">
 <article class="card feed-extra" aria-labelledby="networkTipHeading">
 <h3 id="networkTipHeading">💡 DD Daily Job Tip</h3>
 <p class="small" id="networkTipWho"></p>
@@ -823,14 +840,45 @@ function renderRespectBoard(posts){
   +'<span class="respect-count">👍 '+esc(x.count)+'</span></div>';}).join("")
   :"<p><strong>First respect is open.</strong> No Likes on the original posts showing yet, so there are no ranks to make up.</p>";
  hydrateImages(el("respectBoard"));}
+/* DD Clips: the short-video feel, inside our house. Original real
+   video posts only (shares never duplicate a clip), one snap screen
+   at a time, caption/person/Like/Share/Comments from the same card.
+   Tap the video's own play button — nothing autoplays, no sound
+   starts on its own, and a clip pauses when it snaps away. */
+var feedMode="feed",clipsWatcher=null;
+function pauseClips(){[].forEach.call(el("feedList").querySelectorAll("video"),function(v){try{v.pause();}catch(e){}});}
+function setFeedMode(mode){
+ feedMode=mode==="clips"?"clips":"feed";pauseClips();
+ [].forEach.call(document.querySelectorAll("[data-feed-mode]"),function(b){
+  b.setAttribute("aria-pressed",b.dataset.feedMode===feedMode);});
+ el("feedExtras").hidden=feedMode==="clips";
+ renderAllPosts();
+ if(feedMode==="clips")el("feedList").scrollTop=0;}
+[].forEach.call(document.querySelectorAll("[data-feed-mode]"),function(b){
+ b.onclick=function(){setFeedMode(b.dataset.feedMode);};});
+function watchClips(){
+ if(clipsWatcher){clipsWatcher.disconnect();clipsWatcher=null;}
+ if(feedMode!=="clips"||!window.IntersectionObserver)return;
+ clipsWatcher=new IntersectionObserver(function(rows){
+  rows.forEach(function(r){if(!r.isIntersecting){try{r.target.pause();}catch(e){}}});},
+  {root:el("feedList"),threshold:.55});
+ [].forEach.call(el("feedList").querySelectorAll("video"),function(v){clipsWatcher.observe(v);});}
 function renderAllPosts(){
  var posts=feedPosts.filter(function(x){return feedHidden.indexOf(x.post_id)<0;});
- var originals=posts.filter(function(x){return x.item_kind==="post";}).length,shares=posts.length-originals;
- el("feedStatus").textContent=originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" inside DD Trade Network.";
- el("feedList").innerHTML=postCards(posts,"No work posts yet. The first real one goes here.");
- bindPosts(el("feedList"));hydrateImages(el("feedList"));renderRespectBoard(posts);renderMyPosts();render();}
+ var list=el("feedList");list.classList.toggle("clips",feedMode==="clips");
+ if(feedMode==="clips"){
+  var clips=posts.filter(function(x){return x.item_kind==="post"&&x.media_kind==="video"&&x.media_path;});
+  el("feedStatus").textContent=clips.length+" DD Clip"+(clips.length===1?"":"s")+" · real work videos inside DD Trade Network. Tap play — nothing plays on its own.";
+  list.innerHTML=clips.length?postCards(clips,"")
+   :'<div class="clips-empty"><span>🎥</span><p><strong>No DD Clips yet.</strong></p><p>The first real work video goes here. Tap Post below, pick VIDEO, and put your work up with a caption.</p></div>';
+ }else{
+  var originals=posts.filter(function(x){return x.item_kind==="post";}).length,shares=posts.length-originals;
+  el("feedStatus").textContent=originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" inside DD Trade Network.";
+  list.innerHTML=postCards(posts,"No work posts yet. The first real one goes here.");
+ }
+ bindPosts(list);hydrateImages(list);watchClips();renderRespectBoard(posts);renderMyPosts();render();}
 async function loadFeed(){await loadCommentCounts();var r=await db.rpc("network_feed");
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";return;}
  feedPosts=r.data||[];renderAllPosts();}
 function openWantedPost(){
  if(!user||!wantedPost)return;
