@@ -92,6 +92,27 @@ label.bubble-tap .avatar-wrap.big,label.bubble-tap .avatar-wrap.big .avatar,labe
 .bubble-words{display:block;margin-top:8px;color:#39FF14;font-size:14px;font-weight:900;line-height:1.2}
 label.bigbtn{display:flex;align-items:center;justify-content:center;text-align:center;margin-top:12px}
 .file-tap{position:absolute!important;width:1px!important;height:1px!important;opacity:0;overflow:hidden;padding:0!important;border:0!important}
+.profile-top{position:relative;margin-bottom:60px}.profile-top .profile-cover{height:190px;margin:-19px -19px 0}
+.profile-circle{position:absolute;left:2px;bottom:-48px;width:112px;height:112px;z-index:3}
+.profile-circle .avatar-wrap.big,.profile-circle .avatar-wrap.big .avatar,.profile-circle .avatar-wrap.big .avatar-img{width:112px;height:112px;flex-basis:112px}
+.profile-circle .avatar{border:4px solid #000;box-shadow:0 0 0 3px #39FF14}.profile-circle .avatar-img{border:4px solid #000;box-shadow:0 0 0 3px #39FF14}
+.camera-mark{position:absolute;z-index:4;background:#222;color:#fff;border:2px solid #fff;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1}
+.cover-camera{right:12px;bottom:12px}.circle-camera{right:-3px;bottom:2px}
+.post-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+.post-choices button,.post-choices label{margin:0;min-height:92px;border:3px solid #39FF14;border-radius:15px;background:#071207;color:#fff;font:900 17px Arial,sans-serif;display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;cursor:pointer;text-align:center;padding:8px 3px}
+.post-choices span{font-size:36px;line-height:1}.post-choices label:nth-of-type(1){border-color:#FF6A00;background:#190d02}
+.post-media{display:block;width:100%;max-height:560px;object-fit:contain;background:#000;border-radius:13px;margin:0 0 16px}
+video.post-media{aspect-ratio:16/10}
+.gallery-door{width:100%;min-height:118px;margin-top:18px;border:3px solid #FF6A00;border-radius:16px;background:#190d02;color:#fff;font:900 20px Arial,sans-serif;cursor:pointer}
+.gallery-door span{display:block;font-size:64px;line-height:1.05}
+.gallery-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.gallery-item{position:relative;aspect-ratio:1;border:0;border-radius:9px;overflow:hidden;background:#181818;padding:0;cursor:pointer}
+.gallery-item img,.gallery-item video{width:100%;height:100%;object-fit:cover;display:block}
+.play-mark{position:absolute;inset:auto 7px 7px auto;background:rgba(0,0,0,.85);color:#fff;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:19px}
+#galleryViewer{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.96);overflow:auto;padding:16px}
+#galleryViewer[hidden]{display:none}.viewer-inner{max-width:760px;margin:0 auto;padding-bottom:40px}
+.viewer-close{width:100%;min-height:62px;border:2px solid #fff;border-radius:12px;background:#222;color:#fff;font:900 20px Arial,sans-serif;cursor:pointer}
+.viewer-img{display:block;width:100%;max-height:78vh;object-fit:contain;background:#000;border-radius:14px;margin-top:14px}
 .photo-preview img{display:block;width:100%;max-height:340px;object-fit:contain;border:2px solid #FF6A00;border-radius:14px;background:#000}
 .post-card{margin:16px 0}
 .post-body{font-size:clamp(24px,6.5vw,34px);font-weight:800;line-height:1.25;white-space:pre-wrap;margin:2px 0 20px}
@@ -152,7 +173,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Posts are words for now. Profile pictures and wallpaper are yours to add in Me. No private messages yet.</strong></p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. No private messages yet.</strong></p>
 <div class="card">
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
@@ -162,14 +183,28 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <section id="post-tab">
 <h2>➕ Post</h2>
 <div class="card">
-<form id="postForm" hidden>
-<label for="postBody">What work are you doing?</label>
-<textarea id="postBody" rows="3" maxlength="500" required placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one."></textarea>
-<button type="submit">✅ POST</button>
-<p class="small">You need a published public profile first. If you hide or delete your profile, your posts come off the public feed.</p>
+<form id="postForm" hidden novalidate>
+<p><strong>Pick one.</strong></p>
+<div class="post-choices">
+<button type="button" id="chooseWords"><span>✍️</span>WORDS</button>
+<label for="postPictureFile"><span>📷</span>PICTURE</label>
+<label for="postVideoFile"><span>🎥</span>VIDEO</label>
+</div>
+<input class="file-tap" id="postPictureFile" type="file" accept="image/jpeg,image/png,image/webp">
+<input class="file-tap" id="postVideoFile" type="file" accept="video/mp4,video/webm">
+<div class="photo-preview" id="postMediaPreview" hidden><p><strong id="postMediaText"></strong></p>
+<img id="postPreviewImg" alt="Post picture preview" hidden>
+<video id="postPreviewVideo" class="post-media" controls playsinline preload="metadata" hidden></video>
+<button class="clear" type="button" id="removePostMedia">TAKE THIS OFF</button></div>
+<div id="postWords" hidden>
+<label for="postBody" id="postBodyLabel">What work are you doing?</label>
+<textarea id="postBody" rows="3" maxlength="500" placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one."></textarea>
+<button type="submit" id="postSubmit">✅ POST</button>
+</div>
+<p class="small">You need a published public profile first. One picture or one video per post. Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show.</p>
 </form>
 <p class="status" id="postStatus" role="status" aria-live="polite"></p>
-<p class="small">Post words for now — tap inside the box when you are ready to type. Profile pictures and wallpaper live in Me. No private messages yet, and no contact details; connections go through Dismukes Recruiting.</p>
+<p class="small">No private messages yet, and no contact details; connections go through Dismukes Recruiting.</p>
 </div>
 </section>
 
@@ -264,7 +299,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <li>To reach or hire a worker found here, a company connects through Dismukes Recruiting, signs the Dismukes agreement at <a href="../sign/">dismukesrecruiting.com/sign/</a>, and the company pays under that agreement. Workers never pay.</li>
 <li>Using this network to bypass Dismukes Recruiting is against the network rules, and a profile may be removed. A profile is not a way around a signed agreement.</li>
 <li>No job, crew, connection, income, or result is promised. Profiles are written by their owners, not checked or endorsed by Dismukes Recruiting.</li>
-<li>Work Feed posts are owner-written words for now. Profile pictures and wallpaper are allowed in Me. No phone number, email, link, or social handle in a post or picture, and no private messages yet.</li>
+<li>Work Feed posts are owner-written words, pictures, or videos. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show. No private messages yet.</li>
 <li>See something wrong? Use Report on that profile or post. You can also hide it on your own phone.</li>
 </ul>
 <button class="bigbtn" id="shareBtn" type="button">SHARE DD TRADE NETWORK</button>
@@ -332,6 +367,9 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 </div>
 </section>
 </main>
+<div id="galleryViewer" hidden role="dialog" aria-modal="true" aria-label="Gallery picture or video"><div class="viewer-inner">
+<button class="viewer-close" type="button" id="galleryClose">✕ CLOSE</button><div id="galleryViewerBody"></div>
+</div></div>
 <nav id="appTabs" aria-label="DD Trade Network" hidden>
 <button type="button" data-app-tab="feed" aria-pressed="true"><span>🕸️</span>Feed</button>
 <button type="button" data-app-tab="people" aria-pressed="false"><span>👷</span>People</button>
@@ -362,22 +400,62 @@ var cameFromLink=authCallback.present;
 var wantedPost=new URLSearchParams(location.search).get("post")||"";
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var profiles=[],user=null,kind="worker",feedPosts=[],myProfile=null,openProfilePosts={},pendingPhoto=null;
+var profiles=[],user=null,kind="worker",feedPosts=[],myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
  return '<span class="avatar-wrap'+(big?" big":"")+'"><span class="avatar" aria-hidden="true">'+esc(((a[0]||"D")[0]+((a[1]||"")[0]||"")).toUpperCase())+'</span>'
  +(path?'<img class="avatar-img" data-img-path="'+esc(path)+'" alt="" hidden>':"")+'</span>';}
 function cover(path){return '<div class="profile-cover">'+(path?'<img data-img-path="'+esc(path)+'" alt="" hidden>':"")+'</div>';}
-var imageCache={};
-function privateImage(path){
- if(!imageCache[path])imageCache[path]=db.storage.from("network-profile-images").download(path)
+var imageCache={},videoCache={};
+function privateImage(path,bucket){bucket=bucket||"network-profile-images";var key=bucket+"/"+path;
+ if(!imageCache[key])imageCache[key]=db.storage.from(bucket).download(path)
   .then(function(r){return r.error||!r.data?null:URL.createObjectURL(r.data);}).catch(function(){return null;});
- return imageCache[path];}
-function hydrateImages(root){
- [].forEach.call((root||document).querySelectorAll("[data-img-path]"),function(img){
+ return imageCache[key];}
+function signedVideo(path){
+ if(!videoCache[path])videoCache[path]=db.storage.from("network-post-media").createSignedUrl(path,3600)
+  .then(function(r){return r.error||!r.data?null:r.data.signedUrl;}).catch(function(){return null;});
+ return videoCache[path];}
+function hydrateImages(root){root=root||document;
+ [].forEach.call(root.querySelectorAll("[data-img-path]"),function(img){
   if(img.dataset.loading)return;img.dataset.loading="1";
-  privateImage(img.dataset.imgPath).then(function(url){if(url){img.src=url;img.hidden=false;}});});}
+  privateImage(img.dataset.imgPath).then(function(url){if(url){img.src=url;img.hidden=false;}});});
+ [].forEach.call(root.querySelectorAll("[data-media-path]"),function(img){
+  if(img.dataset.loading)return;img.dataset.loading="1";
+  privateImage(img.dataset.mediaPath,"network-post-media").then(function(url){if(url){img.src=url;img.hidden=false;}});});
+ [].forEach.call(root.querySelectorAll("[data-video-path]"),function(video){
+  if(video.dataset.loading)return;video.dataset.loading="1";
+  signedVideo(video.dataset.videoPath).then(function(url){if(url)video.src=url;});});}
+function profileTop(p,own){
+ var coverImg=p.wallpaper_path?'<img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden>':"";
+ var coverHtml=own?'<label class="profile-cover cover-tap" for="wallpaperFile" aria-label="Add or change wallpaper">'+coverImg+'<span class="camera-mark cover-camera">📷</span></label>'
+  :'<div class="profile-cover">'+coverImg+'</div>';
+ var circle=own?'<label class="profile-circle bubble-tap" for="avatarFile" aria-label="Add or change profile picture">'+avatar(p.display_name,p.avatar_path,true)+'<span class="camera-mark circle-camera">📷</span></label>'
+  :'<div class="profile-circle">'+avatar(p.display_name,p.avatar_path,true)+'</div>';
+ return '<div class="profile-top">'+coverHtml+circle+'</div>'
+  +'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
+function galleryHtml(p,posts){
+ var media=posts.filter(function(x){return x.media_path;});
+ var items=media.map(function(x){
+  return '<button class="gallery-item" type="button" data-gallery-post="'+esc(x.post_id)+'" aria-label="Open posted '+(x.media_kind==="video"?"video":"picture")+'">'
+   +(x.media_kind==="video"?'<video data-video-path="'+esc(x.media_path)+'" muted playsinline preload="metadata"></video><span class="play-mark">▶</span>'
+    :'<img data-media-path="'+esc(x.media_path)+'" alt="" hidden>')+'</button>';});
+ if(p.avatar_path)items.push('<button class="gallery-item" type="button" data-gallery-image="'+esc(p.avatar_path)+'" data-gallery-label="Profile picture"><img data-img-path="'+esc(p.avatar_path)+'" alt="" hidden></button>');
+ if(p.wallpaper_path)items.push('<button class="gallery-item" type="button" data-gallery-image="'+esc(p.wallpaper_path)+'" data-gallery-label="Wallpaper"><img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden></button>');
+ return '<button class="gallery-door" type="button" data-gallery-door aria-expanded="false"><span>🖼️</span>GALLERY ('+items.length+')</button>'
+  +'<div data-gallery-grid hidden>'+(items.length?'<div class="gallery-grid">'+items.join("")+'</div>':'<p><strong>No pictures or videos yet.</strong></p>')+'</div>';}
+function bindGalleries(root){if(!root)return;
+ [].forEach.call(root.querySelectorAll("[data-gallery-door]"),function(b){b.onclick=function(){
+  var grid=b.nextElementSibling;grid.hidden=!grid.hidden;b.setAttribute("aria-expanded",!grid.hidden);
+  if(!grid.hidden)hydrateImages(grid);};});
+ [].forEach.call(root.querySelectorAll("[data-gallery-post]"),function(b){b.onclick=function(){
+  var post=feedPosts.filter(function(x){return x.post_id===b.dataset.galleryPost;})[0];if(!post)return;
+  el("galleryViewerBody").innerHTML=postCards([post],"");
+  el("galleryViewer").hidden=false;bindPosts(el("galleryViewerBody"));hydrateImages(el("galleryViewerBody"));};});
+ [].forEach.call(root.querySelectorAll("[data-gallery-image]"),function(b){b.onclick=function(){
+  el("galleryViewerBody").innerHTML='<h2>'+esc(b.dataset.galleryLabel)+'</h2><img class="viewer-img" data-img-path="'+esc(b.dataset.galleryImage)+'" alt="'+esc(b.dataset.galleryLabel)+'" hidden>';
+  el("galleryViewer").hidden=false;hydrateImages(el("galleryViewerBody"));};});}
+el("galleryClose").onclick=function(){el("galleryViewer").hidden=true;el("galleryViewerBody").innerHTML="";};
 function kindLabel(k){return k==="owner"?"🤠 Owner":k==="company"?"🤝 Company":"👷 Worker";}
 function v(id){return el(id).value.trim();}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
@@ -390,8 +468,7 @@ function render(){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network report "+p.profile_id);
   var mine=feedPosts.filter(function(x){return x.profile_id===p.profile_id&&feedHidden.indexOf(x.post_id)<0;});
   var open=!!openProfilePosts[p.profile_id];
-  return '<div class="card">'+cover(p.wallpaper_path)
-  +'<div class="profile-head">'+avatar(p.display_name,p.avatar_path,true)+'<div><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" · "+esc(p.place):"")+" · "+kindLabel(p.kind)+'</p></div></div>'
+  return '<div class="card">'+profileTop(p,false)
   +(p.years!=null?"<p>"+esc(p.years)+" years</p>":"")+(p.travel?"<p>Travel: "+esc(p.travel)+"</p>":"")
   +(p.certs?"<p>"+esc(p.certs)+"</p>":"")+(p.skills?"<p>"+esc(p.skills)+"</p>":"")+"<p>"+esc(p.looking)+"</p>"
   +'<p class="small">Contact private — never shown.</p>'
@@ -399,12 +476,13 @@ function render(){
   +'<div class="profile-posts" data-profile-post-list="'+esc(p.profile_id)+'"'+(open?"":" hidden")+'>'+(open?postCards(mine,"No posts on this profile yet."):"")+'</div>'
   +'<a class="btn" href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject='+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+'&body='+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:")+'">CONNECT THROUGH DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
+  +galleryHtml(p,mine)
   +'<p><a href="'+report+'">Report this profile</a> · <button type="button" data-hide="'+esc(p.profile_id)+'">Hide on my phone</button></p></div>';}).join("")
   :"<p><strong>No public profiles match yet.</strong> Sign in or make yours below.</p>";
  [].forEach.call(document.querySelectorAll("[data-hide]"),function(b){b.onclick=function(){hidden.push(b.dataset.hide);localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));render();};});
  [].forEach.call(document.querySelectorAll("[data-profile-posts]"),function(b){b.onclick=function(){
    openProfilePosts[b.dataset.profilePosts]=!openProfilePosts[b.dataset.profilePosts];render();};});
- bindPosts(el("dirList"));hydrateImages(el("dirList"));
+ bindPosts(el("dirList"));bindGalleries(el("dirList"));hydrateImages(el("dirList"));
 }
 async function loadDir(){var r=await db.rpc("network_directory");
  if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";return;}
@@ -474,16 +552,8 @@ function renderMine(p){
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/jpeg,image/png,image/webp">'
-   +'<label class="profile-cover cover-tap" for="wallpaperFile" aria-label="Tap to add or change your wallpaper">'
-   +(p.wallpaper_path?'<img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden>':"")
-   +'<span class="cover-words">🖼️ TAP TO '+(p.wallpaper_path?"CHANGE":"ADD")+' WALLPAPER</span></label>'
-   +'<div class="profile-head"><div class="bubble-box"><label class="bubble-tap" for="avatarFile" aria-label="Tap the bubble to add or change your profile picture">'
-   +avatar(p.display_name,p.avatar_path,true)+'<span class="bubble-plus">📷 +</span></label>'
-   +'<span class="bubble-words">TAP BUBBLE TO '+(p.avatar_path?"CHANGE":"ADD")+' PICTURE</span></div>'
-   +'<div><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?' \u00b7 '+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p></div></div>'
+   +profileTop(p,true)
    +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
-   +'<label class="bigbtn" for="avatarFile">📷 '+(p.avatar_path?"CHANGE":"ADD")+' PROFILE PICTURE</label>'
-   +'<label class="bigbtn" for="wallpaperFile" style="background:#FF6A00">🖼️ '+(p.wallpaper_path?"CHANGE":"ADD")+' WALLPAPER</label>'
    +'<div class="photo-preview" id="photoPreview" hidden><p><strong id="photoPreviewText"></strong></p><img id="photoPreviewImg" alt="Picture preview">'
    +'<button class="bigbtn" type="button" id="savePhotoBtn">✅ SAVE THIS PICTURE</button>'
    +'<button class="clear" type="button" id="cancelPhotoBtn">CANCEL</button></div>'
@@ -491,7 +561,7 @@ function renderMine(p){
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
    +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
-   +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v2.</p>'
+   +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v3.</p>'
    +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
  if(p)bindPhotoControls(p);
@@ -508,10 +578,14 @@ async function makePicture(file,which){
  if(file.size>15*1024*1024)throw new Error("That picture is over 15 MB. Pick a smaller one.");
  var src=await decodeImage(file),sw=src.width,sh=src.height;
  if(!sw||!sh)throw new Error("That picture could not be read.");
- var tw=which==="avatar"?512:1600,th=which==="avatar"?512:900,ratio=tw/th,cw=sw,ch=sh;
- if(sw/sh>ratio)cw=Math.round(sh*ratio);else ch=Math.round(sw/ratio);
- var canvas=document.createElement("canvas");canvas.width=tw;canvas.height=th;
- canvas.getContext("2d").drawImage(src,Math.round((sw-cw)/2),Math.round((sh-ch)/2),cw,ch,0,0,tw,th);
+ var canvas=document.createElement("canvas");
+ if(which==="post"){var scale=Math.min(1,1600/sw,1600/sh);
+  canvas.width=Math.max(1,Math.round(sw*scale));canvas.height=Math.max(1,Math.round(sh*scale));
+  canvas.getContext("2d").drawImage(src,0,0,canvas.width,canvas.height);}
+ else{var tw=which==="avatar"?512:1600,th=which==="avatar"?512:900,ratio=tw/th,cw=sw,ch=sh;
+  if(sw/sh>ratio)cw=Math.round(sh*ratio);else ch=Math.round(sw/ratio);
+  canvas.width=tw;canvas.height=th;
+  canvas.getContext("2d").drawImage(src,Math.round((sw-cw)/2),Math.round((sh-ch)/2),cw,ch,0,0,tw,th);}
  if(src.close)src.close();
  var blob=null,qualities=[.82,.72,.62,.52];
  for(var i=0;i<qualities.length;i++){blob=await canvasBlob(canvas,qualities[i]);if(blob&&blob.size<=2*1024*1024)break;}
@@ -561,10 +635,10 @@ function bindPhotoControls(p){
 function renderMyPosts(){
  if(!user||!myProfile){el("myPosts").innerHTML="";return;}
  var mine=feedPosts.filter(function(x){return x.profile_id===myProfile.profile_id&&feedHidden.indexOf(x.post_id)<0;});
- el("myPosts").innerHTML='<h2>🕸️ My Posts</h2>'
+ el("myPosts").innerHTML=galleryHtml(myProfile,mine)+'<h2>🕸️ My Posts</h2>'
   +(myProfile.is_public?postCards(mine,"No posts yet. Tap Post below when you are ready.")
     :'<p class="warn">Publish your profile for your posts to show in the Feed and here.</p>');
- bindPosts(el("myPosts"));hydrateImages(el("myPosts"));}
+ bindPosts(el("myPosts"));bindGalleries(el("myPosts"));hydrateImages(el("myPosts"));}
 async function refreshMine(){var p=user?await loadMine():null;renderMine(p);return p;}
 function showProblem(msg,id){var x=el("formStatus");x.className="status error";x.textContent=msg;if(id)el(id);x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function saveProfile(makePublic){if(!user)return;
@@ -586,6 +660,9 @@ el("hideBtn").onclick=async function(){var r=await db.from("network_profiles").u
  el("formStatus").textContent=r.error?"Could not hide it.":"Hidden. Only you can see it.";loadDir();refreshMine();};
 el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for good?"))return;
  var paths=myProfile?[myProfile.avatar_path,myProfile.wallpaper_path].filter(Boolean):[];
+ var media=await db.rpc("network_my_post_media_paths");
+ var mediaPaths=(media.data||[]).map(function(x){return x.media_path;}).filter(Boolean);
+ if(mediaPaths.length)await db.storage.from("network-post-media").remove(mediaPaths);
  if(paths.length)await db.storage.from("network-profile-images").remove(paths);
  var r=await db.from("network_profiles").delete().eq("owner_id",user.id);
  el("formStatus").textContent=r.error?"Could not delete it.":"Profile deleted. Your sign-in still works if you want a new one.";
@@ -597,7 +674,9 @@ function postCards(posts,empty){
  return posts.map(function(x){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Work Feed report "+x.post_id);
   return '<article class="card post-card" data-post-card="'+esc(x.post_id)+'">'
-  +'<p class="post-body">'+esc(x.body)+'</p>'
+  +(x.media_kind==="video"&&x.media_path?'<video class="post-media" data-video-path="'+esc(x.media_path)+'" controls playsinline preload="metadata"></video>'
+    :x.media_kind==="picture"&&x.media_path?'<img class="post-media" data-media-path="'+esc(x.media_path)+'" alt="Posted picture" hidden>':"")
+  +(x.body?'<p class="post-body">'+esc(x.body)+'</p>':"")
   +'<div class="post-person">'+avatar(x.display_name,x.avatar_path)+'<div><h3>'+esc(x.display_name)+'</h3>'
   +'<p><strong>'+esc(x.trade)+'</strong> · '+kindLabel(x.kind)+'</p>'
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
@@ -624,8 +703,11 @@ function bindPosts(root){
    }catch(e){if(e&&e.name!=="AbortError"&&note)note.textContent=url;}};});
  [].forEach.call(root.querySelectorAll("[data-delpost]"),function(b){b.onclick=async function(){
    if(!confirm("Delete your post for good?"))return;
+   var post=feedPosts.filter(function(x){return x.post_id===b.dataset.delpost;})[0];
    var r=await db.rpc("network_delete_post",{p_post:b.dataset.delpost});
-   if(r.error)el("feedStatus").textContent="Could not delete it.";else loadFeed();};});
+   if(r.error)el("feedStatus").textContent="Could not delete it.";
+   else{if(post&&post.media_path)await db.storage.from("network-post-media").remove([post.media_path]);
+    el("galleryViewer").hidden=true;loadFeed();}};});
  [].forEach.call(root.querySelectorAll("[data-hidepost]"),function(b){b.onclick=function(){
    feedHidden.push(b.dataset.hidepost);localStorage.setItem("dd-feed-hidden",JSON.stringify(feedHidden));renderAllPosts();};});}
 function renderAllPosts(){
@@ -644,11 +726,57 @@ function openWantedPost(){
   if(x.dataset.postCard===wantedPost)card=x;});
  if(card){card.classList.add("post-highlight");card.scrollIntoView({behavior:"smooth",block:"center"});}
  else el("feedStatus").textContent="That shared post is not showing. It may be hidden or deleted.";}
+function postSay(msg,bad){var x=el("postStatus");x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
+function clearPostMedia(){if(pendingPostMedia)URL.revokeObjectURL(pendingPostMedia.url);pendingPostMedia=null;
+ el("postMediaPreview").hidden=true;el("postPreviewImg").hidden=true;el("postPreviewVideo").hidden=true;
+ el("postPreviewVideo").removeAttribute("src");el("postBodyLabel").textContent="What work are you doing?";}
+el("chooseWords").onclick=function(){clearPostMedia();el("postWords").hidden=false;postSay("Tap inside the box when you are ready to type.");};
+el("removePostMedia").onclick=function(){clearPostMedia();el("postWords").hidden=true;postSay("");};
+el("postPictureFile").onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
+ postSay("Getting your picture ready\u2026");
+ try{var blob=await makePicture(file,"post");clearPostMedia();
+  pendingPostMedia={kind:"picture",blob:blob,ext:"jpg",contentType:"image/jpeg",url:URL.createObjectURL(blob)};
+  el("postPreviewImg").src=pendingPostMedia.url;el("postPreviewImg").hidden=false;
+  el("postMediaText").textContent="Your picture";el("postMediaPreview").hidden=false;
+  el("postBodyLabel").textContent="Words with it? You can leave this empty.";el("postWords").hidden=false;
+  postSay("Looks good? Tap POST.");
+ }catch(e){postSay(e.message||"That picture did not work.",true);}};
+el("postVideoFile").onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
+ try{
+  if(/\.mov$/i.test(file.name||"")||file.type==="video/quicktime")throw new Error("MOV will not play on many phones. Pick an MP4 or WebM video.");
+  var ext=file.type==="video/webm"||/\.webm$/i.test(file.name||"")?"webm":file.type==="video/mp4"||/\.mp4$/i.test(file.name||"")?"mp4":"";
+  if(!ext)throw new Error("Pick an MP4 or WebM video.");
+  if(file.size>25*1024*1024)throw new Error("That video is over 25 MB. Pick a shorter one.");
+  var url=URL.createObjectURL(file);
+  var seconds=await new Promise(function(resolve,reject){var video=document.createElement("video");
+   video.preload="metadata";video.onloadedmetadata=function(){resolve(video.duration);};
+   video.onerror=function(){reject(new Error("That video could not be read."));};video.src=url;});
+  if(!isFinite(seconds)||seconds>60){URL.revokeObjectURL(url);throw new Error("That video is over 60 seconds. Pick a shorter one.");}
+  clearPostMedia();
+  pendingPostMedia={kind:"video",blob:file,ext:ext,contentType:ext==="mp4"?"video/mp4":"video/webm",url:url};
+  el("postPreviewVideo").src=url;el("postPreviewVideo").hidden=false;
+  el("postMediaText").textContent="Your video";el("postMediaPreview").hidden=false;
+  el("postBodyLabel").textContent="Words with it? You can leave this empty.";el("postWords").hidden=false;
+  postSay("Looks good? Tap POST.");
+ }catch(e){postSay(e.message||"That video did not work.",true);}};
 el("postForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
- if(CONTACT_BAD.test(v("postBody"))){el("postStatus").textContent="Take the phone number, email, link, or social handle out of that post. Contact is never public — connections go through Dismukes.";return;}
- var r=await db.rpc("network_create_post",{p_body:v("postBody")});
- if(r.error){el("postStatus").textContent=/function|schema|network_create_post/i.test(r.error.message)?"The Work Feed is switching on. Profiles still work below.":"Did not post: "+r.error.message;return;}
- el("postBody").value="";el("postStatus").textContent="✅ Posted.";await loadFeed();showTab("feed");});
+ var words=v("postBody");
+ if(!pendingPostMedia&&words.length<2){postSay("Write a little first, or pick a picture or video.",true);return;}
+ if(words&&CONTACT_BAD.test(words)){postSay("Take the phone number, email, link, or social handle out of that post. Contact is never public \u2014 connections go through Dismukes.",true);return;}
+ el("postSubmit").disabled=true;postSay(pendingPostMedia?"Sending your "+pendingPostMedia.kind+"\u2026":"Posting\u2026");
+ var r;
+ if(pendingPostMedia){
+  if(!myProfile||!myProfile.profile_id||!myProfile.is_public){el("postSubmit").disabled=false;postSay("Publish your public profile first, then you can post.",true);return;}
+  var path=myProfile.profile_id+"/post-"+newUuid()+"."+pendingPostMedia.ext;
+  var up=await db.storage.from("network-post-media").upload(path,pendingPostMedia.blob,{contentType:pendingPostMedia.contentType,upsert:false});
+  if(up.error){el("postSubmit").disabled=false;postSay("Did not post: "+up.error.message,true);return;}
+  r=await db.rpc("network_create_post_media",{p_body:words||null,p_media_path:path,p_media_kind:pendingPostMedia.kind});
+  if(r.error)await db.storage.from("network-post-media").remove([path]);
+ }else r=await db.rpc("network_create_post",{p_body:words});
+ el("postSubmit").disabled=false;
+ if(r.error){postSay("Did not post: "+r.error.message,true);return;}
+ el("postBody").value="";clearPostMedia();el("postWords").hidden=true;postSay("\u2705 Posted.");
+ await loadFeed();showTab("feed");});
 el("shareBtn").onclick=function(){var url="https://dismukesrecruiting.com/network/",s=el("shareStatus");
  if(navigator.share)navigator.share({title:"DD Trade Network",text:"DD Trade Network — sign in or make your own worker or company profile, free: "+url,url:url}).catch(function(){s.textContent=url;});
  else if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){s.textContent="Copied.";});
