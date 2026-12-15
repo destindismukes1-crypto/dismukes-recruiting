@@ -9,7 +9,21 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="DD Trade Network">
-<script>window.__ddInstall=null;setTimeout(function(){if(document.body&&document.body.dataset.auth==="checking")document.body.dataset.auth="out";},7000);window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;});</script>
+<script>window.__ddInstall=null;window.__ddInstalledKey="dd-trade-network-installed";
+/* Decide before first paint so installed phones never flash a download button.
+   Only real evidence hides it: standalone, iOS standalone, or our saved
+   installed flag. A missing install prompt proves nothing. */
+(function(){var standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true,saved=false;
+ try{saved=localStorage.getItem(window.__ddInstalledKey)==="1";if(standalone)localStorage.setItem(window.__ddInstalledKey,"1");}catch(e){}
+ if(standalone||saved)document.documentElement.dataset.ddInstalled="true";})();
+setTimeout(function(){if(document.body&&document.body.dataset.auth==="checking")document.body.dataset.auth="out";},7000);
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;
+ /* The browser is offering this app again (for example after an uninstall),
+    so a stale saved flag should not keep the button hidden. Standalone
+    still wins: the app itself never needs a download button. */
+ if(!((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true)){
+  try{localStorage.removeItem(window.__ddInstalledKey);}catch(x){}
+  delete document.documentElement.dataset.ddInstalled;}});</script>
 <title>DD Trade Network — Workers and Companies | Dismukes Recruiting</title>
 <meta name="description" content="DD Trade Network on Dismukes Recruiting: sign in or make your own free account and publish your own worker or company profile. Contact is never public; connections go through Dismukes Recruiting.">
 <link rel="canonical" href="https://dismukesrecruiting.com/network/">
@@ -40,6 +54,7 @@ button:active{transform:translateY(2px);filter:brightness(1.25)}
 .filters{display:grid;gap:4px}.count{font-size:22px;font-weight:800;color:#39FF14}
 .clear{width:100%;min-height:60px;margin-top:14px;border:2px solid #FF6A00;border-radius:12px;background:#190d02;color:#fff;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit}
 .doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:16px 0}.door{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:118px;padding:15px 9px;border:2px solid #39FF14;border-radius:16px;background:#070707;color:#fff;text-align:center;text-decoration:none;font-weight:800;font-size:17px;line-height:1.2;box-shadow:0 0 6px rgba(57,255,20,.45)}.door:nth-child(even){border-color:#FF6A00;box-shadow:0 0 6px rgba(255,106,0,.45)}.door span{font-size:38px;line-height:1}.door:active{transform:translateY(2px);filter:brightness(1.3)}
+html[data-dd-installed="true"] .download-top,html[data-dd-installed="true"] #put-dd-on-my-phone{display:none!important}
 .download-top{margin:12px 0 18px}.download-top .download-btn{min-height:96px;margin-top:0;border:4px solid #FF6A00;font-size:clamp(23px,6.5vw,31px);line-height:1.15;box-shadow:0 0 12px rgba(57,255,20,.75)}.download-top p{margin-bottom:0}
 .game-doors{margin-top:12px}.door.game-door{min-height:150px;border-width:3px;font-size:20px}.door.game-door span{font-size:52px}.door.games-main{grid-column:1/-1;min-height:132px;background:#071207;font-size:24px}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.steps div{border:2px solid #FF6A00;border-radius:14px;padding:13px;font-size:18px;font-weight:800}.steps b{display:block;color:#39FF14;font-size:28px}
@@ -205,7 +220,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Ready + Crew v12.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">App button v13.</p>
 <div class="feed-mode" role="group" aria-label="Feed or DD Clips">
 <button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
@@ -1064,21 +1079,44 @@ el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if
  say("✅ Crew request posted. Workers tap I'M IN and Dismukes connects you.");
  await loadFeed();showTab("feed");});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
-function installedAlready(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
+function standaloneNow(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
+function installedAlready(){
+ if(document.documentElement.dataset.ddInstalled==="true"||standaloneNow())return true;
+ try{return localStorage.getItem(window.__ddInstalledKey)==="1";}catch(e){return false;}}
+function hideDownloadButtons(){
+ /* Both download areas: the big Doors card and Put DD on my phone below. */
+ document.documentElement.dataset.ddInstalled="true";}
+function rememberInstalled(){
+ try{localStorage.setItem(window.__ddInstalledKey,"1");}catch(e){}
+ window.__ddInstall=null;hideDownloadButtons();}
 function installSay(words){el("installStatus").textContent=words;el("installStatusTop").textContent=words;}
 function installShowSteps(show){
  el("installSteps").hidden=!show;
  if(show&&!el("installStepsTop").innerHTML)el("installStepsTop").innerHTML=el("installSteps").innerHTML;
  el("installStepsTop").hidden=!show;}
-if(installedAlready())installSay("✅ You are in the app right now.");
-window.addEventListener("appinstalled",function(){window.__ddInstall=null;installShowSteps(false);installSay("✅ DD is on your home screen.");});
+if(installedAlready())rememberInstalled();
+if(window.matchMedia){var standaloneQuery=matchMedia("(display-mode: standalone)");
+ var standaloneChanged=function(){if(standaloneQuery.matches)rememberInstalled();};
+ if(standaloneQuery.addEventListener)standaloneQuery.addEventListener("change",standaloneChanged);
+ else if(standaloneQuery.addListener)standaloneQuery.addListener(standaloneChanged);}
+/* Chrome can sometimes tell a normal browser tab this exact web app is
+   already installed. No answer, an empty answer, or an error hides nothing. */
+if(!installedAlready()&&navigator.getInstalledRelatedApps){
+ navigator.getInstalledRelatedApps().then(function(apps){
+  if((apps||[]).some(function(app){return app&&app.platform==="webapp"&&
+      String(app.url||"").replace(/\/$/,"")==="https://dismukesrecruiting.com/network/manifest.json";}))
+   rememberInstalled();
+ }).catch(function(){});}
+window.addEventListener("appinstalled",rememberInstalled);
 async function downloadDD(){
- if(installedAlready()){installSay("✅ You are in the app right now.");return;}
+ if(installedAlready()){rememberInstalled();return;}
  var e=window.__ddInstall;
  if(e){window.__ddInstall=null;installSay("Opening your phone's download box…");e.prompt();
   var c=await e.userChoice.catch(function(){return null;});
-  installSay(c&&c.outcome==="accepted"?"✅ Putting DD on your home screen.":"No problem — use these plain steps:");
-  if(!c||c.outcome!=="accepted")installShowSteps(true);return;}
+  if(c&&c.outcome==="accepted"){rememberInstalled();return;}
+  installSay("No problem — use these plain steps:");installShowSteps(true);return;}
+ /* Prompt unavailable is NOT proof of install: keep both buttons and
+    show the plain manual taps. */
  installShowSteps(true);
  installSay("Your phone did not pop the install box. Do these 3 taps:");}
 el("installBtn").onclick=downloadDD;
