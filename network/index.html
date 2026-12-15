@@ -77,10 +77,11 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <a class="easy-btn orange" href="#work-feed">WORK FEED</a>
 <a class="easy-btn" href="#all-our-doors">🕸️🚪 ALL OUR DOORS</a>
 </nav>
-<div class="steps" aria-label="Four easy steps"><div><b>1</b>Your email</div><div><b>2</b>Tap the link</div><div><b>3</b>Worker or company</div><div><b>4</b>Publish</div></div>
-<p class="easy-price"><strong>Workers free.</strong><br>Companies free too. No approval line.</p>
-<p class="easy-state">Your account, your profile. Nobody made up.</p>
-<p><strong>Already have an account? Same button — put your email, tap the link, your profile opens. It will not make a second account.</strong></p>
+<div id="destinDoor">
+<button class="bigbtn" id="destinBtn" type="button">🤠 I’M DESTIN</button>
+<p class="status" id="destinStatus" role="status" aria-live="polite"></p>
+</div>
+<p class="easy-price"><strong>Workers free. Companies free too.</strong><br>Email, tap the link, publish. No password, no approval line.</p>
 </section>
 
 
@@ -151,28 +152,26 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <section id="make-my-profile">
 <h2 id="accountHeading">Sign in / make your account</h2>
 <div class="card" id="authCard">
-<p class="step-head">STEP 1 — YOUR EMAIL</p>
-<p><strong>Free. No password.</strong> Put in your email.</p>
-<p><strong>Already have an account? Same button — put your email, tap the link, your profile opens. It will not make a second account.</strong></p>
-<p class="small">Same sign-in as My Hawk. If this phone or browser is not signed in yet, the email link is the one step that proves it is you.</p>
 <form id="authForm"><label for="authEmail">Your email</label><input id="authEmail" type="email" autocomplete="email" required>
 <button type="submit">SEND MY SIGN-IN LINK</button></form>
-<p class="step-head">STEP 2 — TAP THE LINK</p>
-<p>Open that email on this phone and tap the sign-in link. Your profile opens here. <strong>Your login stays saved on this phone or browser</strong> until you tap SIGN OUT or clear your browser data.</p>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
+<details><summary>How it works</summary>
+<p><strong>Free. No password.</strong> Open the email on this phone and tap the link. Your login stays saved on this phone or browser until you tap SIGN OUT or clear your browser data.</p>
+<p>Already have an account? Same button — your profile opens. It will not make a second account. Same sign-in as My Hawk.</p>
+</details>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
 </div>
 <form id="profileForm" hidden novalidate>
-<p class="step-head">STEP 3 — WORKER OR COMPANY?</p>
+<p class="step-head">TAP ONE</p>
 <p class="warn" id="ownerNotice" hidden><strong>🤠 OWNER PROFILE.</strong> This is Destin's own Dismukes Recruiting profile. Nobody else can pick Owner.</p>
 <div class="pick" id="pickGroup" role="group" aria-label="Worker or company">
 <button type="button" id="pickWorker" aria-pressed="true">👷 WORKER</button>
 <button type="button" id="pickCompany" aria-pressed="false">🤝 COMPANY</button>
 </div>
 <p class="status" id="pickStatus" role="status" aria-live="polite">Worker picked. Free.</p>
-<p class="step-head">STEP 4 — 4 BOXES, THEN PUBLISH</p>
-<label for="name" id="nameLabel">1. Your name</label><input id="name" required autocomplete="name">
-<label for="trade">2. Your trade — tap one or type your own</label>
+<p class="step-head">NAME + TRADE, THEN PUBLISH</p>
+<label for="name" id="nameLabel">Your name</label><input id="name" required autocomplete="name">
+<label for="trade">Your trade — tap one or type your own</label>
 <div class="chips" id="tradeChips" aria-label="Common trades">
 <button type="button" data-trade="Industrial painter">🎨 Painter</button>
 <button type="button" data-trade="Blaster">💨 Blaster</button>
@@ -183,11 +182,11 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <button type="button" data-trade="">Other</button>
 </div>
 <input id="trade" required placeholder="Example: Industrial painter and blaster">
-<label for="place">3. City and state</label><input id="place" required placeholder="Example: Morristown, TN">
-<label for="looking" id="lookingLabel">4. What work are you looking for?</label>
-<div class="chips"><button type="button" id="lookingQuick">Tap for simple words — then change them if you want</button></div>
-<textarea id="looking" rows="3" required></textarea>
 <details id="moreFields"><summary>➕ Add more — optional, any time</summary>
+<label for="place">City and state</label><input id="place" placeholder="Example: Morristown, TN">
+<label for="looking" id="lookingLabel">What work are you looking for?</label>
+<div class="chips"><button type="button" id="lookingQuick">Tap for simple words — then change them if you want</button></div>
+<textarea id="looking" rows="3" placeholder="Leave it blank and we put simple words in."></textarea>
 <label for="travel">How far will you travel?</label><input id="travel" placeholder="Example: Anywhere for the right job">
 <label for="years">Years doing it</label><input id="years" inputmode="numeric">
 <label for="certs">Certifications — only ones you really hold</label><input id="certs">
@@ -274,7 +273,7 @@ function render(){
  el("dirCount").textContent=hits.length+" public profile"+(hits.length===1?"":"s")+".";
  el("dirList").innerHTML=hits.length?hits.map(function(p){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network report "+p.profile_id);
-  return '<div class="card"><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong> · '+esc(p.place)+" · "+kindLabel(p.kind)+'</p>'
+  return '<div class="card"><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" · "+esc(p.place):"")+" · "+kindLabel(p.kind)+'</p>'
   +(p.years!=null?"<p>"+esc(p.years)+" years</p>":"")+(p.travel?"<p>Travel: "+esc(p.travel)+"</p>":"")
   +(p.certs?"<p>"+esc(p.certs)+"</p>":"")+(p.skills?"<p>"+esc(p.skills)+"</p>":"")+"<p>"+esc(p.looking)+"</p>"
   +'<p class="small">Contact private — never shown.</p>'
@@ -291,12 +290,25 @@ async function loadDir(){var r=await db.rpc("network_directory");
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});render();};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
  el("ownerNotice").hidden=k!=="owner";el("pickGroup").hidden=k==="owner";
- el("nameLabel").textContent=k==="company"?"1. Company name":"1. Your name";
- el("lookingLabel").textContent=k==="company"?"4. What crews or trades do you need?":k==="owner"?"4. Who are you looking for?":"4. What work are you looking for?";
+ el("nameLabel").textContent=k==="company"?"Company name":"Your name";
+ el("lookingLabel").textContent=k==="company"?"What crews or trades do you need?":k==="owner"?"Who are you looking for?":"What work are you looking for?";
  el("pickStatus").textContent=k==="owner"?"Owner profile.":(k==="worker"?"Worker":"Company")+" picked. Free.";}
 el("pickWorker").onclick=function(){pick("worker");}; el("pickCompany").onclick=function(){pick("company");};
 [].forEach.call(document.querySelectorAll("[data-trade]"),function(b){b.onclick=function(){if(b.dataset.trade)el("trade").value=b.dataset.trade;else{el("trade").value="";el("trade").focus();}el("formStatus").className="status";el("formStatus").textContent=b.dataset.trade?b.dataset.trade+" picked.":"Type your trade.";};});
-el("lookingQuick").onclick=function(){el("looking").value=kind==="company"?"Good crews and trade workers. Connect through Dismukes Recruiting.":kind==="owner"?"Companies that need crews and workers who want honest pay up front. Connect through Dismukes Recruiting.":"Work with honest pay up front. Connect through Dismukes Recruiting.";};
+function autoLooking(){return kind==="company"?"Good crews and trade workers. Connect through Dismukes Recruiting.":kind==="owner"?"Companies that need crews and workers who want honest pay up front. Connect through Dismukes Recruiting.":"Work with honest pay up front. Connect through Dismukes Recruiting.";}
+el("lookingQuick").onclick=function(){el("looking").value=autoLooking();};
+var destinWait=0; try{destinWait=+localStorage.getItem("dd-destin-link-at")||0;}catch(e){}
+function destinCooldown(){var left=Math.ceil((destinWait+60000-Date.now())/1000),b=el("destinBtn");
+ if(left>0){b.disabled=true;b.textContent="🤠 LINK SENT — WAIT "+left+"s";setTimeout(destinCooldown,1000);}
+ else{b.disabled=false;b.textContent="\uD83E\uDD20 I\u2019M DESTIN";}}
+el("destinBtn").onclick=async function(){var b=el("destinBtn");b.disabled=true;
+ el("destinStatus").textContent="Sending your link…";
+ var r=await db.auth.signInWithOtp({email:"destindismukes1@gmail.com",options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
+ if(r.error){b.disabled=false;el("destinStatus").textContent="That link did not send. Wait a minute and tap again.";return;}
+ destinWait=Date.now();try{localStorage.setItem("dd-destin-link-at",destinWait);}catch(e){}
+ el("destinStatus").textContent="✅ Check your Gmail and tap the link. After that this phone remembers you.";
+ destinCooldown();};
+destinCooldown();
 el("authForm").addEventListener("submit",async function(e){e.preventDefault();
  el("authStatus").textContent="Sending your link…";
  var r=await db.auth.signInWithOtp({email:v("authEmail"),options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
@@ -310,30 +322,29 @@ function publicProblem(){
  return null;}
 async function loadMine(){var r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();
  if(!r.data)return null; var p=r.data; pick(p.kind);
- el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place||"";
+ el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place==="Not listed"?"":p.place||"";
  el("travel").value=p.travel||"";el("years").value=p.years==null?"":p.years;el("certs").value=p.certs||"";
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
- if(p.travel||p.years!=null||p.certs||p.skills||p.private_contact)el("moreFields").open=true;
  el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";return p;}
 function renderMine(p){
  el("my-profile-first").hidden=!user; if(!user)return;
  el("myProfileCard").innerHTML=p
-  ?'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong> \u00b7 '+esc(p.place)+' \u00b7 '+kindLabel(p.kind)+'</p>'
+  ?'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?' \u00b7 '+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>'
    +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
    +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
-  :'<p><strong>You are signed in.</strong> No profile on this account yet \u2014 4 boxes and you are in.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';}
+  :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';}
 async function refreshMine(){renderMine(user?await loadMine():null);}
 function showProblem(msg,id){var x=el("formStatus");x.className="status error";x.textContent=msg;if(id)el(id).focus();x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function saveProfile(makePublic){if(!user)return;
- var need=[["name","your name"],["trade","your trade"],["place","your city and state"],["looking","what you are looking for"]];
+ var need=[["name","your name"],["trade","your trade"]];
  for(var i=0;i<need.length;i++)if(v(need[i][0]).length<2){showProblem("One box is empty: "+need[i][1]+".",need[i][0]);return;}
  if(v("years")&&!/^\d+$/.test(v("years"))){el("moreFields").open=true;showProblem("Years must be a number, like 13.","years");return;}
  var prob=publicProblem(); if(prob){showProblem("Take the phone number, email, link, or social handle out of "+prob+". Contact is never public — connections go through Dismukes.");return;}
  el("formStatus").className="status";el("formStatus").textContent=makePublic?"Publishing…":"Saving…";
- var row={owner_id:user.id,kind:kind,display_name:v("name"),trade:v("trade"),place:v("place"),
+ var row={owner_id:user.id,kind:kind,display_name:v("name"),trade:v("trade"),place:v("place")||"Not listed",
   travel:v("travel")||null,years:v("years")?parseInt(v("years"),10):null,certs:v("certs")||null,
-  skills:v("skills")||null,looking:v("looking"),private_contact:v("contact")||null,
+  skills:v("skills")||null,looking:v("looking")||autoLooking(),private_contact:v("contact")||null,
   show_contact:false,is_public:makePublic};
  var r=await db.from("network_profiles").upsert(row,{onConflict:"owner_id"});
  if(r.error){showProblem("Did not save: "+r.error.message);return;}
@@ -394,7 +405,7 @@ var shownId=undefined;
 async function applySession(session){
  var id=session&&session.user?session.user.id:null;
  if(id===shownId)return; shownId=id; user=session?session.user:null;
- el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
+ el("destinDoor").hidden=!!user;el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
  el("accountBtn").textContent=user?"✅ MY PROFILE":"SIGN IN / MAKE MY ACCOUNT";
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
