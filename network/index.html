@@ -345,6 +345,14 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 .menu-one{min-height:104px;border:3px solid #39FF14;border-radius:15px;background:#071207;color:#fff;font:900 15px Arial,sans-serif;cursor:pointer;padding:10px 4px;line-height:1.15;text-decoration:none;display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;box-sizing:border-box}
 .menu-one span{font-size:34px;line-height:1}
 .menu-one:active{filter:brightness(1.6)}
+/* v27: Rush Crew red under Stories + Crew of the Week crown. */
+#rushCrewCard{border:3px solid #FF2B2B;border-radius:15px;padding:12px 14px;margin:10px 0;background:#1c0202}
+#rushCrewCard h3{color:#FF5A5A;margin:0 0 8px}
+.rush-badge,.crown-badge{display:inline-block;border-radius:999px;padding:6px 12px;font-weight:900}
+.rush-badge{background:#FF2B2B;color:#fff}
+.crown-badge{background:#FFD21F;color:#000}
+.rush-btn,.crown-btn{width:100%;min-height:58px;margin:10px 0;border-radius:12px;background:#050505;color:#fff;font:900 18px Arial,sans-serif;cursor:pointer}
+.rush-btn{border:3px solid #FF2B2B}.crown-btn{border:3px solid #FFD21F}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -416,8 +424,9 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <p class="small">Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in the caption, picture, or video; only show work you have the right to show.</p>
 </div>
 </div>
+<div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Foreman Board + Learn a Trade + Crew Up v26.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Rush Crew + Crew of the Week v27.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -452,6 +461,11 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
 </div>
 <div class="feed-extras" id="feedExtras">
+<article class="card feed-extra" id="crewWeekCard" aria-labelledby="crewWeekHeading">
+<h3 id="crewWeekHeading">🏆 Crew of the Week</h3>
+<p class="small">Destin picks one real public worker or company. No automatic winner, nothing made up.</p>
+<div id="crewWeekBox"><p>Loading the pick…</p></div>
+</article>
 <article class="card feed-extra" aria-labelledby="fridayHeading">
 <h3 id="fridayHeading">🌅 Friday Wind-Down</h3>
 <p class="small">Destin picks one real crew post to feature. Its Likes, Super Likes, and comments are the post's own.</p>
@@ -721,6 +735,8 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="people"><span>👷</span>People</button>
 <button class="menu-one" type="button" data-menu="post"><span>➕</span>Post</button>
 <button class="menu-one" type="button" data-menu="jobs"><span>🚨</span>Jobs First</button>
+<button class="menu-one" type="button" data-menu="rush"><span>⚡</span>Rush Crew</button>
+<button class="menu-one" type="button" data-menu="crewweek"><span>🏆</span>Crew of the Week</button>
 <button class="menu-one" type="button" data-menu="ready"><span>🟢</span>Ready Today</button>
 <button class="menu-one" type="button" data-menu="map"><span>📍</span>Crew Map</button>
 <button class="menu-one" type="button" data-menu="clips"><span>🎥</span>Clips</button>
@@ -787,6 +803,7 @@ var mySaves=null,activeRoom=null,endorsementCounts=null;
 var readyToday=null,myCheckin=null,jobsFirst=false;
 var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedBad=false;
 var jobDoor=null,activeState=null;
+var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -823,6 +840,8 @@ function hydrateImages(root){root=root||document;
   signedVideo(video.dataset.videoPath).then(function(r){
    if(r.url)video.src=r.url;else imageProblem(r.error);});});}
 function hasStory(id){return stories.some(function(x){return x.profile_id===id;});}
+function isRush(id){return rushRequests.some(function(x){return x.request_id===id;});}
+function crownBadge(id){return crewWeek&&crewWeek.profile_id===id?'<span class="crown-badge">👑 CREW OF THE WEEK</span>':"";}
 function profileTop(p,own,page){
  var coverImg=p.wallpaper_path?'<img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden>':"";
  var coverHtml=own?'<label class="profile-cover cover-tap" for="wallpaperFile" aria-label="Add or change wallpaper">'+coverImg+'<span class="camera-mark cover-camera">📷</span></label>'
@@ -838,6 +857,7 @@ function profileTop(p,own,page){
   +'<h3>'+esc(p.display_name)+'</h3>'
   +(ring?'<p><span class="story-pill">⭕ STORY UP — TAP THE ORANGE RING</span></p>':"")
   +((own?p.ready_to_work:readyIds[p.profile_id])?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
+  +(crownBadge(p.profile_id)?'<p>'+crownBadge(p.profile_id)+'</p>':"")
   +(yearsBadge(p)?'<p>'+yearsBadge(p)+'</p>':"")
   +'<p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
 function pictureUuid(path){var m=/-([0-9a-f-]{36})\.jpg$/i.exec(path||"");return m?m[1].toLowerCase():"";}
@@ -1143,6 +1163,8 @@ function renderProfilePage(p){
        +'<p class="small">Following only puts their real posts in your 👥 FOLLOWING feed. No messages, no contact — hiring and connections go through Dismukes Recruiting.</p>'
        +endorseBtn(p)
        +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
+  +(myProfile&&myProfile.kind==="owner"&&!own?'<button class="crown-btn" type="button" data-crew-week="'+esc(p.profile_id)+'">'+(crewWeek&&crewWeek.profile_id===p.profile_id?"👑 CREW OF THE WEEK — TAP TO CLEAR":"🏆 PICK CREW OF THE WEEK")+'</button>':"")
+  +'<p class="status" data-crown-status role="status" aria-live="polite"></p>'
   +'<a class="btn" href="'+connect+'">🤝 CONNECT THROUGH DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +'<a class="btn" href="'+message+'">✉️ MESSAGE DISMUKES</a>'
@@ -1206,6 +1228,13 @@ window.addEventListener("popstate",function(e){
 document.addEventListener("click",async function(e){
  var storyOpen=e.target.closest?e.target.closest("[data-story-open]"):null;
  if(storyOpen){e.preventDefault();openStories(storyOpen.dataset.storyOpen);return;}
+ var cw=e.target.closest?e.target.closest("[data-crew-week]"):null;
+ if(cw){e.preventDefault();cw.disabled=true;
+  var clear=crewWeek&&crewWeek.profile_id===cw.dataset.crewWeek;
+  var cr=await db.rpc("network_set_crew_of_week",{p_profile:clear?null:cw.dataset.crewWeek});
+  if(cr.error){cw.disabled=false;var cn=document.querySelector("[data-crown-status]");
+   if(cn)cn.textContent="That pick did not go through: "+cr.error.message;return;}
+  await loadFeed();return;}
  var fol=e.target.closest?e.target.closest("[data-follow]"):null;
  if(fol){e.preventDefault();
   if(!user){alert("Sign in first, then you can follow people.");return;}
@@ -1266,7 +1295,7 @@ function workerCard(p){
  +(p.place&&p.place!=="Not listed"?'<span>📍 '+esc(p.place)+'</span>':"")
  +(readyIds[p.profile_id]?'<span class="ready-light">🟢 READY TO WORK</span>':"")
  +(hasStory(p.profile_id)?'<span class="story-pill">⭕ STORY UP</span>':"")
- +yearsBadge(p)
+ +crownBadge(p.profile_id)+yearsBadge(p)
  +'<span class="worker-respect">'+(c?'🔥 '+esc(c.super)+' \u00b7 👍 '+esc(c.like)+' respect':'🔥 Respect could not load')
  +(f?' \u00b7 👥 '+esc(f.followers)+' follower'+(Number(f.followers)===1?"":"s"):"")+'</span></span>'
  +'<span class="worker-open">THEIR<br>PAGE ›</span></button>'
@@ -1532,7 +1561,7 @@ function postCards(posts,empty){
 function crewCard(x){
  var canIn=myProfile&&myProfile.is_public&&(myProfile.kind==="worker"||myProfile.kind==="owner")&&!x.mine;
  return '<article class="card post-card crew-card" data-crew-card="'+esc(x.request_id)+'">'
- +'<p class="crew-head">🚨 NEED A CREW</p>'
+ +'<p class="crew-head">'+(isRush(x.request_id)?'<span class="rush-badge">⚡ RUSH CREW — 24 HOURS</span> ':'')+'🚨 NEED A CREW</p>'
  +'<p class="crew-facts"><strong>'+esc(x.crew_count)+' × '+esc(x.trade)+'</strong><br>📍 '+esc(x.place)+'<br>🗓️ Starts: '+esc(x.start_text)
  +(x.pay?'<br>💵 Pay: '+esc(x.pay):"")+(x.per_diem?'<br>🏨 Per diem: '+esc(x.per_diem):"")+'</p>'
  +(x.details?'<p>'+esc(x.details)+'</p>':"")
@@ -1542,6 +1571,9 @@ function crewCard(x){
    +(x.i_am_in?"✅ YOU'RE IN — TAP TO UNDO":"🙋 I'M IN")+' ('+esc(x.interest_count||0)+')</button>'
    +'<p class="small">Tapping I\'M IN shares your private contact with Dismukes only, never the company. Dismukes connects you.</p>'
   :'<p><strong>🙋 '+esc(x.interest_count||0)+' in</strong> — through Dismukes Recruiting only.</p>')
+ +(x.mine&&myProfile&&myProfile.is_public&&(myProfile.kind==="company"||myProfile.kind==="owner")
+   ?'<button class="rush-btn" type="button" data-rush="'+esc(x.request_id)+'" aria-pressed="'+isRush(x.request_id)+'">'+(isRush(x.request_id)?"⚡ RUSH CREW IS ON — TAP TO TURN IT OFF":"⚡ RUSH CREW FOR 24 HOURS")+'</button>'
+    +'<p class="small">Free red flag at the top under Stories for 24 hours on the server clock. No fee and no guarantee anybody taps in. One request cannot restart inside 24 hours; 3 starts per poster in 24 hours.</p>':"")
  +saveBtn("crew",x.request_id)
  +'<p class="status" data-crew-status role="status" aria-live="polite"></p>'
  +'<p class="post-small">'+(x.mine?'<button type="button" data-delcrew="'+esc(x.request_id)+'">Delete my crew request</button> · ':"")
@@ -1549,6 +1581,12 @@ function crewCard(x){
 function bindCrew(root){if(!root)return;
  [].forEach.call(root.querySelectorAll("[data-imin]"),function(b){b.onclick=async function(){
   b.disabled=true;var r=await db.rpc("network_toggle_crew_interest",{p_request:b.dataset.imin});
+  if(r.error){b.disabled=false;var st=b.closest("[data-crew-card]").querySelector("[data-crew-status]");
+   st.className="status error";st.textContent=r.error.message;return;}
+  await loadFeed();};});
+ [].forEach.call(root.querySelectorAll("[data-rush]"),function(b){b.onclick=async function(){
+  b.disabled=true;var r=await db.rpc("network_set_rush_crew",
+   {p_request:b.dataset.rush,p_on:!isRush(b.dataset.rush)});
   if(r.error){b.disabled=false;var st=b.closest("[data-crew-card]").querySelector("[data-crew-status]");
    st.className="status error";st.textContent=r.error.message;return;}
   await loadFeed();};});
@@ -2442,13 +2480,15 @@ function renderAllPosts(){
  }
  bindPosts(list);bindCrew(list);bindClipVideos(list);hydrateImages(list);watchClips();
  if(feedMode==="clips")list.scrollTop=clipScroll;
- renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();renderJobDoors();}
+ renderRespectBoard(allPosts);renderRush();renderCrewWeek();renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();renderJobDoors();}
 async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();await loadSaves();await loadReadyToday();
  var fr=await db.rpc("network_friday_pick");
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
+ var ru=await db.rpc("network_rush_crew_feed");rushBad=!!ru.error;rushRequests=ru.error?[]:(ru.data||[]);
+ var wk=await db.rpc("network_crew_of_week_pick");crewWeekBad=!!wk.error;crewWeek=(!wk.error&&wk.data&&wk.data[0])||null;
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
   .concat(fridayPost?[fridayPost.post_id]:[]));
@@ -2719,6 +2759,27 @@ el("storySubmit").onclick=async function(){
  storySay(tagError?"Your story is up, but the tags did not go on: "+tagError:"✅ Your story is up for 24 hours.",!!tagError);};
 /* Friday wind-down: Destin's real pick or the honest empty state. The
    card is the original post, so comments and respect are its own. */
+function renderRush(){
+ var box=el("rushCrewBox");if(!box)return;
+ if(rushBad){box.innerHTML="<p><strong>Rush Crew could not load.</strong> The regular crew jobs still work.</p>";return;}
+ var rows=rushRequests.filter(function(x){return hidden.indexOf(x.profile_id)<0;});
+ box.innerHTML='<p class="small">Real NEED A CREW jobs their poster flagged rush. Gone from here 24 hours after the server start. Free flag, no fee, no guarantee — pay and terms are poster-written, and hiring goes through Dismukes.</p>'
+  +(rows.length?rows.map(crewCard).join("")
+   :"<p><strong>0 Rush Crew jobs right now.</strong> A company can flag its own real NEED A CREW for 24 hours.</p>");
+ bindCrew(box);hydrateImages(box);}
+function renderCrewWeek(){
+ var box=el("crewWeekBox");if(!box)return;
+ if(crewWeekBad){box.innerHTML="<p><strong>Crew of the Week could not load.</strong> Nothing was guessed.</p>";return;}
+ if(!crewWeek||hidden.indexOf(crewWeek.profile_id)>-1){
+  box.innerHTML="<p><strong>No pick yet.</strong> Destin picks a real public worker or company and the crown stands here and on their Page.</p>";return;}
+ var place=safePlace(crewWeek.place).label;
+ box.innerHTML='<p>'+crownBadge(crewWeek.profile_id)+'</p><div class="post-person">'
+  +profileTap(crewWeek.profile_id,avatar(crewWeek.display_name,crewWeek.avatar_path,true),"Open "+crewWeek.display_name+" profile")
+  +'<div><h3>'+profileTap(crewWeek.profile_id,esc(crewWeek.display_name))+'</h3>'
+  +'<p><strong>'+esc(crewWeek.trade)+'</strong> · '+kindLabel(crewWeek.kind)+(place?" · 📍 "+esc(place):"")+'</p>'
+  +yearsBadge(crewWeek)
+  +'<p class="small">Picked by Destin · '+esc(new Date(crewWeek.picked_at).toLocaleDateString())+'. Tap their name for just their Page. Contact stays private.</p></div></div>';
+ hydrateImages(box);}
 function renderFriday(){
  var box=el("fridayBox");if(!box)return;
  if(fridayBad){box.innerHTML="<p><strong>The Friday pick could not load.</strong> The feed still works.</p>";return;}
@@ -2843,6 +2904,11 @@ var MENU_ACTIONS={
   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
    x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
   if(feedMode!=="feed")setFeedMode("feed");else renderAllPosts();menuGo("feedCard");},
+ rush:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");renderRush();menuGo("rushCrewCard");},
+ crewweek:function(){showTab("feed");clearExplore();feedWho="everybody";
+  [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
+   x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
+  if(feedMode!=="feed")setFeedMode("feed");else renderAllPosts();menuGo("crewWeekCard");},
  ready:function(){showTab("feed");menuGo("todayCard");},
  map:function(){showTab("feed");clearExplore();crewMapOpen=true;renderCrewMap();menuGo("crewMapCard");},
  clips:function(){showTab("feed");clearExplore();setFeedMode("clips");},
