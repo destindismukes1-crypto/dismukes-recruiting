@@ -23,6 +23,9 @@ label{font-weight:700;display:block;margin:12px 0 6px}input[type=text]{width:100
 .player .face{position:absolute;left:50%;top:18px;width:34px;height:34px;transform:translateX(-50%);border-radius:50%;object-fit:cover;border:2px solid #fff}
 .player .pet{position:absolute;left:-24px;bottom:0;font-size:34px;filter:drop-shadow(0 6px 5px #000b)}
 .player .ride{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);font-size:48px}
+.player .form{font-size:104px;line-height:145px;display:block;filter:drop-shadow(0 10px 7px #000b)}
+.player .aura{position:absolute;left:50%;top:24px;transform:translateX(-50%);background:#000c;border:1px solid #c084fc;border-radius:99px;padding:1px 6px;font-size:10px;white-space:nowrap}
+#fx{position:absolute;inset:0;pointer-events:none;z-index:4}#powers{display:flex;gap:6px;flex-wrap:wrap;padding:0 8px 8px}#powers button{border-radius:10px;background:#2b1d3d;border:1px solid #7c5ca8;color:#fff;padding:8px 10px;font-weight:800}
 #zoneName{position:absolute;left:10px;top:10px;background:#000b;padding:7px 11px;border-radius:10px;font-weight:900}#money{position:absolute;right:10px;top:10px;background:#000b;color:#39ff14;padding:7px 11px;border-radius:10px;font-weight:900}
 #toast{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:#000d;border:1px solid #ffd166;padding:8px 12px;border-radius:10px;display:none;max-width:92%;text-align:center;font-weight:700}
 .bar{display:flex;gap:6px;overflow-x:auto;padding:8px}.bar button,#actions button{flex:none;border:1px solid #3a4c54;background:#162126;color:#fff;border-radius:99px;padding:9px 12px;font-weight:800}
@@ -39,21 +42,24 @@ a{color:#39ff14}
 <section id="join"><div class="card">
 <p style="margin-top:0">Make your avatar, walk the world, work, ride, and talk with <b>real people online</b>. Detailed 2D on your phone — not true VR, and no fake players.</p>
 <label for="name">Your game name</label><input id="name" type="text" maxlength="18" autocomplete="off" placeholder="Name people will see">
+<label>Pick your form</label><div class="bar" id="forms" style="padding:0"></div>
 <label>Pick your look / job clothes</label><div class="outfits" id="outfits"></div>
 <label>Pick a pet to follow you</label><div class="bar" id="pets" style="padding:0"></div>
 <label for="selfie">Optional selfie face</label><input id="selfie" type="file" accept="image/*" capture="user">
 <p class="small">Your selfie stays only on this phone for this visit. It is never uploaded, stored, sent to other players, or used for facial recognition or identity matching. Other players see only the outfit you picked.</p>
 <div class="rules small"><b>World rules:</b> be decent. No threats, hate, sexual talk with minors, scams, spam, or anybody's private phone, address, passwords or bank info. Chat is live and not saved by this game. There is no human moderator watching — block anybody you don't want to see.</div>
+<p class="small" id="saveNote">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. A selfie is never saved.</p>
 <button class="big" id="enter">ENTER THE LIVE WORLD</button>
+<button id="reset" type="button" style="margin-top:10px;background:none;border:1px solid #7a4a4a;color:#ffb4b4;border-radius:10px;padding:9px 12px;font-weight:800">Reset my save on this device</button>
 <p class="small" id="joinErr"></p>
 </div></section>
 
 <main id="game">
-<div id="scene"><div id="bg"></div><div id="props"></div><div id="players"></div>
+<div id="scene"><div id="bg"></div><div id="props"></div><div id="players"></div><div id="fx"></div>
 <div id="zoneName"></div><div id="money">$0 game money</div><div id="toast"></div>
 <div id="pad"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button data-d="0,1" aria-label="Down">▼</button><button data-d="1,0" aria-label="Right">▶</button></div>
 </div>
-<nav class="bar" id="zones"></nav><div id="actions"></div>
+<nav class="bar" id="zones"></nav><div id="actions"></div><div id="powers"></div>
 <section id="chat"><div id="online">Connecting…</div>
 <div id="voiceRow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0"><button id="voiceBtn">🎙️ Join voice (mic off until you tap)</button><button id="muteBtn" style="display:none">🔇 Mute me</button><span id="voiceStatus" class="small">Voice is off. No recording, nothing stored. Only players in your zone who also join voice can hear you.</span></div><div id="log" aria-live="polite"></div>
 <div id="sendRow"><input id="text" type="text" maxlength="120" placeholder="Talk to real players…"><button id="send">SEND</button></div>
@@ -64,8 +70,19 @@ a{color:#39ff14}
 import {SUPABASE_URL,SUPABASE_ANON_KEY} from '../my-hawk/config.js';
 const $=id=>document.getElementById(id);
 const OUTFITS=['cowboy','street','blaster','painter','welder','construction','mechanic','electrician','pilot','chef','doctor','firefighter'];
-let outfit='cowboy',selfieURL='',pet='🐕';
+const FORMS={human:['👤','Human'],alien:['👽','Alien'],mermaid:['🧜‍♀️','Mermaid'],merman:['🧜‍♂️','Merman']};
+const POWER={speed:['⚡ Speed Burst',0],fly:['🪽 Fly / Swim',0],call:['📟 Call Ride',0],foam:['🔫 Foam Blaster',0],
+ shift:['🌀 Shapeshift',50],night:['🌙 Night Vision',40],tractor:['🛸 Tractor Beam',80],builder:['🛠️ Builder Fix',50],
+ weather:['🌦️ Weather',60],map:['🗺️ Treasure Map',40],laser:['🔦 Laser Tool',70],net:['🕸️ Net Launcher',70]};
+const STARTER=['speed','fly','call','foam'],SAVE_KEY='your-realm-world-dd-device-v2';
+let S={};try{S=JSON.parse(localStorage.getItem(SAVE_KEY)||'{}')}catch(e){S={}}
+let outfit=OUTFITS.includes(S.outfit)?S.outfit:'cowboy',selfieURL='',pet=typeof S.pet==='string'?S.pet:'🐕',form=FORMS[S.form]?S.form:'human';
 const PETS=[['','No pet'],['🐕','Dog'],['🐈','Cat'],['🦅','Hawk'],['🐎','Horse'],['🐬','Dolphin'],['🦉','Owl']];
+if(!PETS.some(x=>x[0]===pet))pet='🐕';
+Object.entries(FORMS).forEach(([k,[e,n]])=>{const b=document.createElement('button');b.type='button';b.dataset.f=k;b.textContent=e+' '+n;if(k===form)b.className='on';
+ b.onclick=()=>{form=k;document.querySelectorAll('#forms button').forEach(x=>x.classList.toggle('on',x.dataset.f===k))};$('forms').append(b)});
+if(S.name)$('name').value=S.name;
+$('reset').onclick=()=>{if(confirm('Erase Your Realm World save on this device?')){localStorage.removeItem(SAVE_KEY);location.reload()}};
 PETS.forEach(([e,n])=>{const b=document.createElement('button');b.type='button';b.textContent=(e||'✕')+' '+n;if(e===pet)b.className='on';
  b.onclick=()=>{pet=e;document.querySelectorAll('#pets button').forEach(x=>x.classList.remove('on'));b.classList.add('on')};$('pets').append(b)});
 OUTFITS.forEach(o=>{const b=document.createElement('button');b.type='button';b.dataset.o=o;if(o===outfit)b.className='on';
@@ -79,54 +96,93 @@ const ZONES={
  garage:{n:'🔧 Garage',bg:'linear-gradient(#26313a 0 50%,#4b4f52 50% 60%,#191c1e 60%)',p:[['🏭',15,60,'Garage'],['🛻',42,70,'Truck'],['🏎️',70,74,'Fast Car'],['🔧',90,64,'Tools']]},
  sky:{n:'✈️ Skyport & Carrier',bg:'linear-gradient(#6fa8cf 0 55%,#31566e 55% 68%,#17242c 68%)',p:[['✈️',18,62,'Plane'],['🚁',42,58,'Helicopter'],['🚢',72,72,'Flight Carrier'],['🛩️',91,48,'Jet']]},
  sea:{n:'🌊 Atlantis',bg:'linear-gradient(#0b5d78,#06324f 55%,#021725)',p:[['🚤',12,42,'Boat'],['🤿',34,66,'Submarine'],['🏛️',62,72,'Atlantis'],['🧜‍♀️',84,66,'Mermaids'],['🪸',94,88,'Reef']]},
- space:{n:'🚀 Space',bg:'radial-gradient(circle at 80% 15%,#fff 0 1px,transparent 2px),radial-gradient(circle at 20% 25%,#fff 0 1px,transparent 2px),linear-gradient(#050816,#111638 60%,#05060d)',p:[['🚀',16,68,'Rocket'],['🛸',48,45,'UFO'],['👽',72,68,'Aliens'],['🛰️',91,38,'DD Station']]}
+ space:{n:'🚀 Space',bg:'radial-gradient(circle at 80% 15%,#fff 0 1px,transparent 2px),radial-gradient(circle at 20% 25%,#fff 0 1px,transparent 2px),linear-gradient(#050816,#111638 60%,#05060d)',p:[['🚀',16,68,'Rocket'],['🛸',48,45,'UFO'],['👽',72,68,'Aliens'],['🛰️',91,38,'DD Station']]},
+ mud:{n:'🛞 Mud & Stables',bg:'linear-gradient(#476b7a 0 42%,#31512f 42% 58%,#4a2f1d 58%)',p:[['🌲',10,58,'Trails'],['🛻',34,72,'ATV'],['🏍️',57,74,'Dirt Bike'],['🐎',82,68,'Stables'],['🤖',94,62,'Robot Target']]},
+ market:{n:'🌙 Midnight Market',bg:'linear-gradient(#120d2b 0 50%,#35204a 50% 62%,#17101f 62%)',p:[['🌙',12,35,'Midnight'],['🏮',32,62,'Powers'],['🧰',55,66,'Tools'],['🗺️',76,64,'Maps'],['🤖',92,68,'Robot Target']]}
 };
-const me={id:crypto.randomUUID(),name:'',outfit,zone:'city',x:50,y:86,ride:'',pet:'🐕',voice:false};
-let ch,players=new Map(),blocked=new Set(),money=0,house=false,biz=false,lastSend=0,lastPos=0;
+const RIDES=['','🚗','🚚','🛻','🏎️','✈️','🚁','🚢','🚤','🛟','🚀','🛸','🏍️','🐎'];
+const me={id:crypto.randomUUID(),name:'',outfit,form,zone:ZONES[S.zone]?S.zone:'city',x:Math.max(5,Math.min(95,+S.x||50)),
+ y:Math.max(25,Math.min(98,+S.y||86)),ride:RIDES.includes(S.ride)?S.ride:'',pet,power:'',voice:false};
+let ch,players=new Map(),blocked=new Set(),money=Number.isFinite(S.money)?Math.max(0,S.money):100,house=!!S.house,biz=!!S.biz,
+ owned=new Set([...STARTER,...(Array.isArray(S.powers)?S.powers.filter(k=>POWER[k]):[])]),treasure=!!S.treasure,
+ entered=false,lastSend=0,lastPos=0,speedUntil=0,flyUntil=0,night=false,weather=S.weather||'',lastReward=0;
+function save(){if(!entered)return;localStorage.setItem(SAVE_KEY,JSON.stringify({name:me.name,form:me.form,outfit:me.outfit,pet:me.pet,
+ zone:me.zone,x:Math.round(me.x),y:Math.round(me.y),money,house,biz,powers:[...owned],ride:me.ride,treasure,weather}))}
+function norm(p){return{id:p.id,name:clean(p.name,18)||'Player',outfit:OUTFITS.includes(p.outfit)?p.outfit:'street',
+ form:FORMS[p.form]?p.form:'human',zone:ZONES[p.zone]?p.zone:'city',x:Math.max(5,Math.min(95,+p.x||50)),y:Math.max(25,Math.min(98,+p.y||86)),
+ ride:RIDES.includes(p.ride)?p.ride:'',pet:PETS.some(x=>x[0]===p.pet)?p.pet:'',power:clean(p.power,24),voice:!!p.voice}}
 
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
 function clean(s,n){return String(s||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n)}
-function publicMe(){return{id:me.id,name:me.name,outfit:me.outfit,zone:me.zone,x:Math.round(me.x),y:Math.round(me.y),ride:me.ride,pet:me.pet,voice:me.voice}}
+function publicMe(){return{id:me.id,name:me.name,outfit:me.outfit,form:me.form,zone:me.zone,x:Math.round(me.x),y:Math.round(me.y),ride:me.ride,pet:me.pet,power:me.power,voice:me.voice}}
 function render(){
  const z=ZONES[me.zone];$('bg').style.background=z.bg;$('zoneName').textContent=z.n;
- $('money').textContent='$'+money+' game money'+(house?' · 🏠':'')+(biz?' · 🏪':'');
+ $('money').textContent='🪙 '+money+' DD Coins'+(house?' · 🏠':'')+(biz?' · 🏪':'');
+ $('scene').style.filter=night?'hue-rotate(70deg) brightness(1.25) contrast(1.15)':'';
+ $('fx').style.background=weather==='rain'?'repeating-linear-gradient(105deg,transparent 0 12px,#9fd8ff66 13px,transparent 15px)':weather==='sunset'?'linear-gradient(#ff7b0033,#ffd16622)':'';
  $('props').innerHTML=z.p.map(p=>`<div class="prop" style="left:${p[1]}%;top:${p[2]}%"><i>${p[0]}</i><span>${p[3]}</span></div>`).join('');
  document.querySelectorAll('#zones button').forEach(b=>b.classList.toggle('on',b.dataset.z===me.zone));
  const all=[me,...players.values()].filter(p=>p.zone===me.zone&&!blocked.has(p.id));
  $('players').innerHTML='';
  all.forEach(p=>{const d=document.createElement('div');d.className='player';d.style.left=p.x+'%';d.style.top=p.y+'%';d.style.zIndex=Math.round(p.y);
   const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name;d.append(nm);
-  const img=document.createElement('img');img.className='body';img.src='../assets/site/outfit-'+(OUTFITS.includes(p.outfit)?p.outfit:'street')+'.webp';img.alt='';d.append(img);
+  if(!p.form||p.form==='human'){const img=document.createElement('img');img.className='body';img.src='../assets/site/outfit-'+(OUTFITS.includes(p.outfit)?p.outfit:'street')+'.webp';img.alt='';d.append(img)}
+  else{const f=document.createElement('span');f.className='form';f.textContent=FORMS[p.form][0];f.title=FORMS[p.form][1];d.append(f)}
+  if(p.power){const a=document.createElement('span');a.className='aura';a.textContent=p.power;d.append(a)}
   if(p.id===me.id&&selfieURL){const f=document.createElement('img');f.className='face';f.src=selfieURL;f.alt='';d.append(f)}
   if(p.pet&&PETS.some(x=>x[0]===p.pet)){const r=document.createElement('span');r.className='pet';r.textContent=p.pet;d.append(r)}
   if(p.ride){const r=document.createElement('span');r.className='ride';r.textContent=p.ride;d.append(r)}
   $('players').append(d)});
  const n=1+[...players.values()].filter(p=>!blocked.has(p.id)).length;
  $('online').textContent=n+' real player'+(n===1?'':'s')+' online · '+z.n+' · tap the ground or use the arrows';
- actions();
+ actions();renderPowers();save();
 }
 function actions(){
- const A={city:[['🚗 Take a car',()=>ride('🚗')],['🏠 Buy house $400',()=>buy('house',400)],['🏪 Start business $300',()=>buy('biz',300)]],
- yard:[['👷 Work a shift +$60',()=>{money+=60;toast('Shift done. +$60 game money.');render()}],['🚚 Crew truck',()=>ride('🚚')]],
- diner:[['☕ Coffee',()=>toast('Coffee at the diner. Talk in the chat below.')]],garage:[['🛻 Take truck',()=>ride('🛻')],['🏎️ Fast car',()=>ride('🏎️')]],
- sky:[['✈️ Fly plane',()=>ride('✈️')],['🚁 Helicopter',()=>ride('🚁')],['🚢 Carrier',()=>ride('🚢')]],
- sea:[['🚤 Boat',()=>ride('🚤')],['🤿 Submarine',()=>ride('🛟')],['🧜‍♀️ See mermaids',()=>toast('Atlantis is open. The mermaids are by the temple.')]],
- space:[['🚀 Rocket',()=>ride('🚀')],['🛸 Fly UFO',()=>ride('🛸')],['👽 Meet aliens',()=>toast('The aliens are watching. Be decent.')]]}[me.zone];
+ const A={city:[['🚗 Hijack a car',()=>ride('🚗')],['🏠 House 400 DD Coins',()=>buy('house',400)],['🏪 Business 300 DD Coins',()=>buy('biz',300)]],
+ yard:[['👷 Work a shift +60 DD Coins',()=>{money+=60;toast('Shift done. +60 DD Coins.');render()}],['🚚 Hijack crew truck',()=>ride('🚚')]],
+ diner:[['☕ Coffee 5 DD Coins',()=>spend(5,'Coffee at the diner.')],['🎉 Block party',()=>setPower('🎉 Block Party','Block party at the diner — invite real players in chat.')]],
+ garage:[['🛻 Hijack truck',()=>ride('🛻')],['🏎️ Hijack fast car',()=>ride('🏎️')]],
+ sky:[['✈️ Hijack plane',()=>ride('✈️')],['🚁 Hijack helicopter',()=>ride('🚁')],['🚢 Take carrier',()=>ride('🚢')]],
+ sea:[['🚤 Hijack boat',()=>ride('🚤')],['🤿 Hijack submarine',()=>ride('🛟')],['🧜‍♀️ See mermaids',()=>toast('Atlantis is open. The mermaids are by the temple.')]],
+ space:[['🚀 Hijack rocket',()=>ride('🚀')],['🛸 Hijack UFO',()=>ride('🛸')],['👽 Meet aliens',()=>toast('The aliens are watching. Be decent.')]],
+ mud:[['🛻 Ride ATV',()=>ride('🛻')],['🏍️ Dirt bike',()=>ride('🏍️')],['🐎 Ride horse',()=>ride('🐎')],['🛞 Mud run +15',()=>reward(15,'Mud run done.')]],
+ market:[]}[me.zone]||[];
+ if(me.zone==='market')Object.entries(POWER).forEach(([k,[n,c]])=>{if(c&&!owned.has(k))A.push([n+' · '+c+' DD Coins',()=>buyPower(k)])});
+ if(me.zone==='sea'&&owned.has('map')&&!treasure)A.push(['💎 Claim Atlantis treasure +150',()=>{treasure=true;money+=150;toast('Treasure found. +150 DD Coins.');render()}]);
  $('actions').innerHTML='';[...A,['🚶 Get out',()=>ride('')]].forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;$('actions').append(b)});
- if(biz&&me.zone==='city'){const b=document.createElement('button');b.textContent='🏪 Collect business +$25';b.onclick=()=>{money+=25;render()};$('actions').append(b)}
+ if(biz&&me.zone==='city'){const b=document.createElement('button');b.textContent='🏪 Collect business +25 DD Coins';b.onclick=()=>reward(25,'Business paid you.');$('actions').append(b)}
 }
+function spend(c,t){if(money<c)return toast('You need '+c+' DD Coins.');money-=c;toast(t);render()}
+function reward(c,t){if(Date.now()-lastReward<15000)return toast('Give it a few seconds before earning that again.');lastReward=Date.now();money+=c;toast(t+' +'+c+' DD Coins.');render()}
+function buyPower(k){const[n,c]=POWER[k];if(money<c)return toast('Work shifts first. '+n+' is '+c+' DD Coins.');money-=c;owned.add(k);toast(n+' is yours. Use it below.');render()}
+function setPower(p,t,ms=10000){me.power=p;toast(t);render();sendPos(true);ch?.track(publicMe());
+ if(ms)setTimeout(()=>{if(me.power===p){me.power='';render();sendPos(true);ch?.track(publicMe())}},ms)}
+function usePower(k){
+ if(k==='speed'){speedUntil=Date.now()+10000;setPower('⚡ Speed','Speed burst on for 10 seconds.')}
+ else if(k==='fly'){flyUntil=Date.now()+10000;me.y=45;setPower(me.zone==='sea'?'🌊 Swimming':'🪽 Flying','You are up for 10 seconds. Use the arrows.')}
+ else if(k==='call'){me.ride={sea:'🚤',sky:'🚁',space:'🛸',mud:'🏍️'}[me.zone]||'🚗';setPower('📟 Ride Called','Your ride pulled up.')}
+ else if(k==='shift'){const a=Object.keys(FORMS);me.form=a[(a.indexOf(me.form)+1)%a.length];setPower('🌀 '+FORMS[me.form][1],'You shapeshifted into a '+FORMS[me.form][1]+'.')}
+ else if(k==='night'){night=!night;setPower(night?'🌙 Night Vision':'','Night vision '+(night?'on.':'off.'),0)}
+ else if(k==='tractor'){me.y=42;setPower('🛸 Tractor Beam','The UFO beam lifted you.')}
+ else if(k==='builder'){setPower('🛠️ Builder','You fixed it with your hands.');reward(20,'Builder job done.')}
+ else if(k==='weather'){weather=weather===''?'rain':weather==='rain'?'sunset':'';setPower('🌦️ '+(weather||'Clear'),'Weather changed to '+(weather||'clear')+'.')}
+ else if(k==='map'){setPower('🗺️ Treasure Map',treasure?'Atlantis treasure already claimed.':'The map points to Atlantis, by the temple.')}
+ else{const n=POWER[k][0];setPower(n,n+' hit the robot target. Nobody got hurt.');reward(k==='foam'?10:20,'Robot target down.')}
+}
+function renderPowers(){$('powers').innerHTML='';[...owned].forEach(k=>{const b=document.createElement('button');b.textContent=POWER[k][0];b.onclick=()=>usePower(k);$('powers').append(b)})}
 function ride(r){me.ride=r;render();sendPos(true)}
-function buy(k,c){if(k==='house'&&house||k==='biz'&&biz)return toast('You already have it this visit.');
- if(money<c)return toast('Work shifts at the Job Yard first. You need $'+c+' game money.');
- money-=c;if(k==='house')house=true;else biz=true;toast(k==='house'?'House is yours this visit.':'Business open this visit.');render()}
+function buy(k,c){if(k==='house'&&house||k==='biz'&&biz)return toast('You already have it.');
+ if(money<c)return toast('Work shifts at the Job Yard first. You need '+c+' DD Coins.');
+ money-=c;if(k==='house')house=true;else biz=true;toast(k==='house'?'House is yours and saved on this device.':'Business open and saved on this device.');render()}
 Object.entries(ZONES).forEach(([k,z])=>{const b=document.createElement('button');b.dataset.z=k;b.textContent=z.n;
  b.onclick=()=>{me.zone=k;me.x=50;me.y=86;me.ride='';render();sendPos(true);ch?.track(publicMe());voiceZoneChanged()};$('zones').append(b)});
-function move(x,y){me.x=Math.max(5,Math.min(95,x));me.y=Math.max(58,Math.min(98,y));render();sendPos()}
+function move(x,y){me.x=Math.max(5,Math.min(95,x));me.y=Math.max(Date.now()<flyUntil?25:58,Math.min(98,y));render();sendPos()}
+function step(){return (me.ride?10:6)*(Date.now()<speedUntil?2:1)}
 function sendPos(force){const n=Date.now();if(!ch||(!force&&n-lastPos<250))return;lastPos=n;ch.send({type:'broadcast',event:'pos',payload:publicMe()})}
 $('scene').addEventListener('pointerdown',e=>{if(e.target.closest('#pad'))return;const r=$('scene').getBoundingClientRect();move((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100)});
-document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{const[d,e]=b.dataset.d.split(',').map(Number),s=me.ride?10:6;move(me.x+d*s,me.y+e*s)});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{const[d,e]=b.dataset.d.split(',').map(Number),s=step();move(me.x+d*s,me.y+e*s)});
 addEventListener('keydown',e=>{if($('game').style.display!=='block'||document.activeElement===$('text'))return;
- const m={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,-6],ArrowDown:[0,6]}[e.key];if(m){e.preventDefault();move(me.x+m[0],me.y+m[1])}});
+ const q=step(),m={ArrowLeft:[-q,0],ArrowRight:[q,0],ArrowUp:[0,-q],ArrowDown:[0,q]}[e.key];if(m){e.preventDefault();move(me.x+m[0],me.y+m[1])}});
 
 function addMsg(p,own){
  if(blocked.has(p.id))return;const d=document.createElement('div');d.className='msg';
@@ -184,22 +240,22 @@ $('voiceBtn').onclick=async()=>{
 $('muteBtn').onclick=()=>{muted=!muted;mic?.getAudioTracks().forEach(t=>t.enabled=!muted);$('muteBtn').textContent=muted?'🎙️ Unmute me':'🔇 Mute me'};
 
 $('enter').onclick=async()=>{
- me.name=clean($('name').value,18);me.outfit=outfit;me.pet=pet;
+ me.name=clean($('name').value,18);me.outfit=outfit;me.pet=pet;me.form=form;
  if(!me.name){$('joinErr').textContent='Put a game name in first.';return}
  $('enter').disabled=true;$('joinErr').textContent='Connecting to the live server…';
  try{
   const s=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
   ch=s.channel('your-realm-world-dd-v1',{config:{presence:{key:me.id},broadcast:{self:false,ack:true}}});
   ch.on('presence',{event:'sync'},()=>{const st=ch.presenceState();const seen=new Set();
-   Object.values(st).flat().forEach(p=>{if(p.id&&p.id!==me.id){seen.add(p.id);if(!players.has(p.id))players.set(p.id,{...p,name:clean(p.name,18)||'Player'})}});
+   Object.values(st).flat().forEach(p=>{if(p.id&&p.id!==me.id){seen.add(p.id);if(!players.has(p.id))players.set(p.id,norm(p))}});
    [...players.keys()].forEach(id=>{if(!seen.has(id))players.delete(id)});render()});
-  ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id)){players.set(p.id,{...p,name:clean(p.name,18)||'Player',x:+p.x||50,y:+p.y||86});render()}});
+  ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id)){players.set(p.id,norm(p));render()}});
   ch.on('broadcast',{event:'chat'},({payload:p})=>addMsg(p,false));
   ch.on('broadcast',{event:'rtc'},({payload:p})=>onRTC(p));
   await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('connection timed out')),15000);
    ch.subscribe(async(st,err)=>{if(st==='SUBSCRIBED'){clearTimeout(t);await ch.track(publicMe());res()}
     if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(t);rej(new Error(err?.message||st))}})});
-  $('join').style.display='none';$('game').style.display='block';$('status').innerHTML='🟢 LIVE SERVER<br>connected';render();
+  entered=true;$('join').style.display='none';$('game').style.display='block';$('status').innerHTML='🟢 LIVE SERVER<br>connected';render();
   addMsg({id:'dd',name:'DD',text:'You are in. Only real players show here — if it is quiet, invite somebody.'},true);
  }catch(e){$('enter').disabled=false;$('joinErr').textContent='Could not connect to the live server: '+e.message+'. Nothing fake was opened.'}
 };
