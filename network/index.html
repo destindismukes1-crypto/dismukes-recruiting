@@ -417,7 +417,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 </div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Stories Very Top + ☰ Menu + Scam Shield + Cert Wallet + Hours Log v25.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Foreman Board + Learn a Trade + Crew Up v26.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -440,7 +440,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, real companies, and Scam Shield. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, and Scam Shield. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -736,6 +736,9 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="rooms"><span>🧰</span>Trade Rooms</button>
 <button class="menu-one" type="button" data-menu="saved"><span>🔖</span>Saved</button>
 <button class="menu-one" type="button" data-menu="break"><span>🎮</span>Break Room</button>
+<button class="menu-one" type="button" data-menu="foreman"><span>👷</span>Foreman Board</button>
+<button class="menu-one" type="button" data-menu="learn"><span>🎓</span>Learn a Trade</button>
+<button class="menu-one" type="button" data-menu="crewup"><span>🧑‍🤝‍🧑</span>Crew Up</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -782,7 +785,7 @@ var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=f
 var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="posts",profileReturnTab="feed",profilePushed=false;
 var mySaves=null,activeRoom=null,endorsementCounts=null;
 var readyToday=null,myCheckin=null,jobsFirst=false;
-var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false;
+var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedBad=false;
 var jobDoor=null,activeState=null;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
@@ -2107,11 +2110,41 @@ function saysPanel(title,rows,empty,word){
    :rows.map(function(r){return workerCard(r.p)
       +'<p class="small">Their own '+r.where+' says “'+word+'”.</p>';}).join(""))
   +'<p class="small">Only real public workers whose own trade, skills, or certifications say the word itself. Owner-written, not checked by Dismukes Recruiting; nobody is guessed at from years, age, or jobs. Contact is never public.</p></div>';}
+/* v26: foreman/supervisor is the exact word in their own trade,
+   skills, or certifications (profileSays honors a plain "not");
+   Learn a Trade is a word filter over real member posts; Crew Up
+   groups only real Ready / Ready Today hands. Nothing inferred,
+   checked, certified, or counted from a load failure. */
+function foremanRows(){
+ return (directoryBad?[]:visiblePeople()).map(function(p){
+  var f=profileSays(p,"\\bforem[ae]n\\b");
+  var v=f?"":profileSays(p,"\\bsupervisors?\\b");
+  return {p:p,where:f||v,word:f?"foreman":"supervisor"};})
+ .filter(function(r){return r.where;});}
+function learnPosts(){
+ return feedBad?[]:visibleOriginals().filter(function(x){
+  return /\b(?:learn|learning|teach|teaching|tips?)\b/i.test(String(x.body||""));});}
+function crewUpData(){
+ var todayIds={};(readyToday||[]).forEach(function(x){todayIds[x.profile_id]=true;});
+ var hands=directoryBad?[]:visiblePeople().filter(function(p){
+  return (p.kind==="worker"||p.kind==="owner")
+   &&!!(readyIds[p.profile_id]||todayIds[p.profile_id]);});
+ var groups={};
+ hands.forEach(function(p){
+  var trade=String(p.trade||"").trim()||"Trade not listed";
+  var place=safePlace(p.place),key=trade.toLowerCase()+"\u0000"+place.group;
+  var g=groups[key]||(groups[key]={trade:trade,state:place.group,sort:place.sort,hands:[]});
+  g.hands.push(p);});
+ return {hands:hands,todayIds:todayIds,
+  groups:Object.keys(groups).map(function(k){return groups[k];})
+   .sort(function(a,b){return a.sort-b.sort||a.state.localeCompare(b.state)
+    ||a.trade.localeCompare(b.trade);})};}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
  var apprentices=saysRows("\\bapprentice(?:s|ship|ships)?\\b");
  var veterans=saysRows("\\bveterans?\\b");
+ var foremen=foremanRows(),learn=learnPosts(),crewUp=crewUpData();
  var companies=(directoryBad?[]:visiblePeople()).filter(function(p){
   return p.kind==="company";})
   .sort(function(a,b){return String(a.display_name).localeCompare(String(b.display_name));});
@@ -2131,6 +2164,12 @@ function renderJobDoors(){
    small:directoryBad?"could not load":veterans.length+" say so"},
   {key:"company",icon:"🚪",name:"COMPANY DOOR",
    small:directoryBad?"could not load":companies.length+" real compan"+(companies.length===1?"y":"ies")},
+  {key:"foreman",icon:"👷",name:"FOREMAN BOARD",
+   small:directoryBad?"could not load":foremen.length+" say so"},
+  {key:"learn",icon:"🎓",name:"LEARN A TRADE",
+   small:feedBad?"could not load":learn.length+" member post"+(learn.length===1?"":"s")},
+  {key:"crewup",icon:"🧑‍🤝‍🧑",name:"CREW UP",
+   small:directoryBad?"could not load":crewUp.hands.length+" Ready hand"+(crewUp.hands.length===1?"":"s")},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
  var html='<div class="job-doors">'+doors.map(function(d){
    return '<button class="job-door" type="button" data-job-door="'+d.key
@@ -2216,6 +2255,41 @@ function renderJobDoors(){
        +(!crewBad&&theirs.length?theirs.map(function(x){return jobDoorRow(x);}).join(""):"");
      }).join(""))
    +'<p class="small">Real public company profiles only, owner-written and not checked or endorsed by Dismukes Recruiting. Newest loaded crew jobs only, same as the feed. No contact, no recruiting-fee amounts, workers never pay; to take a crew, companies sign through Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="foreman"){
+  html+='<div class="job-door-panel"><p class="explore-section">👷 FOREMAN BOARD'
+   +(directoryBad?"":' ('+foremen.length+')')+'</p>'
+   +(directoryBad?'<p><strong>Public people could not load.</strong> Nobody was counted or made up.</p>'
+    :!foremen.length?'<p><strong>0 public workers say foreman or supervisor yet.</strong> The first real one who writes it on their profile lands here.</p>'
+    :foremen.map(function(r){return workerCard(r.p)
+       +'<p class="small">Their own '+r.where+' says “'+r.word+'”.</p>';}).join(""))
+   +'<p class="small">Only the exact word foreman or supervisor in their own trade, skills, or certifications — never guessed from years, age, jobs, or a company profile. Owner-written, not checked or endorsed by Dismukes Recruiting. Contact is never public; connections go through Dismukes.</p></div>';}
+ else if(jobDoor==="learn"){
+  html+='<div class="job-door-panel"><p class="explore-section">🎓 LEARN A TRADE'
+   +(feedBad?"":' ('+learn.length+')')+'</p>'
+   +'<p class="small"><strong>Member posts only — not training, not a class, and not certification.</strong> This door only finds real original posts whose words or caption say learn, teach, or tip, so a word can land here without teaching anything. The job site’s rules, training, and supervisor always win.</p>'
+   +(feedBad?'<p><strong>Posts could not load.</strong> Nothing was counted or made up.</p>'
+    :!learn.length?'<p><strong>0 member posts say learn, teach, or tip yet.</strong> The first real hand who posts one lands here — words, picture, or clip.</p>'
+    :postCards(learn,""))
+   +'<p class="small">Newest loaded original posts only, same as the feed; shares never duplicate a post. Owner-written and not checked by Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="crewup"){
+  html+='<div class="job-door-panel"><p class="explore-section">🧑‍🤝‍🧑 CREW UP'
+   +(directoryBad?"":' ('+crewUp.hands.length+')')+'</p>'
+   +(!readyToday&&!directoryBad?'<p class="small">🟢 Ready Today could not load, so hands here are the Ready light only. Nothing was made up.</p>':"")
+   +(directoryBad?'<p><strong>Public people could not load.</strong> Nobody was counted or made up.</p>'
+    :!crewUp.hands.length?'<p><strong>0 Ready hands yet.</strong> The first real hand who taps READY or READY TODAY lands here by trade and state.</p>'
+    :crewUp.groups.map(function(g){
+      return '<p class="explore-section">🧰 '+esc(g.trade)+' · 🌎 '+esc(g.state)
+       +' · '+g.hands.length+' Ready</p>'
+       +g.hands.map(function(p){
+         var place=safePlace(p.place);
+         return '<button class="map-row" type="button" data-go-profile="'+esc(p.profile_id)
+          +'" aria-label="Open '+esc(p.display_name)+' page">'
+          +avatar(p.display_name,p.avatar_path)
+          +'<span><strong>'+esc(p.display_name)+'</strong>'+esc(p.trade)
+          +(place.label?' · '+esc(place.label):"")
+          +'<br>'+(crewUp.todayIds[p.profile_id]?"🟢 READY TODAY":"🟢 READY TO WORK")
+          +'</span></button>';}).join("");}).join(""))
+   +'<p class="small">Trade exactly as each hand wrote it; town and state only, never an exact address. This groups Ready hands — it does not put a crew together or promise work. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -2240,7 +2314,7 @@ function renderJobDoors(){
    activeState=activeState===b.dataset.stateRoom?null:b.dataset.stateRoom;renderJobDoors();};});
  [].forEach.call(box.querySelectorAll("[data-door-job]"),function(b){
   b.onclick=function(){openCrewJob(b.dataset.doorJob);};});
- hydrateImages(box);}
+ bindPosts(box);hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
  posts.filter(function(x){return x.item_kind==="post";}).forEach(function(x){
@@ -2373,7 +2447,7 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  var fr=await db.rpc("network_friday_pick");
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
- var r=await db.rpc("network_feed");
+ var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
@@ -2777,6 +2851,9 @@ var MENU_ACTIONS={
  states:function(){menuDoor("states");},
  perdiem:function(){menuDoor("perdiem");},
  company:function(){menuDoor("company");},
+ foreman:function(){menuDoor("foreman");},
+ learn:function(){menuDoor("learn");},
+ crewup:function(){menuDoor("crewup");},
  shield:function(){menuDoor("shield");},
  doors:function(){showTab("doors");},
  bell:function(){showTab("bell");},
