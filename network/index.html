@@ -305,6 +305,13 @@ body.clips-open{overflow:hidden}
 .work-card-top h3{margin:0;font-size:26px}.work-card p{margin:7px 0}
 .work-card-kicker{color:#FFD21F;font-weight:900;letter-spacing:.06em}
 .work-card-copy{width:100%;min-height:66px;margin-top:12px;border:3px solid #FFD21F;border-radius:12px;background:#171300;color:#fff;font:900 19px Arial,sans-serif;cursor:pointer}
+/* v22: one compact Job Doors card. */
+.job-doors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.job-door{min-height:98px;border:3px solid #FF6A00;border-radius:14px;background:#190d02;color:#fff;font:900 16px Arial,sans-serif;cursor:pointer;padding:9px 4px;line-height:1.15}
+.job-door span{display:block;font-size:30px}.job-door small{display:block;margin-top:5px;font-size:12px;color:#ddd}
+.job-door[aria-pressed="true"]{background:#FF6A00;color:#000}.job-door[aria-pressed="true"] small{color:#000}
+.job-door:active{filter:brightness(1.5)}
+.job-door-panel{border-top:2px solid #333;margin-top:12px;padding-top:2px}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -351,7 +358,7 @@ body.clips-open{overflow:hidden}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Crew Map + Clips full-screen + Work Card v21.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Pay Board + Match Me + State Rooms v22.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -396,6 +403,11 @@ body.clips-open{overflow:hidden}
 <h3>📍 CREW MAP</h3>
 <p class="small">Real Ready hands and real crew jobs, grouped by the town and state people wrote. No pins, no exact addresses, nothing guessed.</p>
 <div id="crewMapBox"><p>Loading the Crew Map…</p></div>
+</div>
+<div class="card" id="jobDoorsCard">
+<h3>🚪 JOB DOORS</h3>
+<p class="small">Pay up front, jobs that may fit you, and real people and jobs by state. Tap one door at a time.</p>
+<div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
 <button type="button" data-feed-who="everybody" aria-pressed="true">🕸️ EVERYBODY</button>
@@ -702,7 +714,8 @@ var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=f
 var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="posts",profileReturnTab="feed",profilePushed=false;
 var mySaves=null,activeRoom=null,endorsementCounts=null;
 var readyToday=null,myCheckin=null,jobsFirst=false;
-var crewMapOpen=false,crewMapLoaded=false,crewBad=false;
+var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false;
+var jobDoor=null,activeState=null;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -1129,8 +1142,9 @@ async function loadDir(){await loadRespectCounts();await loadFollows();await loa
  var rr=await db.rpc("network_ready_profiles");
  readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
  var r=await db.rpc("network_directory");
- if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";return;}
- profiles=r.data||[];render();renderExplore();renderCrewMap();}
+ directoryBad=!!r.error;
+ if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";renderJobDoors();return;}
+ profiles=r.data||[];render();renderExplore();renderCrewMap();renderJobDoors();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});render();};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
@@ -1192,7 +1206,7 @@ async function loadMine(){var r=await db.from("network_profiles").select("*").eq
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
  el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";return p;}
 function renderMine(p){
- el("my-profile-first").hidden=!user; if(!user){el("myPosts").innerHTML="";return;}
+ el("my-profile-first").hidden=!user; renderJobDoors(); if(!user){el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/jpeg,image/png,image/webp">'
@@ -1632,7 +1646,7 @@ function renderExplore(){
  var active=!!rows;
  box.hidden=!active;
  [].forEach.call(document.querySelectorAll(".feed-mode"),function(x){x.hidden=active;});
- el("feedCard").hidden=active;el("crewMapCard").hidden=active;
+ el("feedCard").hidden=active;el("crewMapCard").hidden=active;el("jobDoorsCard").hidden=active;
  el("feedExtras").hidden=active||feedMode==="clips"||feedWho==="following";
  if(!active){box.innerHTML="";return;}
  box.innerHTML=exploreHtml(title,rows,empty);
@@ -1795,17 +1809,155 @@ function renderCrewMap(){
  box.querySelector("[data-crew-map]").onclick=function(){
   crewMapOpen=!crewMapOpen;renderCrewMap();};
  [].forEach.call(box.querySelectorAll("[data-map-job]"),function(b){
-  b.onclick=function(){
+  b.onclick=function(){openCrewJob(b.dataset.mapJob);};});
+ hydrateImages(box);}
+function openCrewJob(id){
    jobsFirst=true;activeRoom=null;el("networkSearch").value="";feedWho="everybody";
    [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
     x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
    if(feedMode!=="feed")setFeedMode("feed");else renderAllPosts();
    var card=null;
    [].forEach.call(el("feedList").querySelectorAll("[data-crew-card]"),function(x){
-    if(x.dataset.crewCard===b.dataset.mapJob)card=x;});
+    if(x.dataset.crewCard===id)card=x;});
    if(card){card.classList.add("post-highlight");
     card.scrollIntoView({behavior:"smooth",block:"center"});}
-   else el("feedCard").scrollIntoView({behavior:"smooth",block:"start"});};});
+   else el("feedCard").scrollIntoView({behavior:"smooth",block:"start"});}
+/* v22 Job Doors: Pay Board, Match Me, State Rooms. Frontend only,
+   from the real public people and newest crew jobs already loaded.
+   Pay is shown exactly as the poster wrote it and never ranked or
+   guessed; a match only lines up trade words and town/state, in
+   plain sight; a state room is a filter over real rows, not a group.
+   No contact, no worker fee, no promise of work. */
+function newestJobs(){return crewBad?[]:visibleCrews().slice().sort(function(a,b){
+ return new Date(b.created_at)-new Date(a.created_at);});}
+function jobDoorRow(x,why){
+ var place=safePlace(x.place);
+ return '<button class="map-row job" type="button" data-door-job="'+esc(x.request_id)+'">'
+  +'<span class="map-pin">🚨</span><span><strong>'+esc(x.crew_count)+' × '+esc(x.trade)+'</strong>'
+  +esc(place.label||"Town / state not listed")+' · starts '+esc(x.start_text)
+  +'<br>💵 Pay: '+(x.pay?esc(x.pay):"not listed")
+  +'<br>🏨 Per diem: '+(x.per_diem?esc(x.per_diem):"not listed")
+  +'<br>Posted by '+esc(x.display_name)
+  +(why?'<br><strong>Why this may fit:</strong> '+why:"")
+  +'<br>Tap for the real job card.</span></button>';}
+function tradeWords(words){
+ var generic=["and","the","for","with","worker","workers","work","crew","trade",
+  "industrial","commercial","residential","journey","journeyman","lead","senior",
+  "experienced","needed","looking"];
+ var rows=String(words||"").toLowerCase().replace(/[^a-z0-9]+/g," ").split(/\s+/)
+  .filter(function(x){return x.length>=3;});
+ var kept=rows.filter(function(x){return generic.indexOf(x)<0;});
+ return (kept.length?kept:rows).map(function(x){
+  if(x.length>6&&/ings$/.test(x))x=x.slice(0,-4);
+  else if(x.length>5&&/ing$/.test(x))x=x.slice(0,-3);
+  else if(x.length>5&&/ers$/.test(x))x=x.slice(0,-3);
+  else if(x.length>4&&/er$/.test(x))x=x.slice(0,-2);
+  else if(x.length>4&&/s$/.test(x))x=x.slice(0,-1);
+  return {coat:"paint",abrasive:"blast",sandblast:"blast"}[x]||x;});}
+function matchRows(jobs){
+ if(!user||!myProfile||myProfile.kind==="company")return [];
+ var mine=tradeWords(myProfile.trade),myPlace=safePlace(myProfile.place);
+ return jobs.filter(function(x){return !x.mine;}).map(function(x){
+  var why=[],score=0,place=safePlace(x.place);
+  if(tradeWords(x.trade).some(function(w){return mine.indexOf(w)>-1;})){
+   score+=2;why.push('trade words line up — yours “'+esc(myProfile.trade)
+    +'”, job “'+esc(x.trade)+'”');}
+  if(myPlace.label&&myPlace.label.toLowerCase()===place.label.toLowerCase()&&myPlace.label.indexOf(",")>-1){
+   score+=2;why.push('same town and state as written: '+esc(place.label));}
+  else if(myPlace.sort===0&&place.sort===0&&myPlace.group===place.group){
+   score+=1;why.push('same state: '+esc(place.group));}
+  else if(myPlace.label&&myPlace.label.toLowerCase()===place.label.toLowerCase()){
+   score+=1;why.push('same place as written: '+esc(place.label));}
+  return {x:x,score:score,why:why.join("; ")+"."};})
+ .filter(function(r){return r.score>0;})
+ .sort(function(a,b){return b.score-a.score
+  ||new Date(b.x.created_at)-new Date(a.x.created_at);});}
+function stateRoomData(jobs){
+ var groups={},noPeople=0,noJobs=0;
+ function group(name){return groups[name]||(groups[name]={name:name,people:[],jobs:[]});}
+ (directoryBad?[]:visiblePeople()).forEach(function(p){
+  var place=safePlace(p.place);
+  if(place.sort===0)group(place.group).people.push(p);else noPeople++;});
+ jobs.forEach(function(x){
+  var place=safePlace(x.place);
+  if(place.sort===0)group(place.group).jobs.push(x);else noJobs++;});
+ return {rooms:Object.keys(groups).map(function(k){return groups[k];})
+   .sort(function(a,b){return a.name.localeCompare(b.name);}),
+  noPeople:noPeople,noJobs:noJobs};}
+function renderJobDoors(){
+ var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
+ var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
+ var eligible=!!(user&&myProfile&&myProfile.kind!=="company");
+ if(activeState&&!states.rooms.some(function(r){return r.name===activeState;}))activeState=null;
+ var doors=[
+  {key:"pay",icon:"💵",name:"PAY BOARD",
+   small:crewBad?"could not load":jobs.length+" crew job"+(jobs.length===1?"":"s")},
+  {key:"match",icon:"🎯",name:"MATCH ME",
+   small:crewBad?"could not load":eligible?matches.length+" may fit":!user?"sign in first":"your profile"},
+  {key:"states",icon:"🌎",name:"STATE ROOMS",
+   small:states.rooms.length+" real state"+(states.rooms.length===1?"":"s")}];
+ var html='<div class="job-doors">'+doors.map(function(d){
+   return '<button class="job-door" type="button" data-job-door="'+d.key
+    +'" aria-pressed="'+(jobDoor===d.key)+'"><span>'+d.icon+'</span>'+d.name
+    +'<small>'+esc(d.small)+'</small></button>';}).join("")+'</div>';
+ if(jobDoor==="pay"){
+  var listed=jobs.filter(function(x){return x.pay;}).length;
+  html+='<div class="job-door-panel"><p class="explore-section">💵 PAY BOARD ('+jobs.length+')</p>'
+   +(crewBad?'<p><strong>Crew jobs could not load.</strong> No pay was counted or made up.</p>'
+    :!jobs.length?'<p><strong>0 crew jobs up yet.</strong> The first real NEED A CREW lands here with its pay up front.</p>'
+    :'<p><strong>'+listed+' of '+jobs.length+' listed pay.</strong> Newest first — pay is never ranked, because people write it different ways.</p>'
+     +jobs.map(function(x){return jobDoorRow(x);}).join(""))
+   +'<p class="small">Worker pay and per diem exactly as the poster wrote them, not checked by Dismukes Recruiting. “Not listed” means they left it empty. Workers never pay; hiring goes through Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="match"){
+  html+='<div class="job-door-panel"><p class="explore-section">🎯 MATCH ME'
+   +(eligible&&!crewBad?' ('+matches.length+')':"")+'</p>'
+   +(crewBad?'<p><strong>Crew jobs could not load.</strong> Nothing was matched or made up.</p>'
+    :!user?'<p><strong>Sign in first.</strong> Match Me reads the trade and town on your own profile, right here on your phone.</p>'
+    :!myProfile?'<p><strong>Make your profile first</strong> — tap Me below — then Match Me can read your trade and town.</p>'
+    :myProfile.kind==="company"?'<p><strong>MATCH ME is for workers.</strong> Companies post 🚨 NEED A CREW, and real hands tap I\'M IN through Dismukes.</p>'
+    :!jobs.length?'<p><strong>0 crew jobs up yet,</strong> so there is nothing honest to match you to. The first real one gets checked against your trade and town.</p>'
+    :!matches.length?'<p><strong>0 of the '+jobs.length+' crew job'+(jobs.length===1?"":"s")
+      +' up line up with your trade “'+esc(myProfile.trade)+'” or your town and state yet.</strong> Every real job is still in Jobs First.</p>'
+    :matches.map(function(r){return jobDoorRow(r.x,r.why);}).join("")
+     +(myProfile.is_public?"":'<p class="small"><strong>Your profile is private.</strong> Publish it before you can tap 🙋 I\'M IN.</p>'))
+   +'<p class="small">A match only means trade words or town/state line up. It is not a job offer, not checked, and no guarantee of work, pay, or a call. Connections go through Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="states"){
+  var room=states.rooms.filter(function(r){return r.name===activeState;})[0];
+  html+='<div class="job-door-panel"><p class="explore-section">🌎 STATE ROOMS ('+states.rooms.length+')</p>'
+   +'<p class="small">Real filters, not groups. Only states with a real public person or crew job get a room; town and state only, never an exact address.</p>'
+   +(directoryBad?'<p class="small">👷 Public people could not load, so nobody is counted here.</p>':"")
+   +(crewBad?'<p class="small">🚨 Crew jobs could not load, so no job is counted here.</p>':"")
+   +(states.rooms.length?'<div class="trade-rooms">'+states.rooms.map(function(r){
+      return '<button class="trade-room" type="button" data-state-room="'+esc(r.name)
+       +'" aria-pressed="'+(activeState===r.name)+'"><span>🌎</span>'+esc(r.name)
+       +'<small>'+r.people.length+' people · '+r.jobs.length+' crew jobs</small></button>';}).join("")+'</div>'
+    :'<p><strong>0 state rooms yet.</strong> The first real person or job with a state we can read opens one.</p>')
+   +(states.noPeople||states.noJobs?'<p class="small">'+states.noPeople+' public people and '
+      +states.noJobs+' crew jobs did not list a state we can read, so they were not put in a room or guessed at.</p>':"")
+   +(room?'<p class="explore-section">🌎 '+esc(room.name)+' · '+room.people.length+' people · '
+      +room.jobs.length+' crew jobs</p>'
+     +'<p class="explore-section">👷 PEOPLE ('+room.people.length+')</p>'
+     +(room.people.length?room.people.map(function(p){
+        var place=safePlace(p.place);
+        return '<button class="map-row" type="button" data-go-profile="'+esc(p.profile_id)
+         +'" aria-label="Open '+esc(p.display_name)+' page">'
+         +avatar(p.display_name,p.avatar_path)
+         +'<span><strong>'+esc(p.display_name)+'</strong>'+esc(p.trade)
+         +' · '+kindLabel(p.kind)+(place.label?' · '+esc(place.label):"")+'</span></button>';}).join("")
+      :'<p><strong>0 people here yet.</strong></p>')
+     +'<p class="explore-section">🚨 CREW JOBS ('+room.jobs.length+')</p>'
+     +(room.jobs.length?room.jobs.map(function(x){return jobDoorRow(x);}).join("")
+      :'<p><strong>0 crew jobs here yet.</strong></p>'):"")
+   +'<p class="small">Newest loaded crew jobs only, same as the feed. Contact is never public.</p></div>';}
+ box.innerHTML=html;
+ [].forEach.call(box.querySelectorAll("[data-job-door]"),function(b){
+  b.onclick=function(){
+   jobDoor=jobDoor===b.dataset.jobDoor?null:b.dataset.jobDoor;renderJobDoors();};});
+ [].forEach.call(box.querySelectorAll("[data-state-room]"),function(b){
+  b.onclick=function(){
+   activeState=activeState===b.dataset.stateRoom?null:b.dataset.stateRoom;renderJobDoors();};});
+ [].forEach.call(box.querySelectorAll("[data-door-job]"),function(b){
+  b.onclick=function(){openCrewJob(b.dataset.doorJob);};});
  hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
@@ -1934,13 +2086,13 @@ function renderAllPosts(){
  }
  bindPosts(list);bindCrew(list);bindClipVideos(list);hydrateImages(list);watchClips();
  if(feedMode==="clips")list.scrollTop=clipScroll;
- renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();}
+ renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();renderJobDoors();}
 async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();await loadSaves();await loadReadyToday();
  var fr=await db.rpc("network_friday_pick");
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();renderCrewMap();syncClips();return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
   .concat(fridayPost?[fridayPost.post_id]:[]));
