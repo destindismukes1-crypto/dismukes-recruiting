@@ -315,6 +315,11 @@ body.clips-open{overflow:hidden}
 /* v23: years badges. */
 .years-badge{display:inline-block;background:#FFD21F;color:#000;border-radius:999px;padding:5px 13px;font-size:16px;font-weight:900;margin:6px 0}
 .worker-main .years-badge{display:inline-block}
+/* v24: safety minute + verse, small inside TODAY. */
+.today-minute{display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px}
+@media(min-width:620px){.today-minute{grid-template-columns:1fr 1fr}}
+.today-minute div{border:2px solid #333;border-radius:13px;padding:10px 12px;background:#050505}
+.today-minute p{margin:4px 0}.today-minute .minute-head{font-weight:900;color:#FFD21F}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -361,12 +366,6 @@ body.clips-open{overflow:hidden}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Per Diem Inside + Break Room + Years Badges v23.</p>
-<div class="card today-card" id="todayCard">
-<h3>🌅 TODAY</h3>
-<div id="todayBox"><p>Loading today…</p></div>
-<p class="status" id="todayStatus" role="status" aria-live="polite"></p>
-</div>
 <div class="card" id="storiesCard">
 <h3>⭕ Stories — the last 24 hours</h3>
 <div class="stories-row" id="storiesRow"><p>Loading stories…</p></div>
@@ -392,6 +391,12 @@ body.clips-open{overflow:hidden}
 <p class="small">Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in the caption, picture, or video; only show work you have the right to show.</p>
 </div>
 </div>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Stories First + Safety Minute + Verse of the Day + Company Door v24.</p>
+<div class="card today-card" id="todayCard">
+<h3>🌅 TODAY</h3>
+<div id="todayBox"><p>Loading today…</p></div>
+<p class="status" id="todayStatus" role="status" aria-live="polite"></p>
+</div>
 <div class="card" id="exploreCard">
 <h3>🔎 SEARCH</h3>
 <label for="networkSearch">People, trades, towns, posts, or crew jobs</label>
@@ -409,7 +414,7 @@ body.clips-open{overflow:hidden}
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, and veterans. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, and real companies. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -1693,6 +1698,62 @@ function followingIdMap(){
  if(followCounts)Object.keys(followCounts).forEach(function(id){
   if(followCounts[id].mine)ids[id]=true;});
  return ids;}
+/* v24 Safety Minute + Verse of the Day: small, inside TODAY, picked
+   by the Eastern date (the server day when signed in). General
+   reminders only -- the job site's rules, training, and supervisor
+   win. Verses are short public-domain King James text with the
+   reference. Nothing plays on its own. */
+var SAFETY_MINUTES=[
+ "Before the first tool turns, look up, down, and all around your work area.",
+ "Check your gear before you wear it. Torn, cracked, or missing pieces go to your supervisor, not back to work.",
+ "If a job does not look right, stop and ask. A question costs less than a hurt hand.",
+ "Keep cords, hoses, and scrap out of walkways. A clean path is a safe path.",
+ "Never stand under a raised load, and stay clear of where it could swing.",
+ "Read the label before you open it. If the label is gone, do not guess what is inside.",
+ "Three points of contact on a ladder, and face the ladder going up and down.",
+ "Damaged tools do not get one more job. Take them out of service the way your site says.",
+ "Watch blind spots around trucks and equipment. Make eye contact before you cross.",
+ "Eye and hearing protection only work when they are on before the noise and dust start.",
+ "Drink water through the shift and tell your supervisor early if the heat is getting to you.",
+ "Never bypass a guard, lock, or tag. If it is in your way, get the person in charge.",
+ "Tie off and anchor only the way you were trained and your site requires.",
+ "At shift end, leave the area safe for the next hand: tools up, spills told, hazards marked."];
+var DAY_VERSES=[
+ ["The LORD is my shepherd; I shall not want.","Psalm 23:1"],
+ ["This is the day which the LORD hath made; we will rejoice and be glad in it.","Psalm 118:24"],
+ ["Trust in the LORD with all thine heart; and lean not unto thine own understanding.","Proverbs 3:5"],
+ ["I can do all things through Christ which strengtheneth me.","Philippians 4:13"],
+ ["Commit thy works unto the LORD, and thy thoughts shall be established.","Proverbs 16:3"],
+ ["My help cometh from the LORD, which made heaven and earth.","Psalm 121:2"],
+ ["God is our refuge and strength, a very present help in trouble.","Psalm 46:1"],
+ ["And let us not be weary in well doing: for in due season we shall reap, if we faint not.","Galatians 6:9"],
+ ["Commit thy way unto the LORD; trust also in him; and he shall bring it to pass.","Psalm 37:5"],
+ ["For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.","2 Timothy 1:7"],
+ ["They are new every morning: great is thy faithfulness.","Lamentations 3:23"],
+ ["Iron sharpeneth iron; so a man sharpeneth the countenance of his friend.","Proverbs 27:17"],
+ ["And whatsoever ye do, do it heartily, as to the Lord, and not unto men;","Colossians 3:23"],
+ ["We love him, because he first loved us.","1 John 4:19"],
+ ["Be of good courage, and he shall strengthen your heart, all ye that hope in the LORD.","Psalm 31:24"]];
+function easternDayText(){
+ if(myCheckin&&myCheckin.server_day)return myCheckin.server_day;
+ try{
+  var parts={},rows=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+   year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+  rows.forEach(function(x){parts[x.type]=x.value;});
+  return parts.year+"-"+parts.month+"-"+parts.day;
+ }catch(e){return new Date().toISOString().slice(0,10);}}
+function dayPick(list){
+ var d=easternDayText().split("-");
+ var n=Math.floor(Date.UTC(+d[0],+d[1]-1,+d[2])/86400000);
+ return list[((n%list.length)+list.length)%list.length];}
+function todayMinuteHtml(){
+ var verse=dayPick(DAY_VERSES);
+ return '<div class="today-minute"><div><p class="minute-head">🦺 SAFETY MINUTE</p>'
+  +'<p>'+esc(dayPick(SAFETY_MINUTES))+'</p>'
+  +'<p class="small">General reminder only, not medical or legal advice. Your job site\'s rules, training, and supervisor win.</p></div>'
+  +'<div><p class="minute-head">📖 VERSE OF THE DAY</p>'
+  +'<p>“'+esc(verse[0])+'”</p><p class="small"><strong>'+esc(verse[1])
+  +'</strong> · King James Version</p></div></div>';}
 function renderToday(){
  var box=el("todayBox");if(!box)return;
  var crews=visibleCrews().slice().sort(function(a,b){
@@ -1741,6 +1802,7 @@ function renderToday(){
     :'<p><strong>'+pPosts+' posts · '+pStories+' stories · '+pCrews+' crew jobs</strong> from your '+n+' '+(n===1?"person":"people")+', in the newest loaded work.</p>'
      +'<button class="jobs-first-btn" type="button" data-your-people>👥 SEE YOUR PEOPLE</button>')
    +'</div>';}
+ html+=todayMinuteHtml();
  box.innerHTML=html;
  var rb=box.querySelector("[data-ready-today]");
  if(rb)rb.onclick=async function(){
@@ -1928,6 +1990,9 @@ function renderJobDoors(){
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
  var apprentices=saysRows("\\bapprentice(?:s|ship|ships)?\\b");
  var veterans=saysRows("\\bveterans?\\b");
+ var companies=(directoryBad?[]:visiblePeople()).filter(function(p){
+  return p.kind==="company";})
+  .sort(function(a,b){return String(a.display_name).localeCompare(String(b.display_name));});
  var eligible=!!(user&&myProfile&&myProfile.kind!=="company");
  if(activeState&&!states.rooms.some(function(r){return r.name===activeState;}))activeState=null;
  var doors=[
@@ -1941,7 +2006,9 @@ function renderJobDoors(){
   {key:"apprentice",icon:"👶",name:"APPRENTICE",
    small:directoryBad?"could not load":apprentices.length+" say so"},
   {key:"veteran",icon:"🎖️",name:"VETERAN",
-   small:directoryBad?"could not load":veterans.length+" say so"}];
+   small:directoryBad?"could not load":veterans.length+" say so"},
+  {key:"company",icon:"🚪",name:"COMPANY DOOR",
+   small:directoryBad?"could not load":companies.length+" real compan"+(companies.length===1?"y":"ies")}];
  var html='<div class="job-doors">'+doors.map(function(d){
    return '<button class="job-door" type="button" data-job-door="'+d.key
     +'" aria-pressed="'+(jobDoor===d.key)+'"><span>'+d.icon+'</span>'+d.name
@@ -2006,6 +2073,26 @@ function renderJobDoors(){
  else if(jobDoor==="veteran"){
   html+=saysPanel("🎖️ VETERAN",veterans,
    "0 public workers say veteran yet. The first real one who writes it on their profile lands here.","veteran");}
+ else if(jobDoor==="company"){
+  html+='<div class="job-door-panel"><p class="explore-section">🚪 COMPANY DOOR'
+   +(directoryBad?"":' ('+companies.length+')')+'</p>'
+   +(directoryBad?'<p><strong>Public people could not load.</strong> No company was counted or made up.</p>'
+    :!companies.length?'<p><strong>0 public companies here yet.</strong> The first real company that publishes its profile lands here with its crew jobs.</p>'
+    :companies.map(function(p){
+      var place=safePlace(p.place),f=followOf(p.profile_id);
+      var theirs=jobs.filter(function(x){return x.profile_id===p.profile_id;});
+      return '<button class="map-row" type="button" data-go-profile="'+esc(p.profile_id)
+       +'" aria-label="Open '+esc(p.display_name)+' page">'
+       +avatar(p.display_name,p.avatar_path)
+       +'<span><strong>'+esc(p.display_name)+'</strong>'+esc(p.trade)
+       +' · 🤝 Company'+(place.label?' · '+esc(place.label):"")
+       +'<br>'+(crewBad?"🚨 Crew jobs could not load"
+          :'🚨 '+theirs.length+' crew job'+(theirs.length===1?"":"s")+' in the newest loaded work')
+       +(f?'<br>👥 '+esc(f.followers)+' followers'+(f.mine?" · ✓ you follow them":""):"")
+       +'<br>Tap their Page to follow them.</span></button>'
+       +(!crewBad&&theirs.length?theirs.map(function(x){return jobDoorRow(x);}).join(""):"");
+     }).join(""))
+   +'<p class="small">Real public company profiles only, owner-written and not checked or endorsed by Dismukes Recruiting. Newest loaded crew jobs only, same as the feed. No contact, no recruiting-fee amounts, workers never pay; to take a crew, companies sign through Dismukes Recruiting.</p></div>';}
  box.innerHTML=html;
  [].forEach.call(box.querySelectorAll("[data-job-door]"),function(b){
   b.onclick=function(){
