@@ -1,0 +1,206 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your Realm World with DD — Live Server</title>
+<meta name="description" content="Make your avatar, walk the city, work jobs, get a house and business, travel to Atlantis and space, and text chat with real players online.">
+<link rel="canonical" href="https://dismukesrecruiting.com/your-realm-world/">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#070a0c;color:#f4f1e8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:10px 14px 6px;display:flex;justify-content:space-between;gap:10px;align-items:end}h1{margin:0;font-size:22px;line-height:1;text-transform:uppercase}h1 b{color:#39ff14}
+#status{font-size:12px;color:#ffd166;text-align:right}.wrap{max-width:760px;margin:auto}
+#join{padding:12px 14px 30px}.card{background:#12191d;border:1px solid #2b3a40;border-radius:16px;padding:16px}
+label{font-weight:700;display:block;margin:12px 0 6px}input[type=text]{width:100%;padding:13px;border-radius:10px;border:1px solid #40525a;background:#080d0f;color:#fff;font-size:17px}
+.outfits{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.outfits button{background:linear-gradient(#26343b,#10171b);border:2px solid #33454d;border-radius:12px;color:#fff;padding:4px 2px;font-size:11px}
+.outfits img{width:100%;height:104px;object-fit:contain;object-position:bottom}.outfits .on{border-color:#39ff14;box-shadow:0 0 0 2px #39ff1455}
+.big{width:100%;padding:15px;border:0;border-radius:12px;background:#39ff14;color:#000;font-weight:900;font-size:18px;margin-top:14px}
+.small{font-size:12px;color:#b9c4c7;line-height:1.45}.rules{background:#0a1013;border-left:4px solid #ffd166;padding:10px;border-radius:8px}
+#game{display:none}#scene{position:relative;height:54vh;min-height:360px;overflow:hidden;border-block:2px solid #2c3c42;touch-action:none;user-select:none}
+#bg{position:absolute;inset:0;transition:background .4s}.prop{position:absolute;transform:translate(-50%,-100%);text-align:center;filter:drop-shadow(0 8px 8px #0009);pointer-events:none}
+.prop i{font-style:normal;font-size:54px;display:block;line-height:1}.prop span{background:#000c;border:1px solid #ffffff55;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:800;white-space:nowrap}
+.player{position:absolute;width:86px;height:168px;transform:translate(-50%,-100%);transition:left .18s linear,top .18s linear;pointer-events:none;text-align:center}
+.player img.body{width:86px;height:145px;object-fit:contain;object-position:bottom;filter:drop-shadow(0 10px 7px #000b)}
+.player .nm{display:inline-block;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#000d;border:1px solid #39ff14;color:#fff;border-radius:99px;padding:1px 7px;font-size:11px;font-weight:800}
+.player .face{position:absolute;left:50%;top:18px;width:34px;height:34px;transform:translateX(-50%);border-radius:50%;object-fit:cover;border:2px solid #fff}
+.player .pet{position:absolute;left:-24px;bottom:0;font-size:34px;filter:drop-shadow(0 6px 5px #000b)}
+.player .ride{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);font-size:48px}
+#zoneName{position:absolute;left:10px;top:10px;background:#000b;padding:7px 11px;border-radius:10px;font-weight:900}#money{position:absolute;right:10px;top:10px;background:#000b;color:#39ff14;padding:7px 11px;border-radius:10px;font-weight:900}
+#toast{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:#000d;border:1px solid #ffd166;padding:8px 12px;border-radius:10px;display:none;max-width:92%;text-align:center;font-weight:700}
+.bar{display:flex;gap:6px;overflow-x:auto;padding:8px}.bar button,#actions button{flex:none;border:1px solid #3a4c54;background:#162126;color:#fff;border-radius:99px;padding:9px 12px;font-weight:800}
+.bar .on{background:#39ff14;color:#000}#actions{display:flex;gap:6px;flex-wrap:wrap;padding:0 8px 8px}#actions button,#voiceRow button{border-radius:10px;background:#24323a;border:1px solid #3a4c54;color:#fff;padding:9px 12px;font-weight:800}
+#pad{position:absolute;right:12px;bottom:12px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:4px;z-index:5}
+#pad button{border-radius:50%;border:1px solid #fff8;background:#000a;color:#fff;font-size:20px}
+#chat{padding:4px 10px 24px}#online{font-size:13px;color:#b9c4c7;margin:4px 2px}#log{height:150px;overflow:auto;background:#0b1114;border:1px solid #2b3a40;border-radius:12px;padding:9px}
+.msg{margin:5px 0;overflow-wrap:anywhere}.msg b{color:#39ff14}.msg button{background:none;border:0;color:#8fa0a6;font-size:11px;text-decoration:underline}
+#sendRow{display:flex;gap:7px;margin-top:8px}#sendRow input{flex:1}#sendRow button{background:#39ff14;border:0;border-radius:10px;font-weight:900;padding:0 18px}
+a{color:#39ff14}
+</style></head><body><div class="wrap">
+<header><h1>Your Realm World<br><b>with DD</b></h1><div id="status">LIVE SERVER<br>real players · text chat</div></header>
+
+<section id="join"><div class="card">
+<p style="margin-top:0">Make your avatar, walk the world, work, ride, and talk with <b>real people online</b>. Detailed 2D on your phone — not true VR, and no fake players.</p>
+<label for="name">Your game name</label><input id="name" type="text" maxlength="18" autocomplete="off" placeholder="Name people will see">
+<label>Pick your look / job clothes</label><div class="outfits" id="outfits"></div>
+<label>Pick a pet to follow you</label><div class="bar" id="pets" style="padding:0"></div>
+<label for="selfie">Optional selfie face</label><input id="selfie" type="file" accept="image/*" capture="user">
+<p class="small">Your selfie stays only on this phone for this visit. It is never uploaded, stored, sent to other players, or used for facial recognition or identity matching. Other players see only the outfit you picked.</p>
+<div class="rules small"><b>World rules:</b> be decent. No threats, hate, sexual talk with minors, scams, spam, or anybody's private phone, address, passwords or bank info. Chat is live and not saved by this game. There is no human moderator watching — block anybody you don't want to see.</div>
+<button class="big" id="enter">ENTER THE LIVE WORLD</button>
+<p class="small" id="joinErr"></p>
+</div></section>
+
+<main id="game">
+<div id="scene"><div id="bg"></div><div id="props"></div><div id="players"></div>
+<div id="zoneName"></div><div id="money">$0 game money</div><div id="toast"></div>
+<div id="pad"><span></span><button data-d="0,-1" aria-label="Up">▲</button><span></span><button data-d="-1,0" aria-label="Left">◀</button><button data-d="0,1" aria-label="Down">▼</button><button data-d="1,0" aria-label="Right">▶</button></div>
+</div>
+<nav class="bar" id="zones"></nav><div id="actions"></div>
+<section id="chat"><div id="online">Connecting…</div>
+<div id="voiceRow" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:4px 0"><button id="voiceBtn">🎙️ Join voice (mic off until you tap)</button><button id="muteBtn" style="display:none">🔇 Mute me</button><span id="voiceStatus" class="small">Voice is off. No recording, nothing stored. Only players in your zone who also join voice can hear you.</span></div><div id="log" aria-live="polite"></div>
+<div id="sendRow"><input id="text" type="text" maxlength="120" placeholder="Talk to real players…"><button id="send">SEND</button></div>
+<p class="small">120 letters, one message every 2 seconds. Tap Block beside a message to mute and hide that player on your phone. Report-hide does the same here; it does not send a report to a moderator. <a href="../games.html">All games</a></p>
+</section></main></div>
+
+<script type="module">
+import {SUPABASE_URL,SUPABASE_ANON_KEY} from '../my-hawk/config.js';
+const $=id=>document.getElementById(id);
+const OUTFITS=['cowboy','street','blaster','painter','welder','construction','mechanic','electrician','pilot','chef','doctor','firefighter'];
+let outfit='cowboy',selfieURL='',pet='🐕';
+const PETS=[['','No pet'],['🐕','Dog'],['🐈','Cat'],['🦅','Hawk'],['🐎','Horse'],['🐬','Dolphin'],['🦉','Owl']];
+PETS.forEach(([e,n])=>{const b=document.createElement('button');b.type='button';b.textContent=(e||'✕')+' '+n;if(e===pet)b.className='on';
+ b.onclick=()=>{pet=e;document.querySelectorAll('#pets button').forEach(x=>x.classList.remove('on'));b.classList.add('on')};$('pets').append(b)});
+OUTFITS.forEach(o=>{const b=document.createElement('button');b.type='button';b.dataset.o=o;if(o===outfit)b.className='on';
+ b.innerHTML=`<img src="../assets/site/outfit-${o}.webp" alt="">${o}`;b.onclick=()=>{outfit=o;document.querySelectorAll('.outfits button').forEach(x=>x.classList.toggle('on',x.dataset.o===o))};$('outfits').append(b)});
+$('selfie').onchange=e=>{if(selfieURL)URL.revokeObjectURL(selfieURL);selfieURL=e.target.files[0]?URL.createObjectURL(e.target.files[0]):''};
+
+const ZONES={
+ city:{n:'🏙️ DD City',bg:'linear-gradient(#16283d 0 48%,#3d3a35 48% 58%,#17191b 58%)',p:[['🏢',12,58,'Downtown'],['🏠',34,57,'House $400'],['🏪',57,57,'Business $300'],['🚗',78,72,'Cars'],['🏍️',91,82,'Ride']]},
+ yard:{n:'👷 Job Yard',bg:'linear-gradient(#35506b 0 45%,#6b5a43 45% 60%,#2a2722 60%)',p:[['🏗️',16,60,'Job Yard'],['🛢️',42,62,'Blast Pot'],['🚚',68,68,'Crew Truck'],['🧰',88,66,'Work a Shift']]},
+ diner:{n:'🍔 Diner',bg:'linear-gradient(#4a2430 0 52%,#7a4a35 52% 62%,#241816 62%)',p:[['🍔',18,60,'Diner'],['☕',45,66,'Coffee'],['🪑',70,70,'Hang Out'],['🎵',90,62,'Jukebox']]},
+ garage:{n:'🔧 Garage',bg:'linear-gradient(#26313a 0 50%,#4b4f52 50% 60%,#191c1e 60%)',p:[['🏭',15,60,'Garage'],['🛻',42,70,'Truck'],['🏎️',70,74,'Fast Car'],['🔧',90,64,'Tools']]},
+ sky:{n:'✈️ Skyport & Carrier',bg:'linear-gradient(#6fa8cf 0 55%,#31566e 55% 68%,#17242c 68%)',p:[['✈️',18,62,'Plane'],['🚁',42,58,'Helicopter'],['🚢',72,72,'Flight Carrier'],['🛩️',91,48,'Jet']]},
+ sea:{n:'🌊 Atlantis',bg:'linear-gradient(#0b5d78,#06324f 55%,#021725)',p:[['🚤',12,42,'Boat'],['🤿',34,66,'Submarine'],['🏛️',62,72,'Atlantis'],['🧜‍♀️',84,66,'Mermaids'],['🪸',94,88,'Reef']]},
+ space:{n:'🚀 Space',bg:'radial-gradient(circle at 80% 15%,#fff 0 1px,transparent 2px),radial-gradient(circle at 20% 25%,#fff 0 1px,transparent 2px),linear-gradient(#050816,#111638 60%,#05060d)',p:[['🚀',16,68,'Rocket'],['🛸',48,45,'UFO'],['👽',72,68,'Aliens'],['🛰️',91,38,'DD Station']]}
+};
+const me={id:crypto.randomUUID(),name:'',outfit,zone:'city',x:50,y:86,ride:'',pet:'🐕',voice:false};
+let ch,players=new Map(),blocked=new Set(),money=0,house=false,biz=false,lastSend=0,lastPos=0;
+
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
+function clean(s,n){return String(s||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,n)}
+function publicMe(){return{id:me.id,name:me.name,outfit:me.outfit,zone:me.zone,x:Math.round(me.x),y:Math.round(me.y),ride:me.ride,pet:me.pet,voice:me.voice}}
+function render(){
+ const z=ZONES[me.zone];$('bg').style.background=z.bg;$('zoneName').textContent=z.n;
+ $('money').textContent='$'+money+' game money'+(house?' · 🏠':'')+(biz?' · 🏪':'');
+ $('props').innerHTML=z.p.map(p=>`<div class="prop" style="left:${p[1]}%;top:${p[2]}%"><i>${p[0]}</i><span>${p[3]}</span></div>`).join('');
+ document.querySelectorAll('#zones button').forEach(b=>b.classList.toggle('on',b.dataset.z===me.zone));
+ const all=[me,...players.values()].filter(p=>p.zone===me.zone&&!blocked.has(p.id));
+ $('players').innerHTML='';
+ all.forEach(p=>{const d=document.createElement('div');d.className='player';d.style.left=p.x+'%';d.style.top=p.y+'%';d.style.zIndex=Math.round(p.y);
+  const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name;d.append(nm);
+  const img=document.createElement('img');img.className='body';img.src='../assets/site/outfit-'+(OUTFITS.includes(p.outfit)?p.outfit:'street')+'.webp';img.alt='';d.append(img);
+  if(p.id===me.id&&selfieURL){const f=document.createElement('img');f.className='face';f.src=selfieURL;f.alt='';d.append(f)}
+  if(p.pet&&PETS.some(x=>x[0]===p.pet)){const r=document.createElement('span');r.className='pet';r.textContent=p.pet;d.append(r)}
+  if(p.ride){const r=document.createElement('span');r.className='ride';r.textContent=p.ride;d.append(r)}
+  $('players').append(d)});
+ const n=1+[...players.values()].filter(p=>!blocked.has(p.id)).length;
+ $('online').textContent=n+' real player'+(n===1?'':'s')+' online · '+z.n+' · tap the ground or use the arrows';
+ actions();
+}
+function actions(){
+ const A={city:[['🚗 Take a car',()=>ride('🚗')],['🏠 Buy house $400',()=>buy('house',400)],['🏪 Start business $300',()=>buy('biz',300)]],
+ yard:[['👷 Work a shift +$60',()=>{money+=60;toast('Shift done. +$60 game money.');render()}],['🚚 Crew truck',()=>ride('🚚')]],
+ diner:[['☕ Coffee',()=>toast('Coffee at the diner. Talk in the chat below.')]],garage:[['🛻 Take truck',()=>ride('🛻')],['🏎️ Fast car',()=>ride('🏎️')]],
+ sky:[['✈️ Fly plane',()=>ride('✈️')],['🚁 Helicopter',()=>ride('🚁')],['🚢 Carrier',()=>ride('🚢')]],
+ sea:[['🚤 Boat',()=>ride('🚤')],['🤿 Submarine',()=>ride('🛟')],['🧜‍♀️ See mermaids',()=>toast('Atlantis is open. The mermaids are by the temple.')]],
+ space:[['🚀 Rocket',()=>ride('🚀')],['🛸 Fly UFO',()=>ride('🛸')],['👽 Meet aliens',()=>toast('The aliens are watching. Be decent.')]]}[me.zone];
+ $('actions').innerHTML='';[...A,['🚶 Get out',()=>ride('')]].forEach(([t,fn])=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;$('actions').append(b)});
+ if(biz&&me.zone==='city'){const b=document.createElement('button');b.textContent='🏪 Collect business +$25';b.onclick=()=>{money+=25;render()};$('actions').append(b)}
+}
+function ride(r){me.ride=r;render();sendPos(true)}
+function buy(k,c){if(k==='house'&&house||k==='biz'&&biz)return toast('You already have it this visit.');
+ if(money<c)return toast('Work shifts at the Job Yard first. You need $'+c+' game money.');
+ money-=c;if(k==='house')house=true;else biz=true;toast(k==='house'?'House is yours this visit.':'Business open this visit.');render()}
+Object.entries(ZONES).forEach(([k,z])=>{const b=document.createElement('button');b.dataset.z=k;b.textContent=z.n;
+ b.onclick=()=>{me.zone=k;me.x=50;me.y=86;me.ride='';render();sendPos(true);ch?.track(publicMe());voiceZoneChanged()};$('zones').append(b)});
+function move(x,y){me.x=Math.max(5,Math.min(95,x));me.y=Math.max(58,Math.min(98,y));render();sendPos()}
+function sendPos(force){const n=Date.now();if(!ch||(!force&&n-lastPos<250))return;lastPos=n;ch.send({type:'broadcast',event:'pos',payload:publicMe()})}
+$('scene').addEventListener('pointerdown',e=>{if(e.target.closest('#pad'))return;const r=$('scene').getBoundingClientRect();move((e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100)});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{const[d,e]=b.dataset.d.split(',').map(Number),s=me.ride?10:6;move(me.x+d*s,me.y+e*s)});
+addEventListener('keydown',e=>{if($('game').style.display!=='block'||document.activeElement===$('text'))return;
+ const m={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,-6],ArrowDown:[0,6]}[e.key];if(m){e.preventDefault();move(me.x+m[0],me.y+m[1])}});
+
+function addMsg(p,own){
+ if(blocked.has(p.id))return;const d=document.createElement('div');d.className='msg';
+ const b=document.createElement('b');b.textContent=clean(p.name,18)+': ';d.append(b,document.createTextNode(clean(p.text,120)+' '));
+ if(!own){['Block','Report-hide'].forEach(t=>{const x=document.createElement('button');x.textContent=t;
+  x.onclick=()=>{blocked.add(p.id);players.delete(p.id);closePeer(p.id);d.remove();render();toast('Hidden on your phone.')};d.append(x)})}
+ $('log').append(d);$('log').scrollTop=1e9;
+}
+function sendChat(){const t=clean($('text').value,120);if(!t||!ch)return;
+ if(Date.now()-lastSend<2000)return toast('Slow down — one message every 2 seconds.');
+ lastSend=Date.now();const p={id:me.id,name:me.name,text:t};ch.send({type:'broadcast',event:'chat',payload:p});addMsg(p,true);$('text').value=''}
+$('send').onclick=sendChat;$('text').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+
+
+// Opt-in WebRTC voice. Supabase Realtime carries signaling only; audio goes
+// peer to peer, is never recorded or stored. STUN only (no TURN), so some
+// strict networks may not connect.
+let mic=null,peers=new Map(),muted=false;window.__realmPeers=peers;
+function vstatus(){const n=[...peers.values()].filter(p=>p.pc.connectionState==='connected').length;
+ $('voiceStatus').textContent=me.voice?('🎙️ Voice on in this zone · '+n+' voice connection'+(n===1?'':'s')+' · not recorded'):'Voice is off. No recording, nothing stored.'}
+function sig(to,type,data){ch?.send({type:'broadcast',event:'rtc',payload:{from:me.id,to,type,data,zone:me.zone}})}
+function closePeer(id){const p=peers.get(id);if(!p)return;p.pc.close();p.audio.remove();peers.delete(id);vstatus()}
+function makePeer(id){
+ if(peers.has(id))return peers.get(id);
+ const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ const audio=document.createElement('audio');audio.autoplay=true;audio.style.display='none';document.body.append(audio);
+ mic.getTracks().forEach(t=>pc.addTrack(t,mic));
+ pc.ontrack=e=>{audio.srcObject=e.streams[0]};
+ pc.onicecandidate=e=>{if(e.candidate)sig(id,'ice',e.candidate.toJSON())};
+ pc.onconnectionstatechange=vstatus;
+ const p={pc,audio};peers.set(id,p);return p}
+async function offerTo(id){if(peers.has(id))return;const p=makePeer(id);const o=await p.pc.createOffer();await p.pc.setLocalDescription(o);sig(id,'offer',o)}
+async function onRTC(p){
+ if(!me.voice||!mic||blocked.has(p.from)||p.zone!==me.zone)return;
+ try{
+  if(p.type==='hello'&&p.to==='all'){if(p.from===me.id)return;if(me.id<p.from)await offerTo(p.from);else sig(p.from,'ready',{});return}
+  if(p.type==='bye')return closePeer(p.from);
+  if(p.to!==me.id)return;
+  if(p.type==='ready'){await offerTo(p.from);return}
+  if(p.type==='offer'&&peers.has(p.from)&&peers.get(p.from).pc.signalingState==='have-local-offer'){
+    if(me.id<p.from)return; closePeer(p.from)}
+  const peer=makePeer(p.from);
+  if(p.type==='offer'){await peer.pc.setRemoteDescription(p.data);const a=await peer.pc.createAnswer();await peer.pc.setLocalDescription(a);sig(p.from,'answer',a)}
+  else if(p.type==='answer'){if(peer.pc.signalingState==='have-local-offer')await peer.pc.setRemoteDescription(p.data)}
+  else if(p.type==='ice'){await peer.pc.addIceCandidate(p.data)}
+ }catch(e){console.warn('voice',e.message)}}
+function voiceZoneChanged(){if(!me.voice)return;[...peers.keys()].forEach(closePeer);sig('all','hello',{})}
+$('voiceBtn').onclick=async()=>{
+ if(me.voice){sig('all','bye',{});[...peers.keys()].forEach(closePeer);mic?.getTracks().forEach(t=>t.stop());mic=null;me.voice=false;
+  $('voiceBtn').textContent='🎙️ Join voice (mic off until you tap)';$('muteBtn').style.display='none';ch?.track(publicMe());sendPos(true);vstatus();return}
+ try{mic=await navigator.mediaDevices.getUserMedia({audio:true,video:false})}
+ catch(e){$('voiceStatus').textContent='Microphone was not allowed, so voice stayed off.';return}
+ me.voice=true;muted=false;$('voiceBtn').textContent='📴 Leave voice';$('muteBtn').style.display='';$('muteBtn').textContent='🔇 Mute me';
+ await ch?.track(publicMe());sendPos(true);sig('all','hello',{});vstatus()};
+$('muteBtn').onclick=()=>{muted=!muted;mic?.getAudioTracks().forEach(t=>t.enabled=!muted);$('muteBtn').textContent=muted?'🎙️ Unmute me':'🔇 Mute me'};
+
+$('enter').onclick=async()=>{
+ me.name=clean($('name').value,18);me.outfit=outfit;me.pet=pet;
+ if(!me.name){$('joinErr').textContent='Put a game name in first.';return}
+ $('enter').disabled=true;$('joinErr').textContent='Connecting to the live server…';
+ try{
+  const s=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  ch=s.channel('your-realm-world-dd-v1',{config:{presence:{key:me.id},broadcast:{self:false,ack:true}}});
+  ch.on('presence',{event:'sync'},()=>{const st=ch.presenceState();const seen=new Set();
+   Object.values(st).flat().forEach(p=>{if(p.id&&p.id!==me.id){seen.add(p.id);if(!players.has(p.id))players.set(p.id,{...p,name:clean(p.name,18)||'Player'})}});
+   [...players.keys()].forEach(id=>{if(!seen.has(id))players.delete(id)});render()});
+  ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id)){players.set(p.id,{...p,name:clean(p.name,18)||'Player',x:+p.x||50,y:+p.y||86});render()}});
+  ch.on('broadcast',{event:'chat'},({payload:p})=>addMsg(p,false));
+  ch.on('broadcast',{event:'rtc'},({payload:p})=>onRTC(p));
+  await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('connection timed out')),15000);
+   ch.subscribe(async(st,err)=>{if(st==='SUBSCRIBED'){clearTimeout(t);await ch.track(publicMe());res()}
+    if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(t);rej(new Error(err?.message||st))}})});
+  $('join').style.display='none';$('game').style.display='block';$('status').innerHTML='🟢 LIVE SERVER<br>connected';render();
+  addMsg({id:'dd',name:'DD',text:'You are in. Only real players show here — if it is quiet, invite somebody.'},true);
+ }catch(e){$('enter').disabled=false;$('joinErr').textContent='Could not connect to the live server: '+e.message+'. Nothing fake was opened.'}
+};
+</script></body></html>
