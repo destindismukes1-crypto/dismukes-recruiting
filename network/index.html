@@ -145,7 +145,9 @@ video.post-media{aspect-ratio:16/10}
 .post-date{font-size:14px!important;color:#bbb}
 .post-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .post-actions button{min-height:64px;border-radius:12px;border:2px solid #39FF14;background:#071207;color:#fff;font:800 19px Arial,sans-serif;cursor:pointer}
-.post-actions button:last-child{border-color:#FF6A00;background:#190d02}
+.post-actions button:last-child{border-color:#FF6A00;background:#190d02;grid-column:1/-1}
+.post-actions button[data-superlike]{border-color:#FF6A00}
+.post-actions button[data-superlike][aria-pressed="true"]{background:#FF6A00;color:#000}
 .post-actions button[aria-pressed="true"]{background:#39FF14;color:#000}
 .post-small{font-size:14px;margin:12px 0 0}.post-small button{background:none;border:0;color:#39FF14;text-decoration:underline;font:700 14px Arial,sans-serif;min-height:44px;cursor:pointer;padding:4px}
 .post-highlight{outline:5px solid #FF6A00;outline-offset:3px}
@@ -226,7 +228,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Bell v14.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Super Like v15.</p>
 <div class="feed-mode" role="group" aria-label="Feed or DD Clips">
 <button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
@@ -253,7 +255,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <section id="notifications">
 <h2>🔔 Notifications</h2>
 <div class="card">
-<p>Likes, comments, shares, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
+<p>Likes, Super Likes, comments, shares, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
 <button class="bigbtn" type="button" id="markAllRead">✓ MARK ALL READ</button>
 <p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
 <div id="noticeList"><p>Loading notifications…</p></div>
@@ -815,7 +817,7 @@ el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for go
  if(!r.error){el("profileForm").reset();el("moreFields").open=false;pick("worker");loadDir();refreshMine();}};
 
 var feedHidden=[]; try{feedHidden=JSON.parse(localStorage.getItem("dd-feed-hidden")||"[]");}catch(e){}
-var commentCounts={},commentHidden=[]; try{commentHidden=JSON.parse(localStorage.getItem("dd-comment-hidden")||"[]");}catch(e){}
+var commentCounts={},superLikes={},commentHidden=[]; try{commentHidden=JSON.parse(localStorage.getItem("dd-comment-hidden")||"[]");}catch(e){}
 function profileFeedItems(id){return feedPosts.filter(function(x){return feedHidden.indexOf(x.post_id)<0&&((x.item_kind==="post"&&x.profile_id===id)||(x.item_kind==="share"&&x.sharer_profile_id===id));});}
 function profileOriginals(id){return feedPosts.filter(function(x){return x.item_kind==="post"&&x.profile_id===id&&feedHidden.indexOf(x.post_id)<0;});}
 function postCards(posts,empty){
@@ -832,6 +834,7 @@ function postCards(posts,empty){
   +'<p><strong>'+esc(x.trade)+'</strong> · '+kindLabel(x.kind)+'</p>'
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
   +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
+  +'<button type="button" data-superlike="'+esc(x.post_id)+'" aria-pressed="'+!!(superLikes[x.post_id]&&superLikes[x.post_id].mine)+'">🔥 Super Like ('+esc(superLikes[x.post_id]?superLikes[x.post_id].count:0)+')</button>'
   +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button></div>'
   +'<button class="comments-btn" type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comments ('+esc(commentCounts[x.post_id]||0)+')</button>'
   +'<div class="comment-thread" data-comment-thread hidden></div>'
@@ -875,6 +878,14 @@ async function loadCrewInbox(){var box=el("crewInbox");if(!box)return;
     +(x.pay?' · pay '+esc(x.pay):"")+(x.per_diem?' · per diem '+esc(x.per_diem):"")
     +'<br>Company: '+esc(x.company_name)+' · '+esc(x.company_contact||"not listed")+'</p>';}).join("")
    :'<p>Nobody has tapped I\'M IN yet. Real taps land here, only for you.</p>');}
+async function loadSuperLikes(){var r=await db.rpc("network_super_like_counts");
+ if(r.error)return false;
+ superLikes={};(r.data||[]).forEach(function(x){superLikes[x.post_id]={count:x.super_like_count,mine:!!x.i_super_liked};});
+ [].forEach.call(document.querySelectorAll("[data-superlike]"),function(b){
+  var v=superLikes[b.dataset.superlike];
+  b.textContent="🔥 Super Like ("+(v?v.count:0)+")";
+  b.setAttribute("aria-pressed",!!(v&&v.mine));b.disabled=false;});
+ return true;}
 async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
  if(r.error)return false;
  commentCounts={};(r.data||[]).forEach(function(x){commentCounts[x.post_id]=x.comment_count;});
@@ -931,6 +942,13 @@ function bindPosts(root){
    var r=await db.rpc("network_toggle_respect",{p_post:b.dataset.like});
    if(r.error){b.disabled=false;el("feedStatus").textContent="That Like did not go through: "+r.error.message;}
    else loadFeed();};});
+ [].forEach.call(root.querySelectorAll("[data-superlike]"),function(b){b.onclick=async function(){
+   var card=b.closest("[data-post-card]"),note=card?card.querySelector("[data-share-status]"):null;
+   if(!user){if(note)note.textContent="Sign in first, then tap Super Like.";el("feedStatus").textContent="Sign in first, then tap Super Like.";return;}
+   b.disabled=true;
+   var r=await db.rpc("network_toggle_super_like",{p_post:b.dataset.superlike});
+   if(r.error){b.disabled=false;if(note)note.textContent="That Super Like did not go through: "+r.error.message;}
+   else if(!await loadSuperLikes())loadFeed();};});
  [].forEach.call(root.querySelectorAll("[data-share-post]"),function(b){b.onclick=async function(){
    var card=b.closest("[data-post-card]"),note=card?card.querySelector("[data-share-status]"):null;
    if(!user){if(note)note.textContent="Sign in first, then tap Share.";el("feedStatus").textContent="Sign in first, then tap Share.";return;}
@@ -1011,7 +1029,7 @@ function renderAllPosts(){
   list.innerHTML=merged.length?merged.map(function(x){return x.html;}).join(""):postCards([],"No work posts yet. The first real one goes here.");
  }
  bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(posts);renderMyPosts();render();}
-async function loadFeed(){await loadCommentCounts();
+async function loadFeed(){await loadCommentCounts();await loadSuperLikes();
  var cr=await db.rpc("network_crew_requests_feed");crewRequests=cr.error?[]:(cr.data||[]);
  var r=await db.rpc("network_feed");
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";return;}
@@ -1142,6 +1160,7 @@ el("installBtnTop").onclick=downloadDD;
 function noticeWords(n){
  var who="<strong>"+esc(n.actor_name)+"</strong>";
  if(n.kind==="like")return who+" 👍 liked your post";
+ if(n.kind==="superlike")return who+" 🔥 Super Liked your post";
  if(n.kind==="comment")return who+" 💬 commented: “"+esc(n.snippet)+"”";
  if(n.kind==="share")return who+" 🔁 shared your post inside DD Trade Network";
  return who+" 🙋 tapped I’M IN — "+esc(n.snippet);}
@@ -1154,7 +1173,7 @@ function paintNotices(){
    +'<span><p>'+noticeWords(n)+'</p>'
    +(n.kind!=="crew"&&n.kind!=="comment"&&n.snippet?'<p class="small">'+esc(n.snippet)+'</p>':"")
    +'<p class="post-date">'+esc(new Date(n.created_at).toLocaleString())+(n.is_read?"":" · NEW")+'</p></span></button>';}).join("")
-  :"<p><strong>No notifications yet.</strong> Likes, comments, shares, and crew interest will show here.</p>";
+  :"<p><strong>No notifications yet.</strong> Likes, Super Likes, comments, shares, and crew interest will show here.</p>";
  hydrateImages(el("noticeList"));
  [].forEach.call(el("noticeList").querySelectorAll("[data-notice]"),function(btn){
   btn.onclick=async function(){
