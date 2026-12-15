@@ -320,6 +320,12 @@ body.clips-open{overflow:hidden}
 @media(min-width:620px){.today-minute{grid-template-columns:1fr 1fr}}
 .today-minute div{border:2px solid #333;border-radius:13px;padding:10px 12px;background:#050505}
 .today-minute p{margin:4px 0}.today-minute .minute-head{font-weight:900;color:#FFD21F}
+/* v25: scam shield, cert wallet, phone-only hours log. */
+.cert-wallet{border:2px solid #39FF14;border-radius:14px;padding:12px 14px;margin:14px 0;background:#050505}
+.cert-wallet h3{margin:0 0 8px}.cert-one{border-top:1px solid #333;padding:9px 0;font-size:19px;white-space:pre-wrap}
+.hours-row{border-top:2px solid #333;padding:12px 0}.hours-row p{margin:4px 0}
+.hours-del{min-height:52px;border:2px solid #FF6A00;border-radius:11px;background:#190d02;color:#fff;font:800 16px Arial,sans-serif;cursor:pointer;padding:8px 14px}
+.shield-list{font-size:19px;line-height:1.45}.shield-list li{margin:10px 0}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -360,6 +366,7 @@ body.clips-open{overflow:hidden}
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
 <div id="myPosts"></div>
+<div id="myHours"></div>
 <div id="mySaved"></div>
 </section>
 
@@ -391,7 +398,7 @@ body.clips-open{overflow:hidden}
 <p class="small">Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in the caption, picture, or video; only show work you have the right to show.</p>
 </div>
 </div>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Stories First + Safety Minute + Verse of the Day + Company Door v24.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Stories First + Scam Shield + Cert Wallet + Hours Log v25.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -414,7 +421,7 @@ body.clips-open{overflow:hidden}
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, and real companies. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, real companies, and Scam Shield. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -876,6 +883,71 @@ function workCardHtml(p){
      +'<p class="status" data-card-status role="status" aria-live="polite"></p>'
     :'<p class="small"><strong>Private profile.</strong> Publish it before this card has a page door to copy.</p>')
   +'</div>';}
+/* v25 Cert Wallet: only the certifications the person listed
+   themselves, word for word. No expiry is worked out, warned about,
+   or guessed -- a date shows only when they wrote it in that text. */
+function certEntries(certs){
+ return String(certs||"").split(/[;\n]+|,(?!\s*(?:exp|expires|expiry|good|valid|through|until)\b)/i).map(function(x){return x.trim();})
+  .filter(Boolean);}
+function certWalletHtml(p){
+ if(p.kind==="company")return "";
+ var rows=certEntries(p.certs);
+ return '<div class="cert-wallet"><h3>📜 CERT WALLET ('+rows.length+')</h3>'
+  +(rows.length?rows.map(function(x){
+     return '<div class="cert-one">📜 '+esc(x)+'</div>';}).join("")
+   :'<p><strong>No certifications listed yet.</strong></p>')
+  +'<p class="small">Exactly as '+esc(p.display_name)+' wrote them, not checked or endorsed by Dismukes Recruiting. No expiry date is guessed or warned about — a date shows here only when they wrote it themselves. Keep your real cards with you; the job site can ask to see them.</p></div>';}
+/* v25 Hours Log: private, on this phone only. localStorage under
+   the signed-in account, never uploaded, never in the feed. */
+function hoursKey(){return "dd-hours-log-"+(user?user.id:"out");}
+function hoursLoad(){try{var a=JSON.parse(localStorage.getItem(hoursKey())||"[]");
+ return Array.isArray(a)?a.filter(function(x){return x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||"")
+  &&isFinite(Number(x.hours))&&Number(x.hours)>0;}):[];}catch(e){return [];}}
+function hoursSave(a){try{localStorage.setItem(hoursKey(),JSON.stringify(a));return true;}
+ catch(e){return false;}}
+function hoursTotals(a){return a.reduce(function(t,x){
+ t.hours+=Number(x.hours)||0;t.perdiem+=Number(x.perdiem)||0;return t;},
+ {hours:0,perdiem:0});}
+function numWord(n){return String(Math.round(n*100)/100);}
+function renderHoursLog(){
+ var box=el("myHours");if(!box)return;
+ if(!user){box.innerHTML="";return;}
+ var rows=hoursLoad().sort(function(a,b){return b.date.localeCompare(a.date);});
+ var t=hoursTotals(rows);
+ box.innerHTML='<div class="card"><h3>🕐 HOURS LOG — JUST YOU</h3>'
+  +'<p><strong>Private, on this phone only. Nothing here is uploaded</strong> — not to Dismukes, not to the feed, not to a company. Clear this browser or lose this phone and the log is gone, so keep your pay stubs too.</p>'
+  +'<label for="hoursDate">DATE</label><input id="hoursDate" type="date">'
+  +'<label for="hoursWorked">HOURS WORKED</label><input id="hoursWorked" type="number" min="0.25" max="24" step="0.25" inputmode="decimal" placeholder="Example: 10">'
+  +'<label for="hoursPerDiem">PER DIEM THAT DAY ($) — you can leave this empty</label><input id="hoursPerDiem" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Example: 100">'
+  +'<label for="hoursNote">NOTE — job, town, anything (empty is fine)</label><input id="hoursNote" maxlength="120" autocomplete="off">'
+  +'<button class="bigbtn" type="button" id="hoursAdd">➕ ADD THIS DAY</button>'
+  +'<p class="status" id="hoursStatus" role="status" aria-live="polite"></p>'
+  +'<p><strong>'+rows.length+' day'+(rows.length===1?"":"s")+' logged · '+numWord(t.hours)+' hours · $'+numWord(t.perdiem)+' per diem</strong></p>'
+  +(rows.length?rows.map(function(x){
+     return '<div class="hours-row"><p><strong>'+esc(x.date)+' · '+numWord(Number(x.hours))+' hours</strong>'
+      +(Number(x.perdiem)?' · $'+numWord(Number(x.perdiem))+' per diem':"")+'</p>'
+      +(x.note?'<p>'+esc(x.note)+'</p>':"")
+      +'<button class="hours-del" type="button" data-hours-del="'+esc(x.id)+'">DELETE THIS DAY</button></div>';}).join("")
+   :'<p><strong>0 days logged yet.</strong> Your first real day lands here.</p>')
+  +'<p class="small">Your own note of what you worked, written by you. It is not a time card and Dismukes cannot see it — if pay ever looks short, call (423) 523-9361 with your stubs.</p></div>';
+ el("hoursAdd").onclick=function(){
+  var st=el("hoursStatus"),date=el("hoursDate").value,
+   hrs=Number(el("hoursWorked").value),pd=el("hoursPerDiem").value,
+   note=el("hoursNote").value.trim().slice(0,120);
+  function bad(m){st.className="status error";st.textContent=m;}
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return bad("Pick the date first.");
+  if(!isFinite(hrs)||hrs<=0||hrs>24)return bad("Hours must be over 0 and no more than 24 for one day.");
+  if(pd!==""&&(!isFinite(Number(pd))||Number(pd)<0))return bad("Per diem must be a number, or leave it empty.");
+  var a=hoursLoad();
+  a.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+   date:date,hours:hrs,perdiem:pd===""?0:Number(pd),note:note});
+  if(!hoursSave(a))return bad("This phone would not save it. Nothing was uploaded or logged.");
+  renderHoursLog();
+  var n=el("hoursStatus");if(n){n.className="status";n.textContent="✅ Day saved on this phone only.";}};
+ [].forEach.call(box.querySelectorAll("[data-hours-del]"),function(b){
+  b.onclick=function(){if(!confirm("Delete this day from this phone?"))return;
+   hoursSave(hoursLoad().filter(function(x){return x.id!==b.dataset.hoursDel;}));
+   renderHoursLog();};});}
 /* v17 tags + profile taps. Tags are picked public profiles only,
    never typed handles; contact guards and private contact untouched. */
 function profileTap(id,inner,label){
@@ -1011,7 +1083,7 @@ function renderProfilePage(p){
      :'<span>🔥 Respect could not load</span>')
   +(d?'<span><strong>🏅 '+esc(d.count)+'</strong>Endorsements</span>'
      :'<span>🏅 Endorsements could not load</span>')
-  +'</div>'+workCardHtml(p)
+  +'</div>'+workCardHtml(p)+certWalletHtml(p)
   +(own?'<button class="bigbtn" type="button" id="profileMyControls">🤠 EDIT / MY CONTROLS</button>'
        +'<p class="small">This is your page the way people see it. Your picture, wallpaper, Ready light, and every Me control are still under Me.</p>'
       :followBtn(p,true)
@@ -1226,7 +1298,7 @@ async function loadMine(){var r=await db.from("network_profiles").select("*").eq
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
  el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";return p;}
 function renderMine(p){
- el("my-profile-first").hidden=!user; renderJobDoors(); if(!user){el("myPosts").innerHTML="";return;}
+ el("my-profile-first").hidden=!user; renderJobDoors(); renderHoursLog(); if(!user){el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/jpeg,image/png,image/webp">'
@@ -1237,7 +1309,7 @@ function renderMine(p){
    +'<button class="clear" type="button" id="cancelPhotoBtn">CANCEL</button></div>'
    +(p.avatar_path?'<button class="clear" type="button" id="removeAvatarBtn">REMOVE PROFILE PICTURE</button>':"")
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
-   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")+workCardHtml(p)
+   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")+workCardHtml(p)+certWalletHtml(p)
    +((p.kind==="worker"||p.kind==="owner")
      ?'<button class="bigbtn ready-btn" type="button" id="readyBtn" aria-pressed="'+!!p.ready_to_work+'">'
       +(p.ready_to_work?"🟢 READY TO WORK — TAP TO TURN OFF":"🟢 READY TO WORK")+'</button>'
@@ -2008,7 +2080,8 @@ function renderJobDoors(){
   {key:"veteran",icon:"🎖️",name:"VETERAN",
    small:directoryBad?"could not load":veterans.length+" say so"},
   {key:"company",icon:"🚪",name:"COMPANY DOOR",
-   small:directoryBad?"could not load":companies.length+" real compan"+(companies.length===1?"y":"ies")}];
+   small:directoryBad?"could not load":companies.length+" real compan"+(companies.length===1?"y":"ies")},
+  {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
  var html='<div class="job-doors">'+doors.map(function(d){
    return '<button class="job-door" type="button" data-job-door="'+d.key
     +'" aria-pressed="'+(jobDoor===d.key)+'"><span>'+d.icon+'</span>'+d.name
@@ -2093,6 +2166,21 @@ function renderJobDoors(){
        +(!crewBad&&theirs.length?theirs.map(function(x){return jobDoorRow(x);}).join(""):"");
      }).join(""))
    +'<p class="small">Real public company profiles only, owner-written and not checked or endorsed by Dismukes Recruiting. Newest loaded crew jobs only, same as the feed. No contact, no recruiting-fee amounts, workers never pay; to take a crew, companies sign through Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="shield"){
+  /* v25: a general checklist only. It never scores, flags, or
+     accuses any real job or person up here. */
+  html+='<div class="job-door-panel"><p class="explore-section">🛡️ SCAM SHIELD — BEFORE YOU DRIVE</p>'
+   +'<p><strong>Workers never pay for a job here.</strong> This is a general checklist for any job anywhere — it does not accuse any real job or person on this network.</p>'
+   +'<ul class="shield-list">'
+   +'<li>💵 <strong>Never send money to get hired</strong> — no fee, no gift cards, no deposit, no check they want part of sent back.</li>'
+   +'<li>📝 <strong>Get it written down first:</strong> company name, town, trade, pay, per diem, start date, and who you report to.</li>'
+   +'<li>🚗 <strong>Before a long drive,</strong> confirm the job is real and still open. Here, connections go through Dismukes Recruiting — call (423) 523-9361.</li>'
+   +'<li>🔒 <strong>Keep your private numbers private.</strong> Nobody here needs your bank login, password, or a code texted to your phone.</li>'
+   +'<li>🏨 <strong>Room and ride deals:</strong> see it or confirm it before money moves, and never pay a stranger in full up front.</li>'
+   +'<li>⏰ <strong>Pressure is a warning sign.</strong> A real job can answer plain questions; “pay now or lose it” is how hands get burned.</li>'
+   +'</ul>'
+   +'<p><strong>See something wrong here?</strong> Use the <strong>Report</strong> link already on that profile, post, comment, or story, and hide it on your phone if you want. A report is a heads-up to check, not a verdict on anybody.</p>'
+   +'<p class="small">Profiles and crew jobs are owner-written, not checked or endorsed by Dismukes Recruiting. This checklist cannot prove a job is real or fake.</p></div>';}
  box.innerHTML=html;
  [].forEach.call(box.querySelectorAll("[data-job-door]"),function(b){
   b.onclick=function(){
