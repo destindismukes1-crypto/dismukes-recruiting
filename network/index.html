@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" type="image/png" href="../assets/site/cowboy-icon-192.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dismukes Recruiting">
+<script>window.__ddInstall=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;});</script>
 <title>DD Trade Network — Workers and Companies | Dismukes Recruiting</title>
 <meta name="description" content="DD Trade Network on Dismukes Recruiting: make your own free account and publish your own worker or company profile. Contact is never public; connections go through Dismukes Recruiting.">
 <link rel="canonical" href="https://dismukesrecruiting.com/network/">
@@ -75,6 +82,30 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <p class="easy-state">Your account, your profile. Nobody made up.</p>
 </section>
 
+
+<section id="put-dd-on-my-phone">
+<div class="card orange">
+<h2 style="margin-top:0">📲 Put DD on my phone</h2>
+<p><strong>Free.</strong> One tap puts the Dismukes Recruiting app on your home screen — Trade Network, jobs, bids, rooms, the hawk, games, everything. Your login stays saved. <strong>It is not in the Play Store yet</strong> — this puts it straight on your phone from here.</p>
+<button class="bigbtn" id="installBtn" type="button">📲 DOWNLOAD THE APP — PUT DD ON MY PHONE</button>
+<p class="status" id="installStatus" role="status" aria-live="polite"></p>
+<div id="installSteps" hidden>
+<h3>Android — Chrome</h3>
+<ol>
+<li>Tap the <strong>⋮ three dots</strong> at the top right of Chrome.</li>
+<li>Tap <strong>Install app</strong> — or <strong>Add to Home screen</strong>.</li>
+<li>Tap <strong>Install</strong> or <strong>Add</strong>. DD is on your home screen.</li>
+</ol>
+<h3>iPhone — Safari</h3>
+<ol>
+<li>Tap the <strong>Share</strong> button at the bottom — the square with the arrow going up.</li>
+<li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+<li>Tap <strong>Add</strong>. DD is on your home screen.</li>
+</ol>
+<p class="small">Already put it on? Open DD from your home screen.</p>
+</div>
+</div>
+</section>
 
 <section id="work-feed">
 <h2>🕸️ Work Feed</h2>
@@ -328,6 +359,19 @@ el("shareBtn").onclick=function(){var url="https://dismukesrecruiting.com/networ
  if(navigator.share)navigator.share({title:"DD Trade Network",text:"DD Trade Network — make your own worker or company profile, free: "+url,url:url}).catch(function(){s.textContent=url;});
  else if(navigator.clipboard)navigator.clipboard.writeText(url).then(function(){s.textContent="Copied.";});
  else s.textContent=url;};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
+function installedAlready(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
+if(installedAlready())el("installStatus").textContent="✅ You are in the app right now.";
+window.addEventListener("appinstalled",function(){window.__ddInstall=null;el("installSteps").hidden=true;el("installStatus").textContent="✅ DD is on your home screen.";});
+el("installBtn").onclick=async function(){
+ if(installedAlready()){el("installStatus").textContent="✅ You are in the app right now.";return;}
+ var e=window.__ddInstall;
+ if(e){window.__ddInstall=null;e.prompt();
+  var c=await e.userChoice.catch(function(){return null;});
+  el("installStatus").textContent=c&&c.outcome==="accepted"?"✅ Putting DD on your home screen.":"No problem — tap the button again any time, or use the steps below.";
+  if(!c||c.outcome!=="accepted")el("installSteps").hidden=false;return;}
+ el("installSteps").hidden=false;
+ el("installStatus").textContent="Your phone did not pop the install box. Do these 3 taps:";};
 (async function(){var r=await db.auth.getSession(); user=r.data.session?r.data.session.user:null;
  if(user){el("authForm").hidden=true;el("signOutBtn").hidden=false;el("profileForm").hidden=false;el("postForm").hidden=false;
   el("authStatus").textContent="✅ Signed in and saved on this phone. Go to Step 3 below.";loadMine();}
