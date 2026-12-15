@@ -1111,7 +1111,7 @@
 
     <section aria-label="Hot Job of the Day">
         <div class="wrap">
-          <article class="job hotjob-card">
+          <article class="job hotjob-card" data-trades="blaster painter">
             <img class="hotjob-hawk" src="assets/site/hawk-shoulder.webp" alt="Watch Hawk, perched on this card, showing you the hot job of the day" loading="lazy" />
             <p class="hotjob-flag">&#128293; Hot Job of the Day — the hawk's pick off the board</p>
             <div class="job-top">
@@ -3428,15 +3428,23 @@
         nextBtns.forEach(function (b) {
           b.addEventListener("click", nextOutfit);
         });
-        // Tap any job on the board and DD suits up for that trade — and says so.
-        Array.prototype.forEach.call(document.querySelectorAll("#jobGrid .job"), function (card) {
+        // Tap any job card and DD suits up for that job — and says so.
+        // Existing fits only; trades without their own fit use the closest
+        // work gear in the closet. Multi-trade cards use the first listed trade.
+        var TRADE_FITS = {
+          blaster: "blaster", painter: "painter", welder: "welder",
+          electrician: "electrician", mechanic: "mechanic",
+          pipefitter: "plumber", hvac: "mechanic",
+          laborer: "construction", operator: "construction"
+        };
+        window.__ddTradeFits = TRADE_FITS;
+        Array.prototype.forEach.call(document.querySelectorAll("#jobGrid .job, .hotjob-card"), function (card) {
           card.addEventListener("click", function (e) {
             if (e && e.target && e.target.closest && e.target.closest("a, button")) return;
-            var trades = card.getAttribute("data-trades") || "";
-            if (trades.indexOf("blaster") !== -1) setOutfit("blaster", true);
-            else if (trades.indexOf("welder") !== -1) setOutfit("welder", true);
-            else if (trades.indexOf("painter") !== -1) setOutfit("painter", true);
-            else if (trades.indexOf("electrician") !== -1) setOutfit("electrician", true);
+            var trades = (card.getAttribute("data-trades") || "").trim().split(/\s+/);
+            for (var i = 0; i < trades.length; i++) {
+              if (TRADE_FITS[trades[i]]) { setOutfit(TRADE_FITS[trades[i]], true); break; }
+            }
           });
         });
         // The corner docks used to step aside while the big DD section
@@ -3733,7 +3741,7 @@
   <p class="tk-brand">DISMUKES <span>RECRUITING</span></p>
   <button class="tk-ddbtn" type="button" id="tkDDBtn" aria-label="Tap DD to hear him explain the whole site"><img class="tk-img" src="assets/site/outfit-cowboy.webp" alt="Cowboy — DD" /></button>
   <h2 class="tk-name">COWBOY</h2>
-  <p class="tk-says"><strong>&ldquo;Hey, I&rsquo;m DD. I&rsquo;m an entrepreneur, a worker, and an author.&rdquo;</strong> This is an ecosystem — jobs, crews, the Bid Building, Per Diem Stays, Watch Hawk, merch, books, games, and Red Tag, all connected. I dress for the work, too: my Career Closet has the fits, and blasting, painting, welding, and electrician job cards suit me up for that trade. Tap me to hear it, then enter and do your thing.</p>
+  <p class="tk-says"><strong>&ldquo;Hey, I&rsquo;m DD. I&rsquo;m an entrepreneur, a worker, and an author.&rdquo;</strong> This is an ecosystem — jobs, crews, the Bid Building, Per Diem Stays, Watch Hawk, merch, books, games, and Red Tag, all connected. I dress for the work, too. Click a job you want to apply for, and I suit up for that job, or go look through my closet yourself. Tap me to hear it, then enter and do your thing.</p>
   <div class="tk-btns">
     <button class="tk-btn tk-enter" type="button" id="tkEnterBtn">ENTER THE SITE</button>
   </div>
@@ -3769,8 +3777,8 @@
     if (window.location.hash) return;          // deep link — don't fight the anchor
     try { window.localStorage.setItem(KEY, todayStr()); } catch (e) {}
 
-    var PROMO_SRC = "assets/voice/takeover-dd-ecosystem-20261215.mp3";
-    var PROMO_LINE = "Hey, I’m DD. I’m an entrepreneur, a worker, and an author. Welcome to Dismukes Recruiting, an ecosystem built by a worker, for workers, where everything connects in one place. Workers, hit Jobs. All trades, from everywhere, pay up front, and apply free. Second chances, honest pay. I dress for the work, too. My Career Closet has the fits, and blasting, painting, welding, and electrician job cards suit me up for that trade. Companies, hit Need a Crew, then Sign when you need people. In the Bid Building, look free at real bid jobs in every state, any job, with deadlines and official links. You bid with the buyer there. Dismukes does not award those jobs. Crew Bid is its own door. Traveling? Per Diem Stays is building its first list. Ask for a room near the job, or put a room up for rent. Watch Hawk watches your business email door. Text Hawk is our spam text fight. Then see the merch, my books, the games, and Red Tag, my shipyard story. Work, crews, bids, and stays. One ecosystem. Tap Enter the Site, or call 423-523-9361.";
+    var PROMO_SRC = "assets/voice/takeover-dd-ecosystem-simple-fit-20261215.mp3";
+    var PROMO_LINE = "Hey, I’m DD. I’m an entrepreneur, a worker, and an author. Welcome to Dismukes Recruiting, an ecosystem built by a worker, for workers, where everything connects in one place. Workers, hit Jobs. All trades, from everywhere, pay up front, and apply free. Second chances, honest pay. I dress for the work, too. Click a job you want to apply for, and I suit up for that job, or go look through my closet yourself. Companies, hit Need a Crew, then Sign when you need people. In the Bid Building, look free at real bid jobs in every state, any job, with deadlines and official links. You bid with the buyer there. Dismukes does not award those jobs. Crew Bid is its own door. Traveling? Per Diem Stays is building its first list. Ask for a room near the job, or put a room up for rent. Watch Hawk watches your business email door. Text Hawk is our spam text fight. Then see the merch, my books, the games, and Red Tag, my shipyard story. Work, crews, bids, and stays. One ecosystem. Tap Enter the Site, or call 423-523-9361.";
     var attempted = false, pending = false, lastTry = 0;
 
     function tryTalk() {
