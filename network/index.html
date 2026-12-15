@@ -199,7 +199,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Download v10.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Picture posts v11.</p>
 <div class="feed-mode" role="group" aria-label="Feed or DD Clips">
 <button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
@@ -493,14 +493,16 @@ function profileTop(p,own){
   :'<div class="profile-circle">'+avatar(p.display_name,p.avatar_path,true)+'</div>';
  return '<div class="profile-top">'+coverHtml+circle+'</div>'
   +'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
+function pictureUuid(path){var m=/-([0-9a-f-]{36})\.jpg$/i.exec(path||"");return m?m[1].toLowerCase():"";}
 function galleryHtml(p,posts){
  var media=posts.filter(function(x){return x.media_path;});
+ var postedIds=media.map(function(x){return pictureUuid(x.media_path);}).filter(Boolean);
  var items=media.map(function(x){
   return '<button class="gallery-item" type="button" data-gallery-post="'+esc(x.post_id)+'" aria-label="Open posted '+(x.media_kind==="video"?"video":"picture")+'">'
    +(x.media_kind==="video"?'<video data-video-path="'+esc(x.media_path)+'" muted playsinline preload="metadata"></video><span class="play-mark">▶</span>'
     :'<img data-media-path="'+esc(x.media_path)+'" alt="" hidden>')+'</button>';});
- if(p.avatar_path)items.push('<button class="gallery-item" type="button" data-gallery-image="'+esc(p.avatar_path)+'" data-gallery-label="Profile picture"><img data-img-path="'+esc(p.avatar_path)+'" alt="" hidden></button>');
- if(p.wallpaper_path)items.push('<button class="gallery-item" type="button" data-gallery-image="'+esc(p.wallpaper_path)+'" data-gallery-label="Wallpaper"><img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden></button>');
+ if(p.avatar_path&&postedIds.indexOf(pictureUuid(p.avatar_path))<0)items.push('<button class="gallery-item" type="button" data-gallery-image="'+esc(p.avatar_path)+'" data-gallery-label="Profile picture"><img data-img-path="'+esc(p.avatar_path)+'" alt="" hidden></button>');
+ if(p.wallpaper_path&&postedIds.indexOf(pictureUuid(p.wallpaper_path))<0)items.push('<button class="gallery-item" type="button" data-gallery-image="'+esc(p.wallpaper_path)+'" data-gallery-label="Wallpaper"><img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden></button>');
  return '<button class="gallery-door" type="button" data-gallery-door aria-expanded="false"><span>🖼️</span>GALLERY ('+items.length+')</button>'
   +'<div data-gallery-grid hidden>'+(items.length?'<div class="gallery-grid">'+items.join("")+'</div>':'<p><strong>No pictures or videos yet.</strong></p>')+'</div>';}
 function bindGalleries(root){if(!root)return;
@@ -655,6 +657,14 @@ function newUuid(){
  var a=new Uint8Array(16);crypto.getRandomValues(a);a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;
  var h=[].map.call(a,function(x){return x.toString(16).padStart(2,"0");}).join("");
  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);}
+async function postPictureChange(which,blob,id){
+ if(!myProfile.is_public)return {error:{message:"your profile is private, so nothing was posted. Publish your profile, then save the picture again."}};
+ var path=myProfile.profile_id+"/post-"+id+".jpg";
+ var up=await db.storage.from("network-post-media").upload(path,blob,{contentType:"image/jpeg",upsert:false});
+ if(up.error)return {error:up.error};
+ var r=await db.rpc("network_create_post_media",{p_body:which==="avatar"?"New profile picture":"New wallpaper",p_media_path:path,p_media_kind:"picture"});
+ if(r.error){await db.storage.from("network-post-media").remove([path]);return {error:r.error};}
+ return {path:path};}
 function bindPhotoControls(p){
  [["avatar","avatarFile"],["wallpaper","wallpaperFile"]].forEach(function(x){
   el(x[1]).onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
@@ -664,7 +674,7 @@ function bindPhotoControls(p){
     pendingPhoto={which:x[0],blob:blob,url:URL.createObjectURL(blob)};
     el("photoPreviewImg").src=pendingPhoto.url;
     el("photoPreviewText").textContent=x[0]==="avatar"?"Your profile picture":"Your wallpaper";
-    el("photoPreview").hidden=false;photoSay("Looks good? Tap SAVE THIS PICTURE.");
+    el("photoPreview").hidden=false;photoSay(myProfile&&myProfile.is_public?"Looks good? Tap SAVE THIS PICTURE. It will also post to the Feed, your profile, and your Gallery.":"Looks good? Tap SAVE THIS PICTURE.");
     el("photoPreview").scrollIntoView({behavior:"smooth",block:"center"});
    }catch(e){photoSay(e.message||"That picture did not work.",true);}};});
  el("cancelPhotoBtn").onclick=function(){if(pendingPhoto)URL.revokeObjectURL(pendingPhoto.url);
@@ -672,18 +682,23 @@ function bindPhotoControls(p){
  el("savePhotoBtn").onclick=async function(){if(!pendingPhoto)return;
   if(!myProfile||!myProfile.profile_id){photoSay("Your profile did not load all the way. Refresh this page and try again.",true);return;}
   var which=pendingPhoto.which,column=which==="avatar"?"avatar_path":"wallpaper_path";
-  var old=myProfile[column],path=myProfile.profile_id+"/"+which+"-"+newUuid()+".jpg";
+  var old=myProfile[column],id=newUuid(),path=myProfile.profile_id+"/"+which+"-"+id+".jpg",blob=pendingPhoto.blob,url=pendingPhoto.url;
   photoSay("Saving your picture…");this.disabled=true;
-  var up=await db.storage.from("network-profile-images").upload(path,pendingPhoto.blob,{contentType:"image/jpeg",upsert:false});
+  var up=await db.storage.from("network-profile-images").upload(path,blob,{contentType:"image/jpeg",upsert:false});
   if(up.error){this.disabled=false;photoSay("Did not save: "+up.error.message,true);return;}
   var row={};row[column]=path;
   var r=await db.from("network_profiles").update(row).eq("owner_id",user.id).select("profile_id,"+column).maybeSingle();
   if(r.error||!r.data||r.data[column]!==path){await db.storage.from("network-profile-images").remove([path]);this.disabled=false;
    photoSay("Did not save: "+(r.error?r.error.message:"your profile row did not take the picture. Sign out, sign back in, and try again."),true);return;}
+  photoSay("Picture saved. Posting it to the Feed…");
+  var posted=await postPictureChange(which,blob,id);
   if(old)await db.storage.from("network-profile-images").remove([old]);
-  imageCache["network-profile-images/"+path]=Promise.resolve({url:pendingPhoto.url,error:null});
+  imageCache["network-profile-images/"+path]=Promise.resolve({url:url,error:null});
+  if(posted.path)imageCache["network-post-media/"+posted.path]=Promise.resolve({url:url,error:null});
   pendingPhoto=null;
-  await refreshMine();loadDir();loadFeed();photoSay("✅ Picture saved.");};
+  await refreshMine();await loadDir();await loadFeed();
+  if(posted.error)photoSay("Your picture is saved, but the Feed post did not go up: "+posted.error.message,true);
+  else photoSay("✅ Picture saved and posted to the Feed, your profile, and your Gallery.");};
  [["avatar","removeAvatarBtn"],["wallpaper","removeWallpaperBtn"]].forEach(function(x){
   var b=el(x[1]);if(!b)return;b.onclick=async function(){
    if(!confirm(x[0]==="avatar"?"Remove your profile picture?":"Remove your wallpaper?"))return;
