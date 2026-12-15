@@ -82,6 +82,16 @@ body[data-auth="in"][data-tab="me"] #plain-rules{display:block}
 .profile-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .profile-head,.post-person{display:flex;gap:13px;align-items:center}
 .profile-head h3{margin:0}.profile-head p{margin:4px 0}
+label.bubble-tap,label.bigbtn{margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+label.cover-tap{display:block;cursor:pointer}label.cover-tap:active,label.bubble-tap:active,label.bigbtn:active{filter:brightness(1.35)}
+.cover-words{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(0,0,0,.88);border:2px dashed #FF6A00;border-radius:12px;color:#fff;font-size:19px;font-weight:800;text-align:center;padding:13px 8px}
+.bubble-box{flex:0 0 122px;text-align:center}
+label.bubble-tap{position:relative;display:block;width:112px;height:112px;margin:0 auto;border-radius:50%}
+label.bubble-tap .avatar-wrap.big,label.bubble-tap .avatar-wrap.big .avatar,label.bubble-tap .avatar-wrap.big .avatar-img{width:112px;height:112px;flex-basis:112px}
+.bubble-plus{position:absolute;right:-2px;bottom:-2px;z-index:2;background:#FF6A00;color:#000;border:3px solid #fff;border-radius:999px;font-size:20px;font-weight:900;line-height:1;padding:7px 9px}
+.bubble-words{display:block;margin-top:8px;color:#39FF14;font-size:14px;font-weight:900;line-height:1.2}
+label.bigbtn{display:flex;align-items:center;justify-content:center;text-align:center;margin-top:12px}
+.file-tap{position:absolute!important;width:1px!important;height:1px!important;opacity:0;overflow:hidden;padding:0!important;border:0!important}
 .photo-preview img{display:block;width:100%;max-height:340px;object-fit:contain;border:2px solid #FF6A00;border-radius:14px;background:#000}
 .post-card{margin:16px 0}
 .post-body{font-size:clamp(24px,6.5vw,34px);font-weight:800;line-height:1.25;white-space:pre-wrap;margin:2px 0 20px}
@@ -453,6 +463,7 @@ function publicProblem(){
  for(var i=0;i<fields.length;i++) if(bad.test(v(fields[i][0]))) return fields[i][1];
  return null;}
 async function loadMine(){var r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();
+ if(r.error){myProfile=null;el("formStatus").className="status error";el("formStatus").textContent="Your profile could not load: "+r.error.message;return null;}
  if(!r.data){myProfile=null;return null;} var p=r.data; myProfile=p; pick(p.kind);
  el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place==="Not listed"?"":p.place||"";
  el("travel").value=p.travel||"";el("years").value=p.years==null?"":p.years;el("certs").value=p.certs||"";
@@ -461,26 +472,31 @@ async function loadMine(){var r=await db.from("network_profiles").select("*").eq
 function renderMine(p){
  el("my-profile-first").hidden=!user; if(!user){el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
-  ?cover(p.wallpaper_path)
-   +'<div class="profile-head">'+avatar(p.display_name,p.avatar_path,true)+'<div><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?' \u00b7 '+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p></div></div>'
-   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
-   +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
-   +'<button class="bigbtn" type="button" id="pickAvatarBtn">📷 '+(p.avatar_path?"CHANGE":"ADD")+' PROFILE PICTURE</button>'
-   +'<input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>'
-   +'<button class="bigbtn" type="button" id="pickWallpaperBtn" style="background:#FF6A00">🖼️ '+(p.wallpaper_path?"CHANGE":"ADD")+' WALLPAPER</button>'
-   +'<input id="wallpaperFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>'
+  ?'<input class="file-tap" id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp">'
+   +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/jpeg,image/png,image/webp">'
+   +'<label class="profile-cover cover-tap" for="wallpaperFile" aria-label="Tap to add or change your wallpaper">'
+   +(p.wallpaper_path?'<img data-img-path="'+esc(p.wallpaper_path)+'" alt="" hidden>':"")
+   +'<span class="cover-words">🖼️ TAP TO '+(p.wallpaper_path?"CHANGE":"ADD")+' WALLPAPER</span></label>'
+   +'<div class="profile-head"><div class="bubble-box"><label class="bubble-tap" for="avatarFile" aria-label="Tap the bubble to add or change your profile picture">'
+   +avatar(p.display_name,p.avatar_path,true)+'<span class="bubble-plus">📷 +</span></label>'
+   +'<span class="bubble-words">TAP BUBBLE TO '+(p.avatar_path?"CHANGE":"ADD")+' PICTURE</span></div>'
+   +'<div><h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?' \u00b7 '+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p></div></div>'
+   +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
+   +'<label class="bigbtn" for="avatarFile">📷 '+(p.avatar_path?"CHANGE":"ADD")+' PROFILE PICTURE</label>'
+   +'<label class="bigbtn" for="wallpaperFile" style="background:#FF6A00">🖼️ '+(p.wallpaper_path?"CHANGE":"ADD")+' WALLPAPER</label>'
    +'<div class="photo-preview" id="photoPreview" hidden><p><strong id="photoPreviewText"></strong></p><img id="photoPreviewImg" alt="Picture preview">'
    +'<button class="bigbtn" type="button" id="savePhotoBtn">✅ SAVE THIS PICTURE</button>'
    +'<button class="clear" type="button" id="cancelPhotoBtn">CANCEL</button></div>'
    +(p.avatar_path?'<button class="clear" type="button" id="removeAvatarBtn">REMOVE PROFILE PICTURE</button>':"")
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
-   +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving.</p>'
-   +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
+   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
+   +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
+   +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v2.</p>'
    +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
  if(p)bindPhotoControls(p);
  hydrateImages(el("myProfileCard"));renderMyPosts();}
-function photoSay(msg,bad){var x=el("photoStatus");if(!x)return;x.className=bad?"status error":"status";x.textContent=msg;}
+function photoSay(msg,bad){var x=el("photoStatus");if(!x)return;x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function decodeImage(file){
  if(window.createImageBitmap){try{return await createImageBitmap(file,{imageOrientation:"from-image"});}catch(e){}}
  return new Promise(function(resolve,reject){var url=URL.createObjectURL(file),img=new Image();
@@ -488,7 +504,7 @@ async function decodeImage(file){
   img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("That picture could not be read."));};img.src=url;});}
 function canvasBlob(canvas,q){return new Promise(function(resolve){canvas.toBlob(resolve,"image/jpeg",q);});}
 async function makePicture(file,which){
- if(["image/jpeg","image/png","image/webp"].indexOf(file.type)<0)throw new Error("Pick a JPEG, PNG, or WebP picture.");
+ if(["image/jpeg","image/png","image/webp"].indexOf(file.type)<0&&!/\.(jpe?g|png|webp)$/i.test(file.name||""))throw new Error("Pick a JPEG, PNG, or WebP picture.");
  if(file.size>15*1024*1024)throw new Error("That picture is over 15 MB. Pick a smaller one.");
  var src=await decodeImage(file),sw=src.width,sh=src.height;
  if(!sw||!sh)throw new Error("That picture could not be read.");
@@ -507,9 +523,8 @@ function newUuid(){
  var h=[].map.call(a,function(x){return x.toString(16).padStart(2,"0");}).join("");
  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);}
 function bindPhotoControls(p){
- [["avatar","pickAvatarBtn","avatarFile"],["wallpaper","pickWallpaperBtn","wallpaperFile"]].forEach(function(x){
-  el(x[1]).onclick=function(){el(x[2]).click();};
-  el(x[2]).onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
+ [["avatar","avatarFile"],["wallpaper","wallpaperFile"]].forEach(function(x){
+  el(x[1]).onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
    photoSay("Getting your picture ready…");
    try{var blob=await makePicture(file,x[0]);
     if(pendingPhoto)URL.revokeObjectURL(pendingPhoto.url);
@@ -521,16 +536,17 @@ function bindPhotoControls(p){
    }catch(e){photoSay(e.message||"That picture did not work.",true);}};});
  el("cancelPhotoBtn").onclick=function(){if(pendingPhoto)URL.revokeObjectURL(pendingPhoto.url);
   pendingPhoto=null;el("photoPreview").hidden=true;photoSay("");};
- el("savePhotoBtn").onclick=async function(){if(!pendingPhoto||!myProfile)return;
+ el("savePhotoBtn").onclick=async function(){if(!pendingPhoto)return;
+  if(!myProfile||!myProfile.profile_id){photoSay("Your profile did not load all the way. Refresh this page and try again.",true);return;}
   var which=pendingPhoto.which,column=which==="avatar"?"avatar_path":"wallpaper_path";
   var old=myProfile[column],path=myProfile.profile_id+"/"+which+"-"+newUuid()+".jpg";
   photoSay("Saving your picture…");this.disabled=true;
   var up=await db.storage.from("network-profile-images").upload(path,pendingPhoto.blob,{contentType:"image/jpeg",upsert:false});
   if(up.error){this.disabled=false;photoSay("Did not save: "+up.error.message,true);return;}
   var row={};row[column]=path;
-  var r=await db.from("network_profiles").update(row).eq("owner_id",user.id);
-  if(r.error){await db.storage.from("network-profile-images").remove([path]);this.disabled=false;
-   photoSay("Did not save: "+r.error.message,true);return;}
+  var r=await db.from("network_profiles").update(row).eq("owner_id",user.id).select("profile_id,"+column).maybeSingle();
+  if(r.error||!r.data||r.data[column]!==path){await db.storage.from("network-profile-images").remove([path]);this.disabled=false;
+   photoSay("Did not save: "+(r.error?r.error.message:"your profile row did not take the picture. Sign out, sign back in, and try again."),true);return;}
   if(old)await db.storage.from("network-profile-images").remove([old]);
   URL.revokeObjectURL(pendingPhoto.url);pendingPhoto=null;
   await refreshMine();loadDir();loadFeed();photoSay("✅ Picture saved.");};
@@ -538,8 +554,8 @@ function bindPhotoControls(p){
   var b=el(x[1]);if(!b)return;b.onclick=async function(){
    if(!confirm(x[0]==="avatar"?"Remove your profile picture?":"Remove your wallpaper?"))return;
    var column=x[0]==="avatar"?"avatar_path":"wallpaper_path",old=myProfile[column],row={};row[column]=null;
-   var r=await db.from("network_profiles").update(row).eq("owner_id",user.id);
-   if(r.error){photoSay("Could not remove it: "+r.error.message,true);return;}
+   var r=await db.from("network_profiles").update(row).eq("owner_id",user.id).select("profile_id,"+column).maybeSingle();
+   if(r.error||!r.data||r.data[column]!==null){photoSay("Could not remove it: "+(r.error?r.error.message:"your profile row did not change."),true);return;}
    if(old)await db.storage.from("network-profile-images").remove([old]);
    await refreshMine();loadDir();loadFeed();photoSay("Removed.");};});}
 function renderMyPosts(){
