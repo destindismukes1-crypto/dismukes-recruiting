@@ -353,6 +353,9 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 .crown-badge{background:#FFD21F;color:#000}
 .rush-btn,.crown-btn{width:100%;min-height:58px;margin:10px 0;border-radius:12px;background:#050505;color:#fff;font:900 18px Arial,sans-serif;cursor:pointer}
 .rush-btn{border:3px solid #FF2B2B}.crown-btn{border:3px solid #FFD21F}
+/* v28: one member board, four doors. */
+.board-row{border-top:2px solid #333;padding:12px 0}.board-row p{margin:5px 0}
+.board-who{display:flex;gap:10px;align-items:center}.board-form{border:2px solid #39FF14;border-radius:13px;padding:12px;margin:12px 0}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -426,7 +429,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Rush Crew + Crew of the Week v27.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Roommates + Ride Board + Tool Swap + Prayer Wall v28.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -449,7 +452,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, and Scam Shield. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, and Scam Shield. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -755,6 +758,10 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="foreman"><span>👷</span>Foreman Board</button>
 <button class="menu-one" type="button" data-menu="learn"><span>🎓</span>Learn a Trade</button>
 <button class="menu-one" type="button" data-menu="crewup"><span>🧑‍🤝‍🧑</span>Crew Up</button>
+<button class="menu-one" type="button" data-menu="roommates"><span>🛏️</span>Roommates</button>
+<button class="menu-one" type="button" data-menu="ride"><span>🚗</span>Ride Board</button>
+<button class="menu-one" type="button" data-menu="tools"><span>🧰</span>Tool Swap</button>
+<button class="menu-one" type="button" data-menu="prayer"><span>🙏</span>Prayer Wall</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -804,6 +811,8 @@ var readyToday=null,myCheckin=null,jobsFirst=false;
 var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedBad=false;
 var jobDoor=null,activeState=null;
 var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
+var memberBoards=[],boardsBad=false,boardHidden=[];
+try{boardHidden=JSON.parse(localStorage.getItem("dd-board-hidden")||"[]");}catch(e){}
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -2177,6 +2186,56 @@ function crewUpData(){
   groups:Object.keys(groups).map(function(k){return groups[k];})
    .sort(function(a,b){return a.sort-b.sort||a.state.localeCompare(b.state)
     ||a.trade.localeCompare(b.trade);})};}
+/* v28 one member board: real signed-in public profiles, town/state
+   only on show, 30 days on the server, contact guarded in the
+   database. Report is the existing report link; hide is this phone. */
+var BOARD_META={
+ roommates:{icon:"🛏️",name:"ROOMMATES",blurb:"Split a per diem room with another hand. Town and state only — never an exact address or room number.",
+  hint:"Example: Two blasters on nights, looking to split a room for two weeks.",
+  empty:"0 roommate notes up yet. The first real hand lands here for 30 days."},
+ ride:{icon:"🚗",name:"RIDE BOARD",blurb:"Who is driving, who needs a ride. Towns and states only — never an exact address.",
+  hint:"Example: Driving toward the job Sunday, one seat open. Or: need a ride to the yard Monday.",
+  empty:"0 ride notes up yet. The first real driver or rider lands here for 30 days."},
+ tools:{icon:"🧰",name:"TOOL SWAP",blurb:"Buy, sell, or trade tools, hand to hand through Dismukes. A price note is optional and shown exactly as written.",
+  hint:"Example: Blast hood and hoses, good shape, trade or sell.",
+  empty:"0 tools up yet. The first real tool lands here for 30 days."},
+ prayer:{icon:"🙏",name:"PRAYER WALL",blurb:"Hands praying for hands. Town is optional; only share what the person is alright having shared.",
+  hint:"Example: Pray for my crew on the road this week.",
+  empty:"0 prayers up yet. The first real one lands here for 30 days."}};
+function boardRows(key){
+ return boardsBad?[]:memberBoards.filter(function(x){
+  return x.board===key&&hidden.indexOf(x.profile_id)<0
+   &&boardHidden.indexOf(x.entry_id)<0;});}
+function boardPanel(key){
+ var m=BOARD_META[key],rows=boardRows(key);
+ var form=!user?'<p><strong>Sign in first</strong> to put a note up. Reading is open.</p>'
+  :!myProfile||!myProfile.is_public?'<p><strong>Publish your public profile first</strong> — tap Me below — then you can post here.</p>'
+  :'<div class="board-form"><p><strong>'+m.icon+' PUT YOUR NOTE UP</strong></p>'
+   +'<label>Town and state'+(key==="prayer"?" — you can leave this empty":"")+'<input data-board-place maxlength="100" placeholder="Example: Mobile, AL" autocomplete="off"></label>'
+   +(key==="tools"?'<label>Price note — you can leave this empty<input data-board-price maxlength="60" placeholder="Example: $150 or trade" autocomplete="off"></label>':"")
+   +'<label>Your note<textarea data-board-body rows="3" maxlength="300" placeholder="'+esc(m.hint)+'"></textarea></label>'
+   +'<p class="small">No phone number, email, link, social handle, or exact address. Connections go through Dismukes Recruiting.</p>'
+   +'<button class="bigbtn" type="button" data-board-post="'+key+'">✅ POST IT</button>'
+   +'<p class="status" data-board-status role="status" aria-live="polite"></p></div>';
+ return '<div class="job-door-panel"><p class="explore-section">'+m.icon+' '+m.name
+  +(boardsBad?"":' ('+rows.length+')')+'</p><p>'+m.blurb+'</p>'+form
+  +(boardsBad?'<p><strong>The member boards could not load.</strong> Nothing was counted or made up.</p>'
+   :!rows.length?'<p><strong>'+m.empty+'</strong></p>'
+   :rows.map(function(x){
+     var place=safePlace(x.place);
+     var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="
+      +encodeURIComponent("DD Trade Network board report "+x.entry_id);
+     return '<div class="board-row"><div class="board-who">'
+      +profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" page")
+      +'<div><strong>'+profileTap(x.profile_id,esc(x.display_name))+'</strong><p class="small">'
+      +esc(x.trade)+' · '+kindLabel(x.kind)+(place.label?' · 📍 '+esc(place.label):"")
+      +' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
+      +'<p>'+esc(x.body)+'</p>'
+      +(x.price?'<p><strong>💵 '+esc(x.price)+'</strong> <span class="small">exactly as written</span></p>':"")
+      +(x.mine?'<p><button class="hours-del" type="button" data-board-delete="'+esc(x.entry_id)+'">Delete my note</button></p>'
+        :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
+      +'</div>';}).join(""))
+  +'<p class="small">Owner-written, not checked or endorsed by Dismukes Recruiting, and gone after 30 days. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>. Dismukes holds no money or tools here — no payment, escrow, booking, ride, room, or sale is promised. Confirm it before money moves, and never pay a stranger in full up front.</p></div>';}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
@@ -2208,6 +2267,14 @@ function renderJobDoors(){
    small:feedBad?"could not load":learn.length+" member post"+(learn.length===1?"":"s")},
   {key:"crewup",icon:"🧑‍🤝‍🧑",name:"CREW UP",
    small:directoryBad?"could not load":crewUp.hands.length+" Ready hand"+(crewUp.hands.length===1?"":"s")},
+  {key:"roommates",icon:"🛏️",name:"ROOMMATES",
+   small:boardsBad?"could not load":boardRows("roommates").length+" real note"+(boardRows("roommates").length===1?"":"s")},
+  {key:"ride",icon:"🚗",name:"RIDE BOARD",
+   small:boardsBad?"could not load":boardRows("ride").length+" real note"+(boardRows("ride").length===1?"":"s")},
+  {key:"tools",icon:"🧰",name:"TOOL SWAP",
+   small:boardsBad?"could not load":boardRows("tools").length+" real tool"+(boardRows("tools").length===1?"":"s")},
+  {key:"prayer",icon:"🙏",name:"PRAYER WALL",
+   small:boardsBad?"could not load":boardRows("prayer").length+" real prayer"+(boardRows("prayer").length===1?"":"s")},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
  var html='<div class="job-doors">'+doors.map(function(d){
    return '<button class="job-door" type="button" data-job-door="'+d.key
@@ -2328,6 +2395,7 @@ function renderJobDoors(){
           +'<br>'+(crewUp.todayIds[p.profile_id]?"🟢 READY TODAY":"🟢 READY TO WORK")
           +'</span></button>';}).join("");}).join(""))
    +'<p class="small">Trade exactly as each hand wrote it; town and state only, never an exact address. This groups Ready hands — it does not put a crew together or promise work. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';}
+ else if(BOARD_META[jobDoor]){html+=boardPanel(jobDoor);}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -2352,6 +2420,30 @@ function renderJobDoors(){
    activeState=activeState===b.dataset.stateRoom?null:b.dataset.stateRoom;renderJobDoors();};});
  [].forEach.call(box.querySelectorAll("[data-door-job]"),function(b){
   b.onclick=function(){openCrewJob(b.dataset.doorJob);};});
+ [].forEach.call(box.querySelectorAll("[data-board-post]"),function(b){
+  b.onclick=async function(){
+   var key=b.dataset.boardPost,note=box.querySelector("[data-board-status]");
+   var place=box.querySelector("[data-board-place]").value.trim();
+   var body=box.querySelector("[data-board-body]").value.trim();
+   var priceBox=box.querySelector("[data-board-price]");
+   function say(m,bad){note.className=bad?"status error":"status";note.textContent=m;}
+   if(key!=="prayer"&&place.length<2){say("Write the town and state only.",true);return;}
+   if(body.length<3){say("Write your note first.",true);return;}
+   b.disabled=true;say("Putting it up…");
+   var r=await db.rpc("network_create_member_board_entry",
+    {p_board:key,p_place:place||null,p_body:body,
+     p_price:priceBox?priceBox.value.trim()||null:null});
+   if(r.error){b.disabled=false;say(r.error.message,true);return;}
+   await loadFeed();};});
+ [].forEach.call(box.querySelectorAll("[data-board-delete]"),function(b){
+  b.onclick=async function(){if(!confirm("Delete your note for good?"))return;
+   b.disabled=true;
+   var r=await db.rpc("network_delete_member_board_entry",{p_entry:b.dataset.boardDelete});
+   if(r.error)b.disabled=false;else await loadFeed();};});
+ [].forEach.call(box.querySelectorAll("[data-board-hide]"),function(b){
+  b.onclick=function(){boardHidden.push(b.dataset.boardHide);
+   try{localStorage.setItem("dd-board-hidden",JSON.stringify(boardHidden));}catch(e){}
+   renderJobDoors();};});
  bindPosts(box);hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
@@ -2486,6 +2578,7 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
  var ru=await db.rpc("network_rush_crew_feed");rushBad=!!ru.error;rushRequests=ru.error?[]:(ru.data||[]);
  var wk=await db.rpc("network_crew_of_week_pick");crewWeekBad=!!wk.error;crewWeek=(!wk.error&&wk.data&&wk.data[0])||null;
+ var mb=await db.rpc("network_member_boards_feed");boardsBad=!!mb.error;memberBoards=mb.error?[]:(mb.data||[]);
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -2920,6 +3013,10 @@ var MENU_ACTIONS={
  foreman:function(){menuDoor("foreman");},
  learn:function(){menuDoor("learn");},
  crewup:function(){menuDoor("crewup");},
+ roommates:function(){menuDoor("roommates");},
+ ride:function(){menuDoor("ride");},
+ tools:function(){menuDoor("tools");},
+ prayer:function(){menuDoor("prayer");},
  shield:function(){menuDoor("shield");},
  doors:function(){showTab("doors");},
  bell:function(){showTab("bell");},
