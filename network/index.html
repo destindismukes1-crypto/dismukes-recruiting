@@ -204,6 +204,26 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 .worker-main span{display:block;font-size:17px;margin-top:2px}
 .worker-main .worker-respect{font-weight:900;color:#39FF14;font-size:18px}
 .worker-open{color:#FF6A00;font-weight:900;font-size:13px;text-align:center;flex:0 0 auto}
+/* v17: tags + tappable people + story progress. */
+.profile-tap{border:0;background:none;color:#39FF14;font:inherit;font-weight:900;cursor:pointer;padding:4px;text-align:left;min-height:44px}
+.profile-tap:active{filter:brightness(1.6)}
+h3 .profile-tap{color:#fff;text-decoration:underline;text-decoration-color:#39FF14;text-underline-offset:4px}
+.tag-line{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.tag-one{display:inline-flex;gap:4px;align-items:center;border:2px solid #FF6A00;border-radius:999px;padding:3px 10px 3px 4px;background:#190d02}
+.tag-one .profile-tap{display:inline-flex;gap:7px;align-items:center;color:#fff}
+.tag-one .avatar-wrap,.tag-one .avatar-wrap .avatar,.tag-one .avatar-wrap .avatar-img{width:34px;height:34px;flex-basis:34px}
+.tag-one .avatar{font-size:13px}
+.tag-remove{border:0;background:none;color:#FF6A00;font:800 14px Arial,sans-serif;text-decoration:underline;cursor:pointer;min-height:44px}
+.tag-picker{margin:12px 0}.tag-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tag-chip{display:inline-flex;gap:7px;align-items:center;border:2px solid #39FF14;border-radius:999px;background:#071207;color:#fff;font:800 16px Arial,sans-serif;padding:5px 12px 5px 5px;cursor:pointer;min-height:48px}
+.tag-chip .avatar-wrap,.tag-chip .avatar-wrap .avatar,.tag-chip .avatar-wrap .avatar-img{width:36px;height:36px;flex-basis:36px}
+.tag-chip .avatar{font-size:13px}
+.tag-person{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:#050505;color:#fff;border:2px solid #333;border-radius:14px;padding:11px;margin:8px 0;font:inherit;cursor:pointer;box-sizing:border-box}
+.tag-person[aria-pressed="true"]{border-color:#39FF14;background:#123d08}
+.tag-person:disabled{opacity:.45}.tag-person strong{display:block;font-size:19px}
+.story-progress{display:flex;gap:5px;margin:12px 0}
+.story-seg{flex:1;height:8px;border-radius:99px;background:#333;overflow:hidden}
+.story-seg i{display:block;height:100%;background:#39FF14;border-radius:99px}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -249,7 +269,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Stories + crew cards v16.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Tags + profiles v17.</p>
 <div class="card" id="storiesCard">
 <h3>⭕ Stories — the last 24 hours</h3>
 <div class="stories-row" id="storiesRow"><p>Loading stories…</p></div>
@@ -268,6 +288,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <video id="storyPreviewVideo" class="post-media" controls playsinline preload="metadata" hidden></video></div>
 <label for="storyCaption">CAPTION — you can leave this empty</label>
 <textarea id="storyCaption" rows="2" maxlength="200" placeholder="Write your caption here."></textarea>
+<div id="storyTagPicker"></div>
 <button class="bigbtn" type="button" id="storySubmit">✅ POST MY STORY</button>
 </div>
 <button class="clear" type="button" id="storyClose">CLOSE</button>
@@ -310,7 +331,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <section id="notifications">
 <h2>🔔 Notifications</h2>
 <div class="card">
-<p>Likes, Super Likes, comments, shares, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
+<p>Likes, Super Likes, comments, shares, tags, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
 <button class="bigbtn" type="button" id="markAllRead">✓ MARK ALL READ</button>
 <p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
 <div id="noticeList"><p>Loading notifications…</p></div>
@@ -336,6 +357,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <div id="postWords" hidden>
 <label for="postBody" id="postBodyLabel">What work are you doing?</label>
 <textarea id="postBody" rows="3" maxlength="500" placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one."></textarea>
+<div id="postTagPicker"></div>
 <button type="submit" id="postSubmit">✅ POST</button>
 </div>
 <p class="small">You need a published public profile first. One picture or one video per post. Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show.</p>
@@ -565,7 +587,7 @@ var wantedPost=new URLSearchParams(location.search).get("post")||"";
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null,notices=[];
-var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=false,storyView={list:[],i:0};
+var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=false,storyView={groups:[],g:0,i:0},postTags={},storyTags={};
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -638,6 +660,107 @@ el("galleryClose").onclick=function(){el("galleryViewer").hidden=true;el("galler
 function kindLabel(k){return k==="owner"?"🤠 Owner":k==="company"?"🤝 Company":"👷 Worker";}
 function v(id){return el(id).value.trim();}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+/* v17 tags + profile taps. Tags are picked public profiles only,
+   never typed handles; contact guards and private contact untouched. */
+function profileTap(id,inner,label){
+ if(!id)return inner;
+ return '<button class="profile-tap" type="button" data-go-profile="'+esc(id)+'"'
+  +(label?' aria-label="'+esc(label)+'"':"")+'>'+inner+'</button>';}
+function tagHtml(rows){
+ rows=(rows||[]).filter(function(x){return hidden.indexOf(x.profile_id)<0;});
+ if(!rows.length)return "";
+ return '<p class="tag-line"><strong>🏷️ With</strong>'+rows.map(function(x){
+  return '<span class="tag-one">'+profileTap(x.profile_id,avatar(x.display_name,x.avatar_path)+esc(x.display_name),"Open "+x.display_name+" profile")
+   +(x.mine_tagged?'<button class="tag-remove" type="button" data-remove-tag="'+esc(x.tag_id)+'">Remove my tag</button>':"")
+   +'</span>';}).join("")+'</p>';}
+function tagPickerHtml(){
+ return '<div class="tag-picker" data-tag-picker>'
+  +'<button class="comments-btn" type="button" data-tag-open aria-expanded="false">🏷️ TAG PEOPLE</button>'
+  +'<div class="tag-chips" data-tag-chips></div><div data-tag-list hidden></div></div>';}
+function bindTagPicker(box){
+ if(!box)return null;
+ if(!box.querySelector("[data-tag-picker]")){
+  if(box.innerHTML.trim())return null;box.innerHTML=tagPickerHtml();}
+ var root=box.querySelector("[data-tag-picker]")||box;
+ if(root._tags)return root;
+ root._tags=[];
+ var open=root.querySelector("[data-tag-open]"),list=root.querySelector("[data-tag-list]"),
+  chips=root.querySelector("[data-tag-chips]");
+ function paint(){
+  var people=profiles.filter(function(x){
+   return (!myProfile||x.profile_id!==myProfile.profile_id)&&hidden.indexOf(x.profile_id)<0;});
+  root._tags=root._tags.filter(function(id){
+   return people.some(function(x){return x.profile_id===id;});});
+  chips.innerHTML=root._tags.map(function(id){
+   var x=people.filter(function(y){return y.profile_id===id;})[0];
+   return '<button class="tag-chip" type="button" data-tag-chip="'+esc(id)+'" aria-label="Take '+esc(x.display_name)+' off">'
+    +avatar(x.display_name,x.avatar_path)+esc(x.display_name)+' ✕</button>';}).join("");
+  list.innerHTML=people.length
+   ?'<p class="small">Tap up to 5 public profiles. They get a 🔔 notice and can take their own tag off. No contact shows.</p>'
+    +people.map(function(x){var on=root._tags.indexOf(x.profile_id)>-1;
+      return '<button class="tag-person" type="button" data-tag-person="'+esc(x.profile_id)+'" aria-pressed="'+on+'"'
+       +(!on&&root._tags.length>=5?" disabled":"")+'>'+avatar(x.display_name,x.avatar_path)
+       +'<span><strong>'+esc(x.display_name)+(on?" ✅":"")+'</strong>'+esc(x.trade)+' · '+kindLabel(x.kind)+'</span></button>';}).join("")
+   :'<p><strong>Nobody else is public yet.</strong> When real workers and companies join, you can tag them here.</p>';
+  [].forEach.call(root.querySelectorAll("[data-tag-person],[data-tag-chip]"),function(b){
+   b.onclick=function(){var id=b.dataset.tagPerson||b.dataset.tagChip,i=root._tags.indexOf(id);
+    if(i>-1)root._tags.splice(i,1);else if(root._tags.length<5)root._tags.push(id);
+    paint();};});
+  hydrateImages(root);}
+ root._paintTags=paint;
+ open.onclick=function(){list.hidden=!list.hidden;
+  open.setAttribute("aria-expanded",!list.hidden);if(!list.hidden)paint();};
+ return root;}
+function tagRoot(box){return box?(box.querySelector("[data-tag-picker]")||box):null;}
+function clearTagPicker(box){var r=tagRoot(box);if(!r)return;
+ r._tags=[];var l=r.querySelector("[data-tag-list]");if(l)l.hidden=true;
+ var o=r.querySelector("[data-tag-open]");if(o)o.setAttribute("aria-expanded","false");
+ if(r._paintTags)r._paintTags();}
+async function saveTags(surface,id,box){
+ var r=tagRoot(box),ids=r?(r._tags||[]).slice(0,5):[];
+ if(!ids.length||!id)return "";
+ var w=await db.rpc("network_add_tags",{p_surface:surface,p_id:id,p_profiles:ids});
+ return w.error?w.error.message:"";}
+async function loadTagsFor(surface,ids){
+ var map={},seen={};
+ ids=(ids||[]).filter(function(x){if(!x||seen[x])return false;seen[x]=1;return true;}).slice(0,300);
+ if(!ids.length)return map;
+ var r=await db.rpc("network_tags_for",{p_surface:surface,p_ids:ids});
+ if(r.error)return map;
+ (r.data||[]).forEach(function(x){
+  (map[x.content_id]=map[x.content_id]||[]).push(x);});
+ return map;}
+async function goProfile(id){
+ if(!id)return;
+ closeStoryViewer();el("galleryViewer").hidden=true;el("galleryViewerBody").innerHTML="";
+ if(!profiles.some(function(x){return x.profile_id===id;}))await loadDir();
+ if(!profiles.some(function(x){return x.profile_id===id;})){
+  showTab("people");el("dirCount").textContent="That profile is not showing. It may be hidden or deleted.";return;}
+ hidden=hidden.filter(function(x){return x!==id;});
+ try{localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));}catch(e){}
+ ["fType","fTrade","fState","fSearch"].forEach(function(x){el(x).value="";});
+ render();showTab("people");
+ var d=el("dirList").querySelector('[data-profile-detail="'+id+'"]'),
+  b=el("dirList").querySelector('[data-open-profile="'+id+'"]');
+ if(!d||!b)return;
+ d.hidden=false;b.setAttribute("aria-expanded","true");
+ b.querySelector(".worker-open").innerHTML="TAP TO<br>CLOSE ‹";
+ hydrateImages(d);b.scrollIntoView({behavior:"smooth",block:"start"});}
+document.addEventListener("click",async function(e){
+ var go=e.target.closest?e.target.closest("[data-go-profile]"):null;
+ if(go){e.preventDefault();goProfile(go.dataset.goProfile);return;}
+ var rm=e.target.closest?e.target.closest("[data-remove-tag]"):null;
+ if(!rm)return;
+ if(!confirm("Take your tag off this?"))return;
+ rm.disabled=true;
+ var r=await db.rpc("network_remove_my_tag",{p_tag:rm.dataset.removeTag});
+ if(r.error){rm.disabled=false;alert("Could not take it off: "+r.error.message);return;}
+ [postTags,storyTags].forEach(function(map){Object.keys(map).forEach(function(k){
+  map[k]=map[k].filter(function(x){return x.tag_id!==rm.dataset.removeTag;});});});
+ var one=rm.closest(".tag-one"),line=rm.closest(".tag-line");
+ if(one)one.remove();
+ if(line&&!line.querySelector(".tag-one"))line.remove();});
+bindTagPicker(el("postTagPicker"));bindTagPicker(el("storyTagPicker"));
 function workerCard(p){
  var c=profileRespect?(profileRespect[p.profile_id]||{like:0,super:0}):null;
  return '<button class="worker-card" type="button" data-open-profile="'+esc(p.profile_id)+'" aria-expanded="false">'
@@ -905,11 +1028,12 @@ function postCards(posts,empty){
  return posts.map(function(x){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Work Feed report "+x.post_id);
   return '<article class="card post-card" data-post-card="'+esc(x.post_id)+'" data-feed-item="'+esc(x.item_kind+":"+x.item_id)+'">'
-  +(x.item_kind==="share"?'<div class="share-head">'+avatar(x.sharer_display_name,x.sharer_avatar_path)+'<p>🔁 '+esc(x.sharer_display_name)+' shared this</p></div>':"")
+  +(x.item_kind==="share"?'<div class="share-head">'+profileTap(x.sharer_profile_id,avatar(x.sharer_display_name,x.sharer_avatar_path),"Open "+x.sharer_display_name+" profile")+'<p>🔁 '+profileTap(x.sharer_profile_id,esc(x.sharer_display_name))+' shared this</p></div>':"")
   +(x.media_kind==="video"&&x.media_path?'<video class="post-media" data-video-path="'+esc(x.media_path)+'" controls playsinline preload="metadata"></video>'
     :x.media_kind==="picture"&&x.media_path?'<img class="post-media" data-media-path="'+esc(x.media_path)+'" alt="Posted picture" hidden>':"")
   +(x.body?'<p class="post-body">'+esc(x.body)+'</p>':"")
-  +'<div class="post-person">'+avatar(x.display_name,x.avatar_path)+'<div><h3>'+esc(x.display_name)+'</h3>'
+  +tagHtml(postTags[x.post_id])
+  +'<div class="post-person">'+profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" profile")+'<div><h3>'+profileTap(x.profile_id,esc(x.display_name))+'</h3>'
   +(readyIds[x.profile_id]?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
   +'<p><strong>'+esc(x.trade)+'</strong> · '+kindLabel(x.kind)+'</p>'
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
@@ -930,7 +1054,7 @@ function crewCard(x){
  +'<p class="crew-facts"><strong>'+esc(x.crew_count)+' × '+esc(x.trade)+'</strong><br>📍 '+esc(x.place)+'<br>🗓️ Starts: '+esc(x.start_text)
  +(x.pay?'<br>💵 Pay: '+esc(x.pay):"")+(x.per_diem?'<br>🏨 Per diem: '+esc(x.per_diem):"")+'</p>'
  +(x.details?'<p>'+esc(x.details)+'</p>':"")
- +'<div class="post-person">'+avatar(x.display_name,x.avatar_path)+'<div><h3>'+esc(x.display_name)+'</h3>'
+ +'<div class="post-person">'+profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" profile")+'<div><h3>'+profileTap(x.profile_id,esc(x.display_name))+'</h3>'
  +'<p>'+kindLabel(x.kind)+'</p><p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
  +(canIn?'<button class="imin-btn" type="button" data-imin="'+esc(x.request_id)+'" aria-pressed="'+!!x.i_am_in+'">'
    +(x.i_am_in?"✅ YOU'RE IN — TAP TO UNDO":"🙋 I'M IN")+' ('+esc(x.interest_count||0)+')</button>'
@@ -973,11 +1097,11 @@ async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
  [].forEach.call(document.querySelectorAll("[data-comments]"),function(b){
   b.textContent="💬 Comments ("+(commentCounts[b.dataset.comments]||0)+")";});
  return true;}
-function commentHtml(c){
+function commentHtml(c,tags){
  var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network comment report "+c.comment_id);
- return '<div class="comment">'+avatar(c.display_name,c.avatar_path)
- +'<div class="comment-main"><p><strong>'+esc(c.display_name)+'</strong> · '+esc(c.trade)+' · '+kindLabel(c.kind)+'</p>'
- +'<p class="comment-words">'+esc(c.body)+'</p>'
+ return '<div class="comment">'+profileTap(c.profile_id,avatar(c.display_name,c.avatar_path),"Open "+c.display_name+" profile")
+ +'<div class="comment-main"><p><strong>'+profileTap(c.profile_id,esc(c.display_name))+'</strong> · '+esc(c.trade)+' · '+kindLabel(c.kind)+'</p>'
+ +'<p class="comment-words">'+esc(c.body)+'</p>'+tagHtml(tags)
  +'<p class="post-date">'+esc(new Date(c.created_at).toLocaleDateString())+'</p>'
  +'<p class="post-small">'+(c.mine?'<button type="button" data-delcomment="'+esc(c.comment_id)+'">Delete my comment</button> · ':"")
  +'<a href="'+report+'">Report</a> · <button type="button" data-hidecomment="'+esc(c.comment_id)+'">Hide on my phone</button></p>'
@@ -988,14 +1112,15 @@ async function openThread(card,postId){
  var r=await db.rpc("network_comments_for_post",{p_post:postId});
  if(r.error){box.innerHTML="<p><strong>Comments could not load: "+esc(r.error.message)+"</strong></p>";return;}
  var rows=(r.data||[]).filter(function(c){return commentHidden.indexOf(c.comment_id)<0;});
+ var ctags=await loadTagsFor("comment",rows.map(function(c){return c.comment_id;}));
  var canWrite=user&&myProfile&&myProfile.is_public;
- box.innerHTML=(rows.length?rows.map(commentHtml).join(""):"<p><strong>No comments yet.</strong></p>")
+ box.innerHTML=(rows.length?rows.map(function(c){return commentHtml(c,ctags[c.comment_id]);}).join(""):"<p><strong>No comments yet.</strong></p>")
  +(canWrite?'<div class="comment-box"><label>Write a comment<textarea data-comment-body maxlength="500" placeholder="Say it plain. No phone number, email, link, or social handle."></textarea></label>'
-    +'<button class="comment-send" type="button" data-send-comment>💬 POST COMMENT</button></div>'
+    +tagPickerHtml()+'<button class="comment-send" type="button" data-send-comment>💬 POST COMMENT</button></div>'
    :user?"<p><strong>Publish your public profile first, then you can comment.</strong></p>"
         :"<p><strong>Sign in first to comment.</strong></p>")
  +'<p class="status" data-comment-status role="status" aria-live="polite"></p>';
- hydrateImages(box);
+ hydrateImages(box);bindTagPicker(box);
  var note=box.querySelector("[data-comment-status]");
  var send=box.querySelector("[data-send-comment]");
  if(send)send.onclick=async function(){
@@ -1005,7 +1130,10 @@ async function openThread(card,postId){
   send.disabled=true;note.textContent="Posting your comment\u2026";
   var w=await db.rpc("network_create_comment",{p_post:postId,p_body:words});
   if(w.error){send.disabled=false;note.textContent="That comment did not go through: "+w.error.message;return;}
-  await loadCommentCounts();await openThread(card,postId);};
+  var tagError=await saveTags("comment",w.data,box);
+  await loadCommentCounts();await openThread(card,postId);
+  if(tagError){var n2=box.querySelector("[data-comment-status]");
+   if(n2)n2.textContent="Your comment is up, but the tags did not go on: "+tagError;}};
  [].forEach.call(box.querySelectorAll("[data-delcomment]"),function(b){b.onclick=async function(){
   if(!confirm("Delete your comment for good?"))return;
   var w=await db.rpc("network_delete_comment",{p_comment:b.dataset.delcomment});
@@ -1067,13 +1195,13 @@ var networkTips=[["For workers", "Read the pay as printed", "Look at the hourly 
 function renderRespectBoard(posts){
  var people={};
  posts.filter(function(x){return x.item_kind==="post";}).forEach(function(x){
-  if(!people[x.profile_id])people[x.profile_id]={name:x.display_name,trade:x.trade,kind:x.kind,avatar_path:x.avatar_path,count:0};
+  if(!people[x.profile_id])people[x.profile_id]={profile_id:x.profile_id,name:x.display_name,trade:x.trade,kind:x.kind,avatar_path:x.avatar_path,count:0};
   people[x.profile_id].count+=Number(x.respect_count)||0;});
  var rows=Object.keys(people).map(function(id){return people[id];}).filter(function(x){return x.count>0;})
   .sort(function(a,b){return b.count-a.count||String(a.name).localeCompare(String(b.name));}).slice(0,5);
  el("respectBoard").innerHTML=rows.length?rows.map(function(x,i){
-  return '<div class="respect-row"><span class="respect-rank">#'+(i+1)+'</span>'+avatar(x.name,x.avatar_path)
-  +'<div class="respect-main"><strong>'+esc(x.name)+'</strong><span>'+esc(x.trade)+' · '+kindLabel(x.kind)+'</span></div>'
+  return '<div class="respect-row"><span class="respect-rank">#'+(i+1)+'</span>'+profileTap(x.profile_id,avatar(x.name,x.avatar_path),"Open "+x.name+" profile")
+  +'<div class="respect-main"><strong>'+profileTap(x.profile_id,esc(x.name))+'</strong><span>'+esc(x.trade)+' · '+kindLabel(x.kind)+'</span></div>'
   +'<span class="respect-count">👍 '+esc(x.count)+'</span></div>';}).join("")
   :"<p><strong>First respect is open.</strong> No Likes on the original posts showing yet, so there are no ranks to make up.</p>";
  hydrateImages(el("respectBoard"));}
@@ -1123,7 +1251,10 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  var cr=await db.rpc("network_crew_requests_feed");crewRequests=cr.error?[]:(cr.data||[]);
  var r=await db.rpc("network_feed");
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";return;}
- feedPosts=r.data||[];renderAllPosts();}
+ feedPosts=r.data||[];
+ postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
+  .concat(fridayPost?[fridayPost.post_id]:[]));
+ renderAllPosts();}
 function openWantedPost(){
  if(!user||!wantedPost)return;
  showTab("feed");
@@ -1183,8 +1314,11 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
  }else r=await db.rpc("network_create_post",{p_body:words});
  el("postSubmit").disabled=false;
  if(r.error){postSay("Did not post: "+r.error.message,true);return;}
- el("postBody").value="";clearPostMedia();el("postWords").hidden=true;postSay("\u2705 Posted.");
- await loadFeed();showTab("feed");});
+ var tagError=await saveTags("post",r.data,el("postTagPicker"));
+ el("postBody").value="";clearPostMedia();clearTagPicker(el("postTagPicker"));el("postWords").hidden=true;
+ await loadFeed();
+ if(tagError)postSay("Your post is up, but the tags did not go on: "+tagError,true);
+ else{postSay("✅ Posted.");showTab("feed");}});
 
 el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if(!user)return;
  function say(m,bad){var x=el("crewStatus");x.className=bad?"status error":"status";x.textContent=m;
@@ -1209,7 +1343,7 @@ el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if
 /* v16 Stories: real circles up top, last 24 hours only. The server
    decides expiry (network_stories_feed + the storage read helper); this page
    only groups what came back, one circle per person. One tap opens the
-   viewer, big BACK/NEXT, nothing autoplays, no keyboard on open. */
+   viewer (v17 auto-advance below), big BACK/NEXT, no keyboard on open. */
 function storySay(msg,bad){var x=el("storyStatus");x.className=bad?"status error":"status";x.textContent=msg;
  if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 function renderStories(){
@@ -1233,28 +1367,103 @@ function renderStories(){
  hydrateImages(el("storiesRow"));}
 async function loadStories(){var r=await db.rpc("network_stories_feed");
  if(r.error){stories=[];renderStories();storySay("Stories could not load. The feed still works.");return;}
- stories=r.data||[];renderStories();}
-function openStories(profileId){
- storyView.list=stories.filter(function(x){return x.profile_id===profileId;})
-  .sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at);});
- if(!storyView.list.length)return;
- storyView.i=0;el("storyViewer").hidden=false;paintStory();}
+ stories=r.data||[];
+ storyTags=await loadTagsFor("story",stories.map(function(x){return x.story_id;}));
+ renderStories();}
+/* v17 viewer: finish one and it rolls to that person's next, then the
+   next person, in the circles' order. Videos advance when they end;
+   pictures get 5 seconds once loaded. Big Close/Back/Next/Pause stay,
+   the progress bar shows where you are, and hiding the page pauses. */
+var storyTimer=null,storyPaused=false,storyLeft=5000,storyStarted=false;
+function storyGroups(){
+ var groups=[],byId={};
+ stories.filter(function(x){return hidden.indexOf(x.profile_id)<0;}).forEach(function(x){
+  if(!byId[x.profile_id]){byId[x.profile_id]={profile_id:x.profile_id,list:[]};groups.push(byId[x.profile_id]);}
+  byId[x.profile_id].list.push(x);});
+ groups.forEach(function(g){
+  g.list.sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at);});});
+ return groups;}
+function stopStoryClock(){if(storyTimer){clearInterval(storyTimer);storyTimer=null;}}
+function closeStoryViewer(){stopStoryClock();
+ var v=el("storyViewerBody").querySelector("video");if(v){try{v.pause();}catch(e){}}
+ el("storyViewer").hidden=true;el("storyViewerBody").innerHTML="";}
+function openStories(profileId,storyId){
+ storyView.groups=storyGroups();
+ storyView.g=storyView.groups.findIndex(function(g){return g.profile_id===profileId;});
+ if(storyView.g<0)return;
+ storyView.i=0;
+ if(storyId){var i=storyView.groups[storyView.g].list.findIndex(function(x){return x.story_id===storyId;});
+  if(i>-1)storyView.i=i;}
+ el("storyViewer").hidden=false;paintStory();}
+function finishStories(){stopStoryClock();
+ el("storyViewerBody").innerHTML='<h2>✅ Stories finished</h2>'
+  +'<p>That is every story from the last 24 hours.</p>'
+  +'<button class="bigbtn" type="button" id="storyAgain">↻ WATCH AGAIN</button>'
+  +'<button class="clear" type="button" id="storyDone">✕ CLOSE</button>';
+ el("storyAgain").onclick=function(){storyView.g=0;storyView.i=0;paintStory();};
+ el("storyDone").onclick=closeStoryViewer;}
+function nextStory(){
+ var g=storyView.groups[storyView.g];if(!g){closeStoryViewer();return;}
+ if(storyView.i+1<g.list.length)storyView.i++;
+ else if(storyView.g+1<storyView.groups.length){storyView.g++;storyView.i=0;}
+ else{finishStories();return;}
+ paintStory();}
+function backStory(){
+ if(storyView.i>0)storyView.i--;
+ else if(storyView.g>0){storyView.g--;storyView.i=storyView.groups[storyView.g].list.length-1;}
+ paintStory();}
 function paintStory(){
- var s=storyView.list[storyView.i];if(!s){el("storyViewer").hidden=true;return;}
+ stopStoryClock();storyPaused=false;storyLeft=5000;storyStarted=false;
+ var g=storyView.groups[storyView.g],s=g&&g.list[storyView.i];
+ if(!s){closeStoryViewer();return;}
  var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network story report "+s.story_id);
- el("storyViewerBody").innerHTML='<div class="post-person" style="border:0">'+avatar(s.display_name,s.avatar_path)
- +'<div><h3>'+esc(s.display_name)+'</h3><p>'+kindLabel(s.kind)+' · '+esc(new Date(s.created_at).toLocaleString())+'</p></div></div>'
- +(s.media_kind==="video"?'<video class="post-media" data-video-path="'+esc(s.media_path)+'" controls playsinline preload="metadata"></video>'
-   :'<img class="viewer-img" data-media-path="'+esc(s.media_path)+'" alt="Story picture" hidden>')
+ el("storyViewerBody").innerHTML=
+  '<div class="story-progress" aria-hidden="true">'+g.list.map(function(x,i){
+    return '<span class="story-seg"><i'+(i===storyView.i?' id="storyProgressFill"':"")
+     +' style="width:'+(i<storyView.i?100:0)+'%"></i></span>';}).join("")+'</div>'
+ +'<div class="post-person" style="border:0">'
+ +profileTap(s.profile_id,avatar(s.display_name,s.avatar_path),"Open "+s.display_name+" profile")
+ +'<div><h3>'+profileTap(s.profile_id,esc(s.display_name))+'</h3><p>'+kindLabel(s.kind)+' · '+esc(new Date(s.created_at).toLocaleString())+'</p></div></div>'
+ +(s.media_kind==="video"?'<video class="post-media" id="storyVideo" data-video-path="'+esc(s.media_path)+'" controls playsinline preload="auto"></video>'
+   :'<img class="viewer-img" id="storyImg" data-media-path="'+esc(s.media_path)+'" alt="Story picture" hidden>')
  +(s.caption?'<p class="post-body">'+esc(s.caption)+'</p>':"")
- +'<p><strong>'+(storyView.i+1)+' of '+storyView.list.length+'</strong> · Gone 24 hours after it was posted.</p>'
+ +tagHtml(storyTags[s.story_id])
+ +'<p><strong>'+(storyView.i+1)+' of '+g.list.length+'</strong> from '+esc(s.display_name)
+ +' · person '+(storyView.g+1)+' of '+storyView.groups.length+' · Gone 24 hours after it was posted.</p>'
  +'<div class="story-nav"><button type="button" id="storyBack">‹ BACK</button><button type="button" id="storyNext">NEXT ›</button></div>'
+ +'<button class="comments-btn" type="button" id="storyPause">⏸ PAUSE</button>'
  +'<p class="status" id="storyViewStatus" role="status" aria-live="polite"></p>'
  +'<p class="post-small">'+(s.mine?'<button type="button" id="storyDelete">Delete my story</button> · ':"")
  +'<a href="'+report+'">Report</a></p>';
+ var video=el("storyVideo"),img=el("storyImg"),pauseBtn=el("storyPause");
+ function paintPause(){pauseBtn.textContent=storyPaused?"▶ PLAY":"⏸ PAUSE";}
+ if(img){img.addEventListener("load",function(){storyStarted=true;});
+  img.addEventListener("error",function(){storyStarted=true;});}
+ if(video){
+  video.addEventListener("canplay",function(){
+   if(storyPaused||document.hidden)return;
+   var q=video.play();
+   if(q&&q.catch)q.catch(function(){storyPaused=true;paintPause();
+    el("storyViewStatus").textContent="Tap ▶ PLAY — your phone would not start it on its own.";});});
+  video.addEventListener("ended",nextStory);
+  video.addEventListener("pause",function(){if(!video.ended){storyPaused=true;paintPause();}});
+  video.addEventListener("play",function(){storyPaused=false;paintPause();});}
  hydrateImages(el("storyViewerBody"));
- el("storyBack").onclick=function(){storyView.i=(storyView.i-1+storyView.list.length)%storyView.list.length;paintStory();};
- el("storyNext").onclick=function(){storyView.i=(storyView.i+1)%storyView.list.length;paintStory();};
+ storyTimer=setInterval(function(){
+  if(document.hidden||storyPaused||el("storyViewer").hidden)return;
+  var fill=el("storyProgressFill");if(!fill)return;
+  if(video){if(video.duration&&isFinite(video.duration))
+    fill.style.width=Math.min(100,video.currentTime/video.duration*100)+"%";
+   return;}
+  if(!storyStarted)return;
+  storyLeft-=100;fill.style.width=Math.min(100,(5000-storyLeft)/50)+"%";
+  if(storyLeft<=0)nextStory();},100);
+ pauseBtn.onclick=function(){
+  storyPaused=!storyPaused;paintPause();
+  if(video){if(storyPaused)video.pause();
+   else{var q=video.play();if(q&&q.catch)q.catch(function(){storyPaused=true;paintPause();});}}};
+ el("storyBack").onclick=backStory;
+ el("storyNext").onclick=nextStory;
  var del=el("storyDelete");
  if(del)del.onclick=async function(){
   if(!confirm("Delete your story for good?"))return;
@@ -1262,9 +1471,14 @@ function paintStory(){
   var r=await db.rpc("network_delete_story",{p_story:s.story_id});
   if(r.error){del.disabled=false;el("storyViewStatus").textContent="Could not delete it: "+r.error.message;return;}
   await db.storage.from("network-post-media").remove([s.media_path]);
-  el("storyViewer").hidden=true;el("storyViewerBody").innerHTML="";
+  closeStoryViewer();
   await loadStories();storySay("Story deleted.");};}
-el("storyViewerClose").onclick=function(){el("storyViewer").hidden=true;el("storyViewerBody").innerHTML="";};
+el("storyViewerClose").onclick=closeStoryViewer;
+document.addEventListener("visibilitychange",function(){
+ if(!document.hidden||el("storyViewer").hidden)return;
+ storyPaused=true;
+ var v=el("storyViewerBody").querySelector("video");if(v){try{v.pause();}catch(e){}}
+ var b=el("storyPause");if(b)b.textContent="▶ PLAY";});
 function clearStory(){if(pendingStory)URL.revokeObjectURL(pendingStory.url);pendingStory=null;
  el("storyWords").hidden=true;el("storyPreviewImg").hidden=true;el("storyPreviewVideo").hidden=true;
  el("storyPreviewVideo").removeAttribute("src");el("storyCaption").value="";}
@@ -1295,8 +1509,10 @@ el("storySubmit").onclick=async function(){
  var r=await db.rpc("network_create_story",{p_caption:caption||null,p_media_path:path,p_media_kind:pendingStory.kind});
  el("storySubmit").disabled=false;
  if(r.error){await db.storage.from("network-post-media").remove([path]);storySay("Did not post: "+r.error.message,true);return;}
- clearStory();el("storyPanel").hidden=true;
- await loadStories();storySay("✅ Your story is up for 24 hours.");};
+ var tagError=await saveTags("story",r.data,el("storyTagPicker"));
+ clearStory();clearTagPicker(el("storyTagPicker"));el("storyPanel").hidden=true;
+ await loadStories();
+ storySay(tagError?"Your story is up, but the tags did not go on: "+tagError:"✅ Your story is up for 24 hours.",!!tagError);};
 /* Friday wind-down: Destin's real pick or the honest empty state. The
    card is the original post, so comments and respect are its own. */
 function renderFriday(){
@@ -1356,6 +1572,9 @@ function noticeWords(n){
  if(n.kind==="superlike")return who+" 🔥 Super Liked your post";
  if(n.kind==="comment")return who+" 💬 commented: “"+esc(n.snippet)+"”";
  if(n.kind==="share")return who+" 🔁 shared your post inside DD Trade Network";
+ if(n.kind==="tagpost")return who+" 🏷️ tagged you in a post";
+ if(n.kind==="tagcomment")return who+" 🏷️ tagged you in a comment";
+ if(n.kind==="tagstory")return who+" 🏷️ tagged you in a story";
  return who+" 🙋 tapped I’M IN — "+esc(n.snippet);}
 function paintNotices(){
  var unread=notices.filter(function(n){return !n.is_read;}).length,b=el("noticeBadge");
@@ -1366,7 +1585,7 @@ function paintNotices(){
    +'<span><p>'+noticeWords(n)+'</p>'
    +(n.kind!=="crew"&&n.kind!=="comment"&&n.snippet?'<p class="small">'+esc(n.snippet)+'</p>':"")
    +'<p class="post-date">'+esc(new Date(n.created_at).toLocaleString())+(n.is_read?"":" · NEW")+'</p></span></button>';}).join("")
-  :"<p><strong>No notifications yet.</strong> Likes, Super Likes, comments, shares, and crew interest will show here.</p>";
+  :"<p><strong>No notifications yet.</strong> Likes, Super Likes, comments, shares, tags, and crew interest will show here.</p>";
  hydrateImages(el("noticeList"));
  [].forEach.call(el("noticeList").querySelectorAll("[data-notice]"),function(btn){
   btn.onclick=async function(){
@@ -1374,7 +1593,14 @@ function paintNotices(){
    var r=await db.rpc("network_mark_notifications_read",{p_event_key:n.event_key});
    if(r.error){el("noticeStatus").className="status error";el("noticeStatus").textContent="Could not mark it read: "+r.error.message;return;}
    n.is_read=true;paintNotices();
-   if(n.post_id){wantedPost=n.post_id;showTab("feed");openWantedPost();}
+   if(n.story_id){showTab("feed");await loadStories();
+    var st=stories.filter(function(x){return x.story_id===n.story_id;})[0];
+    if(st)openStories(st.profile_id,st.story_id);
+    else storySay("That story is gone — stories last 24 hours.",true);}
+   else if(n.post_id){wantedPost=n.post_id;showTab("feed");openWantedPost();
+    if(n.kind==="tagcomment"){var card=el("feedList").querySelector('[data-post-card="'+n.post_id+'"]');
+     var cb=card&&card.querySelector("[data-comments]");
+     if(cb&&cb.getAttribute("aria-expanded")!=="true")cb.click();}}
    else if(myProfile&&myProfile.kind==="owner")showTab("me");
    else showTab("feed");};});}
 async function loadNotices(){
