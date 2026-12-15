@@ -62,16 +62,21 @@ html[data-dd-installed="true"] .download-top,html[data-dd-installed="true"] #put
 details{border:2px solid #555;border-radius:14px;padding:6px 14px 14px;margin:18px 0}summary{min-height:58px;display:flex;align-items:center;font-size:19px;font-weight:800;cursor:pointer}
 .error{color:#fff;background:#4a0000;border:2px solid #ff3b30;border-radius:12px;padding:12px;font-weight:800}
 /* Phone-first app: one screen at a time. Signed out is just the
-   sign-in; signed in is seven bottom taps. Real profile pictures
+   sign-in; signed in is eight bottom taps. Real profile pictures
    and wallpaper only; messages go through Dismukes Recruiting. */
-#appTabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#050505;border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom)}
+#appTabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:#050505;border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom)}
 #appTabs[hidden]{display:none}
 /* No floating song hands in the network — they covered the Me tab (2026-12-15). The shared song script no longer mounts them here; this also stops a cached copy. */
 #dd-song-fab{display:none!important}
-#appTabs button,#appTabs a{min-width:0;min-height:74px;border:0;border-right:1px solid #222;background:#050505;color:#fff;font:800 clamp(10px,3vw,12px) Arial,sans-serif;letter-spacing:-.2px;white-space:nowrap;cursor:pointer;padding:6px 0;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box}
-#appTabs button span,#appTabs a span{display:block;font-size:clamp(20px,6vw,24px);line-height:1.15}
+#appTabs button,#appTabs a{min-width:0;min-height:74px;border:0;border-right:1px solid #222;background:#050505;color:#fff;font:800 clamp(9px,2.6vw,11px) Arial,sans-serif;letter-spacing:-.3px;white-space:nowrap;cursor:pointer;padding:6px 0;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box}
+#appTabs button span,#appTabs a span{display:block;font-size:clamp(18px,5.2vw,22px);line-height:1.15}
 #appTabs button[aria-pressed="true"]{background:#123d08;color:#39FF14;box-shadow:inset 0 4px #39FF14}
 #appTabs button:active,#appTabs a:active{filter:brightness(1.6);background:#123d08;color:#39FF14;box-shadow:inset 0 4px #FF6A00}
+#appTabs button{position:relative}
+#noticeBadge{position:absolute;top:3px;right:calc(50% - 22px);min-width:20px;height:20px;padding:0 4px;border-radius:999px;background:#FF6A00;color:#000;border:2px solid #fff;font-size:12px!important;font-weight:900;line-height:17px;box-sizing:border-box}
+#noticeBadge[hidden]{display:none}
+.notice{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#050505;color:#fff;border:2px solid #333;border-radius:14px;padding:13px;margin:10px 0;font:inherit;cursor:pointer;box-sizing:border-box}
+.notice.unread{border-color:#FF6A00;background:#190d02}.notice p{margin:2px 0}
 body[data-auth="in"]{padding-bottom:104px} body[data-auth="in"] h1{font-size:30px;margin:4px 0}
 body[data-auth="in"] .easy-start,body[data-auth="in"] footer{display:none}
 body[data-auth="checking"] main>section,body[data-auth="out"] main>section{display:none}
@@ -81,6 +86,7 @@ body[data-auth="out"] #make-my-profile>p.warn{display:none}
 body[data-auth="in"] main>section{display:none}
 body[data-auth="in"][data-tab="feed"] #work-feed,
 body[data-auth="in"][data-tab="people"] #directory,
+body[data-auth="in"][data-tab="bell"] #notifications,
 body[data-auth="in"][data-tab="post"] #post-tab,
 body[data-auth="in"][data-tab="doors"] #all-our-doors,
 body[data-auth="in"][data-tab="doors"] #put-dd-on-my-phone,
@@ -220,7 +226,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">App button v13.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Bell v14.</p>
 <div class="feed-mode" role="group" aria-label="Feed or DD Clips">
 <button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
@@ -241,6 +247,16 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <div class="card">
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
+</div>
+</section>
+
+<section id="notifications">
+<h2>🔔 Notifications</h2>
+<div class="card">
+<p>Likes, comments, shares, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
+<button class="bigbtn" type="button" id="markAllRead">✓ MARK ALL READ</button>
+<p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
+<div id="noticeList"><p>Loading notifications…</p></div>
 </div>
 </section>
 
@@ -461,6 +477,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <button type="button" data-app-tab="post" aria-pressed="false"><span>➕</span>Post</button>
 <button type="button" data-app-tab="doors" aria-pressed="false"><span>🚪</span>Doors</button>
 <a href="../my-hawk/" aria-label="Watch Hawk — my hawk"><span>🦅</span>Hawk</a>
+<button type="button" data-app-tab="bell" aria-pressed="false" aria-label="Notifications"><span>🔔</span>Bell<span id="noticeBadge" hidden></span></button>
 <button type="button" data-app-tab="me" aria-pressed="false"><span>🤠</span>Me</button>
 </nav>
 <script>
@@ -486,7 +503,7 @@ var cameFromLink=authCallback.present;
 var wantedPost=new URLSearchParams(location.search).get("post")||"";
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null;
+var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null,notices=[];
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -1121,11 +1138,51 @@ async function downloadDD(){
  installSay("Your phone did not pop the install box. Do these 3 taps:");}
 el("installBtn").onclick=downloadDD;
 el("installBtnTop").onclick=downloadDD;
+function noticeWords(n){
+ var who="<strong>"+esc(n.actor_name)+"</strong>";
+ if(n.kind==="like")return who+" 👍 liked your post";
+ if(n.kind==="comment")return who+" 💬 commented: “"+esc(n.snippet)+"”";
+ if(n.kind==="share")return who+" 🔁 shared your post inside DD Trade Network";
+ return who+" 🙋 tapped I’M IN — "+esc(n.snippet);}
+function paintNotices(){
+ var unread=notices.filter(function(n){return !n.is_read;}).length,b=el("noticeBadge");
+ b.hidden=!unread;b.textContent=unread>99?"99+":unread;
+ el("noticeList").innerHTML=notices.length?notices.map(function(n){
+  return '<button type="button" class="notice'+(n.is_read?"":" unread")+'" data-notice="'+esc(n.event_key)+'">'
+   +avatar(n.actor_name,n.actor_avatar_path)
+   +'<span><p>'+noticeWords(n)+'</p>'
+   +(n.kind!=="crew"&&n.kind!=="comment"&&n.snippet?'<p class="small">'+esc(n.snippet)+'</p>':"")
+   +'<p class="post-date">'+esc(new Date(n.created_at).toLocaleString())+(n.is_read?"":" · NEW")+'</p></span></button>';}).join("")
+  :"<p><strong>No notifications yet.</strong> Likes, comments, shares, and crew interest will show here.</p>";
+ hydrateImages(el("noticeList"));
+ [].forEach.call(el("noticeList").querySelectorAll("[data-notice]"),function(btn){
+  btn.onclick=async function(){
+   var n=notices.filter(function(x){return x.event_key===btn.dataset.notice;})[0];if(!n)return;
+   var r=await db.rpc("network_mark_notifications_read",{p_event_key:n.event_key});
+   if(r.error){el("noticeStatus").className="status error";el("noticeStatus").textContent="Could not mark it read: "+r.error.message;return;}
+   n.is_read=true;paintNotices();
+   if(n.post_id){wantedPost=n.post_id;showTab("feed");openWantedPost();}
+   else if(myProfile&&myProfile.kind==="owner")showTab("me");
+   else showTab("feed");};});}
+async function loadNotices(){
+ if(!user){notices=[];paintNotices();return;}
+ var r=await db.rpc("network_notifications");
+ if(r.error){el("noticeStatus").className="status error";
+  el("noticeStatus").textContent="Notifications could not load: "+r.error.message;return;}
+ notices=r.data||[];el("noticeStatus").textContent="";paintNotices();}
+el("markAllRead").onclick=async function(){
+ var r=await db.rpc("network_mark_notifications_read",{p_event_key:null});
+ if(r.error){el("noticeStatus").className="status error";
+  el("noticeStatus").textContent="Could not mark them read: "+r.error.message;return;}
+ notices.forEach(function(n){n.is_read=true;});paintNotices();
+ el("noticeStatus").className="status";el("noticeStatus").textContent="✅ All read.";};
+setInterval(function(){if(user&&!document.hidden)loadNotices();},60000);
 function showTab(name){
- if(["feed","people","post","doors","me"].indexOf(name)<0)name="feed";
+ if(["feed","people","post","doors","bell","me"].indexOf(name)<0)name="feed";
  document.body.dataset.tab=name;
  [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.setAttribute("aria-pressed",b.dataset.appTab===name);});
  window.scrollTo(0,0);
+ if(name==="bell")loadNotices();
 }
 [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.onclick=function(){showTab(b.dataset.appTab);};});
 document.addEventListener("click",function(e){
@@ -1145,7 +1202,7 @@ async function applySession(session){
   var mine=await refreshMine();
   showTab(!mine||cameFromLink||goStraight?"me":"feed");cameFromLink=false;goStraight=false;}
  else renderMine(null);
- await loadDir();await loadFeed();openWantedPost();}
+ await loadDir();await loadFeed();await loadNotices();openWantedPost();}
 function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
  el("linkStatus").className="status error";el("linkStatus").textContent=msg;
