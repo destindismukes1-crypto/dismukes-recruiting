@@ -47,7 +47,7 @@ details{border:2px solid #555;border-radius:14px;padding:6px 14px 14px;margin:18
 .error{color:#fff;background:#4a0000;border:2px solid #ff3b30;border-radius:12px;padding:12px;font-weight:800}
 /* Phone-first app: one screen at a time. Signed out is just the
    sign-in; signed in is six bottom taps. Real profile pictures
-   and wallpaper only; no private messages are shown or claimed. */
+   and wallpaper only; messages go through Dismukes Recruiting. */
 #appTabs{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#050505;border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom)}
 #appTabs[hidden]{display:none}
 #appTabs button,#appTabs a{min-height:74px;border:0;border-right:1px solid #222;background:#050505;color:#fff;font:800 12px Arial,sans-serif;cursor:pointer;padding:6px 1px;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -126,6 +126,15 @@ video.post-media{aspect-ratio:16/10}
 .post-small{font-size:14px;margin:12px 0 0}.post-small button{background:none;border:0;color:#39FF14;text-decoration:underline;font:700 14px Arial,sans-serif;min-height:44px;cursor:pointer;padding:4px}
 .post-highlight{outline:5px solid #FF6A00;outline-offset:3px}
 .share-head{display:flex;gap:13px;align-items:center;border-bottom:2px solid #FF6A00;padding-bottom:13px;margin-bottom:15px}.share-head p{margin:0;font-size:19px;font-weight:800}
+.comments-btn{width:100%;min-height:64px;margin-top:10px;border-radius:12px;border:2px solid #39FF14;background:#050505;color:#fff;font:800 19px Arial,sans-serif;cursor:pointer}
+.comments-btn[aria-expanded="true"]{background:#123d08;color:#39FF14}
+.comment-thread{border-top:2px solid #333;margin-top:14px;padding-top:6px}
+.comment{display:flex;gap:11px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #222}
+.comment .avatar-wrap,.comment .avatar-wrap .avatar,.comment .avatar-wrap .avatar-img{width:46px;height:46px;flex-basis:46px}
+.comment .avatar{font-size:17px}.comment-main{min-width:0;flex:1}
+.comment-main p{margin:2px 0}.comment-words{white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-box{margin-top:14px}.comment-box textarea{min-height:84px}
+.comment-send{width:100%;min-height:62px;margin-top:10px;border:0;border-radius:12px;background:#39FF14;color:#000;font:900 19px Arial,sans-serif;cursor:pointer}
 #postBodyLabel{font-size:20px;font-weight:900}
 .profile-posts{margin-top:12px}.profile-posts .post-card{border-color:#555}
 footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
@@ -175,7 +184,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Share stays inside DD Trade Network. No private messages yet.</strong></p><p class="small">Inside Share v5.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Comments v6.</p>
 <div class="card">
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
@@ -206,7 +215,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <p class="small">You need a published public profile first. One picture or one video per post. Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show.</p>
 </form>
 <p class="status" id="postStatus" role="status" aria-live="polite"></p>
-<p class="small">No private messages yet, and no contact details; connections go through Dismukes Recruiting.</p>
+<p class="small">No contact details; messages and connections go through Dismukes Recruiting.</p>
 </div>
 </section>
 
@@ -301,7 +310,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <li>To reach or hire a worker found here, a company connects through Dismukes Recruiting, signs the Dismukes agreement at <a href="../sign/">dismukesrecruiting.com/sign/</a>, and the company pays under that agreement. Workers never pay.</li>
 <li>Using this network to bypass Dismukes Recruiting is against the network rules, and a profile may be removed. A profile is not a way around a signed agreement.</li>
 <li>No job, crew, connection, income, or result is promised. Profiles are written by their owners, not checked or endorsed by Dismukes Recruiting.</li>
-<li>Work Feed posts are owner-written words, pictures, or videos. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show. No private messages yet.</li>
+<li>Work Feed posts are owner-written words, pictures, or videos. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show. Comments follow the same rule. Messages and connections go through Dismukes Recruiting — there is no direct inbox here.</li>
 <li>See something wrong? Use Report on that profile or post. You can also hide it on your own phone.</li>
 </ul>
 </section>
@@ -485,7 +494,7 @@ function render(){
   +'<p class="small">Contact private — never shown.</p>'
   +'<button class="bigbtn" type="button" data-profile-posts="'+esc(p.profile_id)+'" aria-expanded="'+open+'">👀 '+(open?"HIDE POSTS":"SEE POSTS")+' ('+mine.length+')</button>'
   +'<div class="profile-posts" data-profile-post-list="'+esc(p.profile_id)+'"'+(open?"":" hidden")+'>'+(open?postCards(mine,"No posts on this profile yet."):"")+'</div>'
-  +'<a class="btn" href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject='+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+'&body='+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:")+'">CONNECT THROUGH DISMUKES</a>'
+  +'<a class="btn" href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject='+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+'&body='+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:")+'">✉️ MESSAGE DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +galleryHtml(p,originals)
   +'<p><a href="'+report+'">Report this profile</a> · <button type="button" data-hide="'+esc(p.profile_id)+'">Hide on my phone</button></p></div>';}).join("")
@@ -681,6 +690,7 @@ el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for go
  if(!r.error){el("profileForm").reset();el("moreFields").open=false;pick("worker");loadDir();refreshMine();}};
 
 var feedHidden=[]; try{feedHidden=JSON.parse(localStorage.getItem("dd-feed-hidden")||"[]");}catch(e){}
+var commentCounts={},commentHidden=[]; try{commentHidden=JSON.parse(localStorage.getItem("dd-comment-hidden")||"[]");}catch(e){}
 function profileFeedItems(id){return feedPosts.filter(function(x){return feedHidden.indexOf(x.post_id)<0&&((x.item_kind==="post"&&x.profile_id===id)||(x.item_kind==="share"&&x.sharer_profile_id===id));});}
 function profileOriginals(id){return feedPosts.filter(function(x){return x.item_kind==="post"&&x.profile_id===id&&feedHidden.indexOf(x.post_id)<0;});}
 function postCards(posts,empty){
@@ -697,9 +707,59 @@ function postCards(posts,empty){
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
   +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
   +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button></div>'
+  +'<button class="comments-btn" type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comments ('+esc(commentCounts[x.post_id]||0)+')</button>'
+  +'<div class="comment-thread" data-comment-thread hidden></div>'
   +'<p class="status" data-share-status role="status" aria-live="polite"></p>'
   +'<p class="post-small">'+(x.mine&&x.item_kind==="post"?'<button type="button" data-delpost="'+esc(x.post_id)+'">Delete my post</button> · ':"")
   +'<a href="'+report+'">Report</a> · <button type="button" data-hidepost="'+esc(x.post_id)+'">Hide on my phone</button></p></article>';}).join("");}
+async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
+ if(r.error)return false;
+ commentCounts={};(r.data||[]).forEach(function(x){commentCounts[x.post_id]=x.comment_count;});
+ [].forEach.call(document.querySelectorAll("[data-comments]"),function(b){
+  b.textContent="💬 Comments ("+(commentCounts[b.dataset.comments]||0)+")";});
+ return true;}
+function commentHtml(c){
+ var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network comment report "+c.comment_id);
+ return '<div class="comment">'+avatar(c.display_name,c.avatar_path)
+ +'<div class="comment-main"><p><strong>'+esc(c.display_name)+'</strong> · '+esc(c.trade)+' · '+kindLabel(c.kind)+'</p>'
+ +'<p class="comment-words">'+esc(c.body)+'</p>'
+ +'<p class="post-date">'+esc(new Date(c.created_at).toLocaleDateString())+'</p>'
+ +'<p class="post-small">'+(c.mine?'<button type="button" data-delcomment="'+esc(c.comment_id)+'">Delete my comment</button> · ':"")
+ +'<a href="'+report+'">Report</a> · <button type="button" data-hidecomment="'+esc(c.comment_id)+'">Hide on my phone</button></p>'
+ +'</div></div>';}
+async function openThread(card,postId){
+ var box=card.querySelector("[data-comment-thread]");if(!box)return;
+ box.hidden=false;box.innerHTML="<p>Loading comments\u2026</p>";
+ var r=await db.rpc("network_comments_for_post",{p_post:postId});
+ if(r.error){box.innerHTML="<p><strong>Comments could not load: "+esc(r.error.message)+"</strong></p>";return;}
+ var rows=(r.data||[]).filter(function(c){return commentHidden.indexOf(c.comment_id)<0;});
+ var canWrite=user&&myProfile&&myProfile.is_public;
+ box.innerHTML=(rows.length?rows.map(commentHtml).join(""):"<p><strong>No comments yet.</strong></p>")
+ +(canWrite?'<div class="comment-box"><label>Write a comment<textarea data-comment-body maxlength="500" placeholder="Say it plain. No phone number, email, link, or social handle."></textarea></label>'
+    +'<button class="comment-send" type="button" data-send-comment>💬 POST COMMENT</button></div>'
+   :user?"<p><strong>Publish your public profile first, then you can comment.</strong></p>"
+        :"<p><strong>Sign in first to comment.</strong></p>")
+ +'<p class="status" data-comment-status role="status" aria-live="polite"></p>';
+ hydrateImages(box);
+ var note=box.querySelector("[data-comment-status]");
+ var send=box.querySelector("[data-send-comment]");
+ if(send)send.onclick=async function(){
+  var words=box.querySelector("[data-comment-body]").value.trim();
+  if(words.length<2){note.textContent="Write a little first.";return;}
+  if(CONTACT_BAD.test(words)){note.textContent="Take the phone number, email, link, or social handle out of that comment. Contact is never public \u2014 messages go through Dismukes Recruiting.";return;}
+  send.disabled=true;note.textContent="Posting your comment\u2026";
+  var w=await db.rpc("network_create_comment",{p_post:postId,p_body:words});
+  if(w.error){send.disabled=false;note.textContent="That comment did not go through: "+w.error.message;return;}
+  await loadCommentCounts();await openThread(card,postId);};
+ [].forEach.call(box.querySelectorAll("[data-delcomment]"),function(b){b.onclick=async function(){
+  if(!confirm("Delete your comment for good?"))return;
+  var w=await db.rpc("network_delete_comment",{p_comment:b.dataset.delcomment});
+  if(w.error){note.textContent="Could not delete it: "+w.error.message;return;}
+  await loadCommentCounts();await openThread(card,postId);};});
+ [].forEach.call(box.querySelectorAll("[data-hidecomment]"),function(b){b.onclick=function(){
+  commentHidden.push(b.dataset.hidecomment);
+  localStorage.setItem("dd-comment-hidden",JSON.stringify(commentHidden));
+  openThread(card,postId);};});}
 function bindPosts(root){
  if(!root)return;
  [].forEach.call(root.querySelectorAll("[data-like]"),function(b){b.onclick=async function(){
@@ -722,6 +782,11 @@ function bindPosts(root){
    if(r.error)el("feedStatus").textContent="Could not delete it.";
    else{if(post&&post.media_path)await db.storage.from("network-post-media").remove([post.media_path]);
     el("galleryViewer").hidden=true;loadFeed();}};});
+ [].forEach.call(root.querySelectorAll("[data-comments]"),function(b){b.onclick=function(){
+   var card=b.closest("[data-post-card]"),box=card?card.querySelector("[data-comment-thread]"):null;
+   if(!box)return;
+   if(!box.hidden){box.hidden=true;box.innerHTML="";b.setAttribute("aria-expanded","false");return;}
+   b.setAttribute("aria-expanded","true");openThread(card,b.dataset.comments);};});
  [].forEach.call(root.querySelectorAll("[data-hidepost]"),function(b){b.onclick=function(){
    feedHidden.push(b.dataset.hidepost);localStorage.setItem("dd-feed-hidden",JSON.stringify(feedHidden));renderAllPosts();};});}
 function renderAllPosts(){
@@ -730,7 +795,7 @@ function renderAllPosts(){
  el("feedStatus").textContent=originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" inside DD Trade Network.";
  el("feedList").innerHTML=postCards(posts,"No work posts yet. The first real one goes here.");
  bindPosts(el("feedList"));hydrateImages(el("feedList"));renderMyPosts();render();}
-async function loadFeed(){var r=await db.rpc("network_feed");
+async function loadFeed(){await loadCommentCounts();var r=await db.rpc("network_feed");
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").innerHTML="";return;}
  feedPosts=r.data||[];renderAllPosts();}
 function openWantedPost(){
