@@ -128,6 +128,12 @@ video.post-media{aspect-ratio:16/10}
 .post-actions button[aria-pressed="true"]{background:#39FF14;color:#000}
 .post-small{font-size:14px;margin:12px 0 0}.post-small button{background:none;border:0;color:#39FF14;text-decoration:underline;font:700 14px Arial,sans-serif;min-height:44px;cursor:pointer;padding:4px}
 .post-highlight{outline:5px solid #FF6A00;outline-offset:3px}
+.ready-light{display:inline-block;background:#39FF14;color:#000;border-radius:999px;padding:5px 13px;font-size:16px;font-weight:900;margin:6px 0}
+.crew-card{border-color:#FF6A00}.crew-head{font-size:clamp(24px,6.5vw,34px);font-weight:900;line-height:1.2;margin:2px 0 10px}
+.crew-facts{font-size:20px;line-height:1.45;margin:0 0 14px}.crew-facts strong{color:#39FF14}
+.imin-btn{width:100%;min-height:70px;margin-top:14px;border:0;border-radius:13px;background:#FF6A00;color:#000;font:900 22px Arial,sans-serif;cursor:pointer}
+.imin-btn[aria-pressed="true"]{background:#39FF14}
+.ready-btn[aria-pressed="true"]{background:#222;color:#39FF14;border:3px solid #39FF14}
 .share-head{display:flex;gap:13px;align-items:center;border-bottom:2px solid #FF6A00;padding-bottom:13px;margin-bottom:15px}.share-head p{margin:0;font-size:19px;font-weight:800}
 .comments-btn{width:100%;min-height:64px;margin-top:10px;border-radius:12px;border:2px solid #39FF14;background:#050505;color:#fff;font:800 19px Arial,sans-serif;cursor:pointer}
 .comments-btn[aria-expanded="true"]{background:#123d08;color:#39FF14}
@@ -199,7 +205,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Picture posts v11.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Ready + Crew v12.</p>
 <div class="feed-mode" role="group" aria-label="Feed or DD Clips">
 <button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
@@ -249,6 +255,22 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <p class="status" id="postStatus" role="status" aria-live="polite"></p>
 <p class="small">No contact details; messages and connections go through Dismukes Recruiting.</p>
 </div>
+<div class="card" id="crewCard" hidden>
+<h3>🚨 NEED A CREW</h3>
+<p>Companies: put the real job up. Workers tap 🙋 I'M IN and <strong>Dismukes connects you</strong> — no contact shows, ever. To take a crew, companies sign first: <a href="../sign/">dismukesrecruiting.com/sign</a></p>
+<form id="crewForm" novalidate>
+<label for="crewTrade">Trade you need</label><input id="crewTrade" maxlength="100" placeholder="Example: Industrial painters and blasters">
+<label for="crewPlace">City and state</label><input id="crewPlace" maxlength="100" placeholder="Example: Morristown, Tennessee">
+<label for="crewCount">How many workers</label><input id="crewCount" type="number" min="1" max="500" inputmode="numeric" placeholder="Example: 6">
+<label for="crewPay">Pay — you can leave this empty</label><input id="crewPay" maxlength="120" placeholder="Example: $28 an hour">
+<label for="crewPerDiem">Per diem — you can leave this empty</label><input id="crewPerDiem" maxlength="120" placeholder="Example: $100 a day, or none">
+<label for="crewStart">When does it start</label><input id="crewStart" maxlength="80" placeholder="Example: Monday, or January 5">
+<label for="crewDetails">Anything else — you can leave this empty</label><textarea id="crewDetails" rows="2" maxlength="300" placeholder="Hours, how long the job runs, certs needed."></textarea>
+<button type="submit" id="crewSubmit">🚨 POST NEED A CREW</button>
+</form>
+<p class="status" id="crewStatus" role="status" aria-live="polite"></p>
+<p class="small">Honest pay up front. No phone number, email, link, or social handle — connections go through Dismukes Recruiting.</p>
+</div>
 </section>
 
 <section id="directory">
@@ -259,7 +281,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <label for="fSearch">🔎 Search people or trades</label>
 <input id="fSearch" placeholder="Name, trade, skill, or city" autocomplete="off">
 <label for="fType">Show</label>
-<select id="fType"><option value="">Owner, workers and companies</option><option value="owner">Owner</option><option value="worker">Workers only</option><option value="company">Companies only</option></select>
+<select id="fType"><option value="">Owner, workers and companies</option><option value="owner">Owner</option><option value="worker">Workers only</option><option value="company">Companies only</option><option value="ready">🟢 Ready to work</option></select>
 <label for="fTrade">Trade or field</label>
 <select id="fTrade"><option value="">Every trade</option><option>Painters &amp; Coatings</option><option>Blasters</option><option>Welders</option><option>Shipyard</option><option>Construction</option><option>Industrial</option><option>Other trades</option></select>
 <label for="fState">State</label>
@@ -449,7 +471,7 @@ var cameFromLink=authCallback.present;
 var wantedPost=new URLSearchParams(location.search).get("post")||"";
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var profiles=[],user=null,kind="worker",feedPosts=[],myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null;
+var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -492,7 +514,9 @@ function profileTop(p,own){
  var circle=own?'<label class="profile-circle bubble-tap" for="avatarFile" aria-label="Add or change profile picture">'+avatar(p.display_name,p.avatar_path,true)+'<span class="camera-mark circle-camera">📷</span></label>'
   :'<div class="profile-circle">'+avatar(p.display_name,p.avatar_path,true)+'</div>';
  return '<div class="profile-top">'+coverHtml+circle+'</div>'
-  +'<h3>'+esc(p.display_name)+'</h3><p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
+  +'<h3>'+esc(p.display_name)+'</h3>'
+  +((own?p.ready_to_work:readyIds[p.profile_id])?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
+  +'<p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
 function pictureUuid(path){var m=/-([0-9a-f-]{36})\.jpg$/i.exec(path||"");return m?m[1].toLowerCase():"";}
 function galleryHtml(p,posts){
  var media=posts.filter(function(x){return x.media_path;});
@@ -523,7 +547,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function render(){
  var t=v("fType"),tr=v("fTrade").toLowerCase(),st=v("fState").toLowerCase(),q=v("fSearch").toLowerCase();
  var hits=profiles.filter(function(p){var all=[p.display_name,p.trade,p.place,p.skills,p.certs,p.looking].join(" ").toLowerCase();
-  return hidden.indexOf(p.profile_id)<0&&(!t||p.kind===t)&&(!tr||all.indexOf(tr.split(" ")[0])>-1)&&(!st||(p.place||"").toLowerCase().indexOf(st)>-1)&&(!q||all.indexOf(q)>-1);});
+  return hidden.indexOf(p.profile_id)<0&&(!t||(t==="ready"?!!readyIds[p.profile_id]:p.kind===t))&&(!tr||all.indexOf(tr.split(" ")[0])>-1)&&(!st||(p.place||"").toLowerCase().indexOf(st)>-1)&&(!q||all.indexOf(q)>-1);});
  el("dirCount").textContent=hits.length+" public profile"+(hits.length===1?"":"s")+".";
  el("dirList").innerHTML=hits.length?hits.map(function(p){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network report "+p.profile_id);
@@ -545,7 +569,9 @@ function render(){
    openProfilePosts[b.dataset.profilePosts]=!openProfilePosts[b.dataset.profilePosts];render();};});
  bindPosts(el("dirList"));bindGalleries(el("dirList"));hydrateImages(el("dirList"));
 }
-async function loadDir(){var r=await db.rpc("network_directory");
+async function loadDir(){var rr=await db.rpc("network_ready_profiles");
+ readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
+ var r=await db.rpc("network_directory");
  if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";return;}
  profiles=r.data||[];render();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
@@ -621,11 +647,23 @@ function renderMine(p){
    +(p.avatar_path?'<button class="clear" type="button" id="removeAvatarBtn">REMOVE PROFILE PICTURE</button>':"")
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
    +(p.looking?'<p>'+esc(p.looking)+'</p>':"")
+   +((p.kind==="worker"||p.kind==="owner")
+     ?'<button class="bigbtn ready-btn" type="button" id="readyBtn" aria-pressed="'+!!p.ready_to_work+'">'
+      +(p.ready_to_work?"🟢 READY TO WORK — TAP TO TURN OFF":"🟢 READY TO WORK")+'</button>'
+      +'<p class="small">One tap puts a green light on your profile so companies see a real ready hand. Contact still only goes through Dismukes.</p>'
+      +'<p class="status" id="readyStatus" role="status" aria-live="polite"></p>':"")
+   +(p.kind==="owner"?'<div id="crewInbox"><h3>🙋 Crew interest — Destin only</h3><p>Loading…</p></div>':"")
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
    +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v4.</p>'
    +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
  if(p)bindPhotoControls(p);
+ var rb=el("readyBtn");if(rb)rb.onclick=async function(){rb.disabled=true;
+  var r=await db.rpc("network_set_ready",{p_ready:!p.ready_to_work});
+  if(r.error){rb.disabled=false;el("readyStatus").className="status error";el("readyStatus").textContent=r.error.message;return;}
+  await refreshMine();await loadDir();renderAllPosts();};
+ if(p&&p.kind==="owner")loadCrewInbox();
+ el("crewCard").hidden=!(p&&p.is_public&&(p.kind==="company"||p.kind==="owner"));
  hydrateImages(el("myProfileCard"));renderMyPosts();}
 function photoSay(msg,bad){var x=el("photoStatus");if(!x)return;x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function decodeImage(file){
@@ -757,6 +795,7 @@ function postCards(posts,empty){
     :x.media_kind==="picture"&&x.media_path?'<img class="post-media" data-media-path="'+esc(x.media_path)+'" alt="Posted picture" hidden>':"")
   +(x.body?'<p class="post-body">'+esc(x.body)+'</p>':"")
   +'<div class="post-person">'+avatar(x.display_name,x.avatar_path)+'<div><h3>'+esc(x.display_name)+'</h3>'
+  +(readyIds[x.profile_id]?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
   +'<p><strong>'+esc(x.trade)+'</strong> · '+kindLabel(x.kind)+'</p>'
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
   +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
@@ -766,6 +805,43 @@ function postCards(posts,empty){
   +'<p class="status" data-share-status role="status" aria-live="polite"></p>'
   +'<p class="post-small">'+(x.mine&&x.item_kind==="post"?'<button type="button" data-delpost="'+esc(x.post_id)+'">Delete my post</button> · ':"")
   +'<a href="'+report+'">Report</a> · <button type="button" data-hidepost="'+esc(x.post_id)+'">Hide on my phone</button></p></article>';}).join("");}
+
+function crewCard(x){
+ var canIn=myProfile&&myProfile.is_public&&(myProfile.kind==="worker"||myProfile.kind==="owner")&&!x.mine;
+ return '<article class="card post-card crew-card" data-crew-card="'+esc(x.request_id)+'">'
+ +'<p class="crew-head">🚨 NEED A CREW</p>'
+ +'<p class="crew-facts"><strong>'+esc(x.crew_count)+' × '+esc(x.trade)+'</strong><br>📍 '+esc(x.place)+'<br>🗓️ Starts: '+esc(x.start_text)
+ +(x.pay?'<br>💵 Pay: '+esc(x.pay):"")+(x.per_diem?'<br>🏨 Per diem: '+esc(x.per_diem):"")+'</p>'
+ +(x.details?'<p>'+esc(x.details)+'</p>':"")
+ +'<div class="post-person">'+avatar(x.display_name,x.avatar_path)+'<div><h3>'+esc(x.display_name)+'</h3>'
+ +'<p>'+kindLabel(x.kind)+'</p><p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
+ +(canIn?'<button class="imin-btn" type="button" data-imin="'+esc(x.request_id)+'" aria-pressed="'+!!x.i_am_in+'">'
+   +(x.i_am_in?"✅ YOU'RE IN — TAP TO UNDO":"🙋 I'M IN")+' ('+esc(x.interest_count||0)+')</button>'
+   +'<p class="small">Tapping I\'M IN shares your private contact with Dismukes only, never the company. Dismukes connects you.</p>'
+  :'<p><strong>🙋 '+esc(x.interest_count||0)+' in</strong> — through Dismukes Recruiting only.</p>')
+ +'<p class="status" data-crew-status role="status" aria-live="polite"></p>'
+ +'<p class="post-small">'+(x.mine?'<button type="button" data-delcrew="'+esc(x.request_id)+'">Delete my crew request</button> · ':"")
+ +'Companies take a crew by signing: <a href="../sign/">dismukesrecruiting.com/sign</a> · <a href="tel:+14235239361">CALL (423) 523-9361</a></p></article>';}
+function bindCrew(root){if(!root)return;
+ [].forEach.call(root.querySelectorAll("[data-imin]"),function(b){b.onclick=async function(){
+  b.disabled=true;var r=await db.rpc("network_toggle_crew_interest",{p_request:b.dataset.imin});
+  if(r.error){b.disabled=false;var st=b.closest("[data-crew-card]").querySelector("[data-crew-status]");
+   st.className="status error";st.textContent=r.error.message;return;}
+  await loadFeed();};});
+ [].forEach.call(root.querySelectorAll("[data-delcrew]"),function(b){b.onclick=async function(){
+  b.disabled=true;var r=await db.rpc("network_delete_crew_request",{p_request:b.dataset.delcrew});
+  if(r.error){b.disabled=false;return;} await loadFeed();};});}
+async function loadCrewInbox(){var box=el("crewInbox");if(!box)return;
+ var r=await db.rpc("network_crew_interest_for_owner");
+ if(r.error){box.innerHTML='<h3>🙋 Crew interest — Destin only</h3><p>Could not load: '+esc(r.error.message)+'</p>';return;}
+ var rows=r.data||[];
+ box.innerHTML='<h3>🙋 Crew interest — Destin only ('+rows.length+')</h3>'
+  +(rows.length?rows.map(function(x){return '<p><strong>'+esc(x.worker_name)+'</strong> · '+esc(x.worker_trade)+' · '+esc(x.worker_place)
+    +'<br>Worker contact: '+esc(x.worker_contact||"not listed")
+    +'<br>🙋 In for: '+esc(x.crew_count)+' × '+esc(x.trade)+' · '+esc(x.place)+' · starts '+esc(x.start_text)
+    +(x.pay?' · pay '+esc(x.pay):"")+(x.per_diem?' · per diem '+esc(x.per_diem):"")
+    +'<br>Company: '+esc(x.company_name)+' · '+esc(x.company_contact||"not listed")+'</p>';}).join("")
+   :'<p>Nobody has tapped I\'M IN yet. Real taps land here, only for you.</p>');}
 async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
  if(r.error)return false;
  commentCounts={};(r.data||[]).forEach(function(x){commentCounts[x.post_id]=x.comment_count;});
@@ -895,11 +971,16 @@ function renderAllPosts(){
    :'<div class="clips-empty"><span>🎥</span><p><strong>No DD Clips yet.</strong></p><p>The first real work video goes here. Tap Post below, pick VIDEO, and put your work up with a caption.</p></div>';
  }else{
   var originals=posts.filter(function(x){return x.item_kind==="post";}).length,shares=posts.length-originals;
-  el("feedStatus").textContent=originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" inside DD Trade Network.";
-  list.innerHTML=postCards(posts,"No work posts yet. The first real one goes here.");
+  el("feedStatus").textContent=originals+" work post"+(originals===1?"":"s")+" · "+shares+" share"+(shares===1?"":"s")+" · "+crewRequests.length+" crew request"+(crewRequests.length===1?"":"s")+" inside DD Trade Network.";
+  var merged=posts.map(function(x){return {at:x.feed_at||x.created_at,html:postCards([x],"")};})
+   .concat(crewRequests.map(function(x){return {at:x.created_at,html:crewCard(x)};}))
+   .sort(function(a,b){return new Date(b.at)-new Date(a.at);});
+  list.innerHTML=merged.length?merged.map(function(x){return x.html;}).join(""):postCards([],"No work posts yet. The first real one goes here.");
  }
- bindPosts(list);hydrateImages(list);watchClips();renderRespectBoard(posts);renderMyPosts();render();}
-async function loadFeed(){await loadCommentCounts();var r=await db.rpc("network_feed");
+ bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(posts);renderMyPosts();render();}
+async function loadFeed(){await loadCommentCounts();
+ var cr=await db.rpc("network_crew_requests_feed");crewRequests=cr.error?[]:(cr.data||[]);
+ var r=await db.rpc("network_feed");
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";return;}
  feedPosts=r.data||[];renderAllPosts();}
 function openWantedPost(){
@@ -960,6 +1041,27 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
  el("postSubmit").disabled=false;
  if(r.error){postSay("Did not post: "+r.error.message,true);return;}
  el("postBody").value="";clearPostMedia();el("postWords").hidden=true;postSay("\u2705 Posted.");
+ await loadFeed();showTab("feed");});
+
+el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if(!user)return;
+ function say(m,bad){var x=el("crewStatus");x.className=bad?"status error":"status";x.textContent=m;
+  if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
+ var count=parseInt(v("crewCount"),10);
+ if(v("crewTrade").length<2){say("Put the trade you need.",true);return;}
+ if(v("crewPlace").length<2){say("Put the city and state.",true);return;}
+ if(!(count>=1&&count<=500)){say("How many workers? A number from 1 to 500.",true);return;}
+ if(v("crewStart").length<2){say("Put when it starts.",true);return;}
+ var fields=["crewTrade","crewPlace","crewPay","crewPerDiem","crewStart","crewDetails"];
+ for(var i=0;i<fields.length;i++)if(v(fields[i])&&CONTACT_BAD.test(v(fields[i]))){
+  say("Take the phone number, email, link, or social handle out. Contact is never public — connections go through Dismukes.",true);return;}
+ el("crewSubmit").disabled=true;say("Posting your crew request…");
+ var r=await db.rpc("network_create_crew_request",{p_trade:v("crewTrade"),p_place:v("crewPlace"),
+  p_crew_count:count,p_pay:v("crewPay")||null,p_per_diem:v("crewPerDiem")||null,
+  p_start:v("crewStart"),p_details:v("crewDetails")||null});
+ el("crewSubmit").disabled=false;
+ if(r.error){say("Did not post: "+r.error.message,true);return;}
+ fields.concat(["crewCount"]).forEach(function(id){el(id).value="";});
+ say("✅ Crew request posted. Workers tap I'M IN and Dismukes connects you.");
  await loadFeed();showTab("feed");});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
 function installedAlready(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
