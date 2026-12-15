@@ -353,6 +353,9 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 .crown-badge{background:#FFD21F;color:#000}
 .rush-btn,.crown-btn{width:100%;min-height:58px;margin:10px 0;border-radius:12px;background:#050505;color:#fff;font:900 18px Arial,sans-serif;cursor:pointer}
 .rush-btn{border:3px solid #FF2B2B}.crown-btn{border:3px solid #FFD21F}
+/* v29: job alerts on this phone + DD Morning. */
+.alert-new{display:inline-block;background:#FFD21F;color:#000;border-radius:999px;padding:5px 12px;font-weight:900;margin:10px 0 0}
+.morning-counts{font-size:19px;line-height:1.55}.morning-counts p{margin:6px 0}
 /* v28: one member board, four doors. */
 .board-row{border-top:2px solid #333;padding:12px 0}.board-row p{margin:5px 0}
 .board-who{display:flex;gap:10px;align-items:center}.board-form{border:2px solid #39FF14;border-radius:13px;padding:12px;margin:12px 0}
@@ -429,7 +432,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Roommates + Ride Board + Tool Swap + Prayer Wall v28.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Job Alerts by Trade + DD Morning + Bring Your Company v29.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -452,7 +455,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, and Scam Shield. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, and Bring Your Company. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -745,6 +748,9 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="clips"><span>🎥</span>Clips</button>
 <button class="menu-one" type="button" data-menu="pay"><span>💵</span>Pay Board</button>
 <button class="menu-one" type="button" data-menu="match"><span>🎯</span>Match Me</button>
+<button class="menu-one" type="button" data-menu="alerts"><span>🔔</span>Job Alerts</button>
+<button class="menu-one" type="button" data-menu="morning"><span>🌅</span>DD Morning</button>
+<button class="menu-one" type="button" data-menu="bringcompany"><span>🚪</span>Bring Your Company</button>
 <button class="menu-one" type="button" data-menu="states"><span>🌎</span>States</button>
 <button class="menu-one" type="button" data-menu="perdiem"><span>🏨</span>Per Diem</button>
 <button class="menu-one" type="button" data-menu="company"><span>🤝</span>Companies</button>
@@ -811,7 +817,12 @@ var readyToday=null,myCheckin=null,jobsFirst=false;
 var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedBad=false;
 var jobDoor=null,activeState=null;
 var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
-var memberBoards=[],boardsBad=false,boardHidden=[];
+var memberBoards=[],boardsBad=false,boardHidden=[],storiesBad=false,storiesLoaded=false;
+var alertTrades=[],alertSeen={at:"",ids:[]};
+try{alertTrades=JSON.parse(localStorage.getItem("dd-job-alert-trades")||"[]");
+ if(!Array.isArray(alertTrades))alertTrades=[];
+ var seenSaved=JSON.parse(localStorage.getItem("dd-job-alert-seen")||"null");
+ if(seenSaved&&Array.isArray(seenSaved.ids))alertSeen={at:String(seenSaved.at||""),ids:seenSaved.ids};}catch(e){}
 try{boardHidden=JSON.parse(localStorage.getItem("dd-board-hidden")||"[]");}catch(e){}
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
@@ -1718,8 +1729,9 @@ function bindPosts(root){
    feedHidden.push(b.dataset.hidepost);localStorage.setItem("dd-feed-hidden",JSON.stringify(feedHidden));renderAllPosts();};});}
 
 var networkTips=[["For workers", "Read the pay as printed", "Look at the hourly pay, per diem, hours, and start date exactly as the posting prints them. If something says “not stated,” ask before you travel."], ["For companies", "Check the bid clock", "Write down the bid date, time, and time zone from the official link. Then check for a questions deadline or site visit before the bid is due."], ["For everybody", "Addenda can change the job", "A short summary is only a starting point. Check the official bid link for addenda and updated documents before you price or submit anything."], ["For workers", "Look your gear over", "Before the shift, look over straps, lenses, seals, gloves, and other gear for damage. If something is damaged or does not fit, tell your supervisor instead of trying to get by with it."], ["For workers", "Keep your papers together", "Keep clear copies of your certs and job paperwork in one folder on your phone, and keep the originals safe. Never email your Social Security number, bank numbers, ID numbers, or passwords."], ["For workers", "Confirm the start", "Before you roll, confirm the report address, report time, site contact, parking, and what you need to bring. A two-minute check can save a long morning."], ["For workers", "Plan the room before the road", "Check the town, drive to the job, check-in time, and how long the work is expected to last before you travel. Per Diem Stays is building its first list, so confirm any room directly."], ["For workers", "Tell it honest", "Put your real trade, certs, experience, and availability on an application. Honest details help Destin look for work that fits you."], ["For companies", "Name the crew plainly", "Say the trade, how many people, start date, shift, expected length, pay, and per diem. Plain details make a crew request easier to work."], ["For companies", "Test your email door", "Make sure the business email on your site and listings can receive mail. Watch Hawk is here to help you keep an eye on that door."], ["For workers", "Open the original posting", "When a job card has an original posting link, open it and compare the location, trade, pay, and per diem before you decide."], ["For everybody", "Get the key details in writing", "Start dates, report times, pay, per diem, and bid deadlines are easier to keep straight when they are written down where you can find them."], ["For workers", "Pack the bag the night before", "Lay out your work clothes, boots, gear, certs, charger, water, and food before bed. Morning-you will be glad you did."], ["For workers", "Leave room in the drive", "Check the route and weather, then leave extra time for traffic, fuel, and finding the gate. Arriving calm beats arriving rushed."], ["For everybody", "Save the right contact", "Save the site contact and phone number under a clear name. If plans change, you will know exactly who to call."], ["For companies", "Read the whole bid scope", "Look past the title. Check the scope, location, schedule, site visit, questions deadline, and official documents before your team starts pricing."], ["For companies", "The official link rules", "Dismukes Recruiting can help you find a real bid, but the buyer’s official link and documents control the job. Always bid by those rules."], ["For workers", "Ask what days per diem covers", "Per diem can be printed different ways. Ask which days it covers and when it starts before you accept a traveling job."], ["For workers", "Know the shift", "Check the printed shift, scheduled hours, and days off. If the posting does not say, ask instead of guessing."], ["For companies", "A clear job gets a clearer match", "Trade, certs, work location, start date, shift, duration, pay, and per diem tell workers what the job really is."], ["For workers", "Update your availability", "If your start date, travel range, or phone number changes, say so. Fresh information keeps a good lead from going stale."], ["For everybody", "Confirm a room directly", "Before traveling for a room, confirm the address area, dates, who you are meeting, and what is included. Do not send passwords or ID numbers."], ["For companies", "Check every contact door", "Test your contact form and business email now and then. A broken door can sit quiet while workers and customers think nobody answered."], ["For workers", "Fit matters", "Gear should fit the person wearing it. If yours does not fit right, speak up to your supervisor before the work starts."], ["For companies", "Put bid dates on a calendar", "Mark the questions deadline, site visit, and bid deadline as soon as you find a job. One calendar check can keep a real opportunity from slipping by."], ["For workers", "Watch cert dates early", "Check expiration dates before a job is on the line. Knowing early gives you time to plan your next step."], ["For everybody", "Second chances need straight talk", "Workers, be honest about what you can do. Companies, be honest about the job. Straight talk gives both sides a fair start."], ["For everybody", "Use the whole ecosystem", "Find work on Jobs, real bids in the Bid Building, room help through Per Diem Stays as its first list builds, and an email watch through Watch Hawk — all connected in one place."]];
-(function(){var now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
- var tip=networkTips[((day%networkTips.length)+networkTips.length)%networkTips.length];
+function dailyTip(){var now=new Date(),day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+ return networkTips[((day%networkTips.length)+networkTips.length)%networkTips.length];}
+(function(){var now=new Date(),tip=dailyTip();
  el("networkTipWho").textContent=now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+" · "+tip[0];
  el("networkTipTitle").textContent=tip[1];el("networkTipText").textContent=tip[2];})();
 /* v19: search + trade rooms + private saved. Search and rooms only
@@ -2236,6 +2248,96 @@ function boardPanel(key){
         :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
       +'</div>';}).join(""))
   +'<p class="small">Owner-written, not checked or endorsed by Dismukes Recruiting, and gone after 30 days. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>. Dismukes holds no money or tools here — no payment, escrow, booking, ride, room, or sale is promised. Confirm it before money moves, and never pay a stranger in full up front.</p></div>';}
+/* v29 Job Alerts by Trade: choices and the seen mark live only in
+   this phone's storage. Matching reads the trade line of the real
+   crew jobs already loaded -- in-app only, nothing is sent anywhere.
+   The seen mark stores every loaded job id, so adding a trade later
+   never dresses an old job up as new. */
+var ALERT_TRADES=coreRooms.concat([
+ {key:"electricians",icon:"🔌",name:"Electricians",words:["electric"]},
+ {key:"pipe",icon:"🛠️",name:"Pipefitters & Plumbers",words:["pipefitt","pipe fitt","plumb"]},
+ {key:"iron",icon:"🏗️",name:"Ironworkers",words:["ironwork","iron work","steel erect"]},
+ {key:"scaffold",icon:"🪜",name:"Scaffold",words:["scaffold"]},
+ {key:"insulation",icon:"🧱",name:"Insulation",words:["insulat"]},
+ {key:"operators",icon:"🚜",name:"Equipment Operators",words:["operator","crane","forklift","heavy equipment"]},
+ {key:"mechanics",icon:"🔧",name:"Mechanics & Millwrights",words:["mechanic","millwright"]},
+ {key:"hvac",icon:"❄️",name:"HVAC",words:["hvac","heating","air conditioning"]},
+ {key:"drivers",icon:"🚛",name:"CDL & Drivers",words:["cdl","driver","trucking"]},
+ {key:"labor",icon:"🦺",name:"Laborers & Helpers",words:["labor","helper","apprentice"]}]);
+function saveAlertState(){
+ try{localStorage.setItem("dd-job-alert-trades",JSON.stringify(alertTrades));
+  localStorage.setItem("dd-job-alert-seen",JSON.stringify(alertSeen));}catch(e){}}
+function alertChosen(){
+ return ALERT_TRADES.filter(function(t){return alertTrades.indexOf(t.key)>-1;});}
+function alertRows(jobs){
+ var chosen=alertChosen();if(!chosen.length)return [];
+ return jobs.filter(function(x){return !x.mine;}).map(function(x){
+  var hay=wordsOf(x.trade);
+  return {x:x,trades:chosen.filter(function(t){return roomMatch(t,hay);}),
+   fresh:!!alertSeen.at&&alertSeen.ids.indexOf(x.request_id)<0};})
+ .filter(function(r){return r.trades.length;});}
+function alertsPanel(jobs,rows){
+ var chosen=alertChosen(),fresh=rows.filter(function(r){return r.fresh;}).length;
+ return '<div class="job-door-panel"><p class="explore-section">🔔 JOB ALERTS BY TRADE'
+  +(crewBad?"":' ('+rows.length+')')+'</p>'
+  +'<p><strong>In here only — no text, no email, and no push yet.</strong> Pick your trades and they stay saved on this phone only. Open this door and the real crew jobs that line up are waiting; nothing is sent to you or uploaded.</p>'
+  +'<div class="trade-rooms">'+ALERT_TRADES.map(function(t){
+     return '<button class="trade-room" type="button" data-alert-trade="'+esc(t.key)
+      +'" aria-pressed="'+(alertTrades.indexOf(t.key)>-1)+'"><span>'+t.icon+'</span>'
+      +esc(t.name)+'</button>';}).join("")+'</div>'
+  +(crewBad?'<p><strong>Crew jobs could not load.</strong> Your trades are still saved here, and nothing was counted or made up.</p>'
+   :!chosen.length?'<p><strong>0 trades picked yet.</strong> Tap the trades you want watched.</p>'
+   :(alertSeen.at?'<p class="small">Last marked seen: '+esc(new Date(alertSeen.at).toLocaleString())
+       +'. <strong>'+fresh+' new</strong> to your alerts since then.</p>'
+      :'<p class="small"><strong>First look on this phone,</strong> so nothing is called new yet. Mark these seen and the next real one stands out.</p>')
+    +(!rows.length?'<p><strong>0 real crew jobs line up with your trades yet.</strong> Every real job is still in Jobs First.</p>'
+      :rows.map(function(r){
+        return (r.fresh?'<p class="alert-new">🆕 NEW SINCE YOU LAST MARKED SEEN</p>':"")
+         +jobDoorRow(r.x,"your trade "+(r.trades.length===1?"pick":"picks")+" — "
+           +esc(r.trades.map(function(t){return t.name;}).join(", "))+".");}).join(""))
+    +'<button class="save-btn" type="button" data-alert-seen>'
+    +(rows.length?"✓ MARK THESE SEEN":"✓ START WATCHING FROM NOW")+'</button>')
+  +'<p class="small">Only the trade line of the newest loaded crew jobs is read, the same jobs as the feed — a trade word lining up is not a job offer, not checked, and no guarantee of work, pay, or a call. Your own crew jobs never alert you. Workers never pay; connections go through Dismukes Recruiting.</p></div>';}
+/* v29 DD Morning: the real counts already loaded, today's tip and
+   verse, words only. A failed load is named, never counted as zero. */
+function morningPanel(jobs,companies){
+ var tip=dailyTip(),verse=dayPick(DAY_VERSES);
+ function line(icon,name,n,note){
+  return '<p>'+icon+' <strong>'+(n===null?"could not load":n)+'</strong> '+name
+   +(note?' <span class="small">'+note+'</span>':"")+'</p>';}
+ return '<div class="job-door-panel"><p class="explore-section">🌅 DD MORNING</p>'
+  +'<p><strong>'+esc(dayText(easternDayText()))+'.</strong> The real count, plain. Words only — no weather and no voice in this yet.</p>'
+  +'<div class="morning-counts">'
+  +line("🟢","Ready Today",readyToday?readyToday.filter(function(x){
+     return hidden.indexOf(x.profile_id)<0;}).length:null)
+  +line("🚨","crew jobs up",crewBad?null:jobs.length,"newest loaded, same as the feed")
+  +line("⚡","Rush Crew right now",rushBad?null:rushRequests.filter(function(x){
+     return hidden.indexOf(x.profile_id)<0;}).length)
+  +line("⭕","stories showing",storiesBad?null:!storiesLoaded?"loading…":stories.filter(function(x){
+     return hidden.indexOf(x.profile_id)<0;}).length,"last 24 hours")
+  +line("👷","public people",directoryBad?null:visiblePeople().length)
+  +line("🤝","public companies",directoryBad?null:companies.length)
+  +line("🕸️","work posts",feedBad?null:visibleOriginals().length,"newest loaded originals")
+  +'</div>'
+  +'<p class="explore-section">💡 TODAY\'S JOB TIP</p>'
+  +'<p><strong>'+esc(tip[1])+'</strong> <span class="small">'+esc(tip[0])+'</span></p><p>'+esc(tip[2])+'</p>'
+  +'<p class="explore-section">📖 VERSE OF THE DAY</p>'
+  +'<p>“'+esc(verse[0])+'”</p><p class="small"><strong>'+esc(verse[1])
+  +'</strong> · King James Version</p>'
+  +'<p class="small">Counts are what this phone really loaded just now — people hidden on this phone stay out, and a load that failed says so instead of showing a fake zero. Nothing here promises work, pay, or a call.</p></div>';}
+/* v29 Bring Your Company: the existing sign, call, and message doors
+   only. No referral deal and no cash promise, ever. */
+function bringCompanyPanel(){
+ var message="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="
+  +encodeURIComponent("DD Trade Network — bring my company")
+  +"&body="+encodeURIComponent("Destin, I work in the trades and I want my company brought in through Dismukes Recruiting.\n\nMy name:\nMy trade:\nCompany name:\nTown and state:\nWhat crew they need:\n\nNo private numbers in this email.");
+ return '<div class="job-door-panel"><p class="explore-section">🚪 BRING YOUR COMPANY</p>'
+  +'<p>Work for a company that needs hands? <strong>Bring them in through Dismukes.</strong> They can publish their own company profile here free, post 🚨 NEED A CREW with the pay up front, and real hands tap 🙋 I\'M IN. No worker contact ever shows — Dismukes connects everybody.</p>'
+  +'<p>To take a crew, the company signs the Dismukes agreement first and pays under that agreement. <strong>Workers never pay.</strong></p>'
+  +'<a class="btn orange" href="../sign/">✍️ SIGN THE AGREEMENT</a>'
+  +'<a class="btn" href="tel:+14235239361">CALL (423) 523-9361</a>'
+  +'<a class="btn" href="'+message+'">✉️ MESSAGE DISMUKES</a>'
+  +'<p class="small"><strong>No referral cash, no referral deal, and no counts kept</strong> — bringing your company is just opening the door. Nothing is promised: not a crew, not work, not pay. Never send private numbers, passwords, or bank details in an email.</p></div>';}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
@@ -2246,12 +2348,17 @@ function renderJobDoors(){
   return p.kind==="company";})
   .sort(function(a,b){return String(a.display_name).localeCompare(String(b.display_name));});
  var eligible=!!(user&&myProfile&&myProfile.kind!=="company");
+ var alerts=alertRows(jobs),alertFresh=alerts.filter(function(r){return r.fresh;}).length;
  if(activeState&&!states.rooms.some(function(r){return r.name===activeState;}))activeState=null;
  var doors=[
   {key:"pay",icon:"💵",name:"PAY BOARD",
    small:crewBad?"could not load":jobs.length+" crew job"+(jobs.length===1?"":"s")},
   {key:"match",icon:"🎯",name:"MATCH ME",
    small:crewBad?"could not load":eligible?matches.length+" may fit":!user?"sign in first":"your profile"},
+  {key:"alerts",icon:"🔔",name:"JOB ALERTS",
+   small:crewBad?"could not load":!alertChosen().length?"pick your trades"
+    :alerts.length+" match"+(alertFresh?" · "+alertFresh+" new":"")},
+  {key:"morning",icon:"🌅",name:"DD MORNING",small:"counts · tip · verse"},
   {key:"states",icon:"🌎",name:"STATE ROOMS",
    small:states.rooms.length+" real state"+(states.rooms.length===1?"":"s")},
   {key:"perdiem",icon:"🏨",name:"PER DIEM INSIDE",small:"rooms door"},
@@ -2261,6 +2368,7 @@ function renderJobDoors(){
    small:directoryBad?"could not load":veterans.length+" say so"},
   {key:"company",icon:"🚪",name:"COMPANY DOOR",
    small:directoryBad?"could not load":companies.length+" real compan"+(companies.length===1?"y":"ies")},
+  {key:"bringcompany",icon:"🚪",name:"BRING YOUR COMPANY",small:"through Dismukes"},
   {key:"foreman",icon:"👷",name:"FOREMAN BOARD",
    small:directoryBad?"could not load":foremen.length+" say so"},
   {key:"learn",icon:"🎓",name:"LEARN A TRADE",
@@ -2395,6 +2503,9 @@ function renderJobDoors(){
           +'<br>'+(crewUp.todayIds[p.profile_id]?"🟢 READY TODAY":"🟢 READY TO WORK")
           +'</span></button>';}).join("");}).join(""))
    +'<p class="small">Trade exactly as each hand wrote it; town and state only, never an exact address. This groups Ready hands — it does not put a crew together or promise work. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';}
+ else if(jobDoor==="alerts"){html+=alertsPanel(jobs,alerts);}
+ else if(jobDoor==="morning"){html+=morningPanel(jobs,companies);}
+ else if(jobDoor==="bringcompany"){html+=bringCompanyPanel();}
  else if(BOARD_META[jobDoor]){html+=boardPanel(jobDoor);}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
@@ -2415,6 +2526,16 @@ function renderJobDoors(){
  [].forEach.call(box.querySelectorAll("[data-job-door]"),function(b){
   b.onclick=function(){
    jobDoor=jobDoor===b.dataset.jobDoor?null:b.dataset.jobDoor;renderJobDoors();};});
+ [].forEach.call(box.querySelectorAll("[data-alert-trade]"),function(b){
+  b.onclick=function(){var key=b.dataset.alertTrade,i=alertTrades.indexOf(key);
+   if(i>-1)alertTrades.splice(i,1);else alertTrades.push(key);
+   saveAlertState();renderJobDoors();};});
+ var seenBtn=box.querySelector("[data-alert-seen]");
+ if(seenBtn)seenBtn.onclick=function(){
+  jobs.forEach(function(x){
+   if(alertSeen.ids.indexOf(x.request_id)<0)alertSeen.ids.push(x.request_id);});
+  alertSeen.ids=alertSeen.ids.slice(-500);
+  alertSeen.at=new Date().toISOString();saveAlertState();renderJobDoors();};
  [].forEach.call(box.querySelectorAll("[data-state-room]"),function(b){
   b.onclick=function(){
    activeState=activeState===b.dataset.stateRoom?null:b.dataset.stateRoom;renderJobDoors();};});
@@ -2702,11 +2823,12 @@ function renderStories(){
   b.onclick=function(){openStories(b.dataset.storyPerson);};});
  hydrateImages(el("storiesRow"));}
 async function loadStories(){var r=await db.rpc("network_stories_feed");
- if(r.error){stories=[];renderStories();render();renderCurrentProfile();renderToday();
+ storiesBad=!!r.error;storiesLoaded=true;
+ if(r.error){stories=[];renderStories();render();renderCurrentProfile();renderToday();renderJobDoors();
   storySay("Stories could not load. The feed still works.");return;}
  stories=r.data||[];
  storyTags=await loadTagsFor("story",stories.map(function(x){return x.story_id;}));
- renderStories();render();renderCurrentProfile();renderToday();}
+ renderStories();render();renderCurrentProfile();renderToday();renderJobDoors();}
 /* v17 viewer: finish one and it rolls to that person's next, then the
    next person, in the circles' order. Videos advance when they end;
    pictures get 5 seconds once loaded. Big Close/Back/Next/Pause stay,
@@ -3018,6 +3140,9 @@ var MENU_ACTIONS={
  tools:function(){menuDoor("tools");},
  prayer:function(){menuDoor("prayer");},
  shield:function(){menuDoor("shield");},
+ alerts:function(){menuDoor("alerts");},
+ morning:function(){menuDoor("morning");},
+ bringcompany:function(){menuDoor("bringcompany");},
  doors:function(){showTab("doors");},
  bell:function(){showTab("bell");},
  me:function(){showTab("me");},
