@@ -77,7 +77,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <a class="easy-btn orange" href="#work-feed">WORK FEED</a>
 <a class="easy-btn" href="#all-our-doors">🕸️🚪 ALL OUR DOORS</a>
 </nav>
-<p class="easy-price"><strong>Workers free. Companies free too.</strong><br>Email, tap the link, publish. No password, no approval line.</p>
+<p class="easy-price"><strong>Workers free. Companies free too.</strong><br>Email and a password you make, then publish. No approval line.</p>
 </section>
 
 
@@ -148,12 +148,20 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <section id="make-my-profile">
 <h2 id="accountHeading">Sign in / make your account</h2>
 <div class="card" id="authCard">
-<form id="authForm"><label for="authEmail">Your email</label><input id="authEmail" type="email" autocomplete="email" required>
-<button type="submit">SEND MY SIGN-IN LINK</button></form>
+<form id="authForm" autocomplete="on" novalidate>
+<label for="authEmail">Your email</label><input id="authEmail" name="email" type="email" autocomplete="email" required>
+<label for="authPassword">Your password</label><input id="authPassword" name="password" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters">
+<button class="clear" id="showPasswordBtn" type="button" aria-pressed="false">👁️ SHOW PASSWORD</button>
+<button type="submit" id="createAccountBtn">CREATE MY ACCOUNT</button>
+<button class="bigbtn" id="signInBtn" type="button" style="background:#FF6A00">SIGN IN</button>
+<p class="small" style="margin-top:18px">No password yet, or forgot it? Old My Hawk sign-ins have no password — use this:</p>
+<button class="clear" id="emailLinkBtn" type="button">Email me a sign-in link instead</button>
+</form>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
 <details><summary>How it works</summary>
-<p><strong>Free. No password.</strong> Open the email on this phone and tap the link. Your login stays saved on this phone or browser until you tap SIGN OUT or clear your browser data.</p>
-<p>Already have an account? Same button — your profile opens. It will not make a second account. Same sign-in as My Hawk.</p>
+<p><strong>Free.</strong> New here? Put your email, make your own password, tap CREATE MY ACCOUNT. Already made one? Same email and password, tap SIGN IN.</p>
+<p>Your login stays saved on this phone or browser until you tap SIGN OUT or clear your browser data. This page does not keep your password — it goes straight to the sign-in service.</p>
+<p>Same account as My Hawk. If you only ever used an email link, you have no password yet — use the email link button above.</p>
 </details>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
 </div>
@@ -196,7 +204,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <button class="clear" id="hideBtn" type="button">HIDE MY PROFILE</button>
 <button class="clear" id="deleteBtn" type="button">DELETE MY PROFILE</button>
 </form>
-<p class="warn">Never put a Social Security number, ID numbers, bank or card numbers, or passwords in this form.</p>
+<p class="warn">Never put a Social Security number, ID numbers, bank or card numbers, or passwords in the profile form.</p>
 </section>
 
 <section>
@@ -254,7 +262,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <script>
 (function(){
 "use strict";
-var cameFromLink=/(?:access_token|refresh_token|type=magiclink|[?&]code=)/.test(location.hash+location.search);
+var cameFromLink=/(?:access_token|refresh_token|type=(?:magiclink|signup)|[?&]code=)/.test(location.hash+location.search);
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 var profiles=[],user=null,kind="worker";
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
@@ -293,10 +301,41 @@ el("pickWorker").onclick=function(){pick("worker");}; el("pickCompany").onclick=
 [].forEach.call(document.querySelectorAll("[data-trade]"),function(b){b.onclick=function(){if(b.dataset.trade)el("trade").value=b.dataset.trade;else{el("trade").value="";el("trade").focus();}el("formStatus").className="status";el("formStatus").textContent=b.dataset.trade?b.dataset.trade+" picked.":"Type your trade.";};});
 function autoLooking(){return kind==="company"?"Good crews and trade workers. Connect through Dismukes Recruiting.":kind==="owner"?"Companies that need crews and workers who want honest pay up front. Connect through Dismukes Recruiting.":"Work with honest pay up front. Connect through Dismukes Recruiting.";}
 el("lookingQuick").onclick=function(){el("looking").value=autoLooking();};
-el("authForm").addEventListener("submit",async function(e){e.preventDefault();
- el("authStatus").textContent="Sending your link…";
+var goStraight=false;
+function authSay(msg,bad){var x=el("authStatus");x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
+function authProblem(needPassword){
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("authEmail"))){authSay("Put your real email in first.",true);el("authEmail").focus();return true;}
+ if(needPassword&&el("authPassword").value.length<6){authSay("Your password needs at least 6 characters.",true);el("authPassword").focus();return true;}
+ return false;}
+function authError(m){
+ m=String(m||"");
+ if(/invalid login|invalid credentials/i.test(m))return "That email and password do not match. New here? Tap CREATE MY ACCOUNT. Only ever used an email link? Use the email link button.";
+ if(/already registered|already exists/i.test(m))return "That email already has an account. Tap SIGN IN — or use the email link button if you have no password.";
+ if(/not confirmed/i.test(m))return "Check your email and tap the confirm link first, then sign in. Check spam too.";
+ if(/password/i.test(m))return "That password was refused: "+m;
+ if(/rate|too many/i.test(m))return "Too many tries just now. Wait a minute and try again.";
+ return "That did not go through: "+m;}
+el("showPasswordBtn").onclick=function(){var x=el("authPassword"),show=x.type==="password";
+ x.type=show?"text":"password";this.setAttribute("aria-pressed",show);this.textContent=show?"🙈 HIDE PASSWORD":"👁️ SHOW PASSWORD";x.focus();};
+el("authForm").addEventListener("submit",async function(e){e.preventDefault(); if(authProblem(true))return;
+ authSay("Making your account…"); goStraight=true;
+ var r=await db.auth.signUp({email:v("authEmail"),password:el("authPassword").value,options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
+ el("authPassword").value="";
+ if(r.error){goStraight=false;authSay(authError(r.error.message),true);return;}
+ if(r.data&&r.data.session){authSay("✅ Account made. You are in.");applySession(r.data.session);return;}
+ goStraight=false;
+ authSay("Almost in: check that email on this phone and tap the confirm link. Check spam too. Already had an account with that email? Sign in, or use the email link button.");});
+el("signInBtn").onclick=async function(){ if(authProblem(true))return;
+ authSay("Signing you in…"); goStraight=true;
+ var r=await db.auth.signInWithPassword({email:v("authEmail"),password:el("authPassword").value});
+ el("authPassword").value="";
+ if(r.error){goStraight=false;authSay(authError(r.error.message),true);return;}
+ authSay("✅ You are in.");applySession(r.data.session);};
+el("emailLinkBtn").onclick=async function(){ if(authProblem(false))return;
+ authSay("Sending your link…");
  var r=await db.auth.signInWithOtp({email:v("authEmail"),options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
- el("authStatus").textContent=r.error?"That link did not send. Check the email and try again.":"Check that inbox on this phone and tap the sign-in link. Your profile opens — it will not make a second account. Check spam too.";});
+ if(r.error)authSay(authError(r.error.message),true);
+ else authSay("Check that inbox on this phone and tap the sign-in link. Your profile opens — it will not make a second account. Check spam too.");};
 el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reload();};
 var CONTACT_BAD=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|@[A-Z0-9._]{2,}|https?:\/\/|www\.|\b[A-Z0-9-]+\.(?:com|net|org|io|co|me|us|biz|info)\b|(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b|\b\d{3}[-.]\d{4}\b/i;
 function publicProblem(){
@@ -318,7 +357,7 @@ function renderMine(p){
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
    +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';}
-async function refreshMine(){renderMine(user?await loadMine():null);}
+async function refreshMine(){var p=user?await loadMine():null;renderMine(p);return p;}
 function showProblem(msg,id){var x=el("formStatus");x.className="status error";x.textContent=msg;if(id)el(id).focus();x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function saveProfile(makePublic){if(!user)return;
  var need=[["name","your name"],["trade","your trade"]];
@@ -394,8 +433,8 @@ async function applySession(session){
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
  if(user){el("authStatus").textContent="✅ Signed in and saved on this phone. Your profile is at the top.";
-  await refreshMine();
-  if(cameFromLink){cameFromLink=false;el("my-profile-first").scrollIntoView({behavior:"smooth",block:"start"});}}
+  var mine=await refreshMine();
+  if(cameFromLink||goStraight){cameFromLink=false;goStraight=false;el(mine?"my-profile-first":"make-my-profile").scrollIntoView({behavior:"smooth",block:"start"});}}
  else renderMine(null);
  loadDir();loadFeed();}
 db.auth.onAuthStateChange(function(_event,session){setTimeout(function(){applySession(session);},0);});
