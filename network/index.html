@@ -312,6 +312,9 @@ body.clips-open{overflow:hidden}
 .job-door[aria-pressed="true"]{background:#FF6A00;color:#000}.job-door[aria-pressed="true"] small{color:#000}
 .job-door:active{filter:brightness(1.5)}
 .job-door-panel{border-top:2px solid #333;margin-top:12px;padding-top:2px}
+/* v23: years badges. */
+.years-badge{display:inline-block;background:#FFD21F;color:#000;border-radius:999px;padding:5px 13px;font-size:16px;font-weight:900;margin:6px 0}
+.worker-main .years-badge{display:inline-block}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -358,7 +361,7 @@ body.clips-open{overflow:hidden}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Pay Board + Match Me + State Rooms v22.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Per Diem Inside + Break Room + Years Badges v23.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -406,7 +409,7 @@ body.clips-open{overflow:hidden}
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, and real people and jobs by state. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, and veterans. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -611,7 +614,9 @@ body.clips-open{overflow:hidden}
 <div id="installStepsTop" hidden></div>
 </div>
 <div class="card"><h3>📣 Invite people</h3><p>Know a worker or a company who belongs here? Send them the DD Trade Network itself. This only shares the network door — never your posts, your contact, or anybody else's.</p><div class="pass-it-on" data-pass-it-on data-label="📣 INVITE PEOPLE TO THE TRADE NETWORK" data-title="DD Trade Network — Dismukes Recruiting" data-text="The DD Trade Network by Dismukes Recruiting: our own network for workers and companies. Make your own account, post your work, find crews and jobs. Workers free, contact stays private. Call (423) 523-9361." data-url="https://dismukesrecruiting.com/network/"></div></div>
-<nav class="doors game-doors" aria-label="Games">
+<h3>🎮 BREAK ROOM</h3>
+<p class="small">Our own games, right here in the doors. Free to play.</p>
+<nav class="doors game-doors" aria-label="Break Room games">
 <a class="door game-door games-main" href="../games.html"><span aria-hidden="true">🎮</span>GAMES — PLAY FREE</a>
 <a class="door game-door" href="../your-realm-world/"><span aria-hidden="true">🌍</span>YOUR REALM WORLD WITH DD</a>
 <a class="door game-door" href="../flappy-dd/"><span aria-hidden="true">🪽</span>FLAPPY DD</a>
@@ -767,6 +772,7 @@ function profileTop(p,own,page){
   +'<h3>'+esc(p.display_name)+'</h3>'
   +(ring?'<p><span class="story-pill">⭕ STORY UP — TAP THE ORANGE RING</span></p>':"")
   +((own?p.ready_to_work:readyIds[p.profile_id])?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
+  +(yearsBadge(p)?'<p>'+yearsBadge(p)+'</p>':"")
   +'<p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
 function pictureUuid(path){var m=/-([0-9a-f-]{36})\.jpg$/i.exec(path||"");return m?m[1].toLowerCase():"";}
 function galleryHtml(p,posts,open){
@@ -793,6 +799,14 @@ function bindGalleries(root){if(!root)return;
   el("galleryViewer").hidden=false;hydrateImages(el("galleryViewerBody"));};});}
 el("galleryClose").onclick=function(){el("galleryViewer").hidden=true;el("galleryViewerBody").innerHTML="";};
 function kindLabel(k){return k==="owner"?"🤠 Owner":k==="company"?"🤝 Company":"👷 Worker";}
+/* v23 years badges: only the years a worker or the owner listed
+   themselves. Nothing counted, checked, or guessed. */
+function yearsBadge(p){
+ if(!p||p.kind==="company"||p.years==null||p.years==="")return "";
+ var y=Number(p.years);
+ if(!isFinite(y)||y<5)return "";
+ var mark=y>=20?20:y>=10?10:5;
+ return '<span class="years-badge">🏅 '+mark+'+ YEARS IN THE TRADE</span>';}
 function v(id){return el(id).value.trim();}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 /* v21 place + Work Card. A place is only ever shown as town/state:
@@ -1122,6 +1136,7 @@ function workerCard(p){
  +(p.place&&p.place!=="Not listed"?'<span>📍 '+esc(p.place)+'</span>':"")
  +(readyIds[p.profile_id]?'<span class="ready-light">🟢 READY TO WORK</span>':"")
  +(hasStory(p.profile_id)?'<span class="story-pill">⭕ STORY UP</span>':"")
+ +yearsBadge(p)
  +'<span class="worker-respect">'+(c?'🔥 '+esc(c.super)+' \u00b7 👍 '+esc(c.like)+' respect':'🔥 Respect could not load')
  +(f?' \u00b7 👥 '+esc(f.followers)+' follower'+(Number(f.followers)===1?"":"s"):"")+'</span></span>'
  +'<span class="worker-open">THEIR<br>PAGE ›</span></button>'
@@ -1884,9 +1899,35 @@ function stateRoomData(jobs){
  return {rooms:Object.keys(groups).map(function(k){return groups[k];})
    .sort(function(a,b){return a.name.localeCompare(b.name);}),
   noPeople:noPeople,noJobs:noJobs};}
+/* v23 apprentice / veteran: the word itself, in their own trade,
+   skills, or certifications. No inference from age, years, jobs, or
+   anything else, companies never count, and a plain "not" is honored. */
+function profileSays(p,pattern){
+ if(!p||p.kind==="company")return "";
+ var fields=[["trade",p.trade],["skills",p.skills],["certifications",p.certs]];
+ for(var i=0;i<fields.length;i++){
+  var text=String(fields[i][1]||""),re=new RegExp(pattern,"gi"),m;
+  while((m=re.exec(text))){
+   var before=text.slice(Math.max(0,m.index-28),m.index).toLowerCase();
+   if(!/\b(?:not|no|never|isn't|isnt|ain't|aint)\b[^.!?]*$/.test(before))return fields[i][0];}}
+ return "";}
+function saysRows(pattern){
+ return (directoryBad?[]:visiblePeople()).map(function(p){
+  return {p:p,where:profileSays(p,pattern)};})
+ .filter(function(r){return r.where;});}
+function saysPanel(title,rows,empty,word){
+ return '<div class="job-door-panel"><p class="explore-section">'+title
+  +(directoryBad?"":' ('+rows.length+')')+'</p>'
+  +(directoryBad?'<p><strong>Public people could not load.</strong> Nobody was counted or made up.</p>'
+   :!rows.length?'<p><strong>'+empty+'</strong></p>'
+   :rows.map(function(r){return workerCard(r.p)
+      +'<p class="small">Their own '+r.where+' says “'+word+'”.</p>';}).join(""))
+  +'<p class="small">Only real public workers whose own trade, skills, or certifications say the word itself. Owner-written, not checked by Dismukes Recruiting; nobody is guessed at from years, age, or jobs. Contact is never public.</p></div>';}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
+ var apprentices=saysRows("\\bapprentice(?:s|ship|ships)?\\b");
+ var veterans=saysRows("\\bveterans?\\b");
  var eligible=!!(user&&myProfile&&myProfile.kind!=="company");
  if(activeState&&!states.rooms.some(function(r){return r.name===activeState;}))activeState=null;
  var doors=[
@@ -1895,7 +1936,12 @@ function renderJobDoors(){
   {key:"match",icon:"🎯",name:"MATCH ME",
    small:crewBad?"could not load":eligible?matches.length+" may fit":!user?"sign in first":"your profile"},
   {key:"states",icon:"🌎",name:"STATE ROOMS",
-   small:states.rooms.length+" real state"+(states.rooms.length===1?"":"s")}];
+   small:states.rooms.length+" real state"+(states.rooms.length===1?"":"s")},
+  {key:"perdiem",icon:"🏨",name:"PER DIEM INSIDE",small:"rooms door"},
+  {key:"apprentice",icon:"👶",name:"APPRENTICE",
+   small:directoryBad?"could not load":apprentices.length+" say so"},
+  {key:"veteran",icon:"🎖️",name:"VETERAN",
+   small:directoryBad?"could not load":veterans.length+" say so"}];
  var html='<div class="job-doors">'+doors.map(function(d){
    return '<button class="job-door" type="button" data-job-door="'+d.key
     +'" aria-pressed="'+(jobDoor===d.key)+'"><span>'+d.icon+'</span>'+d.name
@@ -1949,6 +1995,17 @@ function renderJobDoors(){
      +(room.jobs.length?room.jobs.map(function(x){return jobDoorRow(x);}).join("")
       :'<p><strong>0 crew jobs here yet.</strong></p>'):"")
    +'<p class="small">Newest loaded crew jobs only, same as the feed. Contact is never public.</p></div>';}
+ else if(jobDoor==="perdiem"){
+  html+='<div class="job-door-panel"><p class="explore-section">🏨 PER DIEM INSIDE</p>'
+   +'<p>Rooms for traveling hands, inside our own doors. Every room is checked first, and no booking is promised. No room count is copied here — the rooms page itself holds the current truth, so this never shows a stale number.</p>'
+   +'<a class="btn orange" href="../per-diem-stays/">🏨 OPEN PER DIEM STAYS</a>'
+   +'<p class="small">Workers looking for a room do not pay a posting fee. Hiring and connections still go through Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="apprentice"){
+  html+=saysPanel("👶 APPRENTICE",apprentices,
+   "0 public workers say apprentice yet. The first real one who writes it on their profile lands here.","apprentice");}
+ else if(jobDoor==="veteran"){
+  html+=saysPanel("🎖️ VETERAN",veterans,
+   "0 public workers say veteran yet. The first real one who writes it on their profile lands here.","veteran");}
  box.innerHTML=html;
  [].forEach.call(box.querySelectorAll("[data-job-door]"),function(b){
   b.onclick=function(){
