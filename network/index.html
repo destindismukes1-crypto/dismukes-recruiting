@@ -250,6 +250,25 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 .about-row:first-child{border-top:0}
 .about-row strong{display:block;color:#39FF14;font-size:16px;letter-spacing:.05em}
 .about-row p{margin:4px 0;font-size:20px;white-space:pre-wrap}
+/* v19: search + trade rooms + private saved. */
+.explore-search{font-size:21px!important;min-height:72px;border-width:3px!important;border-color:#39FF14!important}
+.trade-rooms{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.trade-room{min-height:104px;border:3px solid #39FF14;border-radius:15px;background:#071207;color:#fff;font:900 18px Arial,sans-serif;cursor:pointer;padding:12px 7px;line-height:1.2}
+.trade-room:nth-child(even){border-color:#FF6A00;background:#190d02}
+.trade-room span{display:block;font-size:34px;line-height:1.1}
+.trade-room small{display:block;font-size:14px;font-weight:800;color:#d9d9d9;margin-top:5px;line-height:1.25}
+.trade-room[aria-pressed="true"]{background:#39FF14;color:#000}
+.trade-room[aria-pressed="true"] small{color:#000}
+.trade-room:active{filter:brightness(1.5)}
+.explore-head{font-size:26px;font-weight:900;margin:18px 0 4px}
+.explore-section{font-size:21px;font-weight:900;color:#39FF14;margin:22px 0 2px}
+.save-btn{width:100%;min-height:64px;margin-top:10px;border-radius:12px;border:3px solid #FFD21F;background:#171300;color:#fff;font:900 19px Arial,sans-serif;cursor:pointer}
+.save-btn[aria-pressed="true"]{background:#FFD21F;color:#000}
+.save-btn:active{filter:brightness(1.5)}
+.feed-mode[hidden],.feed-extras[hidden],#feedCard[hidden]{display:none!important}
+.endorse-btn{width:100%;min-height:72px;border:3px solid #FFD21F;border-radius:13px;background:#171300;color:#fff;font:900 22px Arial,sans-serif;cursor:pointer;margin:10px 0 4px}
+.endorse-btn[aria-pressed="true"]{background:#FFD21F;color:#000}
+.endorse-btn:active{filter:brightness(1.5)}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -290,12 +309,13 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
 <div id="myPosts"></div>
+<div id="mySaved"></div>
 </section>
 
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Profile pages + Follow v18.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Search + Trade Rooms + Saved + Endorse v19.</p>
 <div class="card" id="storiesCard">
 <h3>⭕ Stories — the last 24 hours</h3>
 <div class="stories-row" id="storiesRow"><p>Loading stories…</p></div>
@@ -320,6 +340,16 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 <button class="clear" type="button" id="storyClose">CLOSE</button>
 <p class="small">Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in the caption, picture, or video; only show work you have the right to show.</p>
 </div>
+</div>
+<div class="card" id="exploreCard">
+<h3>🔎 SEARCH</h3>
+<label for="networkSearch">People, trades, towns, posts, or crew jobs</label>
+<input class="explore-search" id="networkSearch" placeholder="Example: blaster Tennessee" autocomplete="off">
+<p class="small">Real public people and the newest loaded posts and crew requests only. Contact never shows.</p>
+<h3>🧰 TRADE ROOMS</h3>
+<p class="small">Tap a trade. These are real filters inside the network, not groups with made-up counts.</p>
+<div class="trade-rooms" id="tradeRooms"><p>Loading real trades…</p></div>
+<div id="exploreResults" hidden></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
 <button type="button" data-feed-who="everybody" aria-pressed="true">🕸️ EVERYBODY</button>
@@ -352,7 +382,7 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 <div class="pass-it-on" data-pass-it-on data-label="🤲 BRING 2 HANDS — SHARE THE NETWORK" data-title="DD Trade Network — Dismukes Recruiting" data-text="The DD Trade Network by Dismukes Recruiting: our own network for workers and companies. Make your own account, post your work, find crews and jobs. Workers free, contact stays private. Call (423) 523-9361." data-url="https://dismukesrecruiting.com/network/"></div>
 </article>
 </div>
-<div class="card">
+<div class="card" id="feedCard">
 <p class="status" id="feedStatus" role="status" aria-live="polite"></p>
 <div id="feedList"><p>Loading the Work Feed…</p></div>
 </div>
@@ -361,7 +391,7 @@ button.profile-circle{border:0;background:none;padding:0;cursor:pointer;border-r
 <section id="notifications">
 <h2>🔔 Notifications</h2>
 <div class="card">
-<p>Likes, Super Likes, comments, shares, tags, follows, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
+<p>Likes, Super Likes, comments, shares, tags, follows, endorsements, and crew interest. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
 <button class="bigbtn" type="button" id="markAllRead">✓ MARK ALL READ</button>
 <p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
 <div id="noticeList"><p>Loading notifications…</p></div>
@@ -623,6 +653,7 @@ var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","
 var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null,notices=[];
 var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=false,storyView={groups:[],g:0,i:0},postTags={},storyTags={};
 var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="posts",profileReturnTab="feed",profilePushed=false;
+var mySaves=null,activeRoom=null,endorsementCounts=null;
 var hidden=[]; try{hidden=JSON.parse(localStorage.getItem("dd-network-hidden")||"[]");}catch(e){}
 function el(id){return document.getElementById(id);}
 function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
@@ -787,6 +818,17 @@ function followBtn(p,big){
  if(!f)return '<button class="follow-btn'+(big?" big":"")+'" type="button" disabled>👥 FOLLOW COULD NOT LOAD</button>';
  return '<button class="follow-btn'+(big?" big":"")+'" type="button" data-follow="'+esc(p.profile_id)+'" aria-pressed="'+!!f.mine+'">'
   +(f.mine?"✓ FOLLOWING — TAP TO UNFOLLOW":"➕ FOLLOW")+'</button>';}
+function endorsementOf(id){return endorsementCounts?(endorsementCounts[id]||{count:0,mine:false}):null;}
+async function loadEndorsements(){var r=await db.rpc("network_endorsement_counts");
+ endorsementCounts=r.error?null:{};
+ if(endorsementCounts)(r.data||[]).forEach(function(x){
+  endorsementCounts[x.profile_id]={count:x.endorsement_count,mine:!!x.i_endorsed};});}
+function endorseBtn(p){
+ if(myProfile&&p.profile_id===myProfile.profile_id)return "";
+ var d=endorsementOf(p.profile_id);
+ if(!d)return '<button class="endorse-btn" type="button" disabled>🏅 ENDORSE COULD NOT LOAD</button>';
+ return '<button class="endorse-btn" type="button" data-endorse="'+esc(p.profile_id)+'" aria-pressed="'+!!d.mine+'">'
+  +(d.mine?"🏅 ENDORSED — TAP TO TAKE IT OFF":"🏅 ENDORSE")+' ('+esc(d.count)+')</button>';}
 function aboutHtml(p){
  /* LinkedIn feel, existing real fields only. Blanks stay out. */
  var rows=[["TRADE",p.trade],["WHO",kindLabel(p.kind)],
@@ -809,6 +851,7 @@ function renderProfilePage(p){
  var own=!!(myProfile&&p.profile_id===myProfile.profile_id);
  var f=followOf(p.profile_id);
  var c=profileRespect?(profileRespect[p.profile_id]||{like:0,super:0}):null;
+ var d=endorsementOf(p.profile_id);
  var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network report "+p.profile_id);
  var connect="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network connect: "+p.display_name+" — "+p.trade)+"&body="+encodeURIComponent("I want to connect through Dismukes Recruiting with this profile.\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\nMy name/company:\nWhat I need:");
  var message="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network message for Dismukes: "+p.display_name)+"&body="+encodeURIComponent("Destin, about this Trade Network page:\n\nProfile: "+p.display_name+"\nTrade: "+p.trade+"\nProfile ID: "+p.profile_id+"\n\n");
@@ -823,11 +866,15 @@ function renderProfilePage(p){
      :'<span>👥 Follow counts could not load</span>')
   +(c?'<span><strong>🔥 '+esc(c.super)+'</strong>Super Likes</span><span><strong>👍 '+esc(c.like)+'</strong>Likes</span>'
      :'<span>🔥 Respect could not load</span>')
+  +(d?'<span><strong>🏅 '+esc(d.count)+'</strong>Endorsements</span>'
+     :'<span>🏅 Endorsements could not load</span>')
   +'</div>'
   +(own?'<button class="bigbtn" type="button" id="profileMyControls">🤠 EDIT / MY CONTROLS</button>'
        +'<p class="small">This is your page the way people see it. Your picture, wallpaper, Ready light, and every Me control are still under Me.</p>'
       :followBtn(p,true)
-       +'<p class="small">Following only puts their real posts in your 👥 FOLLOWING feed. No messages, no contact — hiring and connections go through Dismukes Recruiting.</p>')
+       +'<p class="small">Following only puts their real posts in your 👥 FOLLOWING feed. No messages, no contact — hiring and connections go through Dismukes Recruiting.</p>'
+       +endorseBtn(p)
+       +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
   +'<a class="btn" href="'+connect+'">🤝 CONNECT THROUGH DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +'<a class="btn" href="'+message+'">✉️ MESSAGE DISMUKES</a>'
@@ -899,6 +946,22 @@ document.addEventListener("click",async function(e){
   var fr=await db.rpc("network_toggle_follow",{p_profile:fol.dataset.follow});
   if(fr.error){fol.disabled=false;alert("That follow did not go through: "+fr.error.message);return;}
   await loadFollows();renderAllPosts();return;}
+ var sv=e.target.closest?e.target.closest("[data-save]"):null;
+ if(sv){e.preventDefault();
+  if(!user){alert("Sign in first, then you can save posts and crew jobs.");return;}
+  sv.disabled=true;
+  var sr=await db.rpc("network_toggle_save",{p_surface:sv.dataset.save,p_id:sv.dataset.saveId});
+  if(sr.error){sv.disabled=false;alert("That save did not go through: "+sr.error.message);return;}
+  el("galleryViewer").hidden=true;await loadSaves();renderAllPosts();return;}
+ var en=e.target.closest?e.target.closest("[data-endorse]"):null;
+ if(en){e.preventDefault();
+  if(!user){alert("Sign in first, then you can endorse people.");return;}
+  if(!myProfile||!myProfile.is_public){
+   alert("Publish your public profile first — tap Me below — then you can endorse people.");return;}
+  en.disabled=true;
+  var er=await db.rpc("network_toggle_endorsement",{p_profile:en.dataset.endorse});
+  if(er.error){en.disabled=false;alert("That endorsement did not go through: "+er.error.message);return;}
+  await loadEndorsements();renderCurrentProfile();return;}
  var go=e.target.closest?e.target.closest("[data-go-profile]"):null;
  if(go){e.preventDefault();goProfile(go.dataset.goProfile);return;}
  var rm=e.target.closest?e.target.closest("[data-remove-tag]"):null;
@@ -940,12 +1003,12 @@ function render(){
 async function loadRespectCounts(){var rc=await db.rpc("network_profile_respect_counts");
  profileRespect=rc.error?null:{};
  if(profileRespect)(rc.data||[]).forEach(function(x){profileRespect[x.profile_id]={like:x.like_count,super:x.super_like_count};});}
-async function loadDir(){await loadRespectCounts();await loadFollows();
+async function loadDir(){await loadRespectCounts();await loadFollows();await loadEndorsements();
  var rr=await db.rpc("network_ready_profiles");
  readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
  var r=await db.rpc("network_directory");
  if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";return;}
- profiles=r.data||[];render();}
+ profiles=r.data||[];render();renderExplore();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});render();};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
@@ -1178,6 +1241,7 @@ function postCards(posts,empty){
   +'<button type="button" data-superlike="'+esc(x.post_id)+'" aria-pressed="'+!!(superLikes[x.post_id]&&superLikes[x.post_id].mine)+'">🔥 Super Like ('+esc(superLikes[x.post_id]?superLikes[x.post_id].count:0)+')</button>'
   +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button></div>'
   +'<button class="comments-btn" type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comments ('+esc(commentCounts[x.post_id]||0)+')</button>'
+  +saveBtn("post",x.post_id)
   +'<div class="comment-thread" data-comment-thread hidden></div>'
   +'<p class="status" data-share-status role="status" aria-live="polite"></p>'
   +(myProfile&&myProfile.kind==="owner"&&x.item_kind==="post"?'<button class="comments-btn" type="button" data-friday-pick="'+esc(x.post_id)+'">'+(fridayPost&&fridayPost.post_id===x.post_id?"✓ FRIDAY PICK — TAP TO TAKE IT OFF":"🌅 PICK FOR FRIDAY WIND-DOWN")+'</button>':"")
@@ -1197,6 +1261,7 @@ function crewCard(x){
    +(x.i_am_in?"✅ YOU'RE IN — TAP TO UNDO":"🙋 I'M IN")+' ('+esc(x.interest_count||0)+')</button>'
    +'<p class="small">Tapping I\'M IN shares your private contact with Dismukes only, never the company. Dismukes connects you.</p>'
   :'<p><strong>🙋 '+esc(x.interest_count||0)+' in</strong> — through Dismukes Recruiting only.</p>')
+ +saveBtn("crew",x.request_id)
  +'<p class="status" data-crew-status role="status" aria-live="polite"></p>'
  +'<p class="post-small">'+(x.mine?'<button type="button" data-delcrew="'+esc(x.request_id)+'">Delete my crew request</button> · ':"")
  +'Companies take a crew by signing: <a href="../sign/">dismukesrecruiting.com/sign</a> · <a href="tel:+14235239361">CALL (423) 523-9361</a></p></article>';}
@@ -1329,6 +1394,133 @@ var networkTips=[["For workers", "Read the pay as printed", "Look at the hourly 
  var tip=networkTips[((day%networkTips.length)+networkTips.length)%networkTips.length];
  el("networkTipWho").textContent=now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+" · "+tip[0];
  el("networkTipTitle").textContent=tip[1];el("networkTipText").textContent=tip[2];})();
+/* v19: search + trade rooms + private saved. Search and rooms only
+   filter real public people and the newest loaded original posts and
+   crew requests -- shares never duplicate a result, contact is not
+   in any haystack, and a room count is counted from those same rows.
+   Saved has no public count and no notice: only you see yours. */
+async function loadSaves(){
+ if(!user){mySaves=[];return;}
+ var r=await db.rpc("network_my_saves");
+ mySaves=r.error?null:(r.data||[]);}
+function isSaved(surface,id){return !!(mySaves&&mySaves.some(function(x){
+ return x.surface===surface&&x.content_id===id;}));}
+function saveBtn(surface,id){
+ if(!mySaves)return '<button class="save-btn" type="button" disabled>🔖 SAVE COULD NOT LOAD</button>';
+ var on=isSaved(surface,id);
+ return '<button class="save-btn" type="button" data-save="'+surface+'" data-save-id="'+esc(id)+'" aria-pressed="'+on+'">'
+  +(on?"🔖 SAVED — TAP TO UNSAVE":"🔖 SAVE")+'</button>';}
+function renderSaved(){
+ var box=el("mySaved");if(!box)return;
+ if(!user){box.innerHTML="";return;}
+ if(!mySaves){box.innerHTML='<h2>🔖 Saved</h2><div class="card"><p><strong>Saved could not load.</strong> Nothing was counted or made up.</p></div>';return;}
+ var items=mySaves.map(function(s){
+   if(s.surface==="post"){
+    var x=feedPosts.filter(function(y){return y.item_kind==="post"&&y.post_id===s.content_id&&feedHidden.indexOf(y.post_id)<0;})[0];
+    return x?{at:s.saved_at,html:postCards([x],"")}:null;}
+   var c=crewRequests.filter(function(y){return y.request_id===s.content_id;})[0];
+   return c?{at:s.saved_at,html:crewCard(c)}:null;}).filter(Boolean);
+ box.innerHTML='<h2>🔖 Saved ('+mySaves.length+')</h2>'
+  +'<p class="small">Private. Only you see yours — no public count, no notice to the person who posted.</p>'
+  +(items.length?items.map(function(x){return x.html;}).join("")
+   :mySaves.length?'<div class="card"><p><strong>Your saved work is not in the newest loaded feed, or it is hidden on this phone.</strong> The count above is real; nothing was replaced with a guess.</p></div>'
+   :'<div class="card"><p><strong>Nothing saved yet.</strong> Tap 🔖 SAVE on a real post or crew job and it lands here.</p></div>')
+  +(items.length&&items.length<mySaves.length?'<p class="small">'+(mySaves.length-items.length)+' saved item(s) are older than the newest loaded feed or hidden on this phone, so they are counted but not shown as cards here.</p>':"");
+ bindPosts(box);bindCrew(box);hydrateImages(box);}
+function wordsOf(){return [].slice.call(arguments).join(" ").toLowerCase();}
+function profileById(id){return profiles.filter(function(x){return x.profile_id===id;})[0]||{};}
+function peopleHay(p){return wordsOf(p.display_name,p.trade,p.place,p.skills,p.certs,p.looking,p.travel,p.kind);}
+function postHay(x){var p=profileById(x.profile_id);
+ return wordsOf(x.body,x.display_name,x.trade,x.kind,p.place,p.skills,p.certs,p.looking);}
+function crewHay(x){return wordsOf(x.trade,x.place,x.details,x.pay,x.per_diem,x.start_text,x.display_name,x.kind);}
+function visiblePeople(){return profiles.filter(function(p){return hidden.indexOf(p.profile_id)<0;});}
+function visibleOriginals(){return feedPosts.filter(function(x){
+ return x.item_kind==="post"&&feedHidden.indexOf(x.post_id)<0&&hidden.indexOf(x.profile_id)<0;});}
+function visibleCrews(){return crewRequests.filter(function(x){return hidden.indexOf(x.profile_id)<0;});}
+var coreRooms=[
+ {key:"painters",icon:"🎨",name:"Painters & Coatings",words:["paint","coating"]},
+ {key:"blasters",icon:"💨",name:"Blasters",words:["blast","abrasive"]},
+ {key:"welders",icon:"🔥",name:"Welders",words:["weld"]},
+ {key:"shipyard",icon:"🚢",name:"Shipyard",words:["shipyard","marine","ship "]},
+ {key:"construction",icon:"🔨",name:"Construction",words:["construction","carpenter","concrete","drywall","roof"]},
+ {key:"industrial",icon:"🏭",name:"Industrial",words:["industrial","plant","refinery","turnaround","shutdown","tank"]}];
+function roomMatch(room,hay){
+ if(room.exact)return hay.indexOf(room.exact)>-1;
+ return room.words.some(function(w){return hay.indexOf(w)>-1;});}
+function roomRows(room){
+ return {people:visiblePeople().filter(function(p){
+    return roomMatch(room,wordsOf(p.trade,p.skills,p.certs));}),
+  posts:visibleOriginals().filter(function(x){
+    return roomMatch(room,wordsOf(x.trade,x.body));}),
+  crews:visibleCrews().filter(function(x){
+    return roomMatch(room,wordsOf(x.trade,x.details));})};}
+function allRooms(){
+ var rooms=coreRooms.slice(),seen={};
+ visiblePeople().map(function(p){return p.trade;})
+  .concat(visibleCrews().map(function(x){return x.trade;}))
+  .forEach(function(trade){
+   var clean=String(trade||"").trim(),low=clean.toLowerCase();
+   if(!clean||seen[low])return;seen[low]=true;
+   /* A real trade the core rooms would miss gets its own room. */
+   if(!coreRooms.some(function(r){return roomMatch(r,low);}))
+    rooms.push({key:"trade:"+low,icon:"🧰",name:clean,exact:low});});
+ return rooms;}
+function exploreHtml(title,rows,empty){
+ var total=rows.people.length+rows.posts.length+rows.crews.length;
+ return '<button class="profile-back" type="button" data-explore-back>‹ BACK TO EVERYBODY</button>'
+  +'<p class="explore-head">'+esc(title)+'</p>'
+  +'<p class="count">'+rows.people.length+' people · '+rows.posts.length+' posts · '+rows.crews.length+' crew jobs</p>'
+  +(!total?'<p><strong>'+esc(empty)+'</strong></p>':"")
+  +'<p class="explore-section">👷 PEOPLE ('+rows.people.length+')</p>'
+  +(rows.people.length?rows.people.map(workerCard).join(""):'<p><strong>0 people here yet.</strong></p>')
+  +'<p class="explore-section">🕸️ POSTS ('+rows.posts.length+')</p>'
+  +(rows.posts.length?postCards(rows.posts,""):'<p><strong>0 posts here yet.</strong></p>')
+  +'<p class="explore-section">🚨 CREW JOBS ('+rows.crews.length+')</p>'
+  +(rows.crews.length?rows.crews.map(crewCard).join(""):'<p><strong>0 crew jobs here yet.</strong></p>');}
+function renderExplore(){
+ var roomsBox=el("tradeRooms"),box=el("exploreResults"),input=el("networkSearch");
+ if(!roomsBox||!box||!input)return;
+ var rooms=allRooms();
+ if(activeRoom&&!rooms.some(function(r){return r.key===activeRoom;}))activeRoom=null;
+ roomsBox.innerHTML=rooms.map(function(r){
+   var n=roomRows(r);
+   return '<button class="trade-room" type="button" data-trade-room="'+esc(r.key)+'" aria-pressed="'+(activeRoom===r.key)+'">'
+    +'<span>'+r.icon+'</span>'+esc(r.name)
+    +'<small>'+n.people.length+' people · '+n.posts.length+' posts · '+n.crews.length+' crew jobs</small></button>';}).join("");
+ [].forEach.call(roomsBox.querySelectorAll("[data-trade-room]"),function(b){
+  b.onclick=function(){
+   activeRoom=activeRoom===b.dataset.tradeRoom?null:b.dataset.tradeRoom;
+   if(activeRoom)input.value="";
+   renderExplore();
+   if(activeRoom)box.scrollIntoView({behavior:"smooth",block:"start"});};});
+ var q=input.value.trim().toLowerCase(),rows=null,title="",empty="";
+ if(q){
+  var terms=q.split(/\s+/).filter(Boolean);
+  function hit(hay){return terms.every(function(t){return hay.indexOf(t)>-1;});}
+  rows={people:visiblePeople().filter(function(p){return hit(peopleHay(p));}),
+   posts:visibleOriginals().filter(function(x){return hit(postHay(x));}),
+   crews:visibleCrews().filter(function(x){return hit(crewHay(x));})};
+  title='🔎 “'+input.value.trim()+'”';
+  empty="No real people, posts, or crew jobs match that yet.";
+ }else if(activeRoom){
+  var room=rooms.filter(function(r){return r.key===activeRoom;})[0];
+  rows=roomRows(room);title=room.icon+" "+room.name;
+  empty="This trade room is empty yet. The first real hand or job goes here.";
+ }
+ var active=!!rows;
+ box.hidden=!active;
+ [].forEach.call(document.querySelectorAll(".feed-mode"),function(x){x.hidden=active;});
+ el("feedCard").hidden=active;
+ el("feedExtras").hidden=active||feedMode==="clips"||feedWho==="following";
+ if(!active){box.innerHTML="";return;}
+ box.innerHTML=exploreHtml(title,rows,empty);
+ var back=box.querySelector("[data-explore-back]");
+ if(back)back.onclick=function(){activeRoom=null;input.value="";renderExplore();
+  el("exploreCard").scrollIntoView({behavior:"smooth",block:"start"});};
+ bindPosts(box);bindCrew(box);hydrateImages(box);}
+el("networkSearch").addEventListener("input",function(){
+ if(this.value.trim())activeRoom=null;
+ renderExplore();});
 function renderRespectBoard(posts){
  var people={};
  posts.filter(function(x){return x.item_kind==="post";}).forEach(function(x){
@@ -1405,19 +1597,20 @@ function renderAllPosts(){
   list.innerHTML=merged.length?merged.map(function(x){return x.html;}).join("")
    :postCards([],feedWho==="following"?whoEmpty:"No work posts yet. The first real one goes here.");
  }
- bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(allPosts);renderFriday();renderMyPosts();render();renderCurrentProfile();}
-async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();
+ bindPosts(list);bindCrew(list);hydrateImages(list);watchClips();renderRespectBoard(allPosts);renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();}
+async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await loadRespectCounts();await loadSaves();
  var fr=await db.rpc("network_friday_pick");
  fridayBad=!!fr.error;fridayPost=(!fr.error&&fr.data&&fr.data[0])||null;
  var cr=await db.rpc("network_crew_requests_feed");crewRequests=cr.error?[]:(cr.data||[]);
  var r=await db.rpc("network_feed");
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderSaved();renderExplore();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
   .concat(fridayPost?[fridayPost.post_id]:[]));
  renderAllPosts();}
 function openWantedPost(){
  if(!user||!wantedPost)return;
+ activeRoom=null;el("networkSearch").value="";renderExplore();
  if(feedWho!=="everybody"||feedMode!=="feed"){feedWho="everybody";
   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
    x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
@@ -1742,6 +1935,7 @@ function noticeWords(n){
  if(n.kind==="tagcomment")return who+" 🏷️ tagged you in a comment";
  if(n.kind==="tagstory")return who+" 🏷️ tagged you in a story";
  if(n.kind==="follow")return who+" 👥 followed you";
+ if(n.kind==="endorse")return who+" 🏅 endorsed you";
  return who+" 🙋 tapped I’M IN — "+esc(n.snippet);}
 function paintNotices(){
  var unread=notices.filter(function(n){return !n.is_read;}).length,b=el("noticeBadge");
@@ -1752,7 +1946,7 @@ function paintNotices(){
    +'<span><p>'+noticeWords(n)+'</p>'
    +(n.kind!=="crew"&&n.kind!=="comment"&&n.snippet?'<p class="small">'+esc(n.snippet)+'</p>':"")
    +'<p class="post-date">'+esc(new Date(n.created_at).toLocaleString())+(n.is_read?"":" · NEW")+'</p></span></button>';}).join("")
-  :"<p><strong>No notifications yet.</strong> Likes, Super Likes, comments, shares, tags, follows, and crew interest will show here.</p>";
+  :"<p><strong>No notifications yet.</strong> Likes, Super Likes, comments, shares, tags, follows, endorsements, and crew interest will show here.</p>";
  hydrateImages(el("noticeList"));
  [].forEach.call(el("noticeList").querySelectorAll("[data-notice]"),function(btn){
   btn.onclick=async function(){
@@ -1760,7 +1954,7 @@ function paintNotices(){
    var r=await db.rpc("network_mark_notifications_read",{p_event_key:n.event_key});
    if(r.error){el("noticeStatus").className="status error";el("noticeStatus").textContent="Could not mark it read: "+r.error.message;return;}
    n.is_read=true;paintNotices();
-   if(n.kind==="follow"&&n.actor_profile_id)goProfile(n.actor_profile_id);
+   if((n.kind==="follow"||n.kind==="endorse")&&n.actor_profile_id)goProfile(n.actor_profile_id);
    else if(n.story_id){showTab("feed");await loadStories();
     var st=stories.filter(function(x){return x.story_id===n.story_id;})[0];
     if(st)openStories(st.profile_id,st.story_id);
