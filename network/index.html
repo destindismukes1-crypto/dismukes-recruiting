@@ -77,10 +77,6 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <a class="easy-btn orange" href="#work-feed">WORK FEED</a>
 <a class="easy-btn" href="#all-our-doors">🕸️🚪 ALL OUR DOORS</a>
 </nav>
-<div id="destinDoor">
-<button class="bigbtn" id="destinBtn" type="button">🤠 I’M DESTIN</button>
-<p class="status" id="destinStatus" role="status" aria-live="polite"></p>
-</div>
 <p class="easy-price"><strong>Workers free. Companies free too.</strong><br>Email, tap the link, publish. No password, no approval line.</p>
 </section>
 
@@ -297,18 +293,6 @@ el("pickWorker").onclick=function(){pick("worker");}; el("pickCompany").onclick=
 [].forEach.call(document.querySelectorAll("[data-trade]"),function(b){b.onclick=function(){if(b.dataset.trade)el("trade").value=b.dataset.trade;else{el("trade").value="";el("trade").focus();}el("formStatus").className="status";el("formStatus").textContent=b.dataset.trade?b.dataset.trade+" picked.":"Type your trade.";};});
 function autoLooking(){return kind==="company"?"Good crews and trade workers. Connect through Dismukes Recruiting.":kind==="owner"?"Companies that need crews and workers who want honest pay up front. Connect through Dismukes Recruiting.":"Work with honest pay up front. Connect through Dismukes Recruiting.";}
 el("lookingQuick").onclick=function(){el("looking").value=autoLooking();};
-var destinWait=0; try{destinWait=+localStorage.getItem("dd-destin-link-at")||0;}catch(e){}
-function destinCooldown(){var left=Math.ceil((destinWait+60000-Date.now())/1000),b=el("destinBtn");
- if(left>0){b.disabled=true;b.textContent="🤠 LINK SENT — WAIT "+left+"s";setTimeout(destinCooldown,1000);}
- else{b.disabled=false;b.textContent="\uD83E\uDD20 I\u2019M DESTIN";}}
-el("destinBtn").onclick=async function(){var b=el("destinBtn");b.disabled=true;
- el("destinStatus").textContent="Sending your link…";
- var r=await db.auth.signInWithOtp({email:"destindismukes1@gmail.com",options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
- if(r.error){b.disabled=false;el("destinStatus").textContent="That link did not send. Wait a minute and tap again.";return;}
- destinWait=Date.now();try{localStorage.setItem("dd-destin-link-at",destinWait);}catch(e){}
- el("destinStatus").textContent="✅ Check your Gmail and tap the link. After that this phone remembers you.";
- destinCooldown();};
-destinCooldown();
 el("authForm").addEventListener("submit",async function(e){e.preventDefault();
  el("authStatus").textContent="Sending your link…";
  var r=await db.auth.signInWithOtp({email:v("authEmail"),options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
@@ -405,7 +389,7 @@ var shownId=undefined;
 async function applySession(session){
  var id=session&&session.user?session.user.id:null;
  if(id===shownId)return; shownId=id; user=session?session.user:null;
- el("destinDoor").hidden=!!user;el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
+ el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
  el("accountBtn").textContent=user?"✅ MY PROFILE":"SIGN IN / MAKE MY ACCOUNT";
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
