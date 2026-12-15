@@ -40,6 +40,7 @@ button:active{transform:translateY(2px);filter:brightness(1.25)}
 .filters{display:grid;gap:4px}.count{font-size:22px;font-weight:800;color:#39FF14}
 .clear{width:100%;min-height:60px;margin-top:14px;border:2px solid #FF6A00;border-radius:12px;background:#190d02;color:#fff;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit}
 .doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:16px 0}.door{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:118px;padding:15px 9px;border:2px solid #39FF14;border-radius:16px;background:#070707;color:#fff;text-align:center;text-decoration:none;font-weight:800;font-size:17px;line-height:1.2;box-shadow:0 0 6px rgba(57,255,20,.45)}.door:nth-child(even){border-color:#FF6A00;box-shadow:0 0 6px rgba(255,106,0,.45)}.door span{font-size:38px;line-height:1}.door:active{transform:translateY(2px);filter:brightness(1.3)}
+.download-top{margin:12px 0 18px}.download-top .download-btn{min-height:96px;margin-top:0;border:4px solid #FF6A00;font-size:clamp(23px,6.5vw,31px);line-height:1.15;box-shadow:0 0 12px rgba(57,255,20,.75)}.download-top p{margin-bottom:0}
 .game-doors{margin-top:12px}.door.game-door{min-height:150px;border-width:3px;font-size:20px}.door.game-door span{font-size:52px}.door.games-main{grid-column:1/-1;min-height:132px;background:#071207;font-size:24px}
 .steps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.steps div{border:2px solid #FF6A00;border-radius:14px;padding:13px;font-size:18px;font-weight:800}.steps b{display:block;color:#39FF14;font-size:28px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{min-height:54px;padding:10px 14px;border:2px solid #39FF14;border-radius:999px;background:#050505;color:#fff;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
@@ -198,7 +199,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="work-feed">
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Tip + Respect v9.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Download v10.</p>
 <div class="feed-mode" role="group" aria-label="Feed or DD Clips">
 <button type="button" data-feed-mode="feed" aria-pressed="true">🕸️ Feed</button>
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
@@ -348,6 +349,12 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <section id="all-our-doors">
 <h2>🕸️🚪 All Our Doors</h2>
+<div class="card orange download-top">
+<button class="bigbtn download-btn" id="installBtnTop" type="button">⬇️ DOWNLOAD DD TRADE NETWORK</button>
+<p><strong>Free.</strong> Put DD straight on your home screen from here. Your login stays saved. <strong>It is not in the Play Store yet.</strong></p>
+<p class="status" id="installStatusTop" role="status" aria-live="polite"></p>
+<div id="installStepsTop" hidden></div>
+</div>
 <nav class="doors game-doors" aria-label="Games">
 <a class="door game-door games-main" href="../games.html"><span aria-hidden="true">🎮</span>GAMES — PLAY FREE</a>
 <a class="door game-door" href="../your-realm-world/"><span aria-hidden="true">🌍</span>YOUR REALM WORLD WITH DD</a>
@@ -941,17 +948,24 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
  await loadFeed();showTab("feed");});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
 function installedAlready(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
-if(installedAlready())el("installStatus").textContent="✅ You are in the app right now.";
-window.addEventListener("appinstalled",function(){window.__ddInstall=null;el("installSteps").hidden=true;el("installStatus").textContent="✅ DD is on your home screen.";});
-el("installBtn").onclick=async function(){
- if(installedAlready()){el("installStatus").textContent="✅ You are in the app right now.";return;}
+function installSay(words){el("installStatus").textContent=words;el("installStatusTop").textContent=words;}
+function installShowSteps(show){
+ el("installSteps").hidden=!show;
+ if(show&&!el("installStepsTop").innerHTML)el("installStepsTop").innerHTML=el("installSteps").innerHTML;
+ el("installStepsTop").hidden=!show;}
+if(installedAlready())installSay("✅ You are in the app right now.");
+window.addEventListener("appinstalled",function(){window.__ddInstall=null;installShowSteps(false);installSay("✅ DD is on your home screen.");});
+async function downloadDD(){
+ if(installedAlready()){installSay("✅ You are in the app right now.");return;}
  var e=window.__ddInstall;
- if(e){window.__ddInstall=null;e.prompt();
+ if(e){window.__ddInstall=null;installSay("Opening your phone's download box…");e.prompt();
   var c=await e.userChoice.catch(function(){return null;});
-  el("installStatus").textContent=c&&c.outcome==="accepted"?"✅ Putting DD on your home screen.":"No problem — tap the button again any time, or use the steps below.";
-  if(!c||c.outcome!=="accepted")el("installSteps").hidden=false;return;}
- el("installSteps").hidden=false;
- el("installStatus").textContent="Your phone did not pop the install box. Do these 3 taps:";};
+  installSay(c&&c.outcome==="accepted"?"✅ Putting DD on your home screen.":"No problem — use these plain steps:");
+  if(!c||c.outcome!=="accepted")installShowSteps(true);return;}
+ installShowSteps(true);
+ installSay("Your phone did not pop the install box. Do these 3 taps:");}
+el("installBtn").onclick=downloadDD;
+el("installBtnTop").onclick=downloadDD;
 function showTab(name){
  if(["feed","people","post","doors","me"].indexOf(name)<0)name="feed";
  document.body.dataset.tab=name;
