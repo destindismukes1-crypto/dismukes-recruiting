@@ -1359,6 +1359,7 @@
         });
         chapterCard.hidden = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (window.DDG && DDG.chapter) DDG.chapter(idx, heart);
       }
       function pick(c, ch) {
         setHeart(heart + c.delta);
@@ -1379,6 +1380,7 @@
         chOutcome.hidden = false;
         nextBtn.textContent = (idx >= CHAPTERS.length - 1) ? 'See how it ends \u2192' : 'Keep going \u2192';
         nextBtn.hidden = false;
+        if (window.DDG && DDG.picked) DDG.picked(idx, heart);
       }
       function showEnd() {
         chapterCard.hidden = true;
@@ -1386,6 +1388,7 @@
         chapLabel.textContent = 'Still standing';
         endCard.hidden = false;
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (window.DDG && DDG.ended) DDG.ended();
       }
       function startGame() {
         idx = 0;
@@ -1446,8 +1449,78 @@
           document.title = 'SELFTEST DONE';
         });
       }
+      window.__ddLife = { len: CHAPTERS.length,
+        labels: CHAPTERS.map(function (c) { return c.label; }),
+        get idx() { return idx; }, get heart() { return heart; },
+        go: function (i, h) { idx = Math.max(0, Math.min(CHAPTERS.length - 1, i));
+          setHeart(h == null ? 72 : h); startCard.hidden = true; endCard.hidden = true;
+          hud.hidden = false; showChapter(); } };
     })();
     </script>
   
+<script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // saved place, unlocked chapter picker, milestones (story untouched)
+const G=window.__ddLife;if(!G)return;
+const KEY='dd-life-progress';let P=DDG.load(KEY,{idx:0,furthest:0,done:false,hearts:{}});
+const bar=DDG.bar(document.getElementById('startBtn'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+function render(){row.replaceChildren();const pct=Math.round((P.done?G.len:P.furthest)/G.len*100);
+ line.textContent=P.done?'🏁 Cover to cover on this phone — every chapter is open to walk again.':
+  P.furthest?'📖 Saved on this phone: chapter '+(P.idx+1)+' of '+G.len+' ('+pct+'% of the book walked).':
+  '📖 Your place saves on this phone chapter by chapter — '+G.len+' chapters, and the heart never hits zero.';
+ if(!P.done&&P.idx>0)DDG.btn(row,'▶ KEEP GOING — '+(P.idx+1)+' OF '+G.len,()=>G.go(P.idx,P.hearts[P.idx]));
+ const sel=document.createElement('select');sel.setAttribute('aria-label','Jump to an unlocked chapter');
+ const top=P.done?G.len-1:P.furthest;
+ sel.innerHTML='<option value="">Unlocked chapters…</option>'+Array.from({length:top+1},(_,i)=>
+  '<option value="'+i+'">Chapter '+G.labels[i]+' ('+(i+1)+' of '+G.len+')</option>').join('');
+ sel.onchange=()=>{if(sel.value!=='')G.go(+sel.value,P.hearts[+sel.value])};row.append(sel)}
+DDG.chapter=(i,h)=>{P.idx=i;P.furthest=Math.max(P.furthest,i);P.hearts[i]=h;DDG.save(KEY,P);render();
+ DDG.score(i,'Chapters');DDG.state({chapter:i+1,heart:h})};
+DDG.picked=(i,h)=>{DDG.score(i+1,'Chapters');DDG.state({chapter:i+1,heart:h});
+ if((i+1)%10===0)DDG.toast('🔥 '+(i+1)+' chapters stood through — still standing.')};
+DDG.ended=()=>{P.done=true;P.idx=0;P.furthest=G.len-1;DDG.save(KEY,P);render();
+ DDG.score(G.len,'Chapters');DDG.state({chapter:G.len,done:true})};
+render();DDG.score(P.done?G.len:P.idx,'Chapters');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="dd-life" data-dd-title="DD Life" src="../assets/dd-game-server.js"></script>
 </body>
 </html>

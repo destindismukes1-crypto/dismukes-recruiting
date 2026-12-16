@@ -90,10 +90,11 @@
       function blastAt(x, y) {
         // repaint steel fully, then rust layer on top — keeps cleared areas clean
         rctx.globalCompositeOperation = 'destination-out';
-        var g = rctx.createRadialGradient(x, y, 2, x, y, 30);
+        var R = window.__ddNozzle || 30;
+        var g = rctx.createRadialGradient(x, y, 2, x, y, R);
         g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
         rctx.fillStyle = g;
-        rctx.beginPath(); rctx.arc(x, y, 30, 0, 7); rctx.fill();
+        rctx.beginPath(); rctx.arc(x, y, R, 0, 7); rctx.fill();
         render();
       }
       function checkPct() {
@@ -101,6 +102,7 @@
         for (var i = 3; i < data.length; i += 4 * 97) { total++; if (data[i] < 40) clear++; }
         var pct = Math.round(clear / total * 100);
         pctEl.textContent = pct + '%';
+        if (window.DDG && DDG.pct) DDG.pct(pct);
         return pct;
       }
       function pos(e) {
@@ -118,6 +120,7 @@
         cv.addEventListener(ev, function () { drawing = false; if (running) checkPct(); });
       });
       function tick() {
+        if (window.__ddPaused) return;
         timeLeft--; timeEl.textContent = timeLeft;
         if (timeLeft <= 0) endRun();
       }
@@ -129,10 +132,12 @@
           ? 'You cleaned ' + pct + '% of the panel. That is ship-shape work.'
           : 'You cleaned ' + pct + '% of the panel. The foreman is tapping his watch — blast it again.';
         document.getElementById('endOver').hidden = false;
+        if (window.DDG && DDG.ended) DDG.ended(pct);
       }
       function start() {
+        if (window.DDG && DDG.setup) DDG.setup();
         paintRust(); render();
-        timeLeft = 30; timeEl.textContent = '30'; pctEl.textContent = '0%';
+        timeLeft = window.__ddTime || 30; timeEl.textContent = timeLeft; pctEl.textContent = '0%';
         document.getElementById('startOver').hidden = true;
         document.getElementById('endOver').hidden = true;
         running = true;
@@ -142,5 +147,67 @@
       document.getElementById('againBtn').addEventListener('click', start);
       paintRust(); render();
     </script>
-  </body>
+  <script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // 3 panels, earned nozzle, saved best, pause/restart
+const KEY='dd-blast-progress',LV=[{t:30,target:70,name:'Tank panel'},{t:30,target:82,name:'Ship side'},{t:35,target:90,name:'Inspection panel'}];
+let P=DDG.load(KEY,{level:1,unlocked:1,best:0});
+const bar=DDG.bar(document.querySelector('.hud'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+DDG.setup=()=>{window.__ddTime=LV[P.level-1].t;window.__ddNozzle=28+P.unlocked*4;DDG.unpause();DDG.score(0,'Clean %')};
+function render(){row.replaceChildren();const L=LV[P.level-1];
+ line.textContent='💨 Panel '+P.level+' — '+L.name+': clean '+L.target+'% in '+L.t+'s. Nozzle size '+(28+P.unlocked*4)+
+  ' (bigger as you unlock panels). Best on this phone: '+P.best+'%.';
+ LV.forEach((l,i)=>{const b=DDG.btn(row,(i+1<=P.unlocked?'':'🔒 ')+'PANEL '+(i+1),()=>{
+   P.level=i+1;DDG.save(KEY,P);render();start()});
+  b.disabled=i+1>P.unlocked;b.classList.toggle('on',P.level===i+1)});
+ DDG.pauseBtn(row);DDG.btn(row,'↻ RESTART',()=>start())}
+DDG.pct=n=>{if(running){DDG.score(n,'Clean %');DDG.state({level:P.level,pct:n,time:timeLeft})}};
+DDG.ended=n=>{P.best=Math.max(P.best,n);const L=LV[P.level-1];
+ if(n>=L.target&&P.level<3&&P.unlocked<P.level+1){P.unlocked=P.level+1;
+  DDG.toast('🔓 Panel '+P.unlocked+' unlocked — and a bigger nozzle!')}
+ else if(n>=L.target)DDG.toast('✅ Panel passed: '+n+'% clean.');
+ DDG.save(KEY,P);render();DDG.score(n,'Clean %')};
+render();DDG.score(0,'Clean %');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="blast-it-clean" data-dd-title="Blast It Clean" src="../assets/dd-game-server.js"></script>
+</body>
 </html>

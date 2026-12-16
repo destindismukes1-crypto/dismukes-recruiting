@@ -87,7 +87,7 @@
           ctx.beginPath(); ctx.arc(WALL.x + (WALL.w / 4) * rx, WALL.y + (WALL.h / 6) * ry, 2.2, 0, 7); ctx.fill();
         }
         // painted cells
-        ctx.fillStyle = '#FF6A00';
+        ctx.fillStyle = window.__ddCoat || '#FF6A00';
         for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
           if (painted[r * COLS + c]) { var q = cellRect(c, r); ctx.fillRect(q.x, q.y, q.w + 0.6, q.h + 0.6); }
         }
@@ -104,18 +104,19 @@
         ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(292, H - 25, 1.6, 0, 7); ctx.fill();
         // target line label
         ctx.fillStyle = '#c9c9c9'; ctx.font = '700 13px sans-serif'; ctx.textAlign = 'left';
-        ctx.fillText('TARGET: 90%', WALL.x, 34);
+        ctx.fillText('TARGET: ' + (window.__ddTarget || 90) + '%', WALL.x, 34);
       }
       function updatePct() {
         var pct = Math.floor((paintedCount / totalCells) * 100);
         pctEl.textContent = pct + '%';
-        if (pct >= 90 && !won) { won = true; endRun(true); }
-        else if (pct >= 60 && pct < 90) msgEl.textContent = 'Past halfway — keep rolling!';
+        if (window.DDG && DDG.pct) DDG.pct(pct);
+        if (pct >= (window.__ddTarget || 90) && !won) { won = true; endRun(true); }
+        else if (pct >= 60) msgEl.textContent = 'Past halfway — keep rolling!';
         else if (pct >= 30 && pct < 60) msgEl.textContent = 'Good coat going on.';
         return pct;
       }
       function paintAt(x, y) {
-        var R = 2; // brush radius in cells
+        var R = window.__ddRoller || 2; // brush radius in cells (bigger roller earned)
         var c0 = Math.floor((x - WALL.x) / (WALL.w / COLS));
         var r0 = Math.floor((y - WALL.y) / (WALL.h / ROWS));
         for (var r = r0 - R; r <= r0 + R; r++) {
@@ -151,18 +152,21 @@
         document.getElementById('endTitle').textContent = win ? 'Job Done!' : "Whistle Blew";
         document.getElementById('finalMsg').textContent = win
           ? 'You covered ' + pct + '% with ' + timeLeft + ' seconds to spare. The foreman signs off — clean work.'
-          : 'You covered ' + pct + '% before time ran out. 90% finishes the job — grab the roller and go again.';
+          : 'You covered ' + pct + '% before time ran out. ' + (window.__ddTarget || 90) + '% finishes the job — grab the roller and go again.';
         document.getElementById('endOver').hidden = false;
+        if (window.DDG && DDG.ended) DDG.ended(win, pct);
       }
       function tick() {
+        if (window.__ddPaused) return;
         timeLeft--; timeEl.textContent = timeLeft;
         if (timeLeft <= 0) endRun(false);
       }
       function start() {
+        if (window.DDG && DDG.setup) DDG.setup();
         painted = new Array(COLS * ROWS).fill(false);
         totalCells = COLS * ROWS; paintedCount = 0;
         pctEl.textContent = '0%';
-        timeLeft = 45; timeEl.textContent = '45';
+        timeLeft = window.__ddTime || 45; timeEl.textContent = timeLeft;
         msgEl.textContent = 'Every wall gets finished.';
         won = false; painting = false;
         document.getElementById('startOver').hidden = true;
@@ -176,5 +180,72 @@
       painted = new Array(COLS * ROWS).fill(false); totalCells = COLS * ROWS;
       draw();
     </script>
-  </body>
+  <script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // 3 walls, coat colours, earned roller, saved best, pause
+const KEY='dd-paint-progress',
+ LV=[{t:45,target:85,name:'Shop wall'},{t:45,target:90,name:'Tank wall'},{t:50,target:95,name:'Inspection wall'}],
+ COATS=[['🟠 Orange','#FF6A00'],['🟢 DD green','#22c55e'],['🔵 Steel blue','#2563eb'],['🟡 Safety yellow','#f5b921']];
+let P=DDG.load(KEY,{level:1,unlocked:1,best:0,coat:'#FF6A00'});
+const bar=DDG.bar(document.querySelector('.hud'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);const row2=DDG.row(bar);
+DDG.setup=()=>{const L=LV[P.level-1];window.__ddTime=L.t;window.__ddTarget=L.target;
+ window.__ddCoat=P.coat;window.__ddRoller=P.unlocked>=3?3:2;DDG.unpause();DDG.score(0,'Covered %')};
+function render(){row.replaceChildren();row2.replaceChildren();const L=LV[P.level-1];
+ line.textContent='🎨 Wall '+P.level+' — '+L.name+': cover '+L.target+'% in '+L.t+'s'+
+  (P.unlocked>=3?' · big roller earned':'')+'. Best on this phone: '+P.best+'%. Pick your coat:';
+ LV.forEach((l,i)=>{const b=DDG.btn(row,(i+1<=P.unlocked?'':'🔒 ')+'WALL '+(i+1),()=>{
+   P.level=i+1;DDG.save(KEY,P);render();start()});
+  b.disabled=i+1>P.unlocked;b.classList.toggle('on',P.level===i+1)});
+ DDG.pauseBtn(row);DDG.btn(row,'↻ RESTART',()=>start());
+ COATS.forEach(c=>{const b=DDG.btn(row2,c[0],()=>{P.coat=c[1];window.__ddCoat=c[1];
+   DDG.save(KEY,P);render();draw();DDG.toast(c[0]+' coat on the roller.')});
+  b.classList.toggle('on',P.coat===c[1])})}
+DDG.pct=n=>{if(running){DDG.score(n,'Covered %');DDG.state({level:P.level,pct:n,time:timeLeft})}};
+DDG.ended=(win,n)=>{P.best=Math.max(P.best,n);
+ if(win&&P.level<3&&P.unlocked<P.level+1){P.unlocked=P.level+1;
+  DDG.toast('🔓 Wall '+P.unlocked+' unlocked'+(P.unlocked>=3?' — and the big roller!':'!'))}
+ DDG.save(KEY,P);render();DDG.score(n,'Covered %')};
+window.__ddCoat=P.coat;render();DDG.score(0,'Covered %');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="paint-the-wall" data-dd-title="Paint the Wall" src="../assets/dd-game-server.js"></script>
+</body>
 </html>

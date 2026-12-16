@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crew Call — Dismukes Recruiting</title><meta name="description" content="Crew Call, a free DD game from Dismukes Recruiting with its own live room.">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#081008;color:#f4f1e8;text-align:center}
+main{max-width:560px;margin:0 auto;padding:60px 12px 40px}h1{margin:8px 0 2px;font-size:clamp(28px,8vw,42px);text-transform:uppercase}
+h1 b{color:#39FF14}.sub{opacity:.88;margin:6px 0 10px;line-height:1.45}a{color:#39FF14;font-weight:800}
+.hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;font-weight:800}
+.hud span{background:#0b160b;border:1px solid #39FF1466;border-radius:99px;padding:6px 11px;font-size:14px}.hud b{color:#39FF14}
+canvas{width:min(100%,420px);height:auto;border:3px solid #39FF14;border-radius:16px;background:#123;touch-action:none;display:block;margin:0 auto}
+button{font:inherit;font-weight:900;border:0;border-radius:12px;padding:14px 18px;background:#39FF14;color:#000;cursor:pointer;touch-action:manipulation;min-height:54px}
+button.alt{background:#FF6A00;color:#fff}button.ghost{background:#1c2a1c;color:#eaffea;border:2px solid #39FF1466}
+button:active:not(:disabled){transform:scale(.93);filter:brightness(1.3)}button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}.row button{flex:1;min-width:96px}
+#msg{min-height:48px;font-size:17px;font-weight:700;line-height:1.4}.flash{animation:f .35s}@keyframes f{40%{transform:scale(1.025);filter:brightness(1.45)}}
+.note{font-size:13px;opacity:.75;line-height:1.45}</style></head><body><main>
+<a href="../games.html">← All DD games</a>
+<h1>Crew <b>Call</b></h1><p class="sub">📣 Jobs are calling! Send the right made-up game hand to each job before the clock runs out.</p>
+<div class="hud" id="hud"></div>
+<style>
+#job{background:#102010;border:3px solid #39FF14;border-radius:16px;padding:16px;margin:8px 0}
+#job h2{margin:2px 0}.jobicon{font-size:52px}#job p{font-size:17px;line-height:1.4}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.person{background:#152515;color:#fff;border:2px solid #39FF1455;padding:8px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.person img{width:100%;height:118px;object-fit:cover;object-position:top;border-radius:10px;background:#000}
+.person span{color:#39FF14}.person small{opacity:.65;font-weight:600}
+.person.right{border-color:#39FF14;background:#1d4d1d}.person.wrong{border-color:#ff5544;background:#4d1d1d}
+@media(max-width:420px){.person img{height:96px}}
+</style><section id="job"></section><div id="choices"></div>
+<p id="msg" aria-live="polite"></p>
+<div class="row"><button id="start">▶ Start</button><button id="pause" class="ghost">⏸ Pause</button><button id="restart" class="alt">↻ Restart</button></div>
+<p class="note">Blaze, Roller, Sparks and the rest are fictional game characters — not Destin's real crew, and nobody here is for sale. Game points only. Real players only in the live room; no bots.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="crew-call" data-dd-title="Crew Call"></script>
+<script>
+const $=id=>document.getElementById(id);
+let _last=null,_ready=false,_sent=0,_t=null;
+function report(score,label,state,force){_last={score,label,state};
+ if(!_ready||!window.DDServer)return;const w=800-(Date.now()-_sent);
+ if(!force&&w>0){clearTimeout(_t);_t=setTimeout(()=>report(_last.score,_last.label,_last.state,true),w);return}
+ _sent=Date.now();DDServer.sendState(state);DDServer.sendScore(score,label)}
+(function wait(){if(window.DDServer){DDServer.ready.then(()=>{_ready=true;if(_last)report(_last.score,_last.label,_last.state,true)}).catch(()=>{})}else setTimeout(wait,60)})();
+const bestOf=k=>+localStorage.getItem(k)||0;
+const saveBest=(k,v)=>{v=Math.max(bestOf(k),Math.round(v));localStorage.setItem(k,v);return v};
+function hud(items){$('hud').innerHTML=items.map(x=>'<span>'+x+'</span>').join('')}
+function flash(e){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
+function msg(t){$('msg').textContent=t}
+
+
+const KEY='dd-game-crew-call-best-v1';let best=bestOf(KEY);
+const PEOPLE=[
+ {name:'Blaze',trade:'Blaster',icon:'💥',img:'../assets/site/outfit-blaster.webp',job:'Rust has to come off the steel before coating.'},
+ {name:'Roller',trade:'Painter',icon:'🎨',img:'../assets/site/outfit-painter.webp',job:'Clean steel is ready for its first coat.'},
+ {name:'Sparks',trade:'Welder',icon:'🔥',img:'../assets/site/outfit-welder.webp',job:'Two beams need one strong seam.'},
+ {name:'Volt',trade:'Electrician',icon:'⚡',img:'../assets/site/outfit-electrician.webp',job:'The job trailer needs safe power.'},
+ {name:'Flow',trade:'Plumber',icon:'🔧',img:'../assets/site/outfit-plumber.webp',job:'A pipe run has to hold pressure.'},
+ {name:'Torque',trade:'Mechanic',icon:'🛠️',img:'../assets/site/outfit-mechanic.webp',job:'The crew truck will not start.'},
+ {name:'Sharp Eye',trade:'Inspector',icon:'🔍',img:'../assets/site/outfit-inspector.webp',job:'Finished work needs a careful check.'},
+ {name:'Builder',trade:'Construction Hand',icon:'🏗️',img:'../assets/site/outfit-construction.webp',job:'Forms and framing go up at sunrise.'}];
+let run=false,paused=false,level=1,score=0,streak=0,matched=0,goal=8,time=60,current=null,lock=false,won=false,timer=null;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function show(f){hud([`📣 Level <b>${level}</b>`,`👷 Matched <b>${matched} / ${goal}</b>`,`⏱️ <b>${Math.ceil(time)}s</b>`,`🔥 Streak <b>${streak}</b>`,`💯 <b>${score}</b>`,`🏆 Best <b>${best}</b>`]);
+ report(score,'Score',{level,streak,progress:matched+'/'+goal+' matched',status:paused?'paused':won?'level won':run?'calling crew':'ready'},f)}
+function card(){if(!run)return;lock=false;
+ current=PEOPLE[Math.floor(Math.random()*PEOPLE.length)];
+ $('job').innerHTML='<div class="jobicon">'+current.icon+'</div><h2>Crew call!</h2><p>'+current.job+'</p><p><b>Who do you send?</b></p>';
+ const opts=shuffle([current].concat(shuffle(PEOPLE.filter(p=>p!==current)).slice(0,level>=3?5:3)));
+ $('choices').replaceChildren(...opts.map(p=>{const b=document.createElement('button');b.className='person';b.dataset.trade=p.trade;
+  b.innerHTML='<img src="'+p.img+'" alt=""><b>'+p.icon+' '+p.name+'</b><span>'+p.trade+'</span><small>game character</small>';
+  b.onclick=()=>pick(b,p);return b}))}
+function pick(b,p){if(!run||paused||lock)return;lock=true;
+ if(p===current){matched++;streak++;const pts=100+Math.min(100,(streak-1)*25);score+=pts;b.classList.add('right');flash(b);
+  msg('✅ '+p.name+' is on it! +'+pts+(streak>1?' 🔥 x'+streak:''));show(true);
+  if(matched>=goal)return setTimeout(()=>end(true),450);
+  setTimeout(card,480)}
+ else{streak=0;time=Math.max(0,time-4);score=Math.max(0,score-25);b.classList.add('wrong');b.disabled=true;lock=false;
+  msg('❌ Not that hand — 4 seconds gone. Look at the job again!');show(true);if(time<=0)end(false)}}
+function end(win){run=false;won=win;clearInterval(timer);
+ if(win)score+=Math.ceil(time)*10+200;best=saveBest(KEY,score);show(true);
+ $('choices').innerHTML='';$('start').textContent=win?'▶ Level '+(level+1):'▶ Try again';
+ $('job').innerHTML='<div class="jobicon">'+(win?'🏆':'⏱️')+'</div><h2>'+(win?'Crew complete!':'Shift over')+'</h2><p>'+matched+' hands matched · '+score+' points</p>';
+ msg(win?'🏆 Every call answered, with a time bonus. Level '+(level+1)+' calls faster!':'The clock won this shift. Tap Try again!')}
+function start(next){if(next&&won)level++;else if(!next)level=1;
+ won=false;goal=6+level*2;time=Math.max(38,68-level*4);matched=0;streak=0;if(level===1)score=0;
+ paused=false;run=true;$('pause').textContent='⏸ Pause';$('start').textContent='▶ Restart level';
+ clearInterval(timer);timer=setInterval(()=>{if(!run||paused)return;time=Math.max(0,time-.1);show();if(time<=0)end(false)},100);
+ msg('Match '+goal+' game hands to their jobs before the clock runs out!');show(true);card()}
+$('start').onclick=()=>start(true);
+$('restart').onclick=()=>{won=false;score=0;start(false)};
+$('pause').onclick=e=>{if(!run)return msg('Start the crew call first.');paused=!paused;e.target.textContent=paused?'▶ Keep calling':'⏸ Pause';
+ $('choices').style.visibility=paused?'hidden':'visible';msg(paused?'Paused — clock stopped.':'Back to the calls!');show(true)};
+$('job').innerHTML='<div class="jobicon">📣</div><h2>The phone is ringing</h2><p>Jobs need the right trade, fast.</p>';
+show(true);msg('These are made-up game characters, not real workers. Match each job to the right trade.');
+window.DDGame={state:()=>({run,paused,level,score,matched,goal,time,trade:current&&current.trade})};
+
+</script></body></html>

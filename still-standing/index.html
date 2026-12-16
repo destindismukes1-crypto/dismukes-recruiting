@@ -312,6 +312,7 @@ function showCard(){
   b.className = 'bigbtn'; b.textContent = 'TAP TO LIVE IT';
   b.onclick = showScene;
   choiceBox.appendChild(b);
+  if(window.DDG&&DDG.card)DDG.card();
 }
 function showScene(){
   var sc = SCENES[idx];
@@ -335,6 +336,7 @@ function showScene(){
 function pick(c){
   meter = (idx === SCENES.length-1) ? 100 : Math.min(100, meter + c.pts);
   recalls.push(c.recall);
+  if(window.DDG&&DDG.picked)DDG.picked();
   var sc = SCENES[idx];
   choiceBox.innerHTML = '';
   outcomeBox.innerHTML = '<div class="outcome">'+c.out+'</div>';
@@ -357,6 +359,7 @@ function showEnd(){
     recalls.map(function(x){ return '• ' + x; }).join('<br>') +
     '<br><br><b>Still Standing meter: ' + meter + '%</b> — eight chapters, eight times down, eight times up. That is the whole story, and it is still being written.';
   window.scrollTo({top:0, behavior:'smooth'});
+  if(window.DDG&&DDG.ended)DDG.ended();
 }
 document.getElementById('startBtn').onclick = function(){
   startScreen.style.display = 'none';
@@ -372,5 +375,69 @@ document.getElementById('againBtn').onclick = function(){
 };
 </script>
 
+<script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // saved place in the story + unlocked chapters (content untouched)
+const KEY='dd-still-standing-progress';
+let P=DDG.load(KEY,{idx:0,furthest:0,done:false,snaps:{}});
+const bar=DDG.bar(document.getElementById('startBtn'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+function go(i){const s=P.snaps[i]||{meter:0,recalls:[]};idx=i;meter=s.meter;recalls=[...s.recalls];
+ startScreen.style.display='none';endScreen.style.display='none';gameScreen.style.display='block';showCard()}
+function render(){row.replaceChildren();
+ line.textContent=P.done?'🏁 You walked the whole story on this phone. Any chapter is open to walk again.':
+  P.furthest?'📖 Your place is saved: chapter '+(P.idx+1)+' of '+SCENES.length+'. Pick it back up, or revisit a chapter you unlocked.':
+  '📖 Your place saves on this phone as you go — '+SCENES.length+' chapters, no game over.';
+ if(!P.done&&P.idx>0)DDG.btn(row,'▶ KEEP GOING — CH '+(P.idx+1),()=>go(P.idx));
+ for(let i=0;i<SCENES.length;i++){const b=DDG.btn(row,(i<=P.furthest||P.done?'':'🔒 ')+(i+1),()=>go(i));
+  b.disabled=!(i<=P.furthest||P.done);b.title=SCENES[i].title}}
+DDG.card=()=>{P.idx=idx;P.furthest=Math.max(P.furthest,idx);
+ P.snaps[idx]={meter:meter,recalls:[...recalls]};DDG.save(KEY,P);render();
+ DDG.score(idx,'Chapters');DDG.state({chapter:idx+1,meter:meter})};
+DDG.picked=()=>{DDG.score(idx+1,'Chapters');DDG.state({chapter:idx+1,meter:meter});
+ DDG.toast('Chapter '+(idx+1)+' stood through — meter '+meter+'%')};
+DDG.ended=()=>{P.done=true;P.idx=0;P.furthest=SCENES.length-1;DDG.save(KEY,P);render();
+ DDG.score(SCENES.length,'Chapters');DDG.state({chapter:SCENES.length,meter:meter,done:true})};
+render();DDG.score(P.done?SCENES.length:P.idx,'Chapters');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="still-standing" data-dd-title="Still Standing" src="../assets/dd-game-server.js"></script>
 </body>
 </html>

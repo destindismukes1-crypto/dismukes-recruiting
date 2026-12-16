@@ -22,7 +22,7 @@ h2{margin:0;font-size:24px;color:#FFD21F;text-align:center}
 #hud{position:fixed;top:0;left:0;right:0;z-index:4;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;pointer-events:none}
 #score{font-size:52px;font-weight:900;text-shadow:0 3px 0 rgba(0,0,0,.55);line-height:1}
 #best{font-size:14px;font-weight:800;background:rgba(0,0,0,.45);padding:5px 9px;border-radius:9px}
-#pauseBtn{pointer-events:auto;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;border-radius:12px;font-size:20px;padding:8px 13px;font-weight:900}
+#pauseBtn{margin-top:52px;pointer-events:auto;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;border-radius:12px;font-size:20px;padding:8px 13px;font-weight:900}
 #count{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;font-size:130px;font-weight:900;color:#FFD21F;text-shadow:0 5px 0 rgba(0,0,0,.6);pointer-events:none}
 .rows{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(430px,100%)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0a1f10;border:2px solid #1f6b2a;border-radius:12px;padding:6px 8px;font-weight:800;font-size:14px}
@@ -218,11 +218,11 @@ function start(who){if(who)flyer=who;
  for(const id of["menu","maker","over"])$(id).classList.add("hidden");
  $("hud").classList.remove("hidden");y=H*.45;vy=0;pipes=[];score=0;t=0;
  $("score").textContent="0";state="count";countT=performance.now();
- $("count").classList.remove("hidden");showBest()}
+ $("count").classList.remove("hidden");showBest();window.DDG&&DDG.gameStart&&DDG.gameStart()}
 function gameOver(){state="over";beep(140,.35,"sawtooth");
  if(score>best){best=score;localStorage.setItem("flappy-dd-best",best)}
  $("overLine").textContent="You cleared "+score+(score===1?" pipe":" pipes")+". Best on this phone: "+best+".";
- $("over").classList.remove("hidden");$("hud").classList.add("hidden");showBest()}
+ $("over").classList.remove("hidden");$("hud").classList.add("hidden");showBest();window.DDG&&DDG.gameOver&&DDG.gameOver(score)}
 function flap(){if(state==="play"){vy=-H*.62;beep(520,.07)}
  else if(state==="paused")togglePause()}
 function togglePause(){if(state==="play"){state="paused";$("pauseBtn").textContent="▶";
@@ -231,7 +231,7 @@ function togglePause(){if(state==="play"){state="paused";$("pauseBtn").textConte
   $("count").classList.add("hidden");last=performance.now()}}
 $("pauseBtn").onclick=e=>{e.stopPropagation();togglePause()};
 cv.addEventListener("pointerdown",e=>{e.preventDefault();flap()});
-addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();flap()}
+addEventListener("keydown",e=>{if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.code==="Space"){e.preventDefault();flap()}
  if(e.key==="p"||e.key==="P")togglePause()});
 $("pickDestin").onclick=()=>start("destin");
 $("pickCowboy").onclick=()=>start("cowboy");
@@ -299,7 +299,7 @@ function loop(now){requestAnimationFrame(loop);
    pipes.push({x:W+40,top:60+Math.random()*Math.max(60,H-72-gap-130),gap,passed:false});
   const x=W*.3,r=19;
   for(const p of pipes){p.x-=speed*dt;
-   if(!p.passed&&p.x+76<x){p.passed=true;score++;$("score").textContent=score;beep(990,.1)}
+   if(!p.passed&&p.x+76<x){p.passed=true;score++;$("score").textContent=score;beep(990,.1);window.DDG&&DDG.gameScore&&DDG.gameScore(score)}
    if(x+r>p.x-3&&x-r<p.x+79&&(y-r<p.top||y+r>p.top+p.gap))gameOver()}
   pipes=pipes.filter(p=>p.x>-110);
   if(y+r>H-72||y-r<0){y=Math.min(Math.max(y,r),H-72-r);gameOver()}}
@@ -308,4 +308,85 @@ function loop(now){requestAnimationFrame(loop);
 requestAnimationFrame(loop);
 window.__flappy={get state(){return state},get score(){return score},get flyer(){return flyer},
  get y(){return y},start,flap,gameOver,av:()=>({...av})};
-</script><script src="../assets/site/pass-it-on.js"></script></body></html>
+</script><script src="../assets/site/pass-it-on.js"></script><script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // missions, medals, restart, real flyers from this room
+const KEY='dd-flappy-progress',MIS=[[5,'🥉 Bronze wings'],[10,'🥈 Silver wings'],[20,'🥇 Gold wings'],[35,'🦅 Hawk wings']];
+let P=DDG.load(KEY,{total:0,medals:[]});
+const bar=DDG.bar(document.getElementById('menuBest'));bar.style.width='min(100%,520px)';
+const line=document.createElement('div');bar.append(line);
+const hudLine=document.createElement('div');
+hudLine.style.cssText='font-size:12px;font-weight:900;background:rgba(0,0,0,.45);color:#FFD21F;padding:4px 8px;border-radius:8px;margin-top:4px';
+document.getElementById('best').after(hudLine);
+const next=()=>MIS.find(m=>!P.medals.includes(m[0]));
+function render(){const n=next();
+ line.textContent='🎯 '+(n?'Mission: clear '+n[0]+' pipes in one flight for '+n[1]+'.':'Every medal earned — hawk wings!')+
+  (P.medals.length?'  Medals: '+MIS.filter(m=>P.medals.includes(m[0])).map(m=>m[1].split(' ')[0]).join(' '):'')+
+  '  · Pipes cleared all-time on this phone: '+P.total;
+ hudLine.textContent=n?'🎯 '+n[0]+' PIPES':'🦅 HAWK WINGS'}
+render();DDG.score(0,'Pipes');
+const rb=document.createElement('button');rb.type='button';rb.textContent='↻';rb.setAttribute('aria-label','Restart flight');
+rb.style.cssText='pointer-events:auto;margin-top:52px;border:2px solid #fff;background:rgba(0,0,0,.5);color:#fff;border-radius:12px;font-size:20px;padding:8px 13px;font-weight:900';
+rb.onclick=e=>{e.stopPropagation();rb.style.transform='scale(.9)';setTimeout(()=>rb.style.transform='',120);
+ document.getElementById('count').classList.add('hidden');start()};
+document.getElementById('pauseBtn').before(rb);
+DDG.gameStart=()=>{DDG.score(0,'Pipes');render()};
+DDG.gameScore=n=>{DDG.score(n,'Pipes');
+ MIS.forEach(m=>{if(n>=m[0]&&!P.medals.includes(m[0])){P.medals.push(m[0]);DDG.save(KEY,P);DDG.toast('Medal earned: '+m[1]+'!');render()}})};
+DDG.gameOver=n=>{P.total+=n;DDG.save(KEY,P);render();DDG.state({mode:'over'})};
+// real other flyers in this room, drawn where they really are (height %)
+const ghosts=new Map();DDG.onState(p=>{if(p.state)ghosts.set(p.id,{name:p.name,...p.state,at:Date.now()})});
+const gc=document.createElement('canvas');gc.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3';
+document.body.append(gc);const gx=gc.getContext('2d');
+setInterval(()=>{if(state==='play'||state==='count'||state==='paused')
+ DDG.state({y:Math.round(y/Math.max(1,H)*100),flyer:flyer,mode:state})},200);
+(function drawGhosts(){requestAnimationFrame(drawGhosts);
+ if(gc.width!==innerWidth||gc.height!==innerHeight){gc.width=innerWidth;gc.height=innerHeight}
+ gx.clearRect(0,0,gc.width,gc.height);if(state==='menu')return;let i=0;
+ ghosts.forEach((p,id)=>{if(Date.now()-p.at>3500||p.mode==='over'||p.y==null)return;
+  const x=innerWidth*.3+64+(i++)*30,yy=p.y/100*innerHeight;
+  gx.globalAlpha=.75;gx.fillStyle='#FFD21F';gx.beginPath();gx.arc(x,yy,13,0,7);gx.fill();
+  gx.fillStyle='#071006';gx.font='900 12px system-ui';gx.textAlign='center';gx.fillText('🦅',x,yy+4);
+  gx.fillStyle='#fff';gx.strokeStyle='rgba(0,0,0,.7)';gx.lineWidth=3;
+  const nm=String(p.name||'Player').slice(0,12);gx.strokeText(nm,x,yy-19);gx.fillText(nm,x,yy-19);gx.globalAlpha=1})})();
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="flappy-dd" data-dd-title="Flappy DD" src="../assets/dd-game-server.js"></script>
+</body></html>

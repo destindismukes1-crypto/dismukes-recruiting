@@ -120,6 +120,8 @@
           ctx.fillStyle = '#39FF14'; ctx.font = '800 20px sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('✓', h.x, h.y - h.r - 10);
         });
+        if (window.__ddHintAt) { ctx.strokeStyle = '#FFD21F'; ctx.lineWidth = 4; ctx.setLineDash([6,5]);
+          ctx.beginPath(); ctx.arc(window.__ddHintAt.x, window.__ddHintAt.y, 46, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
         // hawk silhouette top-left
         ctx.fillStyle = 'rgba(57,255,20,.85)';
         ctx.beginPath(); ctx.ellipse(46, 34, 16, 7, -0.4, 0, 7); ctx.fill();
@@ -133,8 +135,10 @@
           ? 'You found all 6 hazards with ' + timeLeft + ' seconds left. The Watch Hawk approves.'
           : 'You found ' + foundCount + ' of 6 hazards. The hawk saw the rest — look closer and run it again.';
         document.getElementById('endOver').hidden = false;
+        if (window.DDG && DDG.ended) DDG.ended(win);
       }
       function tick() {
+        if (window.__ddPaused) return;
         timeLeft--; timeEl.textContent = timeLeft;
         if (timeLeft <= 0) endRun(false);
       }
@@ -148,6 +152,7 @@
           hit.found = true; foundCount++;
           foundEl.textContent = foundCount + '/6';
           msgEl.textContent = 'Caught: ' + hit.name + '!';
+          if (window.DDG && DDG.found) DDG.found(hit.name);
           drawScene();
           if (foundCount >= 6) endRun(true);
         } else {
@@ -157,9 +162,10 @@
         }
       });
       function start() {
+        if (window.DDG && DDG.setup) DDG.setup();
         hazards.forEach(function (h) { h.found = false; });
         foundCount = 0; foundEl.textContent = '0/6';
-        timeLeft = 60; timeEl.textContent = '60';
+        timeLeft = window.__ddTime || 60; timeEl.textContent = timeLeft;
         msgEl.textContent = 'Wrong taps cost 3 seconds.';
         document.getElementById('startOver').hidden = true;
         document.getElementById('endOver').hidden = true;
@@ -171,5 +177,77 @@
       document.getElementById('againBtn').addEventListener('click', start);
       drawScene();
     </script>
-  </body>
+  <script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // hazards move every round, 3 rounds, one hint, saved best
+const KEY='dd-hawk-eye-progress',LV=[{t:60,name:'Morning walk'},{t:48,name:'Busy shift'},{t:38,name:'Hawk eyes'}];
+// real alternate spots per hazard, kept on the ground/beams they belong to
+const SPOTS=[[[62,372],[300,396],[150,398]],[[268,388],[70,398],[320,356]],
+ [[178,108],[36,150],[324,150]],[[322,208],[60,208],[180,208]],
+ [[118,330],[290,330],[60,344]],[[205,348],[110,372],[300,372]]];
+let P=DDG.load(KEY,{level:1,unlocked:1,best:0,hintUsed:false});
+const bar=DDG.bar(document.querySelector('.hud'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+DDG.setup=()=>{window.__ddTime=LV[P.level-1].t;window.__ddHintAt=null;P.hintUsed=false;DDG.unpause();
+ hazards.forEach((h,i)=>{const s=SPOTS[i][Math.floor(Math.random()*SPOTS[i].length)];h.x=s[0];h.y=s[1]});
+ DDG.score(0,'Hazards')};
+function render(){row.replaceChildren();const L=LV[P.level-1];
+ line.textContent='🦅 Round '+P.level+' — '+L.name+': '+L.t+'s, and the hazards MOVE every round now. Best on this phone: '+P.best+' of 6.';
+ LV.forEach((l,i)=>{const b=DDG.btn(row,(i+1<=P.unlocked?'':'🔒 ')+'ROUND '+(i+1),()=>{
+   P.level=i+1;DDG.save(KEY,P);render();start()});
+  b.disabled=i+1>P.unlocked;b.classList.toggle('on',P.level===i+1)});
+ DDG.btn(row,'💡 HINT (−5s)',()=>{if(!running)return DDG.toast('Start the round first.');
+  if(P.hintUsed)return DDG.toast('One hint a round — hawk eyes now.');
+  const h=hazards.find(x=>!x.found);if(!h)return;P.hintUsed=true;
+  timeLeft=Math.max(1,timeLeft-5);timeEl.textContent=timeLeft;
+  window.__ddHintAt={x:h.x,y:h.y};drawScene();
+  setTimeout(()=>{window.__ddHintAt=null;drawScene()},1600);
+  DDG.toast('💡 Gold ring — something is wrong in there.')});
+ DDG.pauseBtn(row)}
+DDG.found=n=>{DDG.score(foundCount,'Hazards');DDG.state({level:P.level,found:foundCount,time:timeLeft})};
+DDG.ended=win=>{P.best=Math.max(P.best,foundCount);
+ if(win&&P.level<3&&P.unlocked<P.level+1){P.unlocked=P.level+1;DDG.toast('🔓 Round '+P.unlocked+' unlocked — less time, same hawk.')}
+ DDG.save(KEY,P);render();DDG.score(foundCount,'Hazards')};
+render();DDG.score(0,'Hazards');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="hawk-eye" data-dd-title="Hawk Eye" src="../assets/dd-game-server.js"></script>
+</body>
 </html>

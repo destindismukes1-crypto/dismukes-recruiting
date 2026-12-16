@@ -53,7 +53,7 @@ a{color:#39ff14}
 <label>Pick your look / job clothes</label><div class="outfits" id="outfits"></div>
 <label>Pick a pet to follow you</label><div class="bar" id="pets"></div>
 <div class="rules small"><b>World rules:</b> be decent. No threats, hate, sexual talk with minors, scams, spam, or anybody's private phone, address, passwords or bank info. Chat is live and not saved by this game. There is no human moderator watching — block anybody you don't want to see.</div>
-<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things.</p>
+<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things. 🎯 QUEST pays 25 DD Coins for each new place, 🏠 UNSTICK always gets you home.</p>
 <button class="big" id="enter">ENTER THE 3D WORLD</button>
 <button id="reset" type="button" style="margin-top:10px;background:none;border:1px solid #7a4a4a;color:#ffb4b4;border-radius:10px;padding:9px 12px;font-weight:800">Reset my save on this device</button>
 <p class="small" id="joinErr"></p>
@@ -64,7 +64,7 @@ a{color:#39ff14}
 <div id="c"></div><div id="cam"></div>
 <canvas id="map" class="hud" width="276" height="212"></canvas>
 <div id="top" class="hud"><span class="pill" id="zoneName">DD City</span><span class="pill" id="money"></span><span class="pill" id="online">…</span></div>
-<div id="btns" class="hud"><button id="chatBtn">💬 Chat</button><button id="powBtn">⚡ Powers</button><button id="rideBtn">↻ RIDE</button><button id="fullBtn">⛶</button></div>
+<div id="btns" class="hud"><button id="chatBtn">💬 Chat</button><button id="powBtn">⚡ Powers</button><button id="questBtn">🎯 QUEST</button><button id="homeBtn">🏠 UNSTICK</button><button id="rideBtn">↻ RIDE</button><button id="fullBtn">⛶</button></div>
 <div id="sideTip" class="hud">↻ Turn your phone sideways</div>
 <div id="toast" class="hud"></div><div id="prog" class="hud"><i></i></div><div id="prompt" class="hud"></div>
 <div id="stick" class="hud"><div id="knob"></div></div>
@@ -123,9 +123,14 @@ function zoneOf(x=me.x,z=me.z){if(me.region==='space')return'space';
 const ZN={city:'🏙️ DD City',north:'🌆 North DD City',country:'🌾 Country Roads',trails:'🌲 South Trails',island:'🏝️ DD Island',yard:'👷 Job Yard',airport:'✈️ Airport',mud:'🛞 Mud & Stables',market:'🌙 Midnight Market',ocean:'🌊 The Water',carrier:'🚢 Flight Carrier',atlantis:'🏛️ Atlantis',space:'🚀 DD Station'};
 function save(){if(!entered)return;localStorage.setItem(SAVE_KEY,JSON.stringify({name:me.name,form:me.form,outfit:me.outfit,pet:me.pet,
  wx:Math.round(me.x*10)/10,wy:Math.round(me.y*10)/10,wz:Math.round(me.z*10)/10,yaw:me.yaw,region:me.region,money,house,biz,
- powers:[...owned],ride:vehicle?vehicle.id:'',treasure,weather}))}
+ powers:[...owned],ride:vehicle?vehicle.id:'',treasure,weather,visited:[...visited]}))}
 function toast(t,ms=2800){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',ms)}
-function hud(){$('money').textContent='🪙 '+money+(house?' 🏠':'')+(biz?' 🏪':'');$('zoneName').textContent=ZN[zoneOf()];
+let visited=new Set(Array.isArray(S.visited)?S.visited.filter(z=>ZN[z]):[]);
+const QUESTS=['city','yard','mud','market','airport','carrier','atlantis','space','island','trails'];
+function questNow(){return QUESTS.find(z=>!visited.has(z))||null}
+function questTick(){const z=zoneOf();if(QUESTS.includes(z)&&!visited.has(z)){visited.add(z);money+=25;toast('🎯 QUEST DONE — '+ZN[z]+' · +25 DD Coins ('+visited.size+'/'+QUESTS.length+')',4200);save()}}
+function unstick(){if(vehicle)dismount();me.region='earth';me.x=-10;me.z=24;me.y=0;vel={x:0,z:0};toast('🏠 Back in DD City — never stuck.');hud();save();sendPos(true);ch?.track(publicMe())}
+function hud(){questTick();$('money').textContent='🪙 '+money+(house?' 🏠':'')+(biz?' 🏪':'');$('zoneName').textContent=ZN[zoneOf()];
  const n=1+[...players.values()].filter(p=>!blocked.has(p.id)).length;$('online').textContent='🟢 '+n+' real';}
 
 /* ============ three setup ============ */
@@ -930,6 +935,8 @@ $('powBtn').onclick=()=>{renderPowers();const p=$('powPanel');p.style.display=p.
 $('fullBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})};
 $('fire').onclick=()=>fire();
 $('rideBtn').onclick=()=>respawnRide();
+$('homeBtn').onclick=()=>unstick();
+$('questBtn').onclick=()=>{const q=questNow();toast(q?('🎯 Next quest: reach '+ZN[q]+' · '+visited.size+'/'+QUESTS.length+' done · +25 DD Coins each'):'👑 Every Realm quest done — free roam is yours.',5200)};
 $('act').onclick=()=>{const a=nearestAction();if(a)a.fn()};
 
 const input={x:0,y:0},keys={},held=new Set();
@@ -1288,7 +1295,7 @@ $('enter').onclick=async()=>{
  }catch(e){$('enter').disabled=false;
   $('joinErr').textContent='Could not connect to the live server: '+e.message+'. Nothing fake was opened.'}};
 window.__realm={me,players,vehicles,get vehicle(){return vehicle},get money(){return money},
- get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,respawnRide,respawnVehicle,checkRespawns,peers,syncVoice,
+ get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,respawnRide,respawnVehicle,checkRespawns,unstick,questNow,get visited(){return [...visited]},peers,syncVoice,
  tp(x,z,y,region){if(vehicle)dismount();if(region)me.region=region;me.x=x;me.z=z;
   me.y=y===undefined?groundAt(x,z):y;vel={x:0,z:0};loop.init=0;sendPos(true);ch?.track(publicMe())},
  cam(y,p){if(y!==undefined)camYaw=y;if(p!==undefined)camPitch=p;return[camYaw,camPitch]},

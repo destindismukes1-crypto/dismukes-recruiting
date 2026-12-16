@@ -156,6 +156,7 @@
           (score >= 15 ? 'Hawk eyes, sharp as they come.' : score >= 8 ? 'Good watch — the doors stayed safe.' : 'The hawk wants another shift. Run it back.');
         document.getElementById('endOver').hidden = false;
         draw();
+        if (window.DDG && DDG.ended) DDG.ended();
       }
       function tick() {
         timeLeft--; timeEl.textContent = timeLeft;
@@ -170,6 +171,7 @@
           if (Math.abs(x - d.x) <= DW / 2 + 6 && y >= DY - 8 && y <= DY + DH + 6) {
             if (d.open.kind === 'crew') {
               score++; scoreEl.textContent = score;
+              if (window.DDG && DDG.crewIn) DDG.crewIn();
               msgEl.textContent = 'Crew in safe. Good eye.';
             } else {
               lives--; livesEl.textContent = lives;
@@ -181,6 +183,7 @@
         });
       });
       function start() {
+        if (window.DDG && DDG.setup) DDG.setup();
         doors.forEach(function (d) { d.open = null; });
         score = 0; scoreEl.textContent = '0';
         lives = 3; livesEl.textContent = '3';
@@ -197,5 +200,62 @@
       document.getElementById('againBtn').addEventListener('click', start);
       draw();
     </script>
-  </body>
+  <script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // shift levels, streak time/life rewards, saved best, restart
+const KEY='dd-door-watch-progress';let P=DDG.load(KEY,{best:0,bestShift:1}),streak=0;
+const bar=DDG.bar(document.querySelector('.hud'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+DDG.btn(row,'↻ RESTART SHIFT',()=>{start();DDG.toast('New shift — hawk up.')});
+function render(){const sh=1+Math.floor(score/8);
+ line.textContent='🚪 Shift level '+sh+' (doors get quicker) · every 8 crew in earns +5 seconds, every 16 earns a life back (up to 5). Best on this phone: '+P.best+' crew, shift '+P.bestShift+'.';return sh}
+DDG.setup=()=>{streak=0;DDG.score(0,'Crew in')};
+DDG.crewIn=()=>{streak++;const sh=render();
+ if(score%8===0){timeLeft+=5;timeEl.textContent=timeLeft;DDG.toast('⏱️ Shift '+sh+' — +5 seconds earned!')}
+ if(score%16===0&&lives<5){lives++;livesEl.textContent=lives;DDG.toast('❤️ Life earned back — '+lives+' up.')}
+ P.best=Math.max(P.best,score);P.bestShift=Math.max(P.bestShift,sh);DDG.save(KEY,P);
+ DDG.score(score,'Crew in');DDG.state({shift:sh,lives:lives,time:timeLeft})};
+DDG.ended=()=>{P.best=Math.max(P.best,score);DDG.save(KEY,P);render();DDG.score(score,'Crew in')};
+render();DDG.score(0,'Crew in');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="door-watch" data-dd-title="Door Watch" src="../assets/dd-game-server.js"></script>
+</body>
 </html>

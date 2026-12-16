@@ -91,18 +91,21 @@
         return cells;
       }
       function reset() {
-        walls = genMaze(); px = 0; py = 0; hats = 0; won = false; timeLeft = 60;
-        var spots = [[8, 0], [0, 8], [4, 4], [8, 4], [4, 8]];
+        if (window.DDG && DDG.mazeSetup) DDG.mazeSetup();
+        walls = genMaze(); px = 0; py = 0; hats = 0; won = false; timeLeft = window.__ddMazeTime || 60;
+        var L = COLS - 1, M = Math.floor(COLS / 2);
+        var spots = [[L, 0], [0, L], [M, M], [L, M], [M, L], [L - 1, 1], [1, L - 1]];
         for (var i = spots.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = spots[i]; spots[i] = spots[j]; spots[j] = t; }
         hatCells = spots.slice(0, 3).map(function (s) { return { x: s[0], y: s[1], got: false }; });
-        hatsEl.textContent = '0/3'; timeEl.textContent = '60';
+        hatsEl.textContent = '0/3'; timeEl.textContent = timeLeft;
       }
       function draw() {
         ctx.fillStyle = '#0a0f0a'; ctx.fillRect(0, 0, 360, 360);
         // gate
-        ctx.fillStyle = '#FF6A00'; ctx.fillRect(8 * CELL + 4, 8 * CELL + 4, CELL - 8, CELL - 8);
+        ctx.fillStyle = '#FF6A00'; ctx.fillRect((COLS - 1) * CELL + 4, (ROWS - 1) * CELL + 4, CELL - 8, CELL - 8);
         ctx.fillStyle = '#000'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('GATE', 8 * CELL + CELL / 2, 8 * CELL + CELL / 2 + 4);
+        ctx.fillText('GATE', (COLS - 1) * CELL + CELL / 2, (ROWS - 1) * CELL + CELL / 2 + 4);
+        if (window.__ddHint) { ctx.strokeStyle = '#FFD21F'; ctx.lineWidth = 4; ctx.strokeRect(window.__ddHint[0] * CELL + 3, window.__ddHint[1] * CELL + 3, CELL - 6, CELL - 6); }
         // hats
         hatCells.forEach(function (h) {
           if (h.got) return;
@@ -142,7 +145,9 @@
         px += dx; py += dy;
         hatCells.forEach(function (h) { if (!h.got && h.x === px && h.y === py) { h.got = true; hats++; hatsEl.textContent = hats + '/3'; } });
         draw();
-        if (px === 8 && py === 8) {
+        window.__ddHint = null;
+        if (window.DDG && DDG.moved) DDG.moved();
+        if (px === COLS - 1 && py === ROWS - 1) {
           if (hats >= 3) endRun(true);
           else { document.getElementById('finalMsg').textContent = ''; flashGate(); }
         }
@@ -153,6 +158,7 @@
         setTimeout(function () { hatsEl.textContent = hats + '/3'; }, 1200);
       }
       function tick() {
+        if (window.__ddPaused) return;
         timeLeft--; timeEl.textContent = timeLeft;
         if (timeLeft <= 0) endRun(false);
       }
@@ -163,6 +169,7 @@
           ? 'Gate reached with all 3 hard hats and ' + timeLeft + ' seconds to spare. The dog wants a treat and a nap.'
           : 'You grabbed ' + hats + ' of 3 hard hats. The dog is giving you the side-eye — run it again.';
         document.getElementById('endOver').hidden = false;
+        if (window.DDG && DDG.ended) DDG.ended(win);
       }
       function start() {
         reset(); draw();
@@ -178,6 +185,7 @@
       document.getElementById('leftBtn').addEventListener('click', function () { move(-1, 0); });
       document.getElementById('rightBtn').addEventListener('click', function () { move(1, 0); });
       document.addEventListener('keydown', function (e) {
+        if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
         if (e.key === 'ArrowUp') move(0, -1); if (e.key === 'ArrowDown') move(0, 1);
         if (e.key === 'ArrowLeft') move(-1, 0); if (e.key === 'ArrowRight') move(1, 0);
       });
@@ -190,5 +198,74 @@
       });
       reset(); draw();
     </script>
-  </body>
+  <script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // 3 maze sizes, hint button, saved level, pause
+const KEY='dd-maze-progress',LV=[{n:9,t:60,name:'Jobsite'},{n:11,t:75,name:'Big yard'},{n:13,t:95,name:'Whole plant'}];
+let P=DDG.load(KEY,{level:1,unlocked:1,wins:0});
+const bar=DDG.bar(document.querySelector('.hud'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+DDG.mazeSetup=()=>{const L=LV[P.level-1];COLS=L.n;ROWS=L.n;CELL=360/L.n;window.__ddMazeTime=L.t;window.__ddHint=null};
+function render(){row.replaceChildren();const L=LV[P.level-1];
+ line.textContent='🧢 Level '+P.level+' — '+L.name+' ('+L.n+'×'+L.n+', '+L.t+'s). Win to unlock the next yard. Wins on this phone: '+P.wins+'.';
+ LV.forEach((l,i)=>{const b=DDG.btn(row,(i+1<=P.unlocked?'':'🔒 ')+'LEVEL '+(i+1),()=>{
+   P.level=i+1;DDG.save(KEY,P);render();DDG.unpause();start();DDG.toast('Level '+(i+1)+' — '+l.name)});
+  b.disabled=i+1>P.unlocked;b.classList.toggle('on',P.level===i+1)});
+ DDG.btn(row,'💡 HINT',hint);DDG.pauseBtn(row)}
+function hint(){if(!running){DDG.toast('Start the maze first.');return}
+ const goal=hats>=3?[COLS-1,ROWS-1]:(hatCells.find(h=>!h.got)||{}),gx=goal[0]!=null?goal[0]:goal.x,gy=goal[1]!=null?goal[1]:goal.y;
+ const key=(x,y)=>x+','+y,prev={[key(px,py)]:null},q=[[px,py]],D=[[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]];
+ while(q.length){const [x,y]=q.shift();if(x===gx&&y===gy)break;
+  D.forEach(d=>{if(walls[y][x].w[d[2]])return;const nx=x+d[0],ny=y+d[1];
+   if(nx<0||ny<0||nx>=COLS||ny>=ROWS||key(nx,ny)in prev)return;prev[key(nx,ny)]=[x,y];q.push([nx,ny])})}
+ let cur=[gx,gy];if(!(key(gx,gy)in prev)){DDG.toast('No hint from here.');return}
+ while(prev[key(cur[0],cur[1])]&&!(prev[key(cur[0],cur[1])][0]===px&&prev[key(cur[0],cur[1])][1]===py))cur=prev[key(cur[0],cur[1])];
+ window.__ddHint=cur;draw();DDG.toast('💡 Gold square is your next step '+(hats>=3?'to the gate.':'to a hard hat.'))}
+DDG.moved=()=>{DDG.score(hats,'Hats');DDG.state({level:P.level,x:px,y:py,hats:hats,time:timeLeft})};
+DDG.ended=win=>{DDG.score(hats,'Hats');DDG.state({level:P.level,hats:hats,win:!!win});
+ if(win){P.wins++;if(P.level<3&&P.unlocked<P.level+1){P.unlocked=P.level+1;
+   DDG.toast('🔓 Level '+P.unlocked+' unlocked — bigger yard!')}
+  DDG.save(KEY,P);render()}};
+render();DDG.score(0,'Hats');
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="little-dd-maze" data-dd-title="Jobsite Maze" src="../assets/dd-game-server.js"></script>
+</body>
 </html>

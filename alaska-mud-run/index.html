@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Alaska Mud Run — Dismukes Recruiting</title><meta name="description" content="Alaska Mud Run, a free DD game from Dismukes Recruiting with its own live room.">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#081008;color:#f4f1e8;text-align:center}
+main{max-width:560px;margin:0 auto;padding:60px 12px 40px}h1{margin:8px 0 2px;font-size:clamp(28px,8vw,42px);text-transform:uppercase}
+h1 b{color:#39FF14}.sub{opacity:.88;margin:6px 0 10px;line-height:1.45}a{color:#39FF14;font-weight:800}
+.hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;font-weight:800}
+.hud span{background:#0b160b;border:1px solid #39FF1466;border-radius:99px;padding:6px 11px;font-size:14px}.hud b{color:#39FF14}
+canvas{width:min(100%,420px);height:auto;border:3px solid #39FF14;border-radius:16px;background:#123;touch-action:none;display:block;margin:0 auto}
+button{font:inherit;font-weight:900;border:0;border-radius:12px;padding:14px 18px;background:#39FF14;color:#000;cursor:pointer;touch-action:manipulation;min-height:54px}
+button.alt{background:#FF6A00;color:#fff}button.ghost{background:#1c2a1c;color:#eaffea;border:2px solid #39FF1466}
+button:active:not(:disabled){transform:scale(.93);filter:brightness(1.3)}button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}.row button{flex:1;min-width:96px}
+#msg{min-height:48px;font-size:17px;font-weight:700;line-height:1.4}.flash{animation:f .35s}@keyframes f{40%{transform:scale(1.025);filter:brightness(1.45)}}
+.note{font-size:13px;opacity:.75;line-height:1.45}</style></head><body><main>
+<a href="../games.html">← All DD games</a>
+<h1>Alaska <b>Mud Run</b></h1><p class="sub">🛻 DD's truck, Alaska mud, rocks, stars, and a finish flag. Hold the gas and jump clean.</p>
+<div class="hud" id="hud"></div>
+<canvas id="cv" width="420" height="480"></canvas><div class="row"><button id="brake" class="ghost">◀ Brake</button><button id="jump" class="alt">⬆ JUMP</button><button id="gas">GAS ▶</button></div>
+<p id="msg" aria-live="polite"></p>
+<div class="row"><button id="start">▶ Start</button><button id="pause" class="ghost">⏸ Pause</button><button id="restart" class="alt">↻ Restart</button></div>
+<p class="note">Game points only — no real money, no prizes, no guarantees. Real players only in the live room; no bots.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="alaska-mud-run" data-dd-title="Alaska Mud Run"></script>
+<script>
+const $=id=>document.getElementById(id);
+let _last=null,_ready=false,_sent=0,_t=null;
+function report(score,label,state,force){_last={score,label,state};
+ if(!_ready||!window.DDServer)return;const w=800-(Date.now()-_sent);
+ if(!force&&w>0){clearTimeout(_t);_t=setTimeout(()=>report(_last.score,_last.label,_last.state,true),w);return}
+ _sent=Date.now();DDServer.sendState(state);DDServer.sendScore(score,label)}
+(function wait(){if(window.DDServer){DDServer.ready.then(()=>{_ready=true;if(_last)report(_last.score,_last.label,_last.state,true)}).catch(()=>{})}else setTimeout(wait,60)})();
+const bestOf=k=>+localStorage.getItem(k)||0;
+const saveBest=(k,v)=>{v=Math.max(bestOf(k),Math.round(v));localStorage.setItem(k,v);return v};
+function hud(items){$('hud').innerHTML=items.map(x=>'<span>'+x+'</span>').join('')}
+function flash(e){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
+function msg(t){$('msg').textContent=t}
+
+
+const cv=$('cv'),x=cv.getContext('2d'),W=420,H=480,KEY='dd-game-alaska-mud-run-best-v1';
+let best=bestOf(KEY),run=false,paused=false,level=1,dist=0,speed=0,jumpY=0,vy=0,hearts=3,stars=0,score=0,items=[],last=0,gas=false,brake=false,shake=0,goal=700,finished=false;
+const bg=new Image();bg.src='../assets/site/alaska-bg.jpg';bg.onload=()=>draw();
+const truck=new Image();truck.src='../dd-truck.webp';truck.onload=()=>draw();
+function makeCourse(){items=[];goal=500+level*200;let d=70;
+ while(d<goal-30){const r=Math.random();
+  items.push({d,type:r<.34?'rock':r<.55?'mud':r<.85?'star':'fuel',hit:false});
+  d+=Math.max(38,78-level*6)+Math.random()*45}}
+function show(f){score=Math.floor(dist)+stars*50+(finished?300:0);
+ hud([`🏔️ Level <b>${level}</b>`,`🛻 <b>${Math.floor(dist)} / ${goal}m</b>`,`⭐ <b>${stars}</b>`,`❤️ <b>${hearts}</b>`,`💯 <b>${score}</b>`,`🏆 Best <b>${best}</b>`]);
+ report(score,'Score',{level,streak:stars,progress:Math.floor(dist)+'m',status:paused?'paused':finished?'finished':run?'driving':'ready'},f)}
+function groundY(m){return 372+Math.sin(m/38)*22+Math.sin(m/13)*6}
+function draw(){x.save();if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85}
+ const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8fd0e8');g.addColorStop(.55,'#d9e8d2');g.addColorStop(1,'#4a3319');x.fillStyle=g;x.fillRect(-10,-10,W+20,H+20);
+ if(bg.complete&&bg.naturalWidth){x.globalAlpha=.82;x.drawImage(bg,0,0,W,300);x.globalAlpha=1}
+ x.font='30px serif';for(let i=0;i<7;i++){const px=((i*97-dist*2)%(W+80)+W+80)%(W+80)-40;x.fillText('🌲',px,318)}
+ x.beginPath();x.moveTo(0,H);for(let px=0;px<=W;px+=8)x.lineTo(px,groundY(dist+(px-90)/5));x.lineTo(W,H);x.closePath();
+ x.fillStyle='#5a4020';x.fill();x.lineWidth=7;x.strokeStyle='#7a5a2b';x.stroke();
+ x.fillStyle='#3d2a12';for(let px=0;px<W;px+=26){const m=dist+(px-90)/5;x.beginPath();x.ellipse(px,groundY(m)+34+((Math.floor(m*7)%23+23)%23),13,5,0,0,7);x.fill()}
+ const fx=90+(goal-dist)*5;if(fx>-60&&fx<W+60){x.font='54px serif';x.fillText('🏁',fx-20,groundY(goal)-40);x.fillStyle='#fff';x.font='900 15px system-ui';x.fillText('FINISH',fx-24,groundY(goal)-92)}
+ for(const it of items){if(it.hit)continue;const px=90+(it.d-dist)*5;if(px<-50||px>W+50)continue;const gy=groundY(it.d);
+  if(it.type==='mud'){x.fillStyle='#2e1d0c';x.beginPath();x.ellipse(px,gy+8,42,13,0,0,7);x.fill();x.fillStyle='#6b4a22';x.beginPath();x.ellipse(px-8,gy+5,22,6,0,0,7);x.fill()}
+  else{x.font=(it.type==='rock'?42:34)+'px serif';x.fillText(it.type==='rock'?'🪨':it.type==='star'?'⭐':'⛽',px-18,gy-(it.type==='star'?52:4))}}
+ const ty=groundY(dist)-58-jumpY;
+ x.font='74px serif';x.shadowColor='#000';x.shadowBlur=8;x.fillText('🛻',34,ty+56);x.shadowBlur=0;x.font='22px serif';if(run)x.fillText('🟤',18,ty+64)
+ if(gas&&run){x.font='24px serif';x.fillText('💨',8,ty+58)}
+ x.fillStyle='#000a';x.fillRect(14,14,W-28,14);x.fillStyle='#39FF14';x.fillRect(16,16,(W-32)*Math.min(1,dist/goal),10);
+ x.restore();
+ if(paused){x.fillStyle='#000a';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.font='900 34px system-ui';x.textAlign='center';x.fillText('⏸ PAUSED',W/2,H/2);x.textAlign='left'}}
+function end(win){run=false;finished=win;best=saveBest(KEY,Math.floor(dist)+stars*50+(win?300:0));show(true);
+ $('start').textContent=win?'▶ Level '+(level+1):'▶ Try again';
+ msg(win?`🏁 You made it through Alaska level ${level}! +300 finish bonus. ${stars} stars, ${score} points.`:'🛻 Truck stuck for good this run. Tap Try again — jump the rocks!')}
+function loop(t){if(!run||paused)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;
+ speed+=((gas?26:brake?2:10)-speed)*dt*1.6;
+ const inMud=items.some(i=>i.type==='mud'&&Math.abs(i.d-dist)<7);
+ dist+=speed*(inMud?.38:1)*dt;
+ if(jumpY>0||vy>0){jumpY+=vy*dt;vy-=620*dt;if(jumpY<=0){jumpY=0;vy=0}}
+ for(const it of items){if(it.hit||Math.abs(it.d-dist)>3.2)continue;
+  if(it.type==='rock'&&jumpY<34){it.hit=true;hearts--;shake=16;speed=3;flash(cv);msg(hearts?'💥 Rock! '+hearts+' hearts left — jump the next one.':'💥 That rock did it.');show(true);if(hearts<=0){draw();return end(false)}}
+  else if(it.type==='star'&&jumpY>12){it.hit=true;stars++;flash(cv);msg('⭐ Star grabbed! +50');show(true)}
+  else if(it.type==='fuel'){it.hit=true;speed=30;stars++;msg('⛽ Fuel boost!');show(true)}}
+ if(inMud&&Math.random()<.02)msg('🟤 Deep mud — hold GAS and power through!');
+ if(dist>=goal){dist=goal;draw();return end(true)}
+ show();draw();requestAnimationFrame(loop)}
+function start(next){if(next&&finished)level++;finished=false;dist=0;speed=6;jumpY=0;vy=0;hearts=3;stars=0;paused=false;run=true;
+ makeCourse();$('pause').textContent='⏸ Pause';$('start').textContent='▶ Restart run';
+ msg('Hold GAS, jump rocks and stars, power through the mud to the flag!');show(true);last=performance.now();requestAnimationFrame(loop)}
+$('start').onclick=()=>start(true);
+$('restart').onclick=()=>{level=1;finished=false;start(false)};
+$('pause').onclick=e=>{if(!run)return msg('Start the run first.');paused=!paused;e.target.textContent=paused?'▶ Keep driving':'⏸ Pause';msg(paused?'Paused in the pines.':'Go!');show(true);draw();if(!paused){last=performance.now();requestAnimationFrame(loop)}};
+function hold(id,set){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();set(true)});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>set(false)))}
+hold('gas',v=>gas=v);hold('brake',v=>brake=v);
+function doJump(){if(run&&!paused&&jumpY===0){vy=330;msg('🛻💨 Jump!')}}
+$('jump').addEventListener('pointerdown',e=>{e.preventDefault();doJump()});
+cv.addEventListener('pointerdown',doJump);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')gas=true;if(e.key==='ArrowLeft')brake=true;if(e.key===' '||e.key==='ArrowUp'){e.preventDefault();doJump()}});
+addEventListener('keyup',e=>{if(e.key==='ArrowRight')gas=false;if(e.key==='ArrowLeft')brake=false});
+makeCourse();show(true);draw();msg('DD is hauling north. Hold GAS, tap JUMP for rocks and stars, and reach the flag.');
+window.DDGame={state:()=>({run,paused,level,dist,score,hearts,stars,goal})};
+
+</script></body></html>

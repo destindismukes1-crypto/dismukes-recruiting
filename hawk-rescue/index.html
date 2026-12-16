@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hawk Rescue — Dismukes Recruiting</title><meta name="description" content="Hawk Rescue, a free DD game from Dismukes Recruiting with its own live room.">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#081008;color:#f4f1e8;text-align:center}
+main{max-width:560px;margin:0 auto;padding:60px 12px 40px}h1{margin:8px 0 2px;font-size:clamp(28px,8vw,42px);text-transform:uppercase}
+h1 b{color:#39FF14}.sub{opacity:.88;margin:6px 0 10px;line-height:1.45}a{color:#39FF14;font-weight:800}
+.hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0;font-weight:800}
+.hud span{background:#0b160b;border:1px solid #39FF1466;border-radius:99px;padding:6px 11px;font-size:14px}.hud b{color:#39FF14}
+canvas{width:min(100%,420px);height:auto;border:3px solid #39FF14;border-radius:16px;background:#123;touch-action:none;display:block;margin:0 auto}
+button{font:inherit;font-weight:900;border:0;border-radius:12px;padding:14px 18px;background:#39FF14;color:#000;cursor:pointer;touch-action:manipulation;min-height:54px}
+button.alt{background:#FF6A00;color:#fff}button.ghost{background:#1c2a1c;color:#eaffea;border:2px solid #39FF1466}
+button:active:not(:disabled){transform:scale(.93);filter:brightness(1.3)}button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}.row button{flex:1;min-width:96px}
+#msg{min-height:48px;font-size:17px;font-weight:700;line-height:1.4}.flash{animation:f .35s}@keyframes f{40%{transform:scale(1.025);filter:brightness(1.45)}}
+.note{font-size:13px;opacity:.75;line-height:1.45}</style></head><body><main>
+<a href="../games.html">← All DD games</a>
+<h1>Hawk <b>Rescue</b></h1><p class="sub">🦅 DD's hawk catches falling crew tools and dodges storm clouds. Drag to fly.</p>
+<div class="hud" id="hud"></div>
+<canvas id="cv" width="420" height="480"></canvas>
+<div class="row"><button class="ghost" data-move="l">◀</button><button class="ghost" data-move="u">▲</button><button class="ghost" data-move="d">▼</button><button class="ghost" data-move="r">▶</button></div>
+<p id="msg" aria-live="polite"></p>
+<div class="row"><button id="start">▶ Start</button><button id="pause" class="ghost">⏸ Pause</button><button id="restart" class="alt">↻ Restart</button></div>
+<p class="note">Game points only — no real money, no prizes, no guarantees. Real players only in the live room; no bots.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="hawk-rescue" data-dd-title="Hawk Rescue"></script>
+<script>
+const $=id=>document.getElementById(id);
+let _last=null,_ready=false,_sent=0,_t=null;
+function report(score,label,state,force){_last={score,label,state};
+ if(!_ready||!window.DDServer)return;const w=800-(Date.now()-_sent);
+ if(!force&&w>0){clearTimeout(_t);_t=setTimeout(()=>report(_last.score,_last.label,_last.state,true),w);return}
+ _sent=Date.now();DDServer.sendState(state);DDServer.sendScore(score,label)}
+(function wait(){if(window.DDServer){DDServer.ready.then(()=>{_ready=true;if(_last)report(_last.score,_last.label,_last.state,true)}).catch(()=>{})}else setTimeout(wait,60)})();
+const bestOf=k=>+localStorage.getItem(k)||0;
+const saveBest=(k,v)=>{v=Math.max(bestOf(k),Math.round(v));localStorage.setItem(k,v);return v};
+function hud(items){$('hud').innerHTML=items.map(x=>'<span>'+x+'</span>').join('')}
+function flash(e){e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
+function msg(t){$('msg').textContent=t}
+
+
+const cv=$('cv'),x=cv.getContext('2d'),W=420,H=480,KEY='dd-game-hawk-rescue-best-v1';
+let best=bestOf(KEY),run=false,paused=false,level=1,score=0,lives=3,caught=0,streak=0,items=[],hx=W/2,hy=H-90,tx=hx,ty=hy,spawn=0,last=0,secs=0,elapsed=0,goal=12,won=false;
+const bg=new Image();bg.src='../assets/site/hub/hawk.jpg';bg.onload=()=>draw();
+const TOOLS=['🔧','🔨','🪛','📐','🧰'];
+function show(f){hud([`🦅 Level <b>${level}</b>`,`🧰 Rescued <b>${caught} / ${goal}</b>`,`🔥 Streak <b>${streak}</b>`,`❤️ <b>${lives}</b>`,`💯 <b>${score}</b>`,`🏆 Best <b>${best}</b>`]);
+ report(score,'Score',{level,streak,progress:caught+'/'+goal+' tools',status:paused?'paused':won?'level won':run?'flying':'ready'},f)}
+function draw(){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#123a5e');g.addColorStop(.6,'#7db8d6');g.addColorStop(1,'#274d27');
+ x.fillStyle=g;x.fillRect(0,0,W,H);
+ if(bg.complete&&bg.naturalWidth){x.globalAlpha=.30;x.drawImage(bg,0,0,W,H);x.globalAlpha=1}
+ x.font='34px serif';for(let i=0;i<5;i++){const px=((i*113+elapsed*14)%(W+90)+W+90)%(W+90)-45;x.fillText('☁️',px,55+i*38)}
+ x.fillStyle='#1d3d1d';x.fillRect(0,H-34,W,34);x.font='28px serif';
+ for(let px=2;px<W;px+=42)x.fillText('🌲',px,H-8);
+ for(const it of items){x.save();x.translate(it.x,it.y);x.rotate(it.rot);x.font=(it.type==='storm'?48:36)+'px serif';x.textAlign='center';
+  x.fillText(it.type==='storm'?'⛈️':it.icon,0,12);x.restore();x.textAlign='left'}
+ x.save();x.translate(hx,hy);x.scale(tx<hx-4?-1:1,1);x.font='64px serif';x.textAlign='center';
+ x.shadowColor='#000';x.shadowBlur=10;x.fillText('🦅',0,20);x.restore();x.textAlign='left';
+ x.fillStyle='#000a';x.fillRect(14,12,W-28,13);x.fillStyle='#39FF14';x.fillRect(16,14,(W-32)*Math.min(1,caught/goal),9);
+ if(paused){x.fillStyle='#000a';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.font='900 34px system-ui';x.textAlign='center';x.fillText('⏸ PAUSED',W/2,H/2);x.textAlign='left'}}
+function end(win){run=false;won=win;best=saveBest(KEY,score);show(true);
+ $('start').textContent=win?'▶ Level '+(level+1):'▶ Try again';
+ msg(win?`🏆 Level ${level} rescued! The hawk saved every tool the crew needed — ${score} points.`:'⛈️ The storm grounded the hawk. Tap Try again and dodge the clouds!')}
+function loop(t){if(!run||paused)return;const dt=Math.min(.05,(t-last)/1000||.016);last=t;elapsed+=dt;
+ if(Math.floor(elapsed)>secs){secs=Math.floor(elapsed);score+=2;show()}
+ hx+=(tx-hx)*Math.min(1,dt*7);hy+=(ty-hy)*Math.min(1,dt*7);
+ spawn-=dt;
+ if(spawn<=0){spawn=Math.max(.42,1.05-level*.1)+Math.random()*.35;const storm=Math.random()<.20+level*.025;
+  items.push({x:30+Math.random()*(W-60),y:-30,vy:120+level*24+Math.random()*70,type:storm?'storm':'tool',icon:TOOLS[Math.floor(Math.random()*TOOLS.length)],rot:0,gold:!storm&&Math.random()<.12})}
+ for(let i=items.length-1;i>=0;i--){const it=items[i];it.y+=it.vy*dt;it.rot+=dt*1.5;
+  if(Math.hypot(it.x-hx,it.y-hy)<46){items.splice(i,1);
+   if(it.type==='storm'){lives--;streak=0;flash(cv);msg('⛈️ Storm hit! '+lives+' hearts left.');show(true);if(lives<=0){draw();return end(false)}}
+   else{caught++;streak++;const p=(it.gold?60:25)+(streak%5===0?30:0);score+=p;flash(cv);
+    msg((it.gold?'✨ Golden tool! ':'🧰 Tool rescued! ')+'+'+p+(streak>1?' 🔥 x'+streak:''));show(true);
+    if(caught>=goal){score+=200;draw();return end(true)}}
+   continue}
+  if(it.y>H+35){if(it.type==='tool')streak=0;items.splice(i,1)}}
+ draw();requestAnimationFrame(loop)}
+function start(next){if(next&&won)level++;won=false;goal=10+level*2;caught=0;streak=0;lives=3;items=[];spawn=.2;elapsed=0;secs=0;
+ if(!next||level===1)score=0;paused=false;run=true;hx=tx=W/2;hy=ty=H-90;
+ $('pause').textContent='⏸ Pause';$('start').textContent='▶ Restart level';
+ msg('Drag the hawk. Catch '+goal+' tools, dodge every storm cloud!');show(true);last=performance.now();requestAnimationFrame(loop)}
+$('start').onclick=()=>start(true);
+$('restart').onclick=()=>{level=1;won=false;score=0;start(false)};
+$('pause').onclick=e=>{if(!run)return msg('Start flying first.');paused=!paused;e.target.textContent=paused?'▶ Keep flying':'⏸ Pause';show(true);draw();if(!paused){last=performance.now();requestAnimationFrame(loop)}};
+function point(e){const r=cv.getBoundingClientRect();tx=Math.max(28,Math.min(W-28,(e.clientX-r.left)*W/r.width));ty=Math.max(55,Math.min(H-45,(e.clientY-r.top)*H/r.height))}
+let drag=false;cv.addEventListener('pointerdown',e=>{drag=true;point(e)});
+cv.addEventListener('pointermove',e=>{if(drag)point(e)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>cv.addEventListener(ev,()=>drag=false));
+document.querySelectorAll('[data-move]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();
+ const m=b.dataset.move;tx=Math.max(28,Math.min(W-28,tx+(m==='l'?-70:m==='r'?70:0)));ty=Math.max(55,Math.min(H-45,ty+(m==='u'?-60:m==='d'?60:0)))}));
+addEventListener('keydown',e=>{const s=42;if(e.key==='ArrowLeft')tx-=s;if(e.key==='ArrowRight')tx+=s;if(e.key==='ArrowUp')ty-=s;if(e.key==='ArrowDown')ty+=s;
+ tx=Math.max(28,Math.min(W-28,tx));ty=Math.max(55,Math.min(H-45,ty))});
+show(true);draw();msg('The crew dropped their tools from the sky. Drag the hawk, rescue the tools, dodge the storms.');
+window.DDGame={state:()=>({run,paused,level,score,lives,caught,items:items.length,hx,hy})};
+
+</script></body></html>

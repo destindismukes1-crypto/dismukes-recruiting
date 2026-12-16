@@ -230,6 +230,7 @@ var sparks = [];
 /* ---------- input ---------- */
 var keys = {};
 window.addEventListener('keydown', function (e) {
+  if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   keys[e.key.toLowerCase()] = true;
   if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].indexOf(e.key) >= 0) e.preventDefault();
   if ((e.key === ' ' || e.key.toLowerCase() === 'e') && S.mode !== 'start') {
@@ -799,7 +800,7 @@ function draw() {
 function frame(ts) {
   var dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016);
   lastT = ts;
-  if (S.mode !== 'start' && S.mode !== 'win') update(dt);
+  if (S.mode !== 'start' && S.mode !== 'win' && !window.__ddPaused) update(dt);
   draw();
   requestAnimationFrame(frame);
 }
@@ -825,5 +826,94 @@ syncHUD();
 requestAnimationFrame(frame);
 </script>
 
+<script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // saved walk, mission line, pause, real walkers from this room
+const KEY='dd-walk-progress';let P=DDG.load(KEY,{save:null,wins:0});
+const bar=DDG.bar(document.getElementById('startBtn'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+const mission=document.createElement('div');
+mission.style.cssText='font:900 12.5px system-ui;color:#FFD21F;margin-top:3px';
+document.getElementById('zoneLine').after(mission);
+function goal(){if(S.signHung)return '🏁 The sign is up.';
+ if(S.earned<GOAL)return '🎯 Next: work shifts at the blast yard — '+S.earned+' of '+GOAL+
+   (S.boatDone?'':' · the dock is waiting')+(S.mackDone?'':' · so is the road');
+ return '🎯 The office is open — walk up and hang the sign.'}
+function snap(){return {day:S.day,earned:S.earned,heart:S.heart,px:Math.round(S.px),py:Math.round(S.py),
+ drives:S.drives,boatDone:S.boatDone,mackDone:S.mackDone}}
+function render(){row.replaceChildren();
+ line.textContent=P.save?'📖 Your walk is saved on this phone: day '+P.save.day+', '+P.save.earned+' of '+GOAL+' shifts'+
+   (P.wins?' · sign hung '+P.wins+(P.wins===1?' time':' times'):'')+'.':
+  '📖 Your walk saves on this phone as you go. Real walkers in this room show up on the map.';
+ if(P.save)DDG.btn(row,'▶ CONTINUE MY WALK',()=>{Object.assign(S,P.save);
+   document.getElementById('startScreen').classList.add('hide');
+   document.getElementById('controls').classList.add('on');S.mode='walk';syncHUD();
+   DDG.toast('Right back where you left him.')})}
+render();mission.textContent=goal();DDG.score(P.save?P.save.earned:0,'Shifts');
+const pb=DDG.pauseBtn(document.getElementById('hud'));
+pb.style.cssText='position:absolute;right:8px;top:52px;z-index:9;border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:7px 10px;font-weight:900;font-size:12px';
+let countedWin=false;
+setInterval(()=>{mission.textContent=goal();
+ if(S.mode==='start')return;
+ DDG.score(S.earned,'Shifts');
+ DDG.state({x:Math.round(S.px),y:Math.round(S.py),mode:S.mode,zone:S.zone,heart:S.heart});
+ if(S.signHung&&!countedWin){countedWin=true;P.wins++;P.save=null;DDG.save(KEY,P);render()}
+ else if(!S.signHung&&(S.mode==='walk'||S.mode==='work')){P.save=snap();DDG.save(KEY,P)}},700);
+// real other walkers, drawn on the map where they really are
+const ghosts=new Map();DDG.onState(p=>{if(p.state)ghosts.set(p.id,{name:p.name,...p.state,at:Date.now()})});
+const gc=document.createElement('canvas');
+gc.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3';
+document.getElementById('stage').append(gc);const gx=gc.getContext('2d');
+(function drawGhosts(){requestAnimationFrame(drawGhosts);
+ const r=gc.getBoundingClientRect();
+ if(gc.width!==Math.round(r.width)||gc.height!==Math.round(r.height)){gc.width=r.width;gc.height=r.height}
+ gx.clearRect(0,0,gc.width,gc.height);if(S.mode==='start')return;
+ ghosts.forEach(p=>{if(Date.now()-p.at>4000||p.x==null)return;
+  const x=p.x-S.camX,y=p.y-S.camY;if(x<-30||y<-30||x>gc.width+30||y>gc.height+30)return;
+  gx.globalAlpha=.85;gx.fillStyle='#FFD21F';gx.beginPath();gx.arc(x,y-18,11,0,7);gx.fill();
+  gx.fillStyle='#14601f';gx.fillRect(x-8,y-8,16,22);
+  gx.font='900 12px system-ui';gx.textAlign='center';gx.fillStyle='#fff';
+  gx.strokeStyle='rgba(0,0,0,.75)';gx.lineWidth=3;const nm=String(p.name||'Player').slice(0,12);
+  gx.strokeText(nm,x,y-36);gx.fillText(nm,x,y-36);gx.globalAlpha=1})})();
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="walk-like-dd" data-dd-title="Walk Like DD" src="../assets/dd-game-server.js"></script>
 </body>
 </html>

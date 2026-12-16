@@ -235,10 +235,18 @@
 
         function jump() {
           if (state !== "playing") return;
+          if (window.__ddPaused) { lastTs = 0; raf = requestAnimationFrame(loop); return; }
           if (dog.grounded) {
             dog.vy = -JUMP_V;
             dog.grounded = false;
+            dog.doubleJumped = false;
             blip(520, 0.08);
+          } else if (!dog.doubleJumped) {
+            // upgrade: one double jump per leap — tap again in the air
+            dog.doubleJumped = true;
+            dog.vy = -JUMP_V * 0.86;
+            blip(760, 0.08);
+            if (window.DDG && DDG.toast) DDG.toast('🐕 Double jump!');
           }
         }
 
@@ -448,12 +456,79 @@
           if (state === "playing") jump();
         });
         document.addEventListener("keydown", function (ev) {
+          if (ev.target && /INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) return;
           if (ev.code === "Space" || ev.code === "ArrowUp") {
             if (state === "playing") { ev.preventDefault(); jump(); }
           }
         });
+        window.__eggRun = { get state() { return state; },
+          get score() { return Math.floor(score); }, get eggs() { return eggCount; },
+          get best() { return best; }, start: startRun, jump: jump };
       })();
     </script>
   
+<script>
+/* DD upgrade + this game's own live room: a separate Supabase realtime
+   room/channel for this one game (rooms share the Supabase project; they
+   are not separate physical servers). Real players only — no bots, no
+   fake counts, nothing to buy. */
+window.DDG=(()=>{let last=null,st=null,hs=[],pBtn=null,tEl=null,tT=0,sT=0,sTimer=0,cT=0,cTimer=0;
+ const iv=setInterval(()=>{if(window.DDServer){clearInterval(iv);hs.forEach(f=>DDServer.onState(f));
+  DDServer.ready.then(()=>{if(last)DDServer.sendScore(last[0],last[1]);if(st)DDServer.sendState(st,true)}).catch(()=>{})}},150);
+ return {
+ score(n,l){n=Math.round(+n||0);if(last&&last[0]===n&&last[1]===l)return;last=[n,l];
+  const send=()=>{cT=Date.now();if(window.DDServer)DDServer.sendScore(last[0],last[1])};
+  if(Date.now()-cT>=280)send();else{clearTimeout(cTimer);cTimer=setTimeout(send,300)}},
+ state(o){st={...(st||{}),...o};const send=()=>{sT=Date.now();if(window.DDServer)DDServer.sendState(st,true)};
+  if(Date.now()-sT>=160)send();else{clearTimeout(sTimer);sTimer=setTimeout(send,175)}},
+ onState(f){hs.push(f);if(window.DDServer)DDServer.onState(f)},
+ load(k,d){try{return {...d,...JSON.parse(localStorage.getItem(k)||'{}')}}catch(e){return d}},
+ save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ bar(anchor){if(!document.getElementById('ddUpCss')){const s=document.createElement('style');s.id='ddUpCss';
+  s.textContent='#ddUp{margin:10px auto;padding:10px 12px;max-width:560px;background:#071006e6;color:#eaffea;border:2px solid #39ff14;border-radius:14px;font:700 14px/1.45 system-ui,sans-serif;text-align:center;box-sizing:border-box}'
+  +'#ddUp .ddRow{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:7px}'
+  +'#ddUp button,#ddUp select{border:2px solid #39ff14;background:#123322;color:#fff;border-radius:10px;padding:9px 12px;font-weight:900;font-size:14px;cursor:pointer;min-height:40px}'
+  +'#ddUp button:active{transform:scale(.93);background:#39ff14;color:#000}#ddUp button:disabled{opacity:.38}'
+  +'#ddUp button.on{background:#39ff14;color:#000}'
+  +'#ddToast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99995;background:#071006f2;color:#39ff14;border:2px solid #39ff14;border-radius:99px;padding:10px 16px;font:900 15px system-ui,sans-serif;display:none;max-width:92vw;text-align:center;pointer-events:none}';
+  document.head.append(s)}
+  const d=document.createElement('div');d.id='ddUp';
+  if(anchor&&anchor.after)anchor.after(d);else document.body.prepend(d);return d},
+ btn(parent,label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;parent.append(b);return b},
+ row(parent){const r=document.createElement('div');r.className='ddRow';parent.append(r);return r},
+ toast(m){if(!tEl){tEl=document.createElement('div');tEl.id='ddToast';document.body.append(tEl)}
+  tEl.textContent=m;tEl.style.display='block';clearTimeout(tT);tT=setTimeout(()=>tEl.style.display='none',2600)},
+ pauseBtn(parent){pBtn=this.btn(parent,'⏸ PAUSE',()=>{window.__ddPaused=!window.__ddPaused;
+   pBtn.textContent=window.__ddPaused?'▶ GO':'⏸ PAUSE';pBtn.classList.toggle('on',!!window.__ddPaused);
+   this.toast(window.__ddPaused?'Paused — tap GO when you are ready':'Go!')});return pBtn},
+ unpause(){window.__ddPaused=false;if(pBtn){pBtn.textContent='⏸ PAUSE';pBtn.classList.remove('on')}}
+ }})();
+</script>
+<script>
+(()=>{ // double jump, egg missions, saved totals, pause/restart
+const KEY='dd-egg-run-progress';let P=DDG.load(KEY,{eggs:0,missions:[]});
+const MIS=[5,10,20,40];
+const bar=DDG.bar(document.querySelector('.hud'));
+const line=document.createElement('div');bar.append(line);const row=DDG.row(bar);
+DDG.pauseBtn(row);
+DDG.btn(row,'↻ RESTART',()=>{DDG.unpause();__eggRun.start();DDG.toast('Fresh run — go get the eggs.')});
+function render(){const n=MIS.find(m=>!P.missions.includes(m));
+ line.textContent='🐕 NEW: tap again in the air for a DOUBLE JUMP. '+
+  (n?'🎯 Mission: '+n+' golden eggs in one run.':'🏆 Every egg mission done.')+
+  ' Eggs all-time on this phone: '+P.eggs+'.'}
+render();DDG.score(0,'Score');
+let was='',counted=0;
+setInterval(()=>{const G=window.__eggRun;if(!G)return;
+ if(G.state==='playing'){if(was!=='playing')counted=0;
+  DDG.score(G.score,'Score');DDG.state({eggs:G.eggs,mode:G.state});
+  MIS.forEach(m=>{if(G.eggs>=m&&!P.missions.includes(m)){P.missions.push(m);DDG.save(KEY,P);
+   DDG.toast('🥚 Mission done: '+m+' eggs in one run!');render()}})}
+ if(G.state==='over'&&was==='playing'){P.eggs+=G.eggs-counted;counted=G.eggs;DDG.save(KEY,P);
+  render();DDG.score(G.score,'Score')}
+ was=G.state},250);
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="little-dd-run" data-dd-title="Little DD Egg Run" src="../assets/dd-game-server.js"></script>
 </body>
 </html>
