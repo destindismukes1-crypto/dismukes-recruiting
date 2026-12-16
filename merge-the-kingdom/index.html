@@ -1,0 +1,224 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Merge the Kingdom — Dismukes Recruiting</title><meta name="description" content="Merge the Kingdom, a free original DD swipe puzzle: tools to crew, pearls to crowns, crowns to a kingdom.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,sans-serif;color:#f6f1df;text-align:center;overflow-x:hidden;
+background:radial-gradient(120% 60% at 50% -10%,#2e6b3a 0%,transparent 55%),radial-gradient(90% 50% at 85% 105%,#5a3a10 0%,transparent 60%),linear-gradient(180deg,#071a10 0%,#0a2414 45%,#140f06 100%)}
+#sky{position:fixed;inset:0;z-index:0;pointer-events:none}
+.hills{position:fixed;left:0;right:0;bottom:0;z-index:0;pointer-events:none;font-size:44px;letter-spacing:6px;white-space:nowrap;overflow:hidden;opacity:.5;filter:drop-shadow(0 -6px 18px #000)}
+main{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px 70px}
+a{color:#39FF14;font-weight:900;text-decoration:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:4px 0 0;font-size:clamp(27px,8.5vw,42px);line-height:.95;text-transform:uppercase;letter-spacing:.5px;text-shadow:0 3px 0 #000,0 8px 28px #39ff1455}
+h1 b{color:#ffd84d}
+.sub{margin:6px 0 8px;opacity:.92;font-weight:700;font-size:14px}
+.hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0;font-weight:900}
+.hud span{background:#07130bd9;border:1px solid #39FF1466;border-radius:99px;padding:6px 11px;font-size:13px;box-shadow:inset 0 1px 0 #ffffff22,0 4px 12px #0008}
+.hud b{color:#39FF14}
+#wrap{position:relative;width:min(94vw,440px);margin:4px auto}
+#board{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px;border-radius:24px;touch-action:none;user-select:none;
+background:linear-gradient(160deg,#3a2a14,#1c1408 55%,#0d1a0e);border:3px solid #c99a3c;
+box-shadow:inset 0 2px 0 #ffe9a866,inset 0 -14px 30px #000c,0 24px 50px #000c,0 0 44px #39ff1426}
+.cell{aspect-ratio:1;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+background:radial-gradient(90% 90% at 50% 20%,#1d2c1c,#0a120a);box-shadow:inset 0 3px 10px #000d,inset 0 -1px 0 #ffffff14;overflow:hidden}
+.cell .e{font-size:clamp(26px,9vw,42px);line-height:1;filter:drop-shadow(0 4px 4px #0009)}
+.cell .n{font-size:9px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;text-shadow:0 1px 2px #000}
+.t1{background:linear-gradient(160deg,#4d7a52,#1d3d24)}.t2{background:linear-gradient(160deg,#8a6238,#4a2f14)}
+.t3{background:linear-gradient(160deg,#ff9a3d,#a64a00)}.t4{background:linear-gradient(160deg,#3fa7c9,#14506b)}
+.t5{background:linear-gradient(160deg,#7d5fd0,#37216e)}.t6{background:linear-gradient(160deg,#f2e6ff,#9d8fc9);color:#241a45}
+.t7{background:linear-gradient(160deg,#ffe066,#b97f00);color:#3a2400}
+.t8{background:linear-gradient(160deg,#39FF14,#0d6e2a);color:#04160a;box-shadow:0 0 22px #39ff14aa,inset 0 2px 0 #fff9}
+.t9{background:linear-gradient(160deg,#fff3b0,#ff6a00 60%,#7d1f8f);box-shadow:0 0 30px #ffd84dcc,inset 0 2px 0 #fff}
+.tile{box-shadow:inset 0 2px 0 #ffffff77,inset 0 -6px 12px #0006,0 7px 14px #000a}
+.pop{animation:pop .22s ease-out}.born{animation:born .25s ease-out}
+@keyframes pop{45%{transform:scale(1.18) rotate(-2deg);filter:brightness(1.5)}}
+@keyframes born{from{transform:scale(.2);opacity:0}}
+button{font:inherit;font-weight:900;border:0;border-radius:14px;padding:13px 14px;background:linear-gradient(180deg,#63ff3d,#22b80a);color:#04160a;cursor:pointer;touch-action:manipulation;min-height:54px;box-shadow:0 6px 0 #0d5c06,0 12px 22px #0009}
+button.alt{background:linear-gradient(180deg,#ff9a3d,#e05a00);color:#fff;box-shadow:0 6px 0 #7a2e00,0 12px 22px #0009}
+button.ghost{background:#12241a;color:#eaffea;border:2px solid #39FF1466;box-shadow:0 6px 0 #050d08}
+button.gold{background:linear-gradient(180deg,#ffe066,#d99a00);color:#3a2400;box-shadow:0 6px 0 #7a5500,0 12px 22px #0009}
+button:active{transform:translateY(4px) scale(.96);box-shadow:0 1px 0 #000;filter:brightness(1.25)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px auto;width:min(94vw,440px)}
+.row button{flex:1;min-width:88px}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:7px;justify-content:center;margin:8px auto 2px}
+.pad button{min-height:56px;font-size:22px;padding:6px}
+#msg{min-height:44px;font-size:16px;font-weight:800;line-height:1.35;margin:8px 4px;text-shadow:0 2px 6px #000}
+.note{font-size:12px;opacity:.72;line-height:1.45}
+.veil{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;border-radius:24px;
+background:radial-gradient(90% 70% at 50% 18%,#2e6b3acc,#050d08f2 70%);border:3px solid #c99a3c;box-shadow:0 24px 60px #000}
+.veil[hidden]{display:none}
+.veil .art{font-size:58px;line-height:1;filter:drop-shadow(0 10px 14px #000);animation:float 2.6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.veil h2{margin:0;font-size:clamp(22px,7vw,32px);text-transform:uppercase;text-shadow:0 3px 0 #000}
+.veil h2 b{color:#ffd84d}
+.veil p{margin:0;font-weight:700;font-size:14px;line-height:1.45;max-width:330px}
+.veil button{width:min(100%,290px);font-size:17px}
+.chain{font-size:19px;letter-spacing:2px}
+</style></head><body>
+<canvas id="sky"></canvas><div class="hills" aria-hidden="true">🌲🌲🏰🌲🌲🌲🛻🌲🌲🏰🌲🌲</div>
+<main>
+<div class="top"><a href="../games.html">← Games</a><button id="sound" class="ghost" style="min-height:44px;padding:8px 12px">🔇 Sound</button></div>
+<h1>Merge the <b>Kingdom</b></h1>
+<p class="sub">🔧 Tools become crew. Crew earns pearls. Pearls raise a kingdom.</p>
+<div class="hud" id="hud"></div>
+<div id="wrap">
+ <div id="board" aria-label="Merge board"></div>
+ <div class="veil" id="veil">
+  <div class="art" id="veilArt">👑🏰</div><h2 id="veilTitle">Build it <b>from scratch</b></h2>
+  <div class="chain">🔧→🥾→👷→🛻→🪶→🦪→👑→🏰</div>
+  <p id="veilText">Swipe the board. Two of a kind merge into the next thing up. Reach the Kingdom before the yard fills.</p>
+  <button id="veilMain">▶ START BUILDING</button>
+  <button id="veilDaily" class="gold">📅 Today's Course</button>
+  <button id="veilHow" class="ghost">❓ How to Play</button>
+ </div>
+</div>
+<p id="msg" aria-live="polite"></p>
+<div class="pad" aria-label="Slide controls">
+ <span></span><button data-dir="up" class="ghost" aria-label="Slide up">⬆️</button><span></span>
+ <button data-dir="left" class="ghost" aria-label="Slide left">⬅️</button>
+ <button data-dir="down" class="ghost" aria-label="Slide down">⬇️</button>
+ <button data-dir="right" class="ghost" aria-label="Slide right">➡️</button>
+</div>
+<div class="row"><button id="undo" class="ghost">↩ Undo</button><button id="pause" class="ghost">⏸ Pause</button><button id="restart" class="alt">↻ Restart</button></div>
+<div class="row"><button id="daily" class="gold">📅 Daily Course</button><button id="how" class="ghost">❓ How to Play</button><button id="home" class="ghost">🏠 All Games</button></div>
+<p class="note">Free game points only — no real money, no prizes, no ads. The live room shows real players only; the game works fine if the room is offline.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="merge-the-kingdom" data-dd-title="Merge the Kingdom"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const TIERS=[null,
+ {e:'🔧',n:'Tool'},{e:'🥾',n:'Boots'},{e:'👷',n:'Crew Hand'},{e:'🛻',n:'Truck'},
+ {e:'🪶',n:'Hawk Feather'},{e:'🦪',n:'Pearl'},{e:'👑',n:'Crown'},{e:'🏰',n:'Kingdom'},{e:'🌟',n:'Legend'}];
+const KEY='dd-merge-the-kingdom-best-v1', DKEY='dd-merge-the-kingdom-daily-v1';
+let board=new Array(16).fill(0),score=0,moves=0,mode='free',started=false,paused=false,over=false,won=false,
+    best=+localStorage.getItem(KEY)||0,rng=Math.random,undoSnap=null,milestones=new Set(),fx={pop:new Set(),born:new Set()};
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function daySeed(){const d=new Date(),s=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();let h=2166136261;
+ for(const c of 'merge-the-kingdom|'+s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return{seed:h>>>0,day:s}}
+/* sound: only after the player taps it on */
+let AC=null,soundOn=false;
+function beep(f,d){if(!soundOn||!AC)return;const o=AC.createOscillator(),g=AC.createGain();
+ o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.14,AC.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+(d||.12));o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+(d||.12))}
+$('sound').onclick=()=>{soundOn=!soundOn;
+ if(soundOn&&!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){soundOn=false}}
+ if(AC&&AC.state==='suspended')AC.resume();
+ $('sound').textContent=soundOn?'🔊 Sound':'🔇 Sound';msg(soundOn?'🔊 Sound on.':'🔇 Sound off.');beep(660,.1)};
+function msg(t){$('msg').textContent=t}
+function sendScore(label){try{if(window.DDServer&&DDServer.sendScore)DDServer.sendScore(score,label||'Score')}catch(e){}}
+function saveBest(){if(score>best){best=score;localStorage.setItem(KEY,best)}
+ if(mode==='daily'){const {day}=daySeed();let r={};try{r=JSON.parse(localStorage.getItem(DKEY))||{}}catch(e){}
+  if(r.day!==day||score>(r.best||0))localStorage.setItem(DKEY,JSON.stringify({day,best:Math.max(score,r.day===day?r.best||0:0)}))}}
+function topTier(){return Math.max(0,...board)}
+function render(){
+ $('hud').innerHTML=[(mode==='daily'?'📅 <b>Daily</b>':'🏰 <b>Free build</b>'),'💯 <b>'+score+'</b>',
+  '🏆 Best <b>'+best+'</b>','👣 Moves <b>'+moves+'</b>','🔝 <b>'+(topTier()?TIERS[topTier()].e+' '+TIERS[topTier()].n:'—')+'</b>']
+  .map(x=>'<span>'+x+'</span>').join('');
+ $('board').innerHTML=board.map((v,i)=>v
+  ?'<div class="cell tile t'+v+(fx.pop.has(i)?' pop':'')+(fx.born.has(i)?' born':'')+'"><span class="e">'+TIERS[v].e+'</span><span class="n">'+TIERS[v].n+'</span></div>'
+  :'<div class="cell"></div>').join('');
+ fx={pop:new Set(),born:new Set()}}
+function veil(show,art,title,text,main){const v=$('veil');v.hidden=!show;
+ if(show){if(art)$('veilArt').textContent=art;if(title)$('veilTitle').innerHTML=title;
+  if(text)$('veilText').textContent=text;if(main)$('veilMain').textContent=main}}
+function spawn(){const empty=board.map((v,i)=>v?null:i).filter(v=>v!==null);if(!empty.length)return -1;
+ const i=empty[Math.floor(rng()*empty.length)];board[i]=rng()<.88?1:2;fx.born.add(i);return i}
+function start(m){mode=m==='daily'?'daily':'free';
+ rng=mode==='daily'?mulberry(daySeed().seed):Math.random;
+ board=new Array(16).fill(0);score=0;moves=0;started=true;paused=false;over=false;won=false;
+ undoSnap=null;milestones=new Set();spawn();spawn();veil(false);render();
+ msg(mode==='daily'?'📅 Today\'s course — same drops for everybody today. Swipe to merge!':'🏰 Fresh yard. Swipe the board — two of a kind merge up!');beep(523,.12)}
+const LINES={left:[0,1,2,3].map(r=>[0,1,2,3].map(c=>r*4+c)),
+ right:[0,1,2,3].map(r=>[3,2,1,0].map(c=>r*4+c)),
+ up:[0,1,2,3].map(c=>[0,1,2,3].map(r=>r*4+c)),
+ down:[0,1,2,3].map(c=>[3,2,1,0].map(r=>r*4+c))};
+function slide(b,dir){const out=b.slice();let gained=0,mergedAt=[],bestMerge=0;
+ for(const line of LINES[dir]){const vals=line.map(i=>b[i]).filter(v=>v),res=[];
+  for(let i=0;i<vals.length;i++){
+   if(vals[i]===vals[i+1]&&vals[i]<9){const t=vals[i]+1;res.push({t,m:1});gained+=Math.pow(2,t)*10;bestMerge=Math.max(bestMerge,t);i++}
+   else res.push({t:vals[i],m:0})}
+  line.forEach((idx,k)=>{out[idx]=res[k]?res[k].t:0;if(res[k]&&res[k].m)mergedAt.push(idx)})}
+ return{board:out,gained,mergedAt,bestMerge,changed:out.some((v,i)=>v!==b[i])}}
+function anyMove(b){return b.includes(0)||['left','up'].some(d=>slide(b,d).changed)}
+function move(dir){if(!started){start('free');return false}
+ if(paused){msg('⏸ Paused — tap Pause again to keep building.');return false}
+ if(over){msg('🏰 That run is done — tap Restart for a fresh yard.');return false}
+ const r=slide(board,dir);
+ if(!r.changed){msg('🧱 Nothing slides that way. Try another side.');beep(160,.08);return false}
+ undoSnap={board:board.slice(),score,moves};
+ board=r.board;score+=r.gained;moves++;r.mergedAt.forEach(i=>fx.pop.add(i));
+ if(r.bestMerge)burst(r.bestMerge);
+ beep(r.bestMerge?440+r.bestMerge*70:300,.12);
+ spawn();saveBest();
+ if(r.bestMerge>=7&&!milestones.has(r.bestMerge)){milestones.add(r.bestMerge);sendScore(TIERS[r.bestMerge].n)}
+ if(topTier()>=8&&!won){won=true;render();sendScore('Kingdom raised');
+  veil(true,'🏰👑','The Kingdom <b>stands!</b>','You raised it from a wrench in '+moves+' moves — '+score+' points. Keep merging for the Legend, or start fresh.','▶ KEEP MERGING');
+  msg('🏰 KINGDOM! '+score+' points in '+moves+' moves.');beep(880,.3);return true}
+ if(!anyMove(board)){over=true;saveBest();render();sendScore('Final');
+  veil(true,'🌙🏰','The yard is <b>full</b>','No slides left. You reached '+(topTier()?TIERS[topTier()].e+' '+TIERS[topTier()].n:'nothing')+' with '+score+' points. Best: '+best+'.','↻ BUILD AGAIN');
+  msg('🌙 No moves left — '+score+' points. Best '+best+'.');beep(196,.3);return true}
+ render();
+ msg(r.bestMerge?'✨ Merged up to '+TIERS[r.bestMerge].e+' '+TIERS[r.bestMerge].n+'! +'+r.gained:'Slid '+dir+'. Keep pairing them up.');
+ return true}
+function how(){veil(true,'🔧👑','How to <b>play</b>',
+ 'Swipe the board, tap the arrows, or use arrow keys. Everything slides that way, and two of a kind merge into the next thing up: Tool, Boots, Crew Hand, Truck, Hawk Feather, Pearl, Crown, Kingdom, Legend. A new piece drops after every real slide. If the yard fills with no pairs, the run ends. Undo takes back one slide. The Daily Course gives everybody the same drops today.',
+ started&&!over?'▶ BACK TO THE YARD':'▶ START BUILDING')}
+$('veilMain').onclick=()=>{if(over){start(mode);return}
+ if(!started){start('free');return} paused=false;veil(false);msg('🏰 Back to building. Swipe!')};
+$('veilDaily').onclick=()=>start('daily');
+$('veilHow').onclick=how;$('how').onclick=how;
+$('daily').onclick=()=>start('daily');
+$('restart').onclick=()=>{start(mode);msg('↻ Fresh yard, right now. Swipe!')};
+$('pause').onclick=()=>{if(!started||over){msg('▶ Start a build first.');return}
+ paused=!paused;
+ if(paused)veil(true,'⏸️🏰','<b>Paused</b>','The kingdom waits. '+score+' points, '+moves+' moves so far.','▶ KEEP BUILDING');
+ else veil(false);
+ msg(paused?'⏸ Paused.':'▶ Building again.')};
+$('undo').onclick=()=>{if(!undoSnap||over){msg('↩ Nothing to take back yet.');return}
+ board=undoSnap.board;score=undoSnap.score;moves=undoSnap.moves;undoSnap=null;paused=false;veil(false);render();
+ msg('↩ One slide taken back.');beep(330,.1)};
+$('home').onclick=()=>{location.href='../games.html'};
+document.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>move(b.dataset.dir));
+addEventListener('keydown',e=>{const m={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];
+ if(m){e.preventDefault();move(m)}});
+let px=0,py=0,tracking=false;
+const bd=$('board');
+bd.addEventListener('pointerdown',e=>{px=e.clientX;py=e.clientY;tracking=true});
+bd.addEventListener('pointerup',e=>{if(!tracking)return;tracking=false;
+ const dx=e.clientX-px,dy=e.clientY-py;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<24){msg('👆 Swipe farther, or tap an arrow under the board.');return}
+ move(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'))});
+bd.addEventListener('pointercancel',()=>tracking=false);
+/* drifting fireflies + merge bursts, light enough for a moto g */
+const cv=$('sky'),cx=cv.getContext('2d');let parts=[],sparks=[];
+function size(){cv.width=innerWidth;cv.height=innerHeight}
+size();addEventListener('resize',size);
+for(let i=0;i<34;i++)parts.push({x:Math.random(),y:Math.random(),s:.0002+Math.random()*.0006,r:1+Math.random()*2,p:Math.random()*7});
+function burst(tier){const r=$('board').getBoundingClientRect();
+ for(let i=0;i<10+tier*3;i++)sparks.push({x:r.left+r.width/2,y:r.top+r.height/2,
+  vx:(Math.random()-.5)*7,vy:-Math.random()*6-1,l:1,c:tier>=7?'#ffd84d':'#39FF14'})}
+(function loop(t){requestAnimationFrame(loop);if(document.hidden)return;
+ cx.clearRect(0,0,cv.width,cv.height);
+ for(const p of parts){p.y-=p.s;if(p.y<0)p.y=1;
+  cx.globalAlpha=.35+.35*Math.sin(t/700+p.p);cx.fillStyle='#b8ff9e';
+  cx.beginPath();cx.arc(p.x*cv.width+Math.sin(t/1600+p.p)*14,p.y*cv.height,p.r,0,7);cx.fill()}
+ cx.globalAlpha=1;sparks=sparks.filter(s=>s.l>0);
+ for(const s of sparks){s.x+=s.vx;s.y+=s.vy;s.vy+=.22;s.l-=.025;
+  cx.globalAlpha=Math.max(0,s.l);cx.fillStyle=s.c;cx.beginPath();cx.arc(s.x,s.y,3,0,7);cx.fill()}
+ cx.globalAlpha=1})(0);
+render();msg('👑 Tap START BUILDING — or take today\'s course.');
+window.__game={start:()=>start('free'),daily:()=>start('daily'),restart:()=>start(mode),move,
+ state:()=>({board:board.slice(),score,moves,mode,started,paused,over,won,best,top:topTier()}),
+ setBoard:(b,s)=>{started=true;paused=false;over=false;veil(false);board=b.slice(0,16);
+  while(board.length<16)board.push(0);if(typeof s==='number')score=s;render()},
+ forceLose:()=>{started=true;paused=false;
+  board=board.map((_,i)=>((Math.floor(i/4)+i%4)%2)?1:2);
+  over=!anyMove(board);saveBest();render();sendScore('Final');
+  veil(true,'🌙🏰','The yard is <b>full</b>','No slides left. '+score+' points. Best: '+best+'.','↻ BUILD AGAIN');
+  msg('🌙 No moves left — '+score+' points.');return over},
+ forceWin:()=>{window.__game.setBoard([7,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0],score);return move('left')}};
+</script></body></html>

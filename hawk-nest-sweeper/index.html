@@ -1,0 +1,216 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hawk Nest Sweeper — Dismukes Recruiting</title><meta name="description" content="Hawk Nest Sweeper, a free original DD logic game: clear the canopy, read the numbers, and keep every nest safe from the storm snags.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,sans-serif;color:#f2f6e9;text-align:center;overflow-x:hidden;
+background:radial-gradient(120% 55% at 50% -10%,#1d5a6e 0%,transparent 55%),radial-gradient(90% 50% at 10% 108%,#14401f 0%,transparent 60%),linear-gradient(180deg,#06141d 0%,#0a2118 50%,#0c1607 100%)}
+#sky{position:fixed;inset:0;z-index:0;pointer-events:none}
+.trees{position:fixed;left:0;right:0;bottom:0;z-index:0;pointer-events:none;font-size:46px;letter-spacing:4px;white-space:nowrap;overflow:hidden;opacity:.55;filter:drop-shadow(0 -6px 18px #000)}
+main{position:relative;z-index:1;max-width:540px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 10px 72px}
+a{color:#39FF14;font-weight:900;text-decoration:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:4px 0 0;font-size:clamp(26px,8.5vw,42px);line-height:.95;text-transform:uppercase;text-shadow:0 3px 0 #000,0 8px 28px #39ff1455}
+h1 b{color:#ffd84d}
+.sub{margin:6px 0 8px;opacity:.92;font-weight:700;font-size:14px}
+.hud{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0;font-weight:900}
+.hud span{background:#07130bd9;border:1px solid #39FF1466;border-radius:99px;padding:6px 11px;font-size:13px;box-shadow:inset 0 1px 0 #ffffff22,0 4px 12px #0008}
+.hud b{color:#39FF14}
+#wrap{position:relative;width:min(96vw,460px);margin:4px auto}
+#board{display:grid;gap:4px;padding:10px;border-radius:24px;user-select:none;
+background:linear-gradient(160deg,#2c1e0e,#170f05 55%,#0a1a10);border:3px solid #7a5a2b;
+box-shadow:inset 0 2px 0 #ffe9a855,inset 0 -14px 30px #000c,0 24px 50px #000c,0 0 44px #1d8fae33}
+.sq{aspect-ratio:1;border:0;padding:0;margin:0;border-radius:22%;display:flex;align-items:center;justify-content:center;
+font:inherit;font-weight:1000;cursor:pointer;touch-action:manipulation;min-height:0;overflow:hidden;line-height:1}
+.sq.leaf{background:radial-gradient(90% 90% at 35% 22%,#3f8a4a,#17451f 62%,#0a2a12);color:#dff5d2;
+box-shadow:inset 0 2px 0 #b8ff9e66,inset 0 -5px 9px #0008,0 4px 8px #0009}
+.sq.leaf:active{transform:scale(.88);filter:brightness(1.5)}
+.sq.open{background:radial-gradient(90% 90% at 50% 30%,#f0e2c0,#cbb489);box-shadow:inset 0 3px 8px #6b5322aa;cursor:default}
+.sq.snag{background:radial-gradient(90% 90% at 50% 30%,#8a4a2a,#3d1c08);box-shadow:inset 0 3px 8px #000a}
+.sq.boom{background:radial-gradient(90% 90% at 50% 30%,#ffb03d,#c22e00);box-shadow:0 0 18px #ff6a00cc}
+.sq.flag{background:radial-gradient(90% 90% at 35% 22%,#6e5a1d,#3d2f08 65%,#241a04)}
+.n1{color:#0d5c8a}.n2{color:#147a2a}.n3{color:#c22e00}.n4{color:#3d2a8f}
+.n5{color:#8f1f4d}.n6{color:#0a6e6e}.n7{color:#333}.n8{color:#000}
+button{font:inherit;font-weight:900;border:0;border-radius:14px;padding:13px 12px;background:linear-gradient(180deg,#63ff3d,#22b80a);color:#04160a;cursor:pointer;touch-action:manipulation;min-height:54px;box-shadow:0 6px 0 #0d5c06,0 12px 22px #0009}
+button.alt{background:linear-gradient(180deg,#ff9a3d,#e05a00);color:#fff;box-shadow:0 6px 0 #7a2e00,0 12px 22px #0009}
+button.ghost{background:#12241a;color:#eaffea;border:2px solid #39FF1466;box-shadow:0 6px 0 #050d08}
+button.gold{background:linear-gradient(180deg,#ffe066,#d99a00);color:#3a2400;box-shadow:0 6px 0 #7a5500,0 12px 22px #0009}
+button.on{background:linear-gradient(180deg,#ffe066,#ff8a00);color:#3a1c00;border:2px solid #fff3b0}
+button:active{transform:translateY(4px) scale(.96);box-shadow:0 1px 0 #000;filter:brightness(1.25)}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px auto;width:min(96vw,460px)}
+.row button{flex:1;min-width:84px}
+#msg{min-height:44px;font-size:16px;font-weight:800;line-height:1.35;margin:8px 4px;text-shadow:0 2px 6px #000}
+.note{font-size:12px;opacity:.72;line-height:1.45}
+.veil{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;border-radius:24px;
+background:radial-gradient(90% 70% at 50% 16%,#1d5a6ecc,#050f0af2 72%);border:3px solid #7a5a2b;box-shadow:0 24px 60px #000}
+.veil[hidden]{display:none}
+.veil .art{font-size:58px;line-height:1;filter:drop-shadow(0 10px 14px #000);animation:float 2.6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.veil h2{margin:0;font-size:clamp(21px,7vw,31px);text-transform:uppercase;text-shadow:0 3px 0 #000}
+.veil h2 b{color:#ffd84d}
+.veil p{margin:0;font-weight:700;font-size:14px;line-height:1.45;max-width:340px}
+.veil button{width:min(100%,300px);font-size:16px}
+</style></head><body>
+<canvas id="sky"></canvas><div class="trees" aria-hidden="true">🌲🌲🪺🌲🌲🌲🪺🌲🌲🌲🪺🌲</div>
+<main>
+<div class="top"><a href="../games.html">← Games</a><button id="sound" class="ghost" style="min-height:44px;padding:8px 12px">🔇 Sound</button></div>
+<h1>Hawk Nest <b>Sweeper</b></h1>
+<p class="sub">🪺 Clear the canopy. Read the numbers. Dodge the storm snags.</p>
+<div class="hud" id="hud"></div>
+<div id="wrap">
+ <div id="board" aria-label="Canopy grid"></div>
+ <div class="veil" id="veil">
+  <div class="art" id="veilArt">🪶🪺</div><h2 id="veilTitle">The canopy is <b>waiting</b></h2>
+  <p id="veilText">Storm snags are hiding in the leaves. Every number tells you how many snags touch that spot. Clear every safe branch — your first tap is always safe.</p>
+  <button id="veilMain">▶ START SWEEPING</button>
+  <button id="veilDaily" class="gold">📅 Today's Canopy</button>
+  <button id="veilHow" class="ghost">❓ How to Play</button>
+ </div>
+</div>
+<p id="msg" aria-live="polite"></p>
+<div class="row"><button id="flagMode" class="ghost">🚩 Flag: OFF</button><button id="pause" class="ghost">⏸ Pause</button><button id="restart" class="alt">↻ Restart</button></div>
+<div class="row"><button data-level="meadow" class="ghost">🌱 Meadow</button><button data-level="ridge" class="ghost">🌲 Ridge</button><button data-level="summit" class="ghost">🏔️ Summit</button></div>
+<div class="row"><button id="daily" class="gold">📅 Daily</button><button id="how" class="ghost">❓ How to Play</button><button id="home" class="ghost">🏠 All Games</button></div>
+<p class="note">Free game points only — no real money, no prizes, no ads. The live room shows real players only; the game works fine if the room is offline.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="hawk-nest-sweeper" data-dd-title="Hawk Nest Sweeper"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const LEVELS={meadow:{n:'🌱 Meadow',w:8,h:8,snags:10},ridge:{n:'🌲 Ridge',w:10,h:10,snags:18},
+ summit:{n:'🏔️ Summit',w:12,h:12,snags:30},daily:{n:'📅 Daily',w:9,h:9,snags:14}};
+const KEY='dd-hawk-nest-sweeper-best-v1';
+let level='meadow',W=8,H=8,SN=10,cells=[],generated=false,started=false,paused=false,over=false,won=false,
+    flagsOn=false,seconds=0,timer=null,best=+localStorage.getItem(KEY)||0,rng=Math.random,boomAt=-1,firstTapDone=false;
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function daySeed(){const d=new Date(),s=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();let h=2166136261;
+ for(const c of 'hawk-nest-sweeper|'+s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+let AC=null,soundOn=false;
+function beep(f,d){if(!soundOn||!AC)return;const o=AC.createOscillator(),g=AC.createGain();
+ o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.13,AC.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+(d||.12));o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+(d||.12))}
+$('sound').onclick=()=>{soundOn=!soundOn;
+ if(soundOn&&!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){soundOn=false}}
+ if(AC&&AC.state==='suspended')AC.resume();
+ $('sound').textContent=soundOn?'🔊 Sound':'🔇 Sound';msg(soundOn?'🔊 Sound on.':'🔇 Sound off.');beep(660,.1)};
+function msg(t){$('msg').textContent=t}
+function sendScore(label){try{if(window.DDServer&&DDServer.sendScore)DDServer.sendScore(score(),label||'Score')}catch(e){}}
+const idx=(r,c)=>r*W+c, inside=(r,c)=>r>=0&&r<H&&c>=0&&c<W;
+function near(i){const r=Math.floor(i/W),c=i%W,out=[];
+ for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)if((dr||dc)&&inside(r+dr,c+dc))out.push(idx(r+dr,c+dc));return out}
+function revealed(){return cells.filter(c=>c.open).length}
+function flagCount(){return cells.filter(c=>c.flag).length}
+function score(){return Math.max(0,revealed()*15+(won?600+SN*25-Math.min(400,seconds*2):0))}
+function saveBest(){if(score()>best){best=score();localStorage.setItem(KEY,best)}}
+function render(){
+ $('hud').innerHTML=['<b>'+LEVELS[level].n+'</b>','🪵 Snags <b>'+(SN-flagCount())+'</b>',
+  '⏱️ <b>'+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'</b>',
+  '💯 <b>'+score()+'</b>','🏆 Best <b>'+best+'</b>'].map(x=>'<span>'+x+'</span>').join('');
+ const b=$('board');b.style.gridTemplateColumns='repeat('+W+',1fr)';
+ const fs=W<=8?20:W<=10?17:14;
+ b.innerHTML=cells.map((c,i)=>{
+  if(c.open&&c.snag)return '<button class="sq '+(i===boomAt?'boom':'snag')+'" data-i="'+i+'" style="font-size:'+fs+'px" aria-label="Storm snag">🪵</button>';
+  if(c.open)return '<button class="sq open '+(c.num?'n'+c.num:'')+'" data-i="'+i+'" style="font-size:'+(fs+3)+'px" aria-label="'+(c.num?c.num+' snags nearby':'Clear branch')+'">'+(c.num||'')+'</button>';
+  if(c.flag)return '<button class="sq leaf flag" data-i="'+i+'" style="font-size:'+fs+'px" aria-label="Flagged">🚩</button>';
+  return '<button class="sq leaf" data-i="'+i+'" style="font-size:'+fs+'px" aria-label="Leaves">🍃</button>'}).join('');
+ b.querySelectorAll('.sq').forEach(el=>{el.onclick=()=>tap(+el.dataset.i);
+  el.oncontextmenu=e=>{e.preventDefault();toggleFlag(+el.dataset.i)}})}
+function veil(show,art,title,text,main){const v=$('veil');v.hidden=!show;
+ if(show){if(art)$('veilArt').textContent=art;if(title)$('veilTitle').innerHTML=title;
+  if(text)$('veilText').textContent=text;if(main)$('veilMain').textContent=main}}
+function start(lv){level=LEVELS[lv]?lv:'meadow';({w:W,h:H,snags:SN}=LEVELS[level]);
+ rng=level==='daily'?mulberry(daySeed()):Math.random;
+ cells=Array.from({length:W*H},()=>({snag:false,open:false,flag:false,num:0}));
+ generated=false;firstTapDone=false;started=true;paused=false;over=false;won=false;boomAt=-1;seconds=0;
+ clearInterval(timer);timer=setInterval(()=>{if(started&&firstTapDone&&!paused&&!over){seconds++;render()}},1000);
+ veil(false);render();
+ msg(level==='daily'?'📅 Today\'s canopy — same snags for everybody who opens the same first spot. First tap is always safe.'
+  :'🍃 '+LEVELS[level].n+' — '+SN+' storm snags hiding. Your first tap is always safe.');beep(523,.12)}
+function generate(safe){const banned=new Set([safe,...near(safe)]);
+ const pool=cells.map((_,i)=>i).filter(i=>!banned.has(i));
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ pool.slice(0,SN).forEach(i=>cells[i].snag=true);
+ cells.forEach((c,i)=>c.num=near(i).filter(j=>cells[j].snag).length);
+ generated=true}
+function openFrom(i){const stack=[i];let n=0;
+ while(stack.length){const k=stack.pop(),c=cells[k];
+  if(c.open||c.flag)continue;c.open=true;n++;
+  if(!c.snag&&c.num===0)near(k).forEach(j=>{if(!cells[j].open)stack.push(j)})}
+ return n}
+function end(win,at){over=true;won=win;if(at!==undefined)boomAt=at;
+ if(win)cells.forEach(c=>{if(c.snag)c.flag=true});
+ else cells.forEach(c=>{if(c.snag)c.open=true});
+ saveBest();render();sendScore(win?'Canopy cleared':'Final');
+ if(win){burst();veil(true,'🪺🌟','Every nest is <b>safe!</b>',
+   LEVELS[level].n+' cleared in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' — '+score()+' points. Best: '+best+'.','↻ SWEEP AGAIN');
+  msg('🌟 Canopy cleared! '+score()+' points.');beep(880,.3)}
+ else{veil(true,'🪵💥','Storm snag <b>got you</b>',
+   'You cleared '+revealed()+' spots for '+score()+' points. The hawk still believes in you. Best: '+best+'.','↻ TRY AGAIN');
+  msg('🪵 Snag! '+score()+' points. Tap TRY AGAIN.');beep(150,.35)}}
+function tap(i){if(!started){start(level);return}
+ if(paused){msg('⏸ Paused — tap Pause again to keep sweeping.');return}
+ if(over){msg('🪺 That sweep is done — tap Restart.');return}
+ if(flagsOn){toggleFlag(i);return}
+ const c=cells[i];
+ if(c.flag){msg('🚩 That spot is flagged. Turn Flag on and tap it to unflag.');return}
+ if(c.open){msg(c.num?'🔢 '+c.num+' storm snag'+(c.num>1?'s':'')+' touch that spot.':'🍃 Already clear there.');return}
+ if(!generated)generate(i);
+ firstTapDone=true;
+ if(c.snag){c.open=true;end(false,i);return}
+ const n=openFrom(i);saveBest();
+ if(cells.every(x=>x.snag||x.open)){end(true);return}
+ render();beep(440+Math.min(10,n)*35,.1);
+ msg(n>4?'🍃 Big clear — '+n+' branches opened! Numbers count the snags touching them.'
+  :c.num?'🔢 '+c.num+' snag'+(c.num>1?'s':'')+' touch that spot.':'🍃 Clear branch. Keep reading the numbers.')}
+function toggleFlag(i){if(!started||paused||over){msg('▶ Start a sweep first.');return}
+ const c=cells[i];if(c.open){msg('🍃 That spot is already open — flags go on leaves.');return}
+ c.flag=!c.flag;render();beep(c.flag?740:360,.09);
+ msg(c.flag?'🚩 Flag planted. '+(SN-flagCount())+' snags left to mark.':'🚩 Flag pulled up.')}
+function how(){veil(true,'🍃🔢','How to <b>play</b>',
+ 'Tap leaves to clear them. Your first tap is always safe and opens room to think. A number counts the storm snags 🪵 touching that spot, corners included. Turn 🚩 Flag on and tap leaves where you know a snag hides. Clear every safe branch to win — tap a snag and the sweep ends. Meadow is gentle, Summit is a real climb, and the Daily canopy is seeded by the date — open the same first spot and the snags land the same.',
+ started&&!over?'▶ BACK TO THE CANOPY':'▶ START SWEEPING')}
+$('veilMain').onclick=()=>{if(over){start(level);return}
+ if(!started){start('meadow');return} paused=false;veil(false);msg('🍃 Back to the canopy.')};
+$('veilDaily').onclick=()=>start('daily');
+$('veilHow').onclick=how;$('how').onclick=how;$('daily').onclick=()=>start('daily');
+$('restart').onclick=()=>{start(level);msg('↻ Fresh canopy, right now. First tap is safe.')};
+document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>start(b.dataset.level));
+$('flagMode').onclick=()=>{flagsOn=!flagsOn;const b=$('flagMode');
+ b.textContent='🚩 Flag: '+(flagsOn?'ON':'OFF');b.classList.toggle('on',flagsOn);
+ msg(flagsOn?'🚩 Flag mode — tap leaves to mark snags.':'🍃 Sweep mode — tap leaves to clear them.');beep(600,.08)};
+$('pause').onclick=()=>{if(!started||over){msg('▶ Start a sweep first.');return}
+ paused=!paused;
+ if(paused)veil(true,'⏸️🪺','<b>Paused</b>','The canopy waits, clock stopped. '+revealed()+' spots clear so far.','▶ KEEP SWEEPING');
+ else veil(false);
+ msg(paused?'⏸ Paused.':'▶ Sweeping again.')};
+$('home').onclick=()=>{location.href='../games.html'};
+/* drifting spores + win burst, light enough for a moto g */
+const cv=$('sky'),cx=cv.getContext('2d');let parts=[],sparks=[];
+function size(){cv.width=innerWidth;cv.height=innerHeight}
+size();addEventListener('resize',size);
+for(let i=0;i<34;i++)parts.push({x:Math.random(),y:Math.random(),s:.0002+Math.random()*.0006,r:1+Math.random()*2,p:Math.random()*7});
+function burst(){const r=$('board').getBoundingClientRect();
+ for(let i=0;i<46;i++)sparks.push({x:r.left+r.width/2,y:r.top+r.height/2,
+  vx:(Math.random()-.5)*8,vy:-Math.random()*7-1,l:1,c:i%2?'#ffd84d':'#39FF14'})}
+(function loop(t){requestAnimationFrame(loop);if(document.hidden)return;
+ cx.clearRect(0,0,cv.width,cv.height);
+ for(const p of parts){p.y+=p.s;if(p.y>1)p.y=0;
+  cx.globalAlpha=.3+.35*Math.sin(t/800+p.p);cx.fillStyle='#cfe8ff';
+  cx.beginPath();cx.arc(p.x*cv.width+Math.sin(t/1500+p.p)*16,p.y*cv.height,p.r,0,7);cx.fill()}
+ cx.globalAlpha=1;sparks=sparks.filter(s=>s.l>0);
+ for(const s of sparks){s.x+=s.vx;s.y+=s.vy;s.vy+=.2;s.l-=.02;
+  cx.globalAlpha=Math.max(0,s.l);cx.fillStyle=s.c;cx.beginPath();cx.arc(s.x,s.y,3,0,7);cx.fill()}
+ cx.globalAlpha=1})(0);
+cells=Array.from({length:64},()=>({snag:false,open:false,flag:false,num:0}));
+render();msg('🪺 Tap START SWEEPING — your first tap is always safe.');
+window.__game={start:lv=>start(lv||'meadow'),daily:()=>start('daily'),restart:()=>start(level),
+ tap:(r,c)=>tap(idx(r,c)),flag:(r,c)=>toggleFlag(idx(r,c)),
+ state:()=>({level,w:W,h:H,snags:SN,generated,started,paused,over,won,seconds,
+   revealed:revealed(),flags:flagCount(),score:score(),best,firstTapDone}),
+ layout:()=>cells.map((c,i)=>c.snag?i:null).filter(v=>v!==null),
+ cell:(r,c)=>({...cells[idx(r,c)]}),
+ forceLose:()=>{if(!generated)tap(idx(0,0));const i=cells.findIndex(c=>c.snag&&!c.flag);tap(i)},
+ forceWin:()=>{if(!generated)tap(idx(0,0));cells.forEach(c=>{if(!c.snag){c.flag=false;c.open=true}});end(true)}};
+</script></body></html>
