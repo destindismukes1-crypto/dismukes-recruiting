@@ -445,7 +445,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Job Weather v36.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Handshake Request v37.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -797,6 +797,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="beforeafter"><span>🔀</span>Before / After</button>
 <button class="menu-one" type="button" data-menu="voice"><span>🎙️</span>Voice Posts</button>
 <button class="menu-one" type="button" data-menu="weather"><span>🌦️</span>Job Weather</button>
+<button class="menu-one" type="button" data-menu="handshake"><span>🤝</span>Handshake Request</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -854,6 +855,8 @@ var beforeAfter=[],beforeAfterBad=false;
 var pendingBA={profileId:null,before:null,after:null,caption:""};
 var voicePosts=[],voiceBad=false,voiceRec=null;
 var pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};
+var myHandshakes=[],ownerHandshakes=[],handshakesBad=false;
+var handshakeDraft={profileId:null,target:"",note:""};
 var alertTrades=[],alertSeen={at:"",ids:[]};
 try{alertTrades=JSON.parse(localStorage.getItem("dd-job-alert-trades")||"[]");
  if(!Array.isArray(alertTrades))alertTrades=[];
@@ -3050,6 +3053,78 @@ function weatherPanel(jobs){
       +(p.detailedForecast?'<p>'+esc(p.detailedForecast)+'</p>':"")
       +'<p class="small">Source times: '+esc(p.startTime)+' to '+esc(p.endTime)+'</p></div>';}).join("");}
  return html+'<p class="small"><strong>A forecast can change, and the job site’s rules, supervisor, and official warnings always win.</strong> Weather: National Weather Service, api.weather.gov. Place point: U.S. Census Bureau TIGERweb. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau. United States places only; nothing is checked in the background.</p></div>';}
+/* v37 Handshake Request: a private heads-up to Destin, never a
+   contract, hire, offer, or agreement. Worker/owner to company or
+   company to worker; the named profile gets no message or contact
+   from this wave, and only the requester and Destin see a request. */
+function handshakeLive(x){return x.status==="open"||x.status==="seen";}
+function handshakeStatus(x){
+ return x.status==="open"?"🕐 OPEN — WAITING ON DESTIN"
+  :x.status==="seen"?"👀 SEEN BY DESTIN"
+  :x.status==="closed"?"✕ CLOSED BY DESTIN":"↩️ WITHDRAWN";}
+function handshakeTargets(){
+ if(!myProfile)return [];
+ var want=myProfile.kind==="company"?"worker":"company";
+ return visiblePeople().filter(function(p){
+  return p.kind===want&&p.profile_id!==myProfile.profile_id;})
+  .sort(function(a,b){return String(a.display_name).localeCompare(String(b.display_name));});}
+function handshakePanel(){
+ var html='<div class="job-door-panel"><p class="explore-section">🤝 HANDSHAKE REQUEST</p>'
+  +'<p><strong>A private request through Destin — not a contract, signature, acceptance, hire, job offer, or agreement.</strong> Destin checks first. The person or company you name gets no message and no contact from this tap.</p>'
+  +'<p class="small">A worker requests a company and a company requests a worker. Destin checks every request, so nobody requests Destin here. Companies sign through Dismukes before taking crew, workers never pay, and <strong>nothing is agreed until real paperwork outside this tap</strong>.</p>';
+ if(!user)return html+'<p><strong>Sign in first.</strong> Your requests stay private between you and Destin.</p></div>';
+ if(!myProfile)return html+'<p><strong>Make your profile first.</strong></p></div>';
+ if(handshakeDraft.profileId!==myProfile.profile_id)
+  handshakeDraft={profileId:myProfile.profile_id,target:"",note:""};
+ if(handshakesBad)return html+'<p><strong>Handshake Requests could not load.</strong> No count was made up and nothing new is offered until they load.</p></div>';
+ if(!myProfile.is_public)
+  html+='<p><strong>Publish your public profile first, then you can send a Handshake Request.</strong> Requests you already sent still show below.</p>';
+ else if(directoryBad)
+  html+='<p><strong>Profiles could not load,</strong> so nobody is offered to request. Your requests below are still real.</p>';
+ else{
+  var targets=handshakeTargets();
+  var liveIds=myHandshakes.filter(handshakeLive).map(function(x){return x.target_profile_id;});
+  var what=myProfile.kind==="company"?"worker":"company";
+  html+=targets.length
+   ?'<label>Real public '+what+'<select data-handshake-target><option value="">Pick one</option>'
+     +targets.map(function(t){var already=liveIds.indexOf(t.profile_id)>-1;
+       var place=safePlace(t.place).label;
+       return '<option value="'+esc(t.profile_id)+'"'
+        +(handshakeDraft.target===t.profile_id&&!already?" selected":"")
+        +(already?" disabled":"")+'>'+esc(t.display_name)+' · '+esc(t.trade)
+        +(place?' · '+esc(place):"")+(already?" — request already in":"")+'</option>';}).join("")
+     +'</select></label>'
+     +'<label>Short note for Destin only — you can leave this empty<textarea data-handshake-note maxlength="300" placeholder="Why this may fit. No phone number, email, link, social handle, pay terms, or fee terms.">'+esc(handshakeDraft.note)+'</textarea></label>'
+     +'<button class="btn orange" type="button" data-handshake-send>🤝 SEND REQUEST TO DESTIN</button>'
+     +'<p class="status" data-handshake-status role="status" aria-live="polite"></p>'
+   :'<p><strong>0 real public '+(what==="company"?"companies":"workers")+' to request yet.</strong> Nobody was made up.</p>';}
+ html+='<p class="explore-section">🤝 YOUR REQUESTS ('+myHandshakes.length+')</p>'
+  +(myHandshakes.length?myHandshakes.map(function(x){
+     var place=safePlace(x.target_place).label;
+     return '<div class="map-state"><p><strong>'+esc(x.target_name||"Profile not public now")+'</strong> · '+kindLabel(x.target_kind)
+      +(x.target_trade?' · '+esc(x.target_trade):"")+(place?' · '+esc(place):"")+'</p>'
+      +(x.note?'<p>'+esc(x.note)+'</p>':"")
+      +'<p class="small">'+handshakeStatus(x)+' · sent '+esc(new Date(x.created_at).toLocaleDateString())+'</p>'
+      +(handshakeLive(x)?'<button class="btn" type="button" data-handshake-withdraw="'+esc(x.request_id)+'">↩️ WITHDRAW MY REQUEST</button>':"")
+      +'</div>';}).join("")
+   :'<p><strong>0 requests from you yet.</strong></p>');
+ if(myProfile.kind==="owner"){
+  html+='<p class="explore-section">🤠 DESTIN ONLY — HANDSHAKE INBOX ('+ownerHandshakes.length+')</p>'
+   +(ownerHandshakes.length?ownerHandshakes.map(function(x){
+      function who(name,kind,trade,place,pub){
+       var label=safePlace(place).label;
+       return '<strong>'+esc(name)+'</strong> · '+kindLabel(kind)+' · '+esc(trade)
+        +(label?' · '+esc(label):"")+(pub?"":' · profile not public now');}
+      return '<div class="map-state"><p>'+who(x.requester_name,x.requester_kind,x.requester_trade,x.requester_place,x.requester_public)
+       +'<br>🤝 asks about '+who(x.target_name,x.target_kind,x.target_trade,x.target_place,x.target_public)+'</p>'
+       +(x.note?'<p>'+esc(x.note)+'</p>':"")
+       +'<p class="small">'+handshakeStatus(x)+' · sent '+esc(new Date(x.created_at).toLocaleDateString())
+       +' · no contact rides with this request.</p>'
+       +(x.status==="open"?'<button class="btn" type="button" data-handshake-seen="'+esc(x.request_id)+'">👀 MARK SEEN</button>':"")
+       +(handshakeLive(x)?'<button class="btn" type="button" data-handshake-close="'+esc(x.request_id)+'">✕ CLOSE THIS REQUEST</button>':"")
+       +'</div>';}).join("")
+    :'<p><strong>0 Handshake Requests in yet.</strong> Real ones land here, only for you.</p>');}
+ return html+'<p class="small">Seen is a real status, not a promise. One live request per direction, 5 new requests an hour, and no direct contact is exchanged here. <a href="tel:+14235239361">CALL (423) 523-9361</a></p></div>';}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
@@ -3062,6 +3137,8 @@ function renderJobDoors(){
  var eligible=!!(user&&myProfile&&myProfile.kind!=="company");
  var alerts=alertRows(jobs),alertFresh=alerts.filter(function(r){return r.fresh;}).length;
  var shutdowns=shutdownRows(jobs);
+ var hsLive=myHandshakes.filter(handshakeLive).length;
+ var hsOwnerLive=ownerHandshakes.filter(handshakeLive).length;
  if(activeState&&!states.rooms.some(function(r){return r.name===activeState;}))activeState=null;
  var doors=[
   {key:"pay",icon:"💵",name:"PAY BOARD",
@@ -3121,6 +3198,10 @@ function renderJobDoors(){
   {key:"voice",icon:"🎙️",name:"VOICE POSTS",
    small:voiceBad?"could not load":voiceRows().length+" real voice"+(voiceRows().length===1?"":"s")},
   {key:"weather",icon:"🌦️",name:"JOB WEATHER",small:"National Weather Service"},
+  {key:"handshake",icon:"🤝",name:"HANDSHAKE REQUEST",
+   small:!user?"through Destin":handshakesBad?"could not load"
+    :myProfile&&myProfile.kind==="owner"?hsOwnerLive+" live in your inbox"
+    :hsLive+" live with Destin"},
   {key:"hawkfeed",icon:"🦅",name:"HAWK IN FEED",small:"your own hawk"},
   {key:"secondchance",icon:"🚪",name:"SECOND CHANCE",small:"straight talk"},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
@@ -3259,6 +3340,7 @@ function renderJobDoors(){
  else if(jobDoor==="beforeafter"){html+=beforeAfterPanel();}
  else if(jobDoor==="voice"){html+=voicePanel();}
  else if(jobDoor==="weather"){html+=weatherPanel(jobs);}
+ else if(jobDoor==="handshake"){html+=handshakePanel();}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -3549,6 +3631,34 @@ function renderJobDoors(){
  [].forEach.call(box.querySelectorAll("[data-weather-choice]"),function(b){
   b.onclick=function(){var c=weatherChoices[+b.dataset.weatherChoice];
    if(c)weatherPick(c);};});
+ var hsTarget=box.querySelector("[data-handshake-target]");
+ if(hsTarget)hsTarget.onchange=function(){handshakeDraft.target=hsTarget.value;};
+ var hsNote=box.querySelector("[data-handshake-note]");
+ if(hsNote)hsNote.oninput=function(){handshakeDraft.note=hsNote.value;};
+ var hsSend=box.querySelector("[data-handshake-send]");
+ if(hsSend)hsSend.onclick=async function(){
+  var note=box.querySelector("[data-handshake-status]");
+  function say(m,bad){note.className=bad?"status error":"status";note.textContent=m;}
+  var target=hsTarget?hsTarget.value:"",words=(hsNote?hsNote.value:"").trim();
+  if(!target){say("Pick a real public profile first.",true);return;}
+  if(words.length===1){say("Write a little more, or leave the note empty.",true);return;}
+  if(words&&CONTACT_BAD.test(words)){
+   say("Take the phone number, email, link, or social handle out of that note. Destin checks first and contact never goes direct.",true);return;}
+  hsSend.disabled=true;say("Sending your private request to Destin…");
+  var r=await db.rpc("network_create_handshake_request",{p_target:target,p_note:words||null});
+  if(r.error){hsSend.disabled=false;say(r.error.message,true);return;}
+  handshakeDraft.target="";handshakeDraft.note="";await loadFeed();};
+ [].forEach.call(box.querySelectorAll("[data-handshake-withdraw]"),function(b){
+  b.onclick=async function(){if(!confirm("Withdraw your Handshake Request?"))return;
+   b.disabled=true;
+   var r=await db.rpc("network_withdraw_handshake_request",{p_request:b.dataset.handshakeWithdraw});
+   if(r.error)b.disabled=false;else await loadFeed();};});
+ [["data-handshake-seen","handshakeSeen","seen"],["data-handshake-close","handshakeClose","closed"]].forEach(function(kind){
+  [].forEach.call(box.querySelectorAll("["+kind[0]+"]"),function(b){
+   b.onclick=async function(){b.disabled=true;
+    var r=await db.rpc("network_owner_handshake_status",
+     {p_request:b.dataset[kind[1]],p_status:kind[2]});
+    if(r.error)b.disabled=false;else await loadFeed();};});});
  bindPosts(box);hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
@@ -3699,6 +3809,12 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  beforeAfterBad=!!ba.error;beforeAfter=ba.error?[]:(ba.data||[]);
  var vp=await db.rpc("network_voice_feed");
  voiceBad=!!vp.error;voicePosts=vp.error?[]:(vp.data||[]);
+ handshakesBad=false;myHandshakes=[];ownerHandshakes=[];
+ if(user){var hs=await db.rpc("network_my_handshake_requests");
+  handshakesBad=!!hs.error;myHandshakes=hs.error?[]:(hs.data||[]);
+  if(myProfile&&myProfile.kind==="owner"){
+   var ho=await db.rpc("network_handshake_requests_for_owner");
+   handshakesBad=handshakesBad||!!ho.error;ownerHandshakes=ho.error?[]:(ho.data||[]);}}
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -4150,6 +4266,7 @@ var MENU_ACTIONS={
  beforeafter:function(){menuDoor("beforeafter");},
  voice:function(){menuDoor("voice");},
  weather:function(){menuDoor("weather");},
+ handshake:function(){menuDoor("handshake");},
  shield:function(){menuDoor("shield");},
  alerts:function(){menuDoor("alerts");},
  morning:function(){menuDoor("morning");},
