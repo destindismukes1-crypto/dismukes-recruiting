@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>DD Hawk Dive — Dismukes Recruiting</title>
+<meta name="description" content="One thumb. Hold to dive, let go to climb. Thread DD's Watch Hawk through the golden doors — Alaska coast, DD City, storm canyon, Atlantis sky. Free, real players, no ads.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1622;font-family:system-ui,Arial,sans-serif;color:#fff;touch-action:none;user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:8px;top:calc(8px + env(safe-area-inset-top));z-index:20;display:flex;gap:7px}
+.bar button,.bar a{min-height:46px;min-width:46px;padding:8px 12px;border-radius:99px;border:2px solid #39ff14;background:#071006d9;color:#fff;font-weight:900;font-size:15px;text-decoration:none;display:flex;align-items:center;cursor:pointer}
+.bar button:active,.bar a:active{transform:scale(.93);background:#39ff14;color:#000}
+#panel{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:linear-gradient(#0006,#0002 40%,#0009)}
+#panel h1{font-size:clamp(38px,10vw,74px);margin:0;letter-spacing:1px;text-shadow:0 4px 0 #000,0 0 34px #ffd21f88}
+#panel h1 span{color:#ffd21f}
+#panel p{font-size:clamp(16px,4.4vw,21px);font-weight:700;max-width:560px;text-shadow:0 2px 6px #000;margin:10px 0}
+.big{min-height:70px;padding:14px 34px;font-size:24px;font-weight:1000;border-radius:18px;border:3px solid #fff;background:#39ff14;color:#000;cursor:pointer;box-shadow:0 8px 30px #39ff1466}
+.big:active{transform:scale(.94)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.row button{min-height:54px;padding:10px 18px;font-size:16px;font-weight:900;border-radius:14px;border:2px solid #ffd21f;background:#140f00d9;color:#fff;cursor:pointer}
+.row button:active{transform:scale(.94);background:#ffd21f;color:#000}
+#hud{position:fixed;left:0;right:0;top:calc(58px + env(safe-area-inset-top));z-index:10;text-align:center;pointer-events:none}
+#score{font-size:clamp(40px,11vw,68px);font-weight:1000;text-shadow:0 3px 0 #000,0 0 24px #ffd21f99;line-height:1}
+#sub{font-weight:900;text-shadow:0 2px 5px #000;font-size:15px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;background:#000e;border:2px solid #ffd21f;border-radius:14px;padding:12px 16px;font-weight:800;display:none;max-width:92vw;text-align:center}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div class="bar"><a href="../games.html" aria-label="All DD games">🏠</a>
+<button id="pause" type="button" aria-label="Pause">⏸️</button>
+<button id="sound" type="button" aria-label="Sound on or off">🔇</button></div>
+<div id="hud"><div id="score"></div><div id="sub"></div></div>
+<div id="panel"></div><div id="toast" role="status"></div>
+<script>
+"use strict";
+/* DD HAWK DIVE — original one-thumb game. Hold to dive, release
+   to climb, thread the Watch Hawk through golden doors.
+   No ads, no paid continues, no loot, no fake scores. */
+const cv=document.getElementById('cv'),g=cv.getContext('2d'),$=x=>document.getElementById(x);
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,1.6);W=innerWidth;H=innerHeight;
+ cv.width=W*DPR;cv.height=H*DPR;g.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+ t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const today=()=>new Date().toLocaleDateString('en-CA');
+const SECTIONS=[
+ {n:'🏔️ Alaska Coast',sky:['#7fc4e8','#cfe9f2','#f6d9a0'],far:'#5d7d94',mid:'#33566b',near:'#17352c',water:'#176d96',sun:'#fff2c0'},
+ {n:'🌆 DD City Dusk',sky:['#2a2350','#7a3b63','#f08a4b'],far:'#3a2d5e',mid:'#241c42',near:'#120e26',water:'#1c2a52',sun:'#ffd9a0'},
+ {n:'⛈️ Storm Canyon',sky:['#232c38','#3d4a58','#6b5a4a'],far:'#4a3a30',mid:'#5e4232',near:'#33231a',water:'#24404c',sun:'#cfd8de'},
+ {n:'🔱 Atlantis Sky',sky:['#0b3d5e','#17708e','#7fd4c8'],far:'#11556e',mid:'#0d4258',near:'#072c3a',water:'#0b7d94',sun:'#d8fff2'}];
+let mode='title',hold=false,paused=false,seedName='daily-'+today(),rand=rng(hash(seedName));
+let y=0,vy=0,dist=0,doors=0,streak=0,bestStreak=0,rings=[],parts=[],t0=0,crashWhy='',shake=0,flash=0;
+let best=+localStorage.getItem('dd-hawk-dive-best')||0;
+let bestDist=+localStorage.getItem('dd-hawk-dive-dist')||0;
+const sessionStart=Date.now();let breakShown=false;
+let AC=null,soundOn=false;
+function tone(f,d=.12,type='sine',v=.16){if(!soundOn)return;
+ AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+ const o=AC.createOscillator(),gn=AC.createGain();o.type=type;o.frequency.value=f;
+ gn.gain.setValueAtTime(v,AC.currentTime);gn.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
+ o.connect(gn).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}
+$('sound').onclick=e=>{e.stopPropagation();soundOn=!soundOn;$('sound').textContent=soundOn?'🔊':'🔇';
+ if(soundOn)tone(880,.15)};
+$('pause').onclick=e=>{e.stopPropagation();if(mode!=='play')return;paused=!paused;
+ $('pause').textContent=paused?'▶️':'⏸️';if(paused)showPause();else $('panel').style.display='none'};
+function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';
+ clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',4200)}
+function section(){return SECTIONS[Math.floor(doors/8)%4]}
+function makeRing(x,i){const m=H*.16,prev=rings[rings.length-1];
+ let cy=m+rand()*(H*.62-m);
+ if(prev)cy=clamp(cy,prev.cy-H*.42,prev.cy+H*.42);
+ return{x,cy,r:clamp(82-i*1.1,58,82),i,done:false}}
+function reset(seed){if(seed)seedName=seed;rand=rng(hash(seedName));
+ y=H*.42;vy=0;dist=0;doors=0;streak=0;bestStreak=0;rings=[];parts=[];shake=0;flash=0;paused=false;
+ $('pause').textContent='⏸️';
+ for(let i=0;i<6;i++)rings.push(makeRing(W+260+i*360,i))}
+function start(seed){reset(seed);mode='play';$('panel').style.display='none';t0=performance.now()}
+function panel(html){const p=$('panel');p.innerHTML=html;p.style.display='flex'}
+function title(){mode='title';reset(seedName);$('score').textContent='';$('sub').textContent='';
+ panel(`<h1>🦅 DD <span>HAWK DIVE</span></h1>
+ <p><b>HOLD</b> to dive. <b>LET GO</b> to climb.<br>Thread the Watch Hawk through every golden door.</p>
+ <p>🏔️ Alaska → 🌆 DD City → ⛈️ Storm Canyon → 🔱 Atlantis<br>
+ Today's course is the same for everybody. Best: <b>${best} doors</b>${bestDist?' · '+bestDist+'m':''}</p>
+ <button class="big" id="go" type="button">🦅 FLY</button>
+ <div class="row"><button id="daily" type="button">📅 TODAY'S COURSE</button>
+ <button id="fresh" type="button">🎲 NEW COURSE</button></div>
+ <p style="font-size:14px">Free. No ads. No paid continues. Real players in the green room up top.</p>`);
+ $('go').onclick=()=>start();
+ $('daily').onclick=()=>start('daily-'+today());
+ $('fresh').onclick=()=>start('free-'+Math.random().toString(36).slice(2))}
+function showPause(){panel(`<h1>⏸️ <span>PAUSED</span></h1><p>${doors} doors · ${Math.round(dist)}m</p>
+ <button class="big" id="resume" type="button">▶️ KEEP FLYING</button>
+ <div class="row"><button id="again" type="button">🔄 RESTART</button><button id="home2" type="button">🏠 GAMES</button></div>`);
+ $('resume').onclick=()=>{paused=false;$('pause').textContent='⏸️';$('panel').style.display='none'};
+ $('again').onclick=()=>start();$('home2').onclick=()=>location.href='../games.html'}
+function crash(why){if(mode!=='play')return;mode='dead';crashWhy=why;shake=14;tone(110,.35,'sawtooth',.2);
+ for(let i=0;i<36;i++)parts.push({x:W*.28,y,vx:(Math.random()-.3)*420,vy:(Math.random()-.7)*420,l:1,c:Math.random()<.5?'#ffd21f':'#c98a4b'});
+ if(navigator.vibrate)navigator.vibrate(60);
+ const nb=doors>best;best=Math.max(best,doors);bestDist=Math.max(bestDist,Math.round(dist));
+ localStorage.setItem('dd-hawk-dive-best',best);localStorage.setItem('dd-hawk-dive-dist',bestDist);
+ try{window.DDServer?.sendScore(doors,'Doors')}catch(e){}
+ if(!breakShown&&Date.now()-sessionStart>15*60000){breakShown=true;
+  toast('🦅 Fifteen minutes of flying. Good place for a break whenever you want one — your best is saved.')}
+ setTimeout(()=>{if(mode!=='dead')return;
+  panel(`<h1>${nb?'🏆':'🦅'} <span>${doors}</span></h1>
+  <p><b>${why}</b><br>${doors} golden doors · ${Math.round(dist)}m · best streak ${bestStreak}<br>
+  ${nb?'NEW BEST on this phone!':'Best: '+best+' doors'} · ${section().n}</p>
+  <button class="big" id="retry" type="button">🔄 FLY AGAIN</button>
+  <div class="row"><button id="daily2" type="button">📅 TODAY'S COURSE</button>
+  <button id="fresh2" type="button">🎲 NEW COURSE</button></div>
+  <p style="font-size:14px">Same course, instant restart. One more try is always free.</p>`);
+  $('retry').onclick=()=>start();
+  $('daily2').onclick=()=>start('daily-'+today());
+  $('fresh2').onclick=()=>start('free-'+Math.random().toString(36).slice(2))},420)}
+function step(dt){
+ if(mode!=='play'||paused)return;
+ const speed=265+Math.min(215,doors*7+dist*.012);
+ vy+=(hold?1500:-1180)*dt;vy*=Math.pow(.32,dt);vy=clamp(vy,-560,640);
+ y+=vy*dt;dist+=speed*dt/38;
+ if(y<26){y=26;vy=Math.max(vy,0)}
+ const hx=W*.28;
+ if(y>H*.86-12)return crash('The hawk hit the water. Let go sooner to climb.');
+ for(const r of rings){r.x-=speed*dt;
+  if(!r.done&&r.x<hx){r.done=true;const off=Math.abs(y-r.cy);
+   if(off>r.r-13)return crash(y<r.cy?'Too high — the hawk missed the golden door. Hold a little longer.'
+    :'Too low — the hawk missed the golden door. Let go a little sooner.');
+   doors++;flash=1;
+   if(off>r.r-34){streak++;bestStreak=Math.max(bestStreak,streak);
+    toast('🔥 CLOSE! Near-miss streak '+streak);tone(1180,.16,'triangle',.2)}
+   else{streak=0;tone(760+doors%8*60,.13,'triangle',.16)}
+   if(doors%8===0)toast(section().n+' — doors get tighter. Keep your thumb honest.');
+   for(let i=0;i<18;i++)parts.push({x:hx,y,vx:(Math.random()-.7)*260,vy:(Math.random()-.5)*260,l:.7,c:'#ffd21f'})}}
+ rings=rings.filter(r=>r.x>-160);
+ while(rings.length<6){const last=rings[rings.length-1];
+  rings.push(makeRing((last?last.x:W)+clamp(370-doors*2,318,370),doors+rings.length))}
+ if(Math.random()<.7)parts.push({x:hx-24,y:y+6,vx:-160-Math.random()*80,vy:(Math.random()-.5)*36,l:.55,c:'#ffffff88'});
+ $('score').textContent=doors;
+ $('sub').textContent=section().n+' · '+Math.round(dist)+'m'+(streak>1?' · 🔥 '+streak:'');
+}
+/* ---- painted world: parallax layers, no image assets ---- */
+function ridge(base,amp,step,off,color,snow){g.fillStyle=color;g.beginPath();g.moveTo(-20,H);
+ const pts=[];for(let x=-20;x<W+step;x+=step){const i=Math.floor((x+off)/step);
+  const h=base+((hash('r'+i+step)%1000)/1000)*amp;pts.push([x-((off%step)+step)%step+ (i*0),h,i])}
+ // simpler stable ridge from world coordinates
+ g.beginPath();g.moveTo(-30,H);const start=Math.floor(off/step)-1;const peaks=[];
+ for(let i=start;i<start+Math.ceil(W/step)+3;i++){const x=i*step-off;
+  const h=base+((hash('ridge'+step+'-'+i)%1000)/1000)*amp;peaks.push([x,h]);g.lineTo(x,H-h)}
+ g.lineTo(W+30,H);g.closePath();g.fill();
+ if(snow){g.fillStyle='#eef6f8';for(const[x,h]of peaks){g.beginPath();g.moveTo(x-17,H-h+22);
+  g.lineTo(x,H-h);g.lineTo(x+17,H-h+22);g.lineTo(x+6,H-h+17);g.lineTo(x,H-h+24);g.lineTo(x-7,H-h+16);g.closePath();g.fill()}}}
+function draw(t){
+ const s=section(),world=dist*38+(mode==='title'?t*22:0);
+ g.save();if(shake>0){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}
+ const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,s.sky[0]);
+ sky.addColorStop(.58,s.sky[1]);sky.addColorStop(1,s.sky[2]);g.fillStyle=sky;g.fillRect(-20,-20,W+40,H+40);
+ // sun / moon with glow
+ const sx=W*.78,sy=H*.18,gl=g.createRadialGradient(sx,sy,4,sx,sy,150);
+ gl.addColorStop(0,s.sun);gl.addColorStop(.25,s.sun+'cc');gl.addColorStop(1,'#ffffff00');
+ g.fillStyle=gl;g.beginPath();g.arc(sx,sy,150,0,7);g.fill();
+ // stars / high cloud bands
+ g.fillStyle='#ffffff';for(let i=0;i<46;i++){const x=((hash('s'+i)%1400)-world*.015)%(W+80);
+  g.globalAlpha=.25+((i*37)%60)/100;g.fillRect(x<0?x+W+80:x,(hash('y'+i)%Math.max(60,H*.34)),2,2)}
+ g.globalAlpha=1;
+ for(let i=0;i<9;i++){const x=(((i*263-world*.12)%(W+360))+(W+360))%(W+360)-180,cy=44+(i*53)%Math.max(70,H*.3);
+  g.fillStyle=i%3?'#ffffffd8':'#ffffffa8';g.beginPath();
+  g.ellipse(x,cy,74,15,0,0,7);g.ellipse(x+38,cy-10,48,13,0,0,7);g.ellipse(x-42,cy-6,42,11,0,0,7);g.fill()}
+ const sec=Math.floor(doors/8)%4;
+ ridge(H*.34,H*.2,150,world*.16,s.far,sec===0);
+ ridge(H*.22,H*.16,104,world*.34,s.mid,false);
+ if(sec===1){ // DD City skyline, lit windows
+  for(let i=Math.floor(world*.55/64)-1;i<Math.floor(world*.55/64)+W/64+2;i++){
+   const x=i*64-world*.55,h=H*(.18+((hash('b'+i)%100)/100)*.3);g.fillStyle=s.near;g.fillRect(x,H*.86-h,54,h);
+   g.fillStyle='#ffd98a';for(let a=0;a<4;a++)for(let b=0;b<7;b++)
+    if((hash(i+'w'+a+b)%100)>46)g.fillRect(x+7+a*12,H*.86-h+10+b*17,5,7)}} 
+ else if(sec===3){ // Atlantis pillars and domes under a shining sky
+  for(let i=Math.floor(world*.5/120)-1;i<Math.floor(world*.5/120)+W/120+2;i++){
+   const x=i*120-world*.5;g.fillStyle=s.near;g.fillRect(x,H*.58,15,H*.28);g.fillRect(x+52,H*.64,12,H*.22);
+   g.beginPath();g.arc(x+32,H*.6,30,Math.PI,0);g.fill();g.fillStyle='#7fd4c8';g.fillRect(x+29,H*.6-38,6,12)}}
+ else{ // pine forest
+  for(let i=Math.floor(world*.62/34)-1;i<Math.floor(world*.62/34)+W/34+2;i++){
+   const x=i*34-world*.62,h=44+(hash('t'+i)%56);g.fillStyle=s.near;
+   g.beginPath();g.moveTo(x-15,H*.87);g.lineTo(x,H*.87-h);g.lineTo(x+15,H*.87);g.closePath();g.fill();
+   g.fillRect(x-2,H*.87-8,4,10)}}
+ // water with moving light
+ const wg=g.createLinearGradient(0,H*.86,0,H);wg.addColorStop(0,s.water);wg.addColorStop(1,'#06283c');
+ g.fillStyle=wg;g.fillRect(-20,H*.86,W+40,H*.14+20);
+ g.strokeStyle='#ffffff88';g.lineWidth=2;
+ for(let i=0;i<26;i++){const yy=H*.875+(i%6)*H*.018,x=(((i*137-world*1.1)%(W+160))+(W+160))%(W+160)-80;
+  g.beginPath();g.moveTo(x,yy+Math.sin(t*2+i)*2);g.lineTo(x+34+(i%4)*12,yy+Math.sin(t*2+i)*2);g.stroke()}
+ if(sec===2){g.strokeStyle='#cfe4f2aa';g.lineWidth=1.4; // storm rain
+  for(let i=0;i<90;i++){const x=((i*97+t*640)%(W+80))-40,yy=(i*61+t*820)%H;
+   g.beginPath();g.moveTo(x,yy);g.lineTo(x-7,yy+18);g.stroke()}}
+ // golden doors
+ for(const r of rings){const pulse=1+Math.sin(t*4+r.i)*.018;
+  g.save();g.translate(r.x,r.cy);g.scale(.34*pulse,pulse);
+  g.shadowColor='#ffd21f';g.shadowBlur=r.done?4:24;
+  g.lineWidth=13;g.strokeStyle=r.done?'#39ff14':'#b8860b';
+  g.beginPath();g.arc(0,0,r.r,0,7);g.stroke();
+  g.lineWidth=7;g.strokeStyle=r.done?'#b6ff9e':'#ffd21f';
+  g.beginPath();g.arc(0,0,r.r,0,7);g.stroke();
+  g.shadowBlur=0;g.fillStyle='#fff3b0';
+  for(let a=0;a<8;a++){const q=a/8*Math.PI*2+t*.7;g.beginPath();
+   g.arc(Math.cos(q)*r.r,Math.sin(q)*r.r,5,0,7);g.fill()}
+  g.restore();
+  if(!r.done){g.fillStyle='#000a';g.beginPath();g.arc(r.x,r.cy-r.r-20,14,0,7);g.fill();
+   g.fillStyle='#ffd21f';g.font='1000 15px system-ui';g.textAlign='center';
+   g.fillText(r.i+1,r.x,r.cy-r.r-15)}}
+ // particles
+ for(const p of parts){g.globalAlpha=clamp(p.l,0,1);g.fillStyle=p.c;
+  g.beginPath();g.arc(p.x,p.y,3.2,0,7);g.fill()}g.globalAlpha=1;
+ drawHawk(W*.28,mode==='title'?H*.42+Math.sin(t*2)*14:y,t);
+ if(flash>0){g.fillStyle=`rgba(255,210,31,${flash*.14})`;g.fillRect(0,0,W,H);flash*=.82}
+ g.restore();
+ if(mode==='play'&&doors===0&&dist<7){g.fillStyle='#fff';g.font='1000 '+clamp(W*.05,18,28)+'px system-ui';
+  g.textAlign='center';g.shadowColor='#000';g.shadowBlur=8;
+  g.fillText(hold?'⬇️ DIVING — let go to climb':'👆 HOLD to dive · LET GO to climb',W/2,H*.76);g.shadowBlur=0}
+}
+function drawHawk(x,yy,t){
+ const tilt=clamp(vy/900,-.5,.65)+(mode==='title'?Math.sin(t*2)*.06:0);
+ const flap=hold&&mode==='play'?.25:Math.sin(t*(vy<-80?15:8))*.55;
+ g.save();g.translate(x,yy);g.rotate(tilt);
+ g.shadowColor='#0009';g.shadowBlur=12;g.shadowOffsetY=8;
+ // far wing
+ g.fillStyle='#4a2f1c';g.beginPath();g.moveTo(-2,-4);
+ g.quadraticCurveTo(-34,-34-flap*26,-62,-24-flap*40);g.quadraticCurveTo(-34,-8-flap*10,-8,4);g.closePath();g.fill();
+ // tail
+ g.fillStyle='#6b4426';g.beginPath();g.moveTo(-24,2);g.lineTo(-58,-8);g.lineTo(-52,3);
+ g.lineTo(-60,10);g.lineTo(-24,12);g.closePath();g.fill();
+ g.strokeStyle='#3c2716';g.lineWidth=2;for(let i=0;i<4;i++){g.beginPath();g.moveTo(-28,3+i*2);g.lineTo(-55,-5+i*5);g.stroke()}
+ // body
+ const bg=g.createLinearGradient(0,-16,0,18);bg.addColorStop(0,'#7a4e2a');bg.addColorStop(.55,'#a9743f');bg.addColorStop(1,'#e8d3ae');
+ g.fillStyle=bg;g.beginPath();g.ellipse(0,2,34,14,-.06,0,7);g.fill();
+ g.fillStyle='#f2e4c8';g.beginPath();g.ellipse(10,8,20,8,-.1,0,7);g.fill();
+ g.strokeStyle='#8a6238';for(let i=0;i<6;i++){g.beginPath();g.arc(-2+i*6,9,4,.2,2.6);g.stroke()}
+ // near wing with feathers
+ g.fillStyle='#5b3a20';g.beginPath();g.moveTo(2,-4);
+ g.quadraticCurveTo(-22,-48-flap*30,-70,-42-flap*48);
+ g.quadraticCurveTo(-48,-18-flap*16,-30,-8);g.quadraticCurveTo(-12,2,4,6);g.closePath();g.fill();
+ g.strokeStyle='#2e1d10';g.lineWidth=2.4;
+ for(let i=0;i<6;i++){g.beginPath();g.moveTo(-4-i*4,-6-i*2);
+  g.quadraticCurveTo(-30-i*6,-30-flap*30,-58-i*2,-38-flap*44+i*5);g.stroke()}
+ // head, beak, eye
+ g.fillStyle='#8a5a30';g.beginPath();g.arc(31,-5,13,0,7);g.fill();
+ g.fillStyle='#f2e4c8';g.beginPath();g.ellipse(35,0,9,7,.3,0,7);g.fill();
+ g.fillStyle='#f2b705';g.beginPath();g.moveTo(41,-8);g.lineTo(57,-3);g.lineTo(43,2);g.closePath();g.fill();
+ g.fillStyle='#222';g.beginPath();g.moveTo(50,-4);g.lineTo(57,-3);g.lineTo(48,3);g.closePath();g.fill();
+ g.fillStyle='#ffd21f';g.beginPath();g.arc(34,-7,5,0,7);g.fill();
+ g.fillStyle='#111';g.beginPath();g.arc(35,-7,2.8,0,7);g.fill();
+ g.fillStyle='#fff';g.beginPath();g.arc(36,-8,1.1,0,7);g.fill();
+ // talons + golden egg charm
+ g.strokeStyle='#f2b705';g.lineWidth=3;g.beginPath();g.moveTo(8,14);g.lineTo(13,22);g.moveTo(16,14);g.lineTo(20,22);g.stroke();
+ g.fillStyle='#ffd21f';g.beginPath();g.ellipse(16,27,6,8,0,0,7);g.fill();
+ g.restore();
+}
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+ step(dt);
+ for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=260*dt;p.l-=dt*1.4}
+ parts=parts.filter(p=>p.l>0);draw(now/1000)}
+requestAnimationFrame(loop);
+function press(e){if(e.target.closest('button,a,#ddSrv'))return;
+ if(mode==='play'){hold=true;e.preventDefault()}}
+function release(){hold=false}
+addEventListener('pointerdown',press);addEventListener('pointerup',release);
+addEventListener('pointercancel',release);addEventListener('blur',release);
+addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowDown'){e.preventDefault();
+  if(mode==='play')hold=true;else if(mode==='dead'&&$('retry'))start()}
+ if(e.key==='r'||e.key==='R')start();
+ if(e.key==='p'||e.key==='P')$('pause').click()});
+addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='ArrowDown')hold=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&!paused)$('pause').click()});
+title();
+window.__hawk={get mode(){return mode},get doors(){return doors},get dist(){return dist},
+ get y(){return y},get best(){return best},get seed(){return seedName},
+ rings:()=>rings.map(r=>({x:Math.round(r.x),cy:Math.round(r.cy),r:r.r,i:r.i})),
+ start,title,crash,setHold:v=>hold=!!v,
+ course:s=>{const keep=seedName;reset(s);const out=rings.map(r=>Math.round(r.cy));reset(keep);return out},
+ section:()=>section().n};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" data-dd-game="dd-hawk-dive" data-dd-title="DD Hawk Dive" src="../assets/dd-game-server.js"></script>
+</body></html>

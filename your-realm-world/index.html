@@ -53,7 +53,7 @@ a{color:#39ff14}
 <label>Pick your look / job clothes</label><div class="outfits" id="outfits"></div>
 <label>Pick a pet to follow you</label><div class="bar" id="pets"></div>
 <div class="rules small"><b>World rules:</b> be decent. No threats, hate, sexual talk with minors, scams, spam, or anybody's private phone, address, passwords or bank info. Chat is live and not saved by this game. There is no human moderator watching — block anybody you don't want to see.</div>
-<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things. 🎯 QUEST pays 25 DD Coins for each new place, 🏠 UNSTICK always gets you home. <b>Every ride takes friends:</b> stand by a real player's ride and tap JOIN RIDE — cars, horses, helicopter, submarine, rocket, UFO, all of it.</p>
+<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things. 🎯 QUEST pays 25 DD Coins for each new place, 🏠 UNSTICK always gets you home. <b>Every ride takes friends:</b> stand by a real player's ride and tap JOIN RIDE — cars, horses, helicopter, submarine, rocket, UFO, all of it. 🏟️ Foam tag arena at Pine Ridge, opt-in only. 🕹️ DD Arcade in the city opens Hawk Dive, Golden Egg and Kingdom Blocks.</p>
 <button class="big" id="enter">ENTER THE 3D WORLD</button>
 <button id="reset" type="button" style="margin-top:10px;background:none;border:1px solid #7a4a4a;color:#ffb4b4;border-radius:10px;padding:9px 12px;font-weight:800">Reset my save on this device</button>
 <p class="small" id="joinErr"></p>
@@ -131,10 +131,11 @@ const QUESTS=['city','yard','mud','market','airport','carrier','atlantis','space
 function questNow(){return QUESTS.find(z=>!visited.has(z))||null}
 function questTick(){const z=zoneOf();if(QUESTS.includes(z)&&!visited.has(z)){visited.add(z);money+=25;toast('🎯 QUEST DONE — '+ZN[z]+' · +25 DD Coins ('+visited.size+'/'+QUESTS.length+')',4200);save()}}
 function unstick(){if(vehicle)dismount();me.region='earth';me.x=-10;me.z=24;me.y=0;vel={x:0,z:0};toast('🏠 Back in DD City — never stuck.');hud();save();sendPos(true);ch?.track(publicMe())}
-function hud(){questTick();$('money').textContent='🪙 '+money+(house?' 🏠':'')+(biz?' 🏪':'');$('zoneName').textContent=ZN[zoneOf()];
+function hud(){questTick();$('money').textContent='🪙 '+money+(house?' 🏠':'')+(biz?' 🏪':'')+(battle.on?' · '+(battle.team==='green'?'🟢':'🟠')+' ❤️'+battle.hp+' 🏆'+battle.score:'');$('zoneName').textContent=ZN[zoneOf()];
  const n=1+[...players.values()].filter(p=>!blocked.has(p.id)).length;$('online').textContent='🟢 '+n+' real';}
 
 /* ============ three setup ============ */
+const ARENA={x:-230,z:385,r:40};let battle={on:0,team:'',hp:3,score:0,lastHit:0};
 let renderer,scene,camera,sun,hemi,water,stars,rain,playerG,playerPlane,petG,beam;const staticCull=[];let slowT=0,lastRide='',quality=2,qBad=0,frameMs=16;
 const colliders=[],vehicles=[],npcs=[],traffic=[],spinners=[],projectiles=[],robots=[],billboards=[],interacts=[];
 const texCache={},matCache={};
@@ -618,6 +619,21 @@ function buildBigger(){
   const blades=new THREE.Group();blades.position.set(0,26,1);
   for(let i=0;i<3;i++){const b=box(.5,10,.18,0xf0f4f5,0,5,0);const h=new THREE.Group();h.rotation.z=i*2.1;h.add(b);blades.add(h)}
   blades.userData.turbine=1;q.add(blades);scene.add(q);spinners.push(blades);collide(x,z,1.2)}
+ // DD TAG ARENA: opt-in foam arena, walls with a south gate, cover blocks
+ const AW=[];
+ for(let i=0;i<44;i++){const a=i/44*Math.PI*2;if(Math.abs(a-Math.PI/2)<.22)continue;
+  AW.push([ARENA.x+Math.cos(a)*ARENA.r,ARENA.z+Math.sin(a)*ARENA.r,a])}
+ inst(new THREE.BoxGeometry(6,4.4,1.2),M(0x27313a),AW,(d,p)=>{d.position.set(p[0],2.2,p[1]);d.rotation.y=-p[2]+Math.PI/2});
+ inst(new THREE.BoxGeometry(6,.6,1.4),new THREE.MeshBasicMaterial({color:0x39ff14}),AW,(d,p)=>{d.position.set(p[0],4.7,p[1]);d.rotation.y=-p[2]+Math.PI/2});
+ AW.forEach(p=>collide(p[0],p[1],2.2));
+ for(const[x,z,c] of[[-248,368,0x39ff14],[-212,368,0xff6a00],[-248,402,0xff6a00],[-212,402,0x39ff14],[-230,385,0xffd21f],[-258,366,0x31505a],[-202,404,0x31505a]]){
+  const q=box(7,3.4,2.4,c,x,1.7,z);scene.add(q);colliders.push({x,z,hw:3.5,hd:1.2})}
+ building(-230,334,26,13,10,'#1c2a20','DD TAG ARENA');
+ for(const[x,c] of[[-262,0x39ff14],[-198,0xff6a00]]){
+  const q=new THREE.Group();q.position.set(x,0,385);q.add(cyl(.14,.14,15,0xd8dde0,0,7.5,0,7),box(5,3,.16,c,2.5,13,0));scene.add(q)}
+ // DD ARCADE in the city: real doors into the other DD games
+ building(46,74,26,15,12,'#2a1c4e','DD ARCADE');
+ for(let i=0;i<7;i++){const q=sph(.42,new THREE.MeshBasicMaterial({color:[0xffd21f,0x39ff14,0xff6a00][i%3]}),36+i*3.4,13.4,66.5);scene.add(q)}
  robot(-452,118);robot(-120,-372);robot(-80,360);
 }
 function cullStatic(){for(const o of staticCull){
@@ -947,6 +963,11 @@ function buildInteracts(){
  point(-80,356,13,()=>'🏁 Pine Ridge lap (+25)',()=>reward(25,vehicle?'Lap done at Pine Ridge.':'You walked the raceway. A car is faster.'));
  point(326,-238,12,()=>'🔦 Lighthouse keeper (+20)',()=>reward(20,'Lighthouse lit for the boats.'));
  point(-478,105,12,()=>'🎣 Highland lake (+15)',()=>reward(15,'Fish on. Highland lake is quiet and real.'));
+ point(ARENA.x,ARENA.z+ARENA.r+4,11,()=>battle.on?'🚶 LEAVE TAG ARENA · score '+battle.score:'🏟️ JOIN TAG ARENA — foam only, real players',()=>battle.on?leaveBattle():joinBattle());
+ point(ARENA.x,ARENA.z,9,()=>battle.on?('🏟️ TAG · '+(battle.team==='green'?'🟢 GREEN':'🟠 ORANGE')+' · ❤️ '+battle.hp+' · score '+battle.score+' — tap to leave'):'🏟️ DD Tag Arena — join at the south gate',()=>battle.on?leaveBattle():toast('Foam tag, opt-in only. Join at the south gate. Nobody gets hurt, leave anytime.'));
+ point(46,62,10,()=>'🦅 ARCADE — DD Hawk Dive',()=>{save();location.href='../hawk-dive/'});
+ point(38,62,7,()=>'🥚 ARCADE — Golden Egg Clicker',()=>{save();location.href='../golden-egg-clicker/'});
+ point(54,62,7,()=>'🏰 ARCADE — Kingdom Blocks',()=>{save();location.href='../kingdom-blocks/'});
  point(82,-182,11,()=>'🛠️ Station repair bay (+25)',()=>reward(25,'Station repair done.'),()=>me.region==='space');
  point(-2,-196,10,()=>'👽 Alien market',()=>toast('Alien market. Real players can meet you here — voice works across the whole world.'),()=>me.region==='space');
 }
@@ -984,7 +1005,7 @@ function applyVeh(q){const v=vehicles.find(a=>a.id===q.id);
  v.net={x:clamp(+q.x||0,-542,434),y:clamp(+q.y||0,-18,195),z:clamp(+q.z||0,-432,432),yaw:+q.yaw||0};
  v.region=q.region==='space'?'space':'earth';
  v.ai=q.ai&&v.homeAi?JSON.parse(JSON.stringify(v.homeAi)):null;if(v.ai)v.net=null;v.abandonedAt=0}
-function joinRide(v){const d=driverOf(v,false);if(!d)return mount(v);
+function joinRide(v){if(battle.on)leaveBattle(true);const d=driverOf(v,false);if(!d)return mount(v);
  if((d.spd||0)>7)return toast('Too fast to get in. Ask '+d.name+' to slow down.');
  const seat=freeSeat(v);if(seat<0||occupants(v).length>=v.cap)return toast('That '+v.name+' is full — '+v.cap+'/'+v.cap+' seats.');
  vehicle=v;rideRole='pass';rideSeat=seat;v.ai=null;v.abandonedAt=0;lastRide=v.id;me.ride=v.id;me.region=d.region;v.region=d.region;
@@ -1012,7 +1033,7 @@ function passengerStep(dt){const v=vehicle;let d=driverOf(v,false);
  v.x=lerp(v.x,d.x+(d.vx||0)*.06,t);v.y=lerp(v.y,d.y,t);v.z=lerp(v.z,d.z+(d.vz||0)*.06,t);v.yaw=angleTo(v.yaw,d.yaw,t);
  me.region=v.region=d.region;const q=seatPos(v,rideSeat);me.x=q.x;me.z=q.z;me.y=v.y;me.yaw=v.yaw;
  vel={x:d.vx||0,z:d.vz||0};sendPos();return true}
-function mount(v,quiet){if(driverOf(v,false))return joinRide(v);
+function mount(v,quiet){if(battle.on)leaveBattle(true);if(driverOf(v,false))return joinRide(v);
  vehicle=v;rideRole='driver';rideSeat=0;v.ai=null;v.net=null;v.abandonedAt=0;lastRide=v.id;me.ride=v.id;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=v.yaw;
  if(!quiet)toast((v.mode==='land'?'You took the ':'You are in the ')+v.name+' · '+v.cap+' seats, friends can JOIN RIDE. '+
   (v.mode==='rocket'?'Hold ⬆ to launch everybody aboard.':v.mode==='fly'||v.mode==='space'?'⬆ climbs, ⬇ drops.':v.mode==='sub'?'⬇ dives, ⬆ surfaces.':'Green button gets you out.'),4000);
@@ -1062,10 +1083,46 @@ function nearestAction(){
   const d=Math.hypot(me.x-q.x,me.z-q.z);if(d<q.r&&d<bd){bd=d;best={label:q.label(),fn:q.fn}}}
  return best}
 
+/* ============ DD TAG ARENA: opt-in foam tag, real players only.
+   Outside the arena nobody can be harmed, ever. Foam only, no
+   vehicles, three hearts, respawn at your gate, leave anytime. */
+function inArena(x=me.x,z=me.z){return Math.hypot(x-ARENA.x,z-ARENA.z)<ARENA.r+6}
+function teamCount(t){return [...players.values()].filter(p=>p.bt===t).length+(battle.on&&battle.team===t?1:0)}
+function joinBattle(){
+ if(vehicle)return toast('Tag is on foot. Get out of the ride first.');
+ if(me.region!=='earth')return;
+ battle.team=teamCount('green')<=teamCount('orange')?'green':'orange';
+ battle.on=1;battle.hp=3;
+ me.x=battle.team==='green'?ARENA.x-32:ARENA.x+32;me.z=ARENA.z;me.y=0;
+ me.yaw=battle.team==='green'?Math.PI/2:-Math.PI/2;vel={x:0,z:0};tool='foam';$('fire').textContent='FOAM';
+ toast('🏟️ You are '+(battle.team==='green'?'🟢 GREEN':'🟠 ORANGE')+'. FOAM button tags the other team. 3 hearts. Leave at the gate anytime.',5200);
+ hud();sendPos(true)}
+function leaveBattle(quiet){if(!battle.on)return;battle.on=0;battle.team='';battle.hp=3;
+ if(!quiet)toast('Out of the arena. Score this visit: '+battle.score+'. Nobody can tag you out here.');
+ hud();sendPos(true)}
+function tagHit(p){ // victim checks everything herself
+ if(!battle.on||p.to!==me.id||!inArena()||vehicle)return;
+ const from=players.get(p.from);
+ if(!from||!from.bt||from.bt===battle.team||!inArena(from.x,from.z))return;
+ if(Date.now()-battle.lastHit<700)return;battle.lastHit=Date.now();
+ battle.hp--;if(navigator.vibrate)navigator.vibrate(50);
+ if(battle.hp<=0){battle.hp=3;
+  me.x=battle.team==='green'?ARENA.x-32:ARENA.x+32;me.z=ARENA.z;me.y=0;vel={x:0,z:0};
+  toast('💨 '+clean(from.name,18)+' tagged you out. Back at your gate, 3 hearts. Foam only — you are fine.',3600);
+  ch?.send({type:'broadcast',event:'tagdown',payload:{from:p.from,by:me.id}})}
+ else toast('🫧 Foam tag from '+clean(from.name,18)+'! ❤️ '+battle.hp+' left.',1800);
+ hud();sendPos(true)}
+function tagShot(p){const q=players.get(p.from);if(!q||!q.bt||!inArena(+p.x,+p.z))return;
+ const m=sph(.24,new THREE.MeshBasicMaterial({color:p.team==='green'?0x39ff14:0xff6a00}),+p.x+Math.sin(+p.yaw)*1.2,1.5,+p.z+Math.cos(+p.yaw)*1.2);
+ scene.add(m);projectiles.push({m,x:m.position.x,y:1.5,z:m.position.z,vx:Math.sin(+p.yaw)*46,vz:Math.cos(+p.yaw)*46,t:1.4,k:'foam',remote:1})}
+function tagDown(p){if(p.from!==me.id||!battle.on)return;battle.score++;
+ money+=10;toast('🏆 Tag! Score '+battle.score+' · +10 DD Coins.');hud();save();sendPos(true)}
+
 /* ============ powers, shop, controls ============ */
-function setPower(p,t,ms=10000){me.power=p;if(t)toast(t);sendPos(true);ch?.track(publicMe());
- if(ms)setTimeout(()=>{if(me.power===p){me.power='';sendPos(true);ch?.track(publicMe())}},ms)}
-function fire(k=tool){tool=k;$('fire').textContent=k.toUpperCase();
+function setPower(p,t,ms=10000){me.power=p;if(t)toast(t);sendPos(true); // broadcast only, presence track is rate limited
+ if(ms)setTimeout(()=>{if(me.power===p){me.power='';sendPos(true)}},ms)}
+function fire(k=tool){if(battle.on)k='foam';tool=k;$('fire').textContent=k.toUpperCase();
+ if(battle.on&&inArena())ch?.send({type:'broadcast',event:'tagshot',payload:{from:me.id,x:me.x,z:me.z,yaw:me.yaw,team:battle.team}});
  const c=k==='laser'?0xff3333:k==='net'?0x9fe8ff:0xffd166;
  const m=sph(k==='net'?.42:.2,new THREE.MeshBasicMaterial({color:c}),me.x+Math.sin(me.yaw)*1.2,me.y+1.5,me.z+Math.cos(me.yaw)*1.2);
  scene.add(m);projectiles.push({m,x:m.position.x,y:m.position.y,z:m.position.z,
@@ -1196,11 +1253,16 @@ function step(dt,t){const y0=me.y;
    if(working.t>=5){working=null;$('prog').style.display='none';money+=60;toast('👷 Shift done. +60 DD Coins.');hud();save()}}}
  // projectiles vs robot targets
  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];
-  p.t-=dt;p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);
-  for(const r of robots)if(!r.down&&Math.hypot(p.x-r.x,p.z-r.z)<2.2){
+  p.t-=dt;const _ox=p.x,_oz=p.z;p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);
+  p.seg=(x,z)=>{let d=1e9;for(let i=0;i<=6;i++)d=Math.min(d,Math.hypot(_ox+(p.x-_ox)*i/6-x,_oz+(p.z-_oz)*i/6-z));return d};
+  if(!p.remote&&battle.on&&inArena(p.x,p.z))for(const q of players.values())
+   if(q.bt&&q.bt!==battle.team&&!q.ride&&inArena(q.x,q.z)&&p.seg(q.x,q.z)<2.6){
+    p.t=0;ch?.send({type:'broadcast',event:'taghit',payload:{from:me.id,to:q.id}});break}
+  for(const r of robots)if(!r.down&&p.seg(r.x,r.z)<2.2){
    r.down=6;r.g.rotation.x=-Math.PI/2.3;p.t=0;reward(p.k==='foam'?10:20,'Robot target down. Nobody got hurt.')}
   if(p.t<=0){scene.remove(p.m);projectiles.splice(i,1)}}
  robots.forEach(r=>{if(r.down>0){r.down-=dt;if(r.down<=0)r.g.rotation.x=0}});
+ if(battle.on&&!inArena(me.x,me.z)&&Math.hypot(me.x-ARENA.x,me.z-ARENA.z)>ARENA.r+14)leaveBattle();
  rideVy=dt?(me.y-y0)/dt:0;if(Math.hypot(vel.x,vel.z)>.4||up||dn)sendPos();
 }
 function fireSpark(){const m=sph(.09,new THREE.MeshBasicMaterial({color:0xffc861}),-224+Math.random()*3,2+Math.random()*2.4,-150+Math.random()*3);
@@ -1316,7 +1378,7 @@ function drawMap(){const g=$('map').getContext('2d'),W=276,H=212;
  for(const z of ROADS_H){g.beginPath();g.moveTo(X(-212),Z(z));g.lineTo(X(105),Z(z));g.stroke()}
  g.beginPath();g.moveTo(X(105),0);g.lineTo(X(105),H);g.stroke();
  g.font='11px system-ui';
- for(const[e,x,z] of[['👷',-228,-148],['✈️',55,-160],['🐎',-190,150],['🌙',35,148],['🏛️',208,108],['🚢',206,-132],['🏠',-100,42],['🚀',98,-182],['🌆',-105,-248],['🌾',-330,52],['🌲',-165,268],['🏝️',305,-225],['🏛️',300,185],['🏔️',-470,40],['❄️',-120,-380],['🏁',-80,386],['🔦',326,-248]])
+ for(const[e,x,z] of[['👷',-228,-148],['✈️',55,-160],['🐎',-190,150],['🌙',35,148],['🏛️',208,108],['🚢',206,-132],['🏠',-100,42],['🚀',98,-182],['🌆',-105,-248],['🌾',-330,52],['🌲',-165,268],['🏝️',305,-225],['🏛️',300,185],['🏔️',-470,40],['❄️',-120,-380],['🏁',-80,386],['🔦',326,-248],['🏟️',-230,385],['🕹️',46,70]])
   g.fillText(e,X(x)-6,Z(z)+4);
  if(owned.has('map')&&!treasure){g.fillStyle='#ffd700';g.beginPath();g.arc(X(208),Z(108),5,0,7);g.fill()}
  g.fillStyle='#54e0d4';
@@ -1329,12 +1391,12 @@ function drawMap(){const g=$('map').getContext('2d'),W=276,H=212;
 /* ============ real server: presence, text, opt-in voice ============ */
 function publicMe(){return{id:me.id,name:me.name,outfit:me.outfit,form:me.form,pet:me.pet,region:me.region,
  zone:zoneOf(),x:Math.round(me.x*10)/10,y:Math.round(me.y*10)/10,z:Math.round(me.z*10)/10,
- yaw:Math.round(me.yaw*100)/100,ride:me.ride,role:rideRole,seat:rideSeat,spd:Math.round(Math.hypot(vel.x,vel.z,rideVy)*10)/10,vx:Math.round(vel.x*10)/10,vz:Math.round(vel.z*10)/10,power:me.power,voice:me.voice}}
+ yaw:Math.round(me.yaw*100)/100,ride:me.ride,role:rideRole,seat:rideSeat,spd:Math.round(Math.hypot(vel.x,vel.z,rideVy)*10)/10,vx:Math.round(vel.x*10)/10,vz:Math.round(vel.z*10)/10,power:me.power,voice:me.voice,bt:battle.on?battle.team:'',bhp:battle.hp,bsc:battle.score}}
 function norm(p){return{id:p.id,name:clean(p.name,18)||'Player',
  outfit:OUTFITS.includes(p.outfit)?p.outfit:'street',form:FORMS[p.form]?p.form:'human',
  pet:PETS.some(x=>x[0]===p.pet)?p.pet:'',region:p.region==='space'?'space':'earth',
  zone:clean(p.zone,12),x:clamp(+p.x||0,-542,434),y:clamp(+p.y||0,-18,195),z:clamp(+p.z||0,-432,432),
- yaw:+p.yaw||0,ride:clean(p.ride,16),role:p.role==='pass'?'pass':p.ride?'driver':'',seat:clamp(+p.seat||0,0,15),spd:clamp(+p.spd||0,0,90),vx:clamp(+p.vx||0,-70,70),vz:clamp(+p.vz||0,-70,70),power:clean(p.power,24),voice:!!p.voice}}
+ yaw:+p.yaw||0,ride:clean(p.ride,16),role:p.role==='pass'?'pass':p.ride?'driver':'',seat:clamp(+p.seat||0,0,15),spd:clamp(+p.spd||0,0,90),vx:clamp(+p.vx||0,-70,70),vz:clamp(+p.vz||0,-70,70),power:clean(p.power,24),voice:!!p.voice,bt:['green','orange'].includes(p.bt)?p.bt:'',bhp:clamp(+p.bhp||3,0,3),bsc:clamp(+p.bsc||0,0,9999)}}
 function sendPos(force){const n=Date.now();if(!ch||(!force&&n-lastPos<170))return;lastPos=n;
  ch.send({type:'broadcast',event:'pos',payload:publicMe()})}
 function addMsg(p,own){if(blocked.has(p.id))return;
@@ -1469,6 +1531,9 @@ $('enter').onclick=async()=>{
    [...players.keys()].forEach(id=>{if(!seen.has(id)){players.delete(id);closePeer(id)}});if(entered)hud()});
   ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id)){const q=norm(p);players.set(p.id,q);voicePeerSeen(q)}});
   ch.on('broadcast',{event:'chat'},({payload:p})=>addMsg(p,false));
+  ch.on('broadcast',{event:'tagshot'},({payload:p})=>tagShot(p));
+  ch.on('broadcast',{event:'taghit'},({payload:p})=>tagHit(p));
+  ch.on('broadcast',{event:'tagdown'},({payload:p})=>tagDown(p));
   ch.on('broadcast',{event:'rtc'},({payload:p})=>onRTC(p));
   ch.on('broadcast',{event:'veh'},({payload:p})=>{if(p.from!==me.id&&(!p.to||p.to===me.id))(p.list||[]).slice(0,40).forEach(applyVeh)});
   ch.on('broadcast',{event:'vehask'},({payload:p})=>{if(p.from===me.id||!vehicles.length)return;
@@ -1486,7 +1551,7 @@ $('enter').onclick=async()=>{
  }catch(e){$('enter').disabled=false;
   $('joinErr').textContent='Could not connect to the live server: '+e.message+'. Nothing fake was opened.'}};
 window.__realm={me,players,vehicles,get vehicle(){return vehicle},get money(){return money},
- get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,joinRide,occupants,driverOf,launchRocket,get rideRole(){return rideRole},get rideSeat(){return rideSeat},respawnRide,respawnVehicle,checkRespawns,unstick,questNow,get visited(){return [...visited]},peers,syncVoice,sendPos,get ch(){return ch},get renderer(){return renderer},publicMe,
+ get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,joinRide,occupants,driverOf,launchRocket,get rideRole(){return rideRole},get rideSeat(){return rideSeat},respawnRide,respawnVehicle,checkRespawns,unstick,questNow,get visited(){return [...visited]},peers,syncVoice,sendPos,get ch(){return ch},battle:()=>({...battle}),joinBattle,leaveBattle,fire,ARENA,get renderer(){return renderer},publicMe,
  tp(x,z,y,region){if(vehicle)dismount();if(region)me.region=region;me.x=x;me.z=z;
   me.y=y===undefined?groundAt(x,z):y;vel={x:0,z:0};loop.init=0;sendPos(true);ch?.track(publicMe())},
  cam(y,p){if(y!==undefined)camYaw=y;if(p!==undefined)camPitch=p;return[camYaw,camPitch]},

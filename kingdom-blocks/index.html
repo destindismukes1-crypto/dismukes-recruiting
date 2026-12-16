@@ -1,0 +1,349 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kingdom Blocks — Dismukes Recruiting</title>
+<meta name="description" content="Raise DD's kingdom tower, one trade block at a time. A free falling-block puzzle from Dismukes Recruiting.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#06130c;color:#f4ecd8;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:linear-gradient(#0a1f14,#06130c)}
+/* top space keeps the live-room button from covering pause/restart */
+header{display:flex;align-items:center;gap:4px;padding:calc(48px + env(safe-area-inset-top)) 8px 4px}
+header h1{flex:1;margin:0;font-size:14px;letter-spacing:0;color:#f2c14e;text-shadow:0 2px 0 #000,0 0 14px #d9a44166;white-space:nowrap;overflow:hidden}
+header h1 small{display:block;font-size:9px;color:#9fd8ae;letter-spacing:2px}
+button,a.btn{font:inherit;font-weight:900;color:#f4ecd8;background:linear-gradient(#275c3a,#14351f);border:2px solid #d9a441;border-radius:12px;padding:8px 10px;cursor:pointer;text-decoration:none;box-shadow:0 3px 0 #0008,inset 0 1px 0 #ffffff33}
+button:active,a.btn:active{transform:translateY(2px) scale(.96);background:#d9a441;color:#181004}
+.icon{padding:7px 8px;font-size:14px}
+#hud{display:flex;gap:5px;padding:2px 8px 5px;align-items:stretch}
+.stat{flex:1;background:#00000055;border:1px solid #d9a44155;border-radius:10px;text-align:center;padding:3px 1px;min-width:0}
+.stat b{display:block;font-size:16px;color:#fff;line-height:1.1}
+.stat span{font-size:8.5px;letter-spacing:1px;color:#9fd8ae;font-weight:800}
+#nextBox{flex:0 0 66px}
+#nextCv{display:block;margin:0 auto;width:52px;height:34px}
+#stage{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#msg{position:absolute;left:50%;transform:translateX(-50%);bottom:6px;background:#000c;border:1px solid #d9a44188;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:800;white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#controls{display:grid;grid-template-columns:1fr 1fr 1.25fr 1fr 1.35fr;gap:6px;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+#controls button{font-size:21px;padding:13px 2px;border-radius:15px}
+#controls button small{display:block;font-size:8.5px;letter-spacing:1px}
+#dropBtn{background:linear-gradient(#f2c14e,#b97f18);color:#1c1200;border-color:#ffe6a3}
+#overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;background:radial-gradient(120% 70% at 50% 0%,#2c6b42cc,#06130cf2 65%)}
+#overlay.hide{display:none}
+.card{width:min(430px,100%);max-height:94dvh;overflow:auto;text-align:center;background:linear-gradient(#173d25f2,#0a2113f7);border:3px solid #d9a441;border-radius:22px;padding:18px 16px;box-shadow:0 18px 60px #000,inset 0 1px 0 #ffffff33}
+.crest{font-size:44px;line-height:1;text-shadow:0 0 22px #f2c14e}
+.card h2{margin:4px 0 2px;font-size:34px;color:#f2c14e;letter-spacing:1px;text-shadow:0 3px 0 #000}
+.card .tag{color:#9fd8ae;font-weight:900;letter-spacing:2px;font-size:11px}
+.card p{font-size:14.5px;line-height:1.45;margin:10px 2px}
+.big{display:block;width:100%;font-size:19px;padding:15px;margin:9px 0;border-radius:16px}
+#playBtn{background:linear-gradient(#f2c14e,#c98a1b);color:#1c1200;border-color:#ffe6a3}
+#how{display:none;text-align:left;background:#0007;border:1px solid #d9a44166;border-radius:14px;padding:10px 14px;font-size:13.5px;line-height:1.55}
+#how.show{display:block}
+#final{font-size:17px;font-weight:900;color:#fff;min-height:22px}
+.tiny{font-size:11px;color:#b9cdb9}
+@media(max-height:620px){.card h2{font-size:27px}.crest{font-size:32px}.big{padding:11px}}
+</style></head><body>
+<div id="app">
+<header>
+<a class="btn icon" href="../games.html" aria-label="All games">⌂</a>
+<h1>☥ KINGDOM BLOCKS<small>DISMUKES RECRUITING</small></h1>
+<button class="icon" id="soundBtn" aria-label="Sound on or off">🔇</button>
+<button class="icon" id="pauseBtn" aria-label="Pause">⏸</button>
+<button class="icon" id="restartBtn" aria-label="Restart">↻</button>
+</header>
+<div id="hud">
+<div class="stat"><b id="score">0</b><span>SCORE</span></div>
+<div class="stat"><b id="best">0</b><span>BEST</span></div>
+<div class="stat"><b id="level">1</b><span>LEVEL</span></div>
+<div class="stat"><b id="courses">0</b><span>COURSES</span></div>
+<div class="stat" id="nextBox"><canvas id="nextCv" width="104" height="68"></canvas><span>NEXT</span></div>
+</div>
+<div id="stage"><canvas id="cv"></canvas><div id="msg">Raise the tower, course by course.</div></div>
+<div id="controls">
+<button id="leftBtn">◀<small>MOVE</small></button>
+<button id="rightBtn">▶<small>MOVE</small></button>
+<button id="rotBtn">⟳<small>TURN</small></button>
+<button id="downBtn">▼<small>LOWER</small></button>
+<button id="dropBtn">⤓<small>SET IT</small></button>
+</div>
+</div>
+
+<div id="overlay"><div class="card">
+<div class="crest">🦅☥👑</div>
+<h2>KINGDOM BLOCKS</h2>
+<div class="tag">STEEL · GOLD · PEARL · TIMBER</div>
+<p id="intro">DD is raising a kingdom tower out of the trades. Guide each falling cluster of steel, gold, ankh bronze and pearl into place — fill a whole course of the wall and it locks in gold and clears.</p>
+<div id="final"></div>
+<button class="big" id="playBtn">▶ &nbsp;RAISE THE TOWER</button>
+<button class="big" id="dailyBtn">🌅 &nbsp;TODAY'S COURSE</button>
+<button class="big" id="howBtn">📜 &nbsp;HOW TO PLAY</button>
+<div id="how">
+<b>◀ ▶</b> slide the cluster &nbsp;·&nbsp; <b>⟳</b> turn it<br>
+<b>▼</b> lower it easy &nbsp;·&nbsp; <b>⤓ SET IT</b> drop it home<br>
+You can also swipe the tower, or tap it to turn.<br><br>
+The wall is <b>8 blocks wide, 14 courses tall</b>. Fill a course solid and it clears — more courses at once, far more gold. Every <b>8 courses</b> the crane speeds up a level. The faint shadow shows where the cluster will land.<br><br>
+Clusters: ⚙ Steel Beam · ★ Gold Corner · ☥ Ankh · 🦅 Hawk Nest · 👑 Crown Tower · ◉ Pearl Pair · 🌲 Timber Banner · 🏰 Kingdom Gate.<br><br>
+<b>Today's Course</b> gives everybody the same cluster order for the day. Free forever — no ads, no paid continues, your best stays on your phone.
+</div>
+<p class="tiny" id="bestLine"></p>
+<a class="btn" href="../games.html" style="display:inline-block;margin-top:4px">⌂ All DD games</a>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="kingdom-blocks" data-dd-title="Kingdom Blocks"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const COLS=8,ROWS=14,KEY='dd-kingdom-blocks-best-v1';
+/* Original clusters: DD kingdom/trade materials, 2–6 blocks, own shapes. */
+const CLUSTERS=[
+ {name:'Steel Beam',   glyph:'⚙', c:'#7d8b93', d:'#46525a', l:'#c3d0d8', w:16, cells:[[0,0],[1,0],[2,0]]},
+ {name:'Gold Corner',  glyph:'★', c:'#d9a441', d:'#8a5f10', l:'#ffe6a3', w:16, cells:[[0,0],[0,1],[1,1]]},
+ {name:'Ankh',         glyph:'☥', c:'#b87333', d:'#6e3f16', l:'#efb98a', w:6,  cells:[[1,0],[0,1],[1,1],[2,1],[1,2],[1,3]]},
+ {name:'Hawk Nest',    glyph:'🦅',c:'#1f7a4d', d:'#0d4428', l:'#7fe0a8', w:12, cells:[[0,0],[0,1],[1,1],[2,1],[2,0]]},
+ {name:'Crown Tower',  glyph:'👑',c:'#6d4c7d', d:'#3c2749', l:'#c9a6dd', w:12, cells:[[0,0],[1,0],[0,1],[1,1],[0,2]]},
+ {name:'Pearl Pair',   glyph:'◉', c:'#e8e0cc', d:'#a99c7c', l:'#ffffff', w:10, cells:[[0,0],[1,0]]},
+ {name:'Timber Banner',glyph:'🌲',c:'#8a5a33', d:'#54341a', l:'#d8a878', w:11, cells:[[0,0],[1,0],[2,0],[0,1],[0,2]]},
+ {name:'Kingdom Gate', glyph:'🏰',c:'#2f6f6a', d:'#17403d', l:'#84d3ca', w:12, cells:[[0,0],[1,0],[2,0],[1,1],[1,2]]}
+];
+const BAG=[];CLUSTERS.forEach((c,i)=>{for(let k=0;k<c.w;k++)BAG.push(i)});
+let grid,piece,nextIdx,score,courses,level,best=+(localStorage.getItem(KEY)||0)||0;
+let running=false,paused=false,over=false,mode='free',rng=Math.random,dropAcc=0,lastT=0,particles=[],floaters=[],shake=0;
+const cv=$('cv'),x=cv.getContext('2d');let W=0,H=0,cell=24,ox=0,oy=0,bg=null;
+function msg(s){$('msg').textContent=s}
+function hashSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function pick(){return BAG[Math.floor(rng()*BAG.length)]}
+function speed(){return Math.max(140,820-(level-1)*75)}
+/* ---- sound: tap-on only, never autoplay ---- */
+let AC=null,soundOn=false;
+function beep(f,t,type,v){if(!soundOn||!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||'triangle';o.frequency.value=f;g.gain.setValueAtTime(v||.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+(t||.12));o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+(t||.12))}
+$('soundBtn').onclick=()=>{soundOn=!soundOn;if(soundOn&&!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){soundOn=false}}if(AC&&AC.state==='suspended')AC.resume();$('soundBtn').textContent=soundOn?'🔊':'🔇';msg(soundOn?'🔊 Crane sounds on.':'🔇 Quiet on the wall.');beep(523,.12)};
+/* ---- board ---- */
+function emptyGrid(){return Array.from({length:ROWS},()=>Array(COLS).fill(-1))}
+function fits(cells,px,py){return cells.every(([cx,cy])=>{const gx=px+cx,gy=py+cy;return gx>=0&&gx<COLS&&gy<ROWS&&(gy<0||grid[gy][gx]<0)})}
+function spawn(){
+  const idx=nextIdx;nextIdx=pick();
+  const cells=CLUSTERS[idx].cells.map(c=>c.slice());
+  const w=Math.max(...cells.map(c=>c[0]))+1;
+  piece={idx,cells,x:Math.floor((COLS-w)/2),y:0};
+  drawNext();
+  if(!fits(piece.cells,piece.x,piece.y)){gameOver();return false}
+  return true;
+}
+function hud(){$('score').textContent=score;$('best').textContent=Math.max(best,score);$('level').textContent=level;$('courses').textContent=courses}
+function start(m){
+  mode=m==='daily'?'daily':'free';
+  rng=mode==='daily'?mulberry(hashSeed('kingdom-blocks-'+todayKey())):Math.random;
+  grid=emptyGrid();score=0;courses=0;level=1;particles=[];floaters=[];dropAcc=0;over=false;paused=false;running=true;
+  nextIdx=pick();$('overlay').classList.add('hide');$('pauseBtn').textContent='⏸';
+  spawn();hud();msg(mode==='daily'?'🌅 Today\u2019s course — same clusters for everybody.':'🏗️ Crane rolling. Set each cluster true!');
+  beep(392,.12);setTimeout(()=>beep(587,.14),90);
+}
+function move(dx){if(!live())return false;if(fits(piece.cells,piece.x+dx,piece.y)){piece.x+=dx;beep(220,.05,'square',.05);return true}beep(120,.06,'square',.05);return false}
+function rotate(){
+  if(!live())return false;
+  const h=Math.max(...piece.cells.map(c=>c[1]))+1;
+  const rot=piece.cells.map(([cx,cy])=>[h-1-cy,cx]);
+  for(const k of[0,-1,1,-2,2])if(fits(rot,piece.x+k,piece.y)){piece.cells=rot;piece.x+=k;beep(330,.07);return true}
+  if(fits(rot,piece.x,piece.y-1)){piece.cells=rot;piece.y--;beep(330,.07);return true}
+  msg('No room to turn it there.');return false;
+}
+function ghostY(){let y=piece.y;while(fits(piece.cells,piece.x,y+1))y++;return y}
+function stepDown(){if(fits(piece.cells,piece.x,piece.y+1)){piece.y++;return true}lock();return false}
+function softDrop(){if(!live())return;if(stepDown()){score+=1;hud()}dropAcc=0}
+function hardDrop(){if(!live())return;const y=ghostY();score+=(y-piece.y)*2;piece.y=y;lock();dropAcc=0}
+function lock(){
+  let topped=false;
+  piece.cells.forEach(([cx,cy])=>{const gx=piece.x+cx,gy=piece.y+cy;if(gy<0)topped=true;else grid[gy][gx]=piece.idx;
+    burst(ox+(gx+.5)*cell,oy+(gy+.9)*cell,'#d9c9a0',3,60)});
+  score+=piece.cells.length*5;beep(98,.14,'sine',.2);shake=Math.min(4,shake+2);
+  clearCourses();
+  if(topped){gameOver();return}
+  hud();spawn();
+}
+function clearCourses(){
+  const full=[];for(let r=0;r<ROWS;r++)if(grid[r].every(v=>v>=0))full.push(r);
+  if(!full.length)return;
+  full.forEach(r=>{for(let c=0;c<COLS;c++)burst(ox+(c+.5)*cell,oy+(r+.5)*cell,CLUSTERS[grid[r][c]].l,5,150)});
+  grid=grid.filter((_,r)=>!full.includes(r));
+  while(grid.length<ROWS)grid.unshift(Array(COLS).fill(-1));
+  const n=full.length,pts=([0,120,340,700,1300,2000,2900][Math.min(n,6)])*level;
+  score+=pts;courses+=n;shake=6;
+  floaters.push({x:W/2,y:oy+ROWS*cell*.45,s:'+'+pts+(n>1?'  '+n+' COURSES!':'  COURSE SET!'),t:0});
+  [523,659,784,1046].slice(0,2+n).forEach((f,i)=>setTimeout(()=>beep(f,.16),i*70));
+  const nl=1+Math.floor(courses/8);
+  if(nl>level){level=nl;msg('⬆️ Level '+level+' — the crane speeds up!');report();}
+  else msg(n>1?'👑 '+n+' courses locked in gold!':'✨ Course set true.');
+  hud();
+}
+function report(){try{if(window.DDServer&&DDServer.sendScore)DDServer.sendScore(score,'Score')}catch(e){}}
+function gameOver(){
+  running=false;over=true;piece=null;
+  const isBest=score>best;if(isBest){best=score;try{localStorage.setItem(KEY,best)}catch(e){}}
+  hud();report();beep(196,.3,'sine',.18);setTimeout(()=>beep(147,.4,'sine',.18),160);
+  $('final').textContent='🏰 Tower topped out — '+score+' points · '+courses+' courses · level '+level+(isBest?' · ⭐ NEW BEST!':'');
+  $('intro').textContent='The wall stands as high as it stands. One tap and the crane rolls again — instant restart, always free.';
+  $('playBtn').innerHTML='↻ &nbsp;RAISE IT AGAIN';
+  $('bestLine').textContent='Best on this phone: '+best;
+  $('overlay').classList.remove('hide');
+}
+function live(){if(running&&!paused&&piece)return true;if(!running)msg('Tap RAISE THE TOWER first.');else if(paused)msg('Paused — tap ▶ to keep building.');return false}
+function burst(px,py,c,n,sp){for(let i=0;i<n&&particles.length<220;i++)particles.push({x:px,y:py,vx:(Math.random()-.5)*sp,vy:-Math.random()*sp-20,t:0,c})}
+/* ---- drawing ---- */
+function resize(){
+  const r=$('stage').getBoundingClientRect(),dpr=Math.min(1.5,devicePixelRatio||1);
+  W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);
+  cell=Math.floor(Math.min((W-56)/COLS,(H-14)/ROWS));cell=Math.max(14,cell);
+  ox=Math.round((W-cell*COLS)/2);oy=Math.round((H-cell*ROWS)/2);
+  makeBg();
+}
+function makeBg(){
+  bg=document.createElement('canvas');bg.width=Math.max(2,W);bg.height=Math.max(2,H);
+  const b=bg.getContext('2d'),g=b.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#122e4a');g.addColorStop(.45,'#14402c');g.addColorStop(1,'#071a0e');
+  b.fillStyle=g;b.fillRect(0,0,W,H);
+  let s=mulberry(77);b.fillStyle='#ffffffcc';
+  for(let i=0;i<70;i++){b.globalAlpha=.25+s()*.7;b.fillRect(s()*W,s()*H*.55,1.6,1.6)}b.globalAlpha=1;
+  const mg=b.createRadialGradient(W-46,44,4,W-46,44,60);mg.addColorStop(0,'#fff6d8');mg.addColorStop(.35,'#f2d98c88');mg.addColorStop(1,'#f2d98c00');
+  b.fillStyle=mg;b.fillRect(W-110,0,110,110);b.fillStyle='#f7ecc8';b.beginPath();b.arc(W-46,44,17,0,7);b.fill();
+  b.fillStyle='#e2d2a8';b.beginPath();b.arc(W-52,39,4,0,7);b.arc(W-39,50,3,0,7);b.fill();
+  /* pine ridges + side towers framing the wall */
+  b.fillStyle='#0a2414';
+  for(let i=0;i<26;i++){const px=(i/25)*W+((i*37)%13)-6,ph=34+((i*53)%40);b.beginPath();b.moveTo(px-13,H);b.lineTo(px,H-ph);b.lineTo(px+13,H);b.fill()}
+  [[6,1],[W-30,-1]].forEach(([tx])=>{
+    b.fillStyle='#26313a';b.fillRect(tx,oy+cell*3,24,H);
+    b.fillStyle='#394854';for(let r=0;r<22;r++)for(let c=0;c<2;c++)b.fillRect(tx+2+c*12+(r%2)*4,oy+cell*3+r*22,9,17);
+    b.fillStyle='#26313a';for(let c=0;c<3;c++)b.fillRect(tx+c*9-2,oy+cell*3-13,7,14);
+    b.fillStyle='#1f7a4d';b.beginPath();b.moveTo(tx+12,oy+cell*3-44);b.lineTo(tx+30,oy+cell*3-36);b.lineTo(tx+12,oy+cell*3-28);b.fill();
+    b.strokeStyle='#d9a441';b.beginPath();b.moveTo(tx+12,oy+cell*3-44);b.lineTo(tx+12,oy+cell*3-12);b.stroke();
+    b.fillStyle='#ffca6a';b.fillRect(tx+8,oy+cell*5,8,11);b.fillRect(tx+8,oy+cell*9,8,11);
+  });
+  /* the wall well: stone shaft with gold trim */
+  b.fillStyle='#00000088';b.fillRect(ox-9,oy-7,cell*COLS+18,cell*ROWS+16);
+  const wg=b.createLinearGradient(ox,oy,ox,oy+cell*ROWS);wg.addColorStop(0,'#1b2a33');wg.addColorStop(1,'#0c1712');
+  b.fillStyle=wg;b.fillRect(ox,oy,cell*COLS,cell*ROWS);
+  b.strokeStyle='#ffffff10';b.lineWidth=1;
+  for(let c=1;c<COLS;c++){b.beginPath();b.moveTo(ox+c*cell,oy);b.lineTo(ox+c*cell,oy+cell*ROWS);b.stroke()}
+  for(let r=1;r<ROWS;r++){b.beginPath();b.moveTo(ox,oy+r*cell);b.lineTo(ox+cell*COLS,oy+r*cell);b.stroke()}
+  b.strokeStyle='#d9a441';b.lineWidth=3;b.strokeRect(ox-2,oy-2,cell*COLS+4,cell*ROWS+4);
+  b.fillStyle='#d9a441';
+  for(let c=0;c<=COLS;c++){b.beginPath();b.arc(ox+c*cell,oy-2,2.4,0,7);b.arc(ox+c*cell,oy+cell*ROWS+2,2.4,0,7);b.fill()}
+}
+function drawBlock(g,px,py,s,idx,alpha){
+  const m=CLUSTERS[idx];g.save();if(alpha!=null)g.globalAlpha=alpha;
+  const gr=g.createLinearGradient(px,py,px,py+s);gr.addColorStop(0,m.l);gr.addColorStop(.35,m.c);gr.addColorStop(1,m.d);
+  g.fillStyle=gr;g.beginPath();g.roundRect(px+1,py+1,s-2,s-2,Math.max(3,s*.16));g.fill();
+  g.strokeStyle='#00000077';g.lineWidth=1;g.stroke();
+  g.fillStyle='#ffffff55';g.fillRect(px+3,py+2.5,s-6,Math.max(2,s*.09));
+  g.fillStyle='#00000038';g.fillRect(px+3,py+s-4.5,s-6,2.5);
+  g.fillStyle='#00000055';
+  [[4,4],[s-4,4],[4,s-4],[s-4,s-4]].forEach(([rx,ry])=>{g.beginPath();g.arc(px+rx,py+ry,1.3,0,7);g.fill()});
+  g.font='700 '+Math.round(s*.52)+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='#00000066';g.fillText(m.glyph,px+s/2,py+s/2+1.5);
+  g.fillStyle='#fff8e6';g.fillText(m.glyph,px+s/2,py+s/2);
+  g.restore();
+}
+function drawNext(){
+  const n=$('nextCv').getContext('2d');n.clearRect(0,0,104,68);if(nextIdx==null)return;
+  const cells=CLUSTERS[nextIdx].cells,w=Math.max(...cells.map(c=>c[0]))+1,h=Math.max(...cells.map(c=>c[1]))+1;
+  const s=Math.min(96/w,60/h,24),x0=(104-w*s)/2,y0=(68-h*s)/2;
+  cells.forEach(([cx,cy])=>drawBlock(n,x0+cx*s,y0+cy*s,s,nextIdx));
+}
+let torchT=0;
+function draw(dt){
+  x.save();
+  if(shake>0){x.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake=Math.max(0,shake-dt*22)}
+  if(bg)x.drawImage(bg,0,0,W,H);
+  /* torch glow at the wall foot */
+  torchT+=dt;
+  [ox-16,ox+cell*COLS+16].forEach((tx,i)=>{
+    const fl=1+Math.sin(torchT*11+i*2.4)*.14,ty=oy+cell*ROWS-6;
+    const g=x.createRadialGradient(tx,ty-16,2,tx,ty-16,52*fl);g.addColorStop(0,'#ffd98acc');g.addColorStop(1,'#ff9a2a00');
+    x.fillStyle=g;x.fillRect(tx-56,ty-72,112,112);
+    x.fillStyle='#3a2a16';x.fillRect(tx-2,ty-12,4,16);
+    x.font='17px system-ui';x.textAlign='center';x.fillText('🔥',tx,ty-12);
+  });
+  if(grid)for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if(grid[r][c]>=0)drawBlock(x,ox+c*cell,oy+r*cell,cell,grid[r][c]);
+  if(piece&&running){
+    const gy=ghostY();
+    if(gy>piece.y)piece.cells.forEach(([cx,cy])=>{if(gy+cy>=0)drawBlock(x,ox+(piece.x+cx)*cell,oy+(gy+cy)*cell,cell,piece.idx,.22)});
+    /* crane cables */
+    const top=Math.min(...piece.cells.map(c=>c[1]))+piece.y;
+    x.strokeStyle='#d9c9a077';x.lineWidth=1.4;
+    [Math.min(...piece.cells.map(c=>c[0])),Math.max(...piece.cells.map(c=>c[0]))].forEach(cx=>{
+      x.beginPath();x.moveTo(ox+(piece.x+cx+.5)*cell,oy+top*cell);x.lineTo(W/2,0);x.stroke()});
+    piece.cells.forEach(([cx,cy])=>{if(piece.y+cy>=0)drawBlock(x,ox+(piece.x+cx)*cell,oy+(piece.y+cy)*cell,cell,piece.idx)});
+  }
+  particles=particles.filter(p=>p.t<.8);
+  particles.forEach(p=>{p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=420*dt;x.globalAlpha=1-p.t/.8;x.fillStyle=p.c;x.fillRect(p.x-2,p.y-2,4,4)});
+  x.globalAlpha=1;
+  floaters=floaters.filter(f=>f.t<1.2);
+  floaters.forEach(f=>{f.t+=dt;x.globalAlpha=1-f.t/1.2;x.font='900 19px system-ui';x.textAlign='center';
+    x.fillStyle='#000';x.fillText(f.s,f.x+2,f.y-f.t*36+2);x.fillStyle='#f2c14e';x.fillText(f.s,f.x,f.y-f.t*36)});
+  x.globalAlpha=1;
+  if(paused&&running){x.fillStyle='#000a';x.fillRect(0,0,W,H);x.fillStyle='#f2c14e';x.font='900 26px system-ui';x.textAlign='center';x.fillText('⏸ PAUSED',W/2,H/2);x.font='700 14px system-ui';x.fillStyle='#fff';x.fillText('Tap ▶ up top to keep building',W/2,H/2+28)}
+  x.restore();
+}
+function loop(t){
+  const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;
+  if(running&&!paused&&piece){dropAcc+=dt*1000;const s=speed();while(dropAcc>=s){dropAcc-=s;if(!running||!piece)break;stepDown()}}
+  draw(dt);requestAnimationFrame(loop);
+}
+/* ---- controls: every button answers ---- */
+function press(id,fn,repeat){
+  const b=$(id);let iv=null,to=null;
+  const stop=()=>{clearInterval(iv);clearTimeout(to);iv=to=null};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();fn();if(repeat){to=setTimeout(()=>iv=setInterval(fn,85),240)}});
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
+}
+press('leftBtn',()=>move(-1),true);
+press('rightBtn',()=>move(1),true);
+press('rotBtn',()=>rotate());
+press('downBtn',()=>softDrop(),true);
+press('dropBtn',()=>hardDrop());
+$('pauseBtn').onclick=()=>{if(!running)return msg('Start the tower first.');paused=!paused;$('pauseBtn').textContent=paused?'▶':'⏸';msg(paused?'⏸ Paused on the wall.':'🏗️ Crane rolling again!');beep(paused?262:392,.1)};
+$('restartBtn').onclick=()=>{start(mode);msg('↻ Fresh wall. Set it true!')};
+$('playBtn').onclick=()=>start('free');
+$('dailyBtn').onclick=()=>start('daily');
+$('howBtn').onclick=()=>{const h=$('how');h.classList.toggle('show');$('howBtn').innerHTML=h.classList.contains('show')?'📜 &nbsp;HIDE THAT':'📜 &nbsp;HOW TO PLAY'};
+addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'){e.preventDefault();move(-1)}
+  else if(e.key==='ArrowRight'){e.preventDefault();move(1)}
+  else if(e.key==='ArrowUp'||e.key==='x'){e.preventDefault();rotate()}
+  else if(e.key==='ArrowDown'){e.preventDefault();softDrop()}
+  else if(e.key===' '){e.preventDefault();running?hardDrop():start(mode)}
+  else if(e.key==='p')$('pauseBtn').click();
+});
+let sw=null;
+cv.addEventListener('pointerdown',e=>{sw={x:e.clientX,y:e.clientY,t:Date.now(),moved:false}});
+cv.addEventListener('pointermove',e=>{
+  if(!sw||!running||paused)return;
+  const dx=e.clientX-sw.x,dy=e.clientY-sw.y;
+  if(Math.abs(dx)>cell*.7){move(dx>0?1:-1);sw.x=e.clientX;sw.moved=true}
+  else if(dy>cell*1.1){softDrop();sw.y=e.clientY;sw.moved=true}
+});
+cv.addEventListener('pointerup',e=>{
+  if(!sw)return;
+  if(!sw.moved&&Date.now()-sw.t<300){if(running&&!paused)rotate();else if(!running)msg('Tap RAISE THE TOWER first.')}
+  else if(e.clientY-sw.y>90&&Date.now()-sw.t<350)hardDrop();
+  sw=null;
+});
+addEventListener('resize',resize);
+grid=emptyGrid();score=0;courses=0;level=1;nextIdx=null;
+/* a dressed wall behind the opening card, cleared the moment play starts */
+[[13,0,0],[13,1,0],[13,2,0],[13,4,5],[13,5,5],[13,7,1],[12,0,3],[12,1,3],[12,2,3],[12,6,6],[11,1,2],[11,7,4]].forEach(([r,c,i])=>grid[r][c]=i);
+resize();hud();$('bestLine').textContent=best?'Best on this phone: '+best:'No tower raised yet — set the first best.';
+requestAnimationFrame(loop);
+window.__game={
+  state:()=>({running,paused,over,mode,score,courses,level,best,cols:COLS,rows:ROWS,
+    piece:piece?{idx:piece.idx,name:CLUSTERS[piece.idx].name,x:piece.x,y:piece.y,cells:piece.cells.map(c=>c.slice())}:null,
+    next:nextIdx,filled:grid.flat().filter(v=>v>=0).length,grid:grid.map(r=>r.slice())}),
+  start:start,move:move,rotate:rotate,drop:hardDrop,softDrop:softDrop,
+  restart:()=>start(mode),
+  seedSequence:(key,n)=>{const r=mulberry(hashSeed('kingdom-blocks-'+(key||todayKey())));return Array.from({length:n||12},()=>BAG[Math.floor(r()*BAG.length)])},
+  todayKey:todayKey,
+  forceClear:()=>{for(let c=0;c<COLS;c++)grid[ROWS-1][c]=0;clearCourses();hud();return courses},
+  forceGameOver:()=>{gameOver()},
+  setScore:n=>{score=n;hud()}
+};
+</script></body></html>
