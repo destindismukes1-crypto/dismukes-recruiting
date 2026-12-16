@@ -436,7 +436,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Crew Birthdays + Cheap Gas &amp; Food + Crew Drops v32.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Trade Battles v33.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -459,7 +459,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, and Crew Drops. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, and Trade Battles. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -784,6 +784,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="birthdays"><span>🎂</span>Crew Birthdays</button>
 <button class="menu-one" type="button" data-menu="gasfood"><span>⛽</span>Cheap Gas &amp; Food</button>
 <button class="menu-one" type="button" data-menu="drops"><span>👕</span>Crew Drops</button>
+<button class="menu-one" type="button" data-menu="battles"><span>🏆</span>Trade Battles</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -836,6 +837,7 @@ var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
 var memberBoards=[],boardsBad=false,boardHidden=[],storiesBad=false,storiesLoaded=false;
 var crewBoards=[],crewBoardsBad=false;
 var birthdays=[],birthdaysBad=false,myBirthday=null,gasFood=[],gasFoodBad=false;
+var battleWeek=null,battleCounts={},battlesBad=false;
 var alertTrades=[],alertSeen={at:"",ids:[]};
 try{alertTrades=JSON.parse(localStorage.getItem("dd-job-alert-trades")||"[]");
  if(!Array.isArray(alertTrades))alertTrades=[];
@@ -2420,6 +2422,60 @@ function dropsPanel(){
   +'<p><a class="bigbtn" href="../merch/">👕 ALL THE MERCH</a></p>'
   +'<p><a class="bigbtn" href="https://dismukesrecruiting.com/the-books/">📚 THE BOOKS</a></p>'
   +'<p class="small">No countdown, no made-up discount, stock, or sales count here, and no members-first claim — these are the same public Dismukes pages everybody sees, and their own pages carry the real prices and how ordering works.</p></div>';}
+
+/* v33 Trade Battles: the server sets the Eastern week and checks
+   every vote. Entries are only the real original posts already
+   loaded whose own time falls in that week -- shares never enter,
+   older posts are never backfilled, ties stay ties, and nothing
+   picks a winner or promises a prize. */
+function battleRows(){
+ if(battlesBad||feedBad||!battleWeek)return [];
+ var from=new Date(battleWeek.starts_at),to=new Date(battleWeek.ends_at);
+ return visibleOriginals().filter(function(x){
+   var at=new Date(x.created_at);return at>=from&&at<to;})
+  .map(function(x){return {x:x,
+    votes:battleCounts[x.post_id]?battleCounts[x.post_id].count:0};})
+  .sort(function(a,b){return b.votes-a.votes
+    ||new Date(b.x.created_at)-new Date(a.x.created_at);});}
+function battleDay(day){
+ return new Date(String(day)+"T12:00:00Z").toLocaleDateString([],{
+  weekday:"long",month:"long",day:"numeric",timeZone:"UTC"});}
+function battlesPanel(){
+ var rows=battleRows(),mine=battleWeek?battleWeek.my_post_id:null;
+ var canVote=!!(user&&myProfile&&myProfile.is_public);
+ var total=rows.reduce(function(n,r){return n+r.votes;},0);
+ return '<div class="job-door-panel"><p class="explore-section">🏆 TRADE BATTLES'
+  +(battlesBad||feedBad?"":' ('+rows.length+')')+'</p>'
+  +(battleWeek?'<p><strong>This week: '+esc(battleDay(battleWeek.week_start))
+     +' through '+esc(battleDay(battleWeek.week_last_day))
+     +', Eastern time.</strong> A week here runs Monday 12:00 AM Eastern through Sunday, and the next one starts Monday. Only original work posts put up this week are in — older posts are not pulled in.</p>':"")
+  +'<p>One vote total each week, never for your own post. You can move it or take it off while the week is running.</p>'
+  +(!user?'<p><strong>Sign in first</strong> to vote. Reading is open.</p>'
+    :!canVote?'<p><strong>Publish your public profile first</strong> — tap Me below — then you can vote.</p>'
+     +(mine?'<p><button class="hours-del" type="button" data-battle-off>🏆 TAKE MY VOTE OFF</button></p>':"")
+    :mine?'<p class="small">✅ Your one vote is in this week. Tap another post to move it, or take it off.</p>'
+     +(rows.some(function(r){return r.x.post_id===mine;})?""
+      :'<p class="small">The post you voted for is not showing on this phone right now, so it is not counted here.</p>'
+       +'<p><button class="hours-del" type="button" data-battle-off>🏆 TAKE MY VOTE OFF</button></p>')
+    :'<p class="small">You have not voted this week yet.</p>')
+  +'<p class="status" data-battle-status role="status" aria-live="polite"></p>'
+  +(battlesBad?'<p><strong>Trade Battles could not load.</strong> No vote was counted or made up.</p>'
+   :feedBad?'<p><strong>Posts could not load.</strong> No entry or vote was counted or made up.</p>'
+   :!rows.length?'<p><strong>0 original posts up this Eastern week yet.</strong> The first real hand who posts their work this week lands here.</p>'
+   :'<p class="small"><strong>'+total+' real vote'+(total===1?"":"s")
+     +' on the posts showing.</strong> Most votes first; ties stay ties, newest first only so the page has an order. No winner is picked here.</p>'
+    +rows.map(function(r){
+      var x=r.x;
+      return '<p class="explore-section">🏆 '+r.votes+' vote'+(r.votes===1?"":"s")
+       +(mine===x.post_id?' · ✅ YOUR VOTE':"")+'</p>'
+       +postCards([x],"")
+       +(x.mine?'<p class="small"><strong>Your post.</strong> No voting for your own work — pick another hand’s.</p>'
+        :!canVote?""
+        :mine===x.post_id
+         ?'<button class="bigbtn" type="button" data-battle-off>✅ YOUR VOTE — TAP TO TAKE IT OFF</button>'
+         :'<button class="bigbtn" type="button" data-battle-vote="'+esc(x.post_id)+'">🏆 '
+           +(mine?"MOVE MY VOTE HERE":"VOTE FOR THIS WORK")+'</button>');}).join(""))
+  +'<p class="small">Newest loaded original posts only, the same feed everybody sees, so a this-week post older than the loaded feed is not shown as a card here; shares never enter or duplicate a post. People and posts hidden on this phone stay out of its counts. Real votes only — no prize, no cash, no job, and no guarantee rides on this, and Dismukes Recruiting does not check or endorse the work. Contact is never public.</p></div>';}
 /* v29 Job Alerts by Trade: choices and the seen mark live only in
    this phone's storage. Matching reads the trade line of the real
    crew jobs already loaded -- in-app only, nothing is sent anywhere.
@@ -2683,6 +2739,8 @@ function renderJobDoors(){
   {key:"gasfood",icon:"⛽",name:"CHEAP GAS & FOOD",
    small:gasFoodBad?"could not load":gasFoodRows().length+" real note"+(gasFoodRows().length===1?"":"s")},
   {key:"drops",icon:"👕",name:"CREW DROPS",small:"merch · books"},
+  {key:"battles",icon:"🏆",name:"TRADE BATTLES",
+   small:battlesBad||feedBad?"could not load":battleRows().length+" this week"},
   {key:"hawkfeed",icon:"🦅",name:"HAWK IN FEED",small:"your own hawk"},
   {key:"secondchance",icon:"🚪",name:"SECOND CHANCE",small:"straight talk"},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
@@ -2817,6 +2875,7 @@ function renderJobDoors(){
  else if(jobDoor==="birthdays"){html+=birthdaysPanel();}
  else if(jobDoor==="gasfood"){html+=gasFoodPanel();}
  else if(jobDoor==="drops"){html+=dropsPanel();}
+ else if(jobDoor==="battles"){html+=battlesPanel();}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -2932,6 +2991,19 @@ function renderJobDoors(){
    b.disabled=true;
    var r=await db.rpc("network_delete_gas_food_entry",{p_entry:b.dataset.gasDelete});
    if(r.error)b.disabled=false;else await loadFeed();};});
+
+ function battleSay(m){var n=box.querySelector("[data-battle-status]");
+  if(n){n.className="status error";n.textContent=m;}}
+ [].forEach.call(box.querySelectorAll("[data-battle-vote]"),function(b){
+  b.onclick=async function(){b.disabled=true;
+   var r=await db.rpc("network_set_trade_battle_vote",{p_post:b.dataset.battleVote});
+   if(r.error){b.disabled=false;battleSay(r.error.message);return;}
+   await loadFeed();};});
+ [].forEach.call(box.querySelectorAll("[data-battle-off]"),function(b){
+  b.onclick=async function(){b.disabled=true;
+   var r=await db.rpc("network_set_trade_battle_vote",{p_post:null});
+   if(r.error){b.disabled=false;battleSay(r.error.message);return;}
+   await loadFeed();};});
  [].forEach.call(box.querySelectorAll("[data-paycheck]"),function(input){
   input.oninput=function(){paycheckDraft[input.dataset.paycheck]=input.value;};});
  function paycheckSay(m,bad){var n=box.querySelector("[data-paycheck-status]");
@@ -3120,6 +3192,12 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  if(user){var mbd=await db.rpc("network_my_birthday");
   myBirthday=(!mbd.error&&mbd.data&&mbd.data[0])||null;}else myBirthday=null;
  var gf=await db.rpc("network_gas_food_feed");gasFoodBad=!!gf.error;gasFood=gf.error?[]:(gf.data||[]);
+ var bw=await db.rpc("network_trade_battle_week");
+ var bc=await db.rpc("network_trade_battle_counts");
+ battlesBad=!!(bw.error||bc.error);
+ battleWeek=(!bw.error&&bw.data&&bw.data[0])||null;battleCounts={};
+ if(!bc.error)(bc.data||[]).forEach(function(x){
+  battleCounts[x.post_id]={count:Number(x.vote_count)||0,mine:!!x.i_voted};});
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -3567,6 +3645,7 @@ var MENU_ACTIONS={
  birthdays:function(){menuDoor("birthdays");},
  gasfood:function(){menuDoor("gasfood");},
  drops:function(){menuDoor("drops");},
+ battles:function(){menuDoor("battles");},
  shield:function(){menuDoor("shield");},
  alerts:function(){menuDoor("alerts");},
  morning:function(){menuDoor("morning");},
