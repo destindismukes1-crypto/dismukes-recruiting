@@ -53,7 +53,7 @@ a{color:#39ff14}
 <label>Pick your look / job clothes</label><div class="outfits" id="outfits"></div>
 <label>Pick a pet to follow you</label><div class="bar" id="pets"></div>
 <div class="rules small"><b>World rules:</b> be decent. No threats, hate, sexual talk with minors, scams, spam, or anybody's private phone, address, passwords or bank info. Chat is live and not saved by this game. There is no human moderator watching — block anybody you don't want to see.</div>
-<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things. 🎯 QUEST pays 25 DD Coins for each new place, 🏠 UNSTICK always gets you home.</p>
+<p class="small">Your place, DD Coins, powers, house and business save on this device only — no account and no cloud save. Left stick moves, drag the right side to look around, green button does things. 🎯 QUEST pays 25 DD Coins for each new place, 🏠 UNSTICK always gets you home. <b>Every ride takes friends:</b> stand by a real player's ride and tap JOIN RIDE — cars, horses, helicopter, submarine, rocket, UFO, all of it.</p>
 <button class="big" id="enter">ENTER THE 3D WORLD</button>
 <button id="reset" type="button" style="margin-top:10px;background:none;border:1px solid #7a4a4a;color:#ffb4b4;border-radius:10px;padding:9px 12px;font-weight:800">Reset my save on this device</button>
 <p class="small" id="joinErr"></p>
@@ -123,7 +123,7 @@ function zoneOf(x=me.x,z=me.z){if(me.region==='space')return'space';
 const ZN={city:'🏙️ DD City',north:'🌆 North DD City',country:'🌾 Country Roads',trails:'🌲 South Trails',island:'🏝️ DD Island',yard:'👷 Job Yard',airport:'✈️ Airport',mud:'🛞 Mud & Stables',market:'🌙 Midnight Market',ocean:'🌊 The Water',carrier:'🚢 Flight Carrier',atlantis:'🏛️ Atlantis',space:'🚀 DD Station'};
 function save(){if(!entered)return;localStorage.setItem(SAVE_KEY,JSON.stringify({name:me.name,form:me.form,outfit:me.outfit,pet:me.pet,
  wx:Math.round(me.x*10)/10,wy:Math.round(me.y*10)/10,wz:Math.round(me.z*10)/10,yaw:me.yaw,region:me.region,money,house,biz,
- powers:[...owned],ride:vehicle?vehicle.id:'',treasure,weather,visited:[...visited]}))}
+ powers:[...owned],ride:vehicle&&rideRole==='driver'?vehicle.id:'',treasure,weather,visited:[...visited]}))}
 function toast(t,ms=2800){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',ms)}
 let visited=new Set(Array.isArray(S.visited)?S.visited.filter(z=>ZN[z]):[]);
 const QUESTS=['city','yard','mud','market','airport','carrier','atlantis','space','island','trails'];
@@ -134,7 +134,7 @@ function hud(){questTick();$('money').textContent='🪙 '+money+(house?' 🏠':'
  const n=1+[...players.values()].filter(p=>!blocked.has(p.id)).length;$('online').textContent='🟢 '+n+' real';}
 
 /* ============ three setup ============ */
-let renderer,scene,camera,sun,hemi,water,stars,rain,playerG,playerPlane,petG,beam;const staticCull=[];let slowT=0,lastRide='';
+let renderer,scene,camera,sun,hemi,water,stars,rain,playerG,playerPlane,petG,beam;const staticCull=[];let slowT=0,lastRide='',quality=2,qBad=0,frameMs=16;
 const colliders=[],vehicles=[],npcs=[],traffic=[],spinners=[],projectiles=[],robots=[],billboards=[],interacts=[];
 const texCache={},matCache={};
 function ctex(w,h,fn,key){if(key&&texCache[key])return texCache[key];
@@ -534,9 +534,9 @@ function buildExpansion(){
 }
 function cullStatic(){for(const o of staticCull){
  o.visible=(me.region==='space'?o.position.y>80:o.position.y<100)&&
-  Math.hypot(o.position.x-me.x,o.position.y-me.y,o.position.z-me.z)<235}
+  Math.hypot(o.position.x-me.x,o.position.y-me.y,o.position.z-me.z)<(quality?235:155)}
  for(const v of vehicles)v.g.visible=v===vehicle||
-  ((me.region==='space')===(v.mode==='space')&&Math.hypot(v.x-me.x,v.y-me.y,v.z-me.z)<235);
+  (v.region===me.region&&Math.hypot(v.x-me.x,v.y-me.y,v.z-me.z)<235);
  for(const n of npcs)n.g.visible=Math.hypot(n.g.position.x-me.x,n.g.position.y-me.y,n.g.position.z-me.z)<180}
 
 /* ============ people ============ */
@@ -715,9 +715,15 @@ function ufoMesh(){const g=new THREE.Group();
   g.add(sph(.24,new THREE.MeshBasicMaterial({color:i%2?0x39ff14:0xffd166}),Math.cos(a)*3.15,1.05,Math.sin(a)*3.15))}
  return g}
 
+function capFor(id,name){
+ if(id.startsWith('horse')||id==='trailhorse'||id==='bike'||id==='atv'||id==='trailatv'||id==='fast'||id==='jet')return 2;
+ if(id==='crewtruck')return 6; if(name.includes('truck'))return 5;
+ if(id==='heli')return 6; if(id==='plane'||id==='boat'||id==='islandboat'||id==='sub'||id.startsWith('rocket'))return 8;
+ if(id==='ufo')return 6; return 4} // every car, traffic car included
 function addVehicle(id,name,mesh,x,z,yaw,mode,speed,y=0,seat=1){
  mesh.position.set(x,y,z);mesh.rotation.y=yaw;scene.add(mesh);
- const v={id,name,g:mesh,x,z,y,yaw,mode,speed,seat,ai:null,abandonedAt:0,home:{x,z,y,yaw},homeAi:null};vehicles.push(v);return v}
+ const v={id,name,g:mesh,x,z,y,yaw,mode,speed,seat,cap:capFor(id,name),region:mode==='space'?'space':'earth',
+  ai:null,abandonedAt:0,net:null,home:{x,z,y,yaw},homeAi:null};vehicles.push(v);return v}
 function buildVehicles(){
  const cols=[0xb91c1c,0x2563eb,0xe8b400,0x166534,0xe5e7e4,0x22282c,0x7c3aed,0xd97706];
  [[-18,-28,0],[-62,22,Math.PI],[42,-58,0],[-122,78,Math.PI/2],[58,78,Math.PI/2],[-18,82,0]].forEach((p,i)=>
@@ -736,8 +742,8 @@ function buildVehicles(){
  addVehicle('boat','boat',boatMesh(),152,20,1.2,'water',22,0,1.4);
  addVehicle('sub','submarine',boatMesh(true),162,-2,1.4,'sub',18,-.5,1);
  addVehicle('ufo','UFO',ufoMesh(),58,-142,0,'space',34,132,1.4);
- const rk=rocketMesh();rk.position.set(98,0,-182);scene.add(rk);collide(98,-182,3);
- const rk2=rocketMesh();rk2.position.set(16,130.4,-182);scene.add(rk2);
+ addVehicle('rocket','rocket',rocketMesh(),98,-182,0,'rocket',0,0,1);
+ const rk2=addVehicle('rocket2','rocket',rocketMesh(),16,-182,0,'rocket',0,130.4,1);rk2.region='space';
  // traffic that really drives the streets (ambience, not online players)
  const loops=[[[-66,-96],[-66,61],[-14,61],[-14,-96]],[[-126,6],[-126,-96],[-66,-96],[-66,6]],
   [[46,61],[46,-41],[-14,-41],[-14,61]],[[-186,61],[-186,-96],[-126,-96],[-126,61]],
@@ -805,7 +811,7 @@ function init3D(){
  buildInteracts();resize();addEventListener('resize',resize);
  // restore ride
  if(S.ride){const v=vehicles.find(q=>q.id===S.ride);
-  if(v){v.x=me.x;v.z=me.z;v.y=me.y;v.yaw=me.yaw;mount(v,true)}}
+  if(v&&!driverOf(v,false)){v.x=me.x;v.z=me.z;v.y=me.y;v.yaw=me.yaw;v.region=me.region;mount(v,true)}}
  requestAnimationFrame(loop);
 }
 function resize(){if(!renderer)return;renderer.setSize(innerWidth,innerHeight);
@@ -832,8 +838,6 @@ function buildInteracts(){
  point(-38,-63,8,()=>'🔧 Garage — tune your ride',()=>toast(vehicle?'Tuned up. She runs right.':'Bring a car or truck in and we will tune it.'));
  point(35,148,13,()=>'🌙 Midnight Market — powers & tools',()=>{renderShop();$('shopPanel').style.display='block'});
  point(-95,128,10,()=>'🛞 Mud run (+15)',()=>reward(15,vehicle?'Mud run done. Covered in it.':'You ran the mud on foot.'));
- point(98,-174,10,()=>'🚀 Ride the rocket to DD Station',()=>travel('space'),()=>me.region==='earth');
- point(16,-174,10,()=>'🚀 Rocket back to Earth',()=>travel('earth'),()=>me.region==='space');
  point(208,108,15,()=>treasure?'🏛️ Atlantis temple':'💎 Atlantis treasure',()=>{
   if(treasure)return toast('Atlantis. The mermaids know you now.');
   if(!owned.has('map'))return toast('Something glows in the temple. The Midnight Market map knows where.');
@@ -854,19 +858,79 @@ function travel(to){
  if(to==='space'){me.region='space';me.x=24;me.z=-176;me.y=130.4;toast('🚀 DD Station. Aliens, a UFO, and Earth below you.',3600)}
  else{me.region='earth';me.x=92;me.z=-168;me.y=0;toast('Back on Earth at the airport.')}
  vel={x:0,z:0};vy=0;loop.init=0;hud();save();sendPos(true);ch?.track(publicMe());voiceZoneChanged()}
-function mount(v,quiet){vehicle=v;v.ai=null;v.abandonedAt=0;lastRide=v.id;me.ride=v.id;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=v.yaw;
- if(!quiet)toast((v.mode==='land'?'You took the ':'You are in the ')+v.name+'. '+
-  (v.mode==='fly'||v.mode==='space'?'⬆ climbs, ⬇ drops.':v.mode==='sub'?'⬇ dives, ⬆ surfaces.':'Green button gets you out.'));
- save();sendPos(true)}
-function dismount(){if(!vehicle)return;const v=vehicle;vehicle=null;me.ride='';v.abandonedAt=Date.now();
- me.x=v.x+Math.cos(v.yaw)*3;me.z=v.z-Math.sin(v.yaw)*3;
- if(v.mode==='fly'||v.mode==='space')me.y=Math.max(groundAt(me.x,me.z),Math.min(me.y,groundAt(me.x,me.z)+2));
- vel={x:0,z:0};save();sendPos(true)}
 
-function respawnVehicle(v){if(!v||v===vehicle)return false;
- Object.assign(v,v.home);v.ai=v.homeAi?JSON.parse(JSON.stringify(v.homeAi)):null;v.abandonedAt=0;return true}
+/* ============ real multiplayer passengers: every ride ============ */
+let rideRole='',rideSeat=0,rideVy=0,rocketAt=0;
+const isDriver=p=>p.ride&&p.role!=='pass';
+function occupants(v){const a=[...players.values()].filter(p=>p.ride===v.id&&!blocked.has(p.id));
+ if(vehicle===v)a.push({id:me.id,name:me.name,ride:v.id,role:rideRole,seat:rideSeat,x:me.x,y:me.y,z:me.z,yaw:me.yaw,region:me.region,spd:Math.hypot(vel.x,vel.z,rideVy)});
+ return a}
+function driverOf(v,includeMe=true){return occupants(v).filter(p=>isDriver(p)&&(includeMe||p.id!==me.id)).sort((a,b)=>a.id<b.id?-1:1)[0]||null}
+function rideInfo(v){const o=occupants(v),d=o.find(isDriver);
+ return (d?d.name+' driving':'No driver')+' · '+Math.min(o.length,v.cap)+'/'+v.cap+' seats'+
+  (o.length?' · '+o.map(p=>p.name).join(', '):'')}
+function seatPos(v,seat){
+ if(!seat)return{x:v.x,z:v.z};
+ const open=v.id.startsWith('horse')||v.id==='trailhorse'||v.id==='bike'||v.id==='atv'||v.id==='trailatv';
+ const big=['plane','boat','islandboat','sub','ufo','rocket','rocket2','crewtruck'].includes(v.id)?1.7:1;
+ const seats=open?[[0,-1.3]]:[[1,.5],[-1,-1.3],[1,-1.3],[-1,-2.8],[1,-2.8],[0,-4.2],[-1,-4.2],[1,-4.2],[0,-5.6],[-1,-5.6],[1,-5.6]];
+ const q=seats[Math.min(seat-1,seats.length-1)],lx=q[0]*big,lz=q[1]*big;
+ return{x:v.x+Math.sin(v.yaw)*lz+Math.cos(v.yaw)*lx,z:v.z+Math.cos(v.yaw)*lz-Math.sin(v.yaw)*lx}}
+function freeSeat(v){const used=new Set(occupants(v).filter(p=>p.id!==me.id).map(p=>p.seat));
+ for(let i=1;i<v.cap;i++)if(!used.has(i))return i;return -1}
+function rideTrack(){sendPos(true);clearTimeout(rideTrack.t);rideTrack.t=setTimeout(()=>sendPos(true),420)} // broadcast only: presence track has a strict rate limit
+function vehState(v){return{id:v.id,x:Math.round(v.x*10)/10,y:Math.round(v.y*10)/10,z:Math.round(v.z*10)/10,
+ yaw:Math.round(v.yaw*100)/100,region:v.region,ai:!!v.ai}}
+function sendVeh(v){ch?.send({type:'broadcast',event:'veh',payload:{from:me.id,list:[vehState(v)]}})}
+function applyVeh(q){const v=vehicles.find(a=>a.id===q.id);
+ if(!v||(vehicle===v&&rideRole==='driver')||driverOf(v,false))return;
+ v.net={x:clamp(+q.x||0,-390,372),y:clamp(+q.y||0,-18,195),z:clamp(+q.z||0,-310,310),yaw:+q.yaw||0};
+ v.region=q.region==='space'?'space':'earth';
+ v.ai=q.ai&&v.homeAi?JSON.parse(JSON.stringify(v.homeAi)):null;if(v.ai)v.net=null;v.abandonedAt=0}
+function joinRide(v){const d=driverOf(v,false);if(!d)return mount(v);
+ if((d.spd||0)>7)return toast('Too fast to get in. Ask '+d.name+' to slow down.');
+ const seat=freeSeat(v);if(seat<0||occupants(v).length>=v.cap)return toast('That '+v.name+' is full — '+v.cap+'/'+v.cap+' seats.');
+ vehicle=v;rideRole='pass';rideSeat=seat;v.ai=null;v.abandonedAt=0;lastRide=v.id;me.ride=v.id;me.region=d.region;v.region=d.region;
+ v.x=d.x;v.y=d.y;v.z=d.z;v.yaw=d.yaw;const q=seatPos(v,seat);me.x=q.x;me.z=q.z;me.y=v.y;me.yaw=v.yaw;vel={x:d.vx||0,z:d.vz||0};
+ toast('🙋 You are riding with '+d.name+' in the '+v.name+' · seat '+(seat+1)+' of '+v.cap+'. Green button gets you out.',4000);
+ save();rideTrack();return true}
+function angleTo(a,b,t){let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;return a+d*t}
+function launchRocket(){if(!vehicle||vehicle.mode!=='rocket'||rideRole!=='driver'||Date.now()-rocketAt<2500)return;
+ rocketAt=Date.now();const v=vehicle,toSpace=me.region!=='space';
+ me.region=v.region=toSpace?'space':'earth';
+ if(toSpace){v.x=16;v.z=-182;v.y=130.4}else{v.x=98;v.z=-182;v.y=0}
+ v.yaw=0;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=0;vel={x:0,z:0};vy=0;loop.init=0;
+ toast(toSpace?'🚀 DD Station. Everybody aboard made it.':'🚀 Back on Earth at the airport. Everybody aboard made it.',4000);
+ hud();save();rideTrack();voiceZoneChanged()}
+function passengerStep(dt){const v=vehicle;let d=driverOf(v,false);
+ if(!d){ // driver left or disconnected: lowest real seat takes the wheel, nobody stranded
+  const crew=occupants(v).sort((a,b)=>a.seat-b.seat||(a.id<b.id?-1:1));
+  if(crew[0]?.id===me.id){rideRole='driver';rideSeat=0;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=v.yaw;vel={x:0,z:0};
+   toast('🔑 The driver left — you have the '+v.name+' now. Nobody got stranded.',4200);save();rideTrack();return false}
+  vel={x:0,z:0};sendPos();return true}
+ const crew=occupants(v).filter(p=>p.role==='pass').sort((a,b)=>a.seat-b.seat||(a.id<b.id?-1:1));
+ if(crew.findIndex(p=>p.id===me.id)>=v.cap-1&&crew.length>v.cap-1){dismount();toast('That ride filled up, so you stepped out safe.');return true}
+ if(crew.some(p=>p.id!==me.id&&p.seat===rideSeat&&p.id<me.id)){const q=freeSeat(v);if(q<0){dismount();return true}rideSeat=q;rideTrack()}
+ const far=Math.hypot(d.x-v.x,d.y-v.y,d.z-v.z)>32||d.region!==me.region,t=far?1:Math.min(1,dt*9);
+ v.x=lerp(v.x,d.x+(d.vx||0)*.06,t);v.y=lerp(v.y,d.y,t);v.z=lerp(v.z,d.z+(d.vz||0)*.06,t);v.yaw=angleTo(v.yaw,d.yaw,t);
+ me.region=v.region=d.region;const q=seatPos(v,rideSeat);me.x=q.x;me.z=q.z;me.y=v.y;me.yaw=v.yaw;
+ vel={x:d.vx||0,z:d.vz||0};sendPos();return true}
+function mount(v,quiet){if(driverOf(v,false))return joinRide(v);
+ vehicle=v;rideRole='driver';rideSeat=0;v.ai=null;v.net=null;v.abandonedAt=0;lastRide=v.id;me.ride=v.id;me.x=v.x;me.z=v.z;me.y=v.y;me.yaw=v.yaw;
+ if(!quiet)toast((v.mode==='land'?'You took the ':'You are in the ')+v.name+' · '+v.cap+' seats, friends can JOIN RIDE. '+
+  (v.mode==='rocket'?'Hold ⬆ to launch everybody aboard.':v.mode==='fly'||v.mode==='space'?'⬆ climbs, ⬇ drops.':v.mode==='sub'?'⬇ dives, ⬆ surfaces.':'Green button gets you out.'),4000);
+ save();rideTrack()}
+function dismount(){if(!vehicle)return;const v=vehicle,was=rideRole;vehicle=null;rideRole='';rideSeat=0;me.ride='';
+ const left=occupants(v);v.abandonedAt=left.length?0:Date.now();
+ me.x=v.x+Math.cos(v.yaw)*3.4;me.z=v.z-Math.sin(v.yaw)*3.4;me.y=v.y;
+ if(v.mode==='fly'||v.mode==='space')me.y=Math.max(groundAt(me.x,me.z),Math.min(me.y,groundAt(me.x,me.z)+2));
+ if(v.mode==='rocket')me.y=me.region==='space'?130.4:0;
+ vel={x:0,z:0};save();rideTrack();if(was==='driver'&&!left.length)sendVeh(v)}
+
+function respawnVehicle(v){if(!v||v===vehicle||occupants(v).length)return false;
+ Object.assign(v,v.home);v.region=v.id==='rocket2'||v.mode==='space'?'space':'earth';v.net=null;v.ai=v.homeAi?JSON.parse(JSON.stringify(v.homeAi)):null;v.abandonedAt=0;sendVeh(v);return true}
 function checkRespawns(now=Date.now()){let n=0;
- for(const v of vehicles){if(v===vehicle||!v.abandonedAt||v.ai)continue;
+ for(const v of vehicles){if(v===vehicle||occupants(v).length||!v.abandonedAt||v.ai)continue;
   const age=now-v.abandonedAt;
   if(age>90000||(age>25000&&dist2(me,v)>35)){if(respawnVehicle(v))n++}}
  return n}
@@ -876,7 +940,8 @@ function respawnRide(){if(vehicle)return toast('You are already in the '+vehicle
  else if(me.y<-2)v=vehicles.find(q=>q.id==='sub');
  else if(me.x>132&&Math.hypot(me.x-305,me.z+225)>32)v=vehicles.find(q=>q.id==='boat');
  else{v=vehicles.find(q=>q.id===lastRide&&q.mode==='land')||
-  vehicles.filter(q=>q.mode==='land'&&!q.ai).sort((a,b)=>dist2(me,a)-dist2(me,b))[0]}
+  vehicles.filter(q=>q.mode==='land'&&!q.ai&&!occupants(q).length).sort((a,b)=>dist2(me,a)-dist2(me,b))[0]}
+ if(v&&occupants(v).length)return toast('Real players are in that '+v.name+' — it will not be yanked away.');
  if(!v)return toast('No ride found.');
  v.ai=null;v.abandonedAt=Date.now();lastRide=v.id;
  if(v.id==='sub'){v.x=clamp(me.x+6,136,366);v.z=clamp(me.z,-304,304);v.y=clamp(me.y+1,-13,-.6)}
@@ -885,12 +950,16 @@ function respawnRide(){if(vehicle)return toast('You are already in the '+vehicle
  else{v.x=clamp(me.x+Math.sin(me.yaw)*6,-384,124);v.z=clamp(me.z+Math.cos(me.yaw)*6,-304,304);v.y=groundAt(v.x,v.z)}
  v.yaw=me.yaw;toast('↻ Your '+v.name+' respawned right here. Walk to it and get in.',3400);save();return v}
 function nearestAction(){
- if(vehicle)return{label:'🚶 Get out of the '+vehicle.name,fn:()=>dismount()};
+ if(vehicle)return{kind:'out',label:(vehicle.mode==='rocket'?'🚀 ':'🚶 ')+vehicle.name+' · '+rideInfo(vehicle)+
+  (vehicle.mode==='rocket'&&rideRole==='driver'?' · HOLD ⬆ TO LAUNCH':'')+' · GET OUT',fn:()=>dismount()};
  let best=null,bd=1e9;
- for(const v of vehicles){if(me.region==='space'&&v.mode!=='space')continue;
-  if(me.region==='earth'&&v.mode==='space')continue;
-  const d=Math.hypot(me.x-v.x,me.z-v.z);
-  if(d<7.5&&d<bd){bd=d;best={label:'🔑 '+(v.id.startsWith('horse')||v.id==='trailhorse'?'Ride':'Hijack')+' the '+v.name,fn:()=>mount(v)}}}
+ for(const v of vehicles){if(v.region!==me.region)continue;
+  const d=dist2(me,v);if(d>9||Math.abs(me.y-v.y)>8)continue;
+  const dr=driverOf(v,false),score=d-(dr?4:0);if(score>=bd)continue;bd=score;
+  if(dr&&(dr.spd||0)>7)best={kind:'join',label:'🙋 '+dr.name+"'s "+v.name+' is moving too fast — ask them to slow down',fn:()=>toast('Too fast to get in safe.')};
+  else if(dr&&occupants(v).length>=v.cap)best={kind:'join',label:'🙋 '+dr.name+"'s "+v.name+' is FULL · '+v.cap+'/'+v.cap,fn:()=>toast('Every seat is taken.')};
+  else if(dr)best={kind:'join',label:'🙋 JOIN RIDE — '+dr.name+"'s "+v.name+' · '+occupants(v).length+'/'+v.cap+' seats',fn:()=>joinRide(v)};
+  else best={label:'🔑 '+(v.id.startsWith('horse')||v.id==='trailhorse'?'Ride':v.mode==='rocket'?'Board':'Hijack')+' the '+v.name+' · '+v.cap+' seats',fn:()=>mount(v)}}
  if(best)return best;
  for(const q of interacts){if(q.cond&&!q.cond())continue;
   const d=Math.hypot(me.x-q.x,me.z-q.z);if(d<q.r&&d<bd){bd=d;best={label:q.label(),fn:q.fn}}}
@@ -973,11 +1042,15 @@ function groundAt(x,z){
  return 0}
 function jump(){if(!entered||vehicle||Date.now()<flyUntil)return;
  if(Math.abs(me.y-groundAt(me.x,me.z))<.2||me.x>130)vy=7.5}
-function step(dt,t){
+function step(dt,t){const y0=me.y;
  let ix=input.x,iy=input.y;
  if(keys.a)ix-=1;if(keys.d)ix+=1;if(keys.w)iy-=1;if(keys.s)iy+=1;
  if(keys.arrowleft)camYaw+=dt*2.2;if(keys.arrowright)camYaw-=dt*2.2;
  if(keys.arrowup)camPitch=clamp(camPitch-dt*1.4,.06,1.05);if(keys.arrowdown)camPitch=clamp(camPitch+dt*1.4,.06,1.05);
+ if(vehicle&&rideRole==='pass'&&passengerStep(dt))return;
+ if(vehicle&&rideRole==='driver'){const other=driverOf(vehicle,false);
+  if(other&&other.id<me.id){const v=vehicle;vehicle=null;rideRole='';me.ride='';joinRide(v);return}}
+ if(vehicle?.mode==='rocket'){vel={x:0,z:0};if(held.has('up')||keys[' '])launchRocket();return}
  const L=Math.hypot(ix,iy);if(L>1){ix/=L;iy/=L}
  const F={x:-Math.sin(camYaw),z:-Math.cos(camYaw)},R={x:-F.z,z:F.x};
  const want={x:F.x*-iy+R.x*ix,z:F.z*-iy+R.z*ix};
@@ -1031,7 +1104,7 @@ function step(dt,t){
    r.down=6;r.g.rotation.x=-Math.PI/2.3;p.t=0;reward(p.k==='foam'?10:20,'Robot target down. Nobody got hurt.')}
   if(p.t<=0){scene.remove(p.m);projectiles.splice(i,1)}}
  robots.forEach(r=>{if(r.down>0){r.down-=dt;if(r.down<=0)r.g.rotation.x=0}});
- if(Math.hypot(vel.x,vel.z)>.4||up||dn)sendPos();
+ rideVy=dt?(me.y-y0)/dt:0;if(Math.hypot(vel.x,vel.z)>.4||up||dn)sendPos();
 }
 function fireSpark(){const m=sph(.09,new THREE.MeshBasicMaterial({color:0xffc861}),-224+Math.random()*3,2+Math.random()*2.4,-150+Math.random()*3);
  scene.add(m);setTimeout(()=>scene.remove(m),180)}
@@ -1067,10 +1140,19 @@ function environment(){
  else{scene.background.set(0x87b5d6);scene.fog.color.set(0x9db8c8);scene.fog.near=150;scene.fog.far=430;
   hemi.intensity=.82;sun.intensity=1.05;sun.color.set(0xffe3b0)}}
 function loop(now){requestAnimationFrame(loop);
- const dt=Math.min(.12,(now-lastT)/1000||.016);lastT=now;const t=now/1000;
+ const raw=now-lastT;frameMs=frameMs*.92+Math.min(raw,250)*.08;
+ if(raw>48&&++qBad>6&&quality>0){quality--;qBad=0;renderer.setPixelRatio(quality?.82:.58);
+  if(!quality){renderer.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}
+  resize();cullStatic()}else if(raw<=48)qBad=Math.max(0,qBad-1);
+ const dt=Math.min(.12,raw/1000||.016);lastT=now;const t=now/1000;
  step(dt/2,t);step(dt/2,t);
+ for(const p of players.values())if(isDriver(p)){const v=vehicles.find(a=>a.id===p.ride);
+  if(v&&v!==vehicle){v.ai=null;v.abandonedAt=0;v.region=p.region;
+   v.net={x:p.x+(p.vx||0)*.06,y:p.y,z:p.z+(p.vz||0)*.06,yaw:p.yaw}}}
+ for(const v of vehicles)if(v.net&&v!==vehicle){const t=Math.hypot(v.net.x-v.x,v.net.y-v.y,v.net.z-v.z)>32?1:Math.min(1,dt*9);
+  v.x=lerp(v.x,v.net.x,t);v.y=lerp(v.y,v.net.y,t);v.z=lerp(v.z,v.net.z,t);v.yaw=angleTo(v.yaw,v.net.yaw,t)}
  // traffic + street life
- for(const v of vehicles){if(v.ai&&v!==vehicle){const q=v.ai.lp[v.ai.i],dx=q[0]-v.x,dz=q[1]-v.z,d=Math.hypot(dx,dz);
+ for(const v of vehicles){if(v.ai&&v!==vehicle&&!occupants(v).length){const q=v.ai.lp[v.ai.i],dx=q[0]-v.x,dz=q[1]-v.z,d=Math.hypot(dx,dz);
     if(d<3)v.ai.i=(v.ai.i+1)%v.ai.lp.length;
     else if(Math.hypot(me.x-v.x,me.z-v.z)>8||vehicle){v.yaw=Math.atan2(dx,dz);
      v.x+=dx/d*v.ai.s*dt;v.z+=dz/d*v.ai.s*dt}}
@@ -1088,7 +1170,7 @@ function loop(now){requestAnimationFrame(loop);
  // player + pet
  const moving=Math.hypot(vel.x,vel.z);
  playerG.position.set(me.x,me.y+(vehicle?vehicle.seat:Math.abs(Math.sin(t*9))*.1*Math.min(1,moving/6)),me.z);
- playerG.visible=!(vehicle&&!['horse1','horse2','horse3','atv','bike'].includes(vehicle.id));
+ playerG.visible=!(vehicle&&!['horse1','horse2','horse3','trailhorse','atv','trailatv','bike','boat','islandboat'].includes(vehicle.id));
  playerPlane.rotation.z=vehicle?0:Math.sin(t*9)*.045*Math.min(1,moving/6);
  if(!petPos)petPos={x:me.x+2,z:me.z+2};
  const px=me.x-Math.sin(me.yaw)*1.2+Math.cos(me.yaw)*1.7,pz=me.z-Math.cos(me.yaw)*1.2-Math.sin(me.yaw)*1.7;
@@ -1111,8 +1193,8 @@ function loop(now){requestAnimationFrame(loop);
  sun.position.set(me.x+70,me.y+105,me.z+38);sun.target.position.set(me.x,me.y,me.z);
  environment();
  const a=nearestAction(),pr=$('prompt');
- if(a){pr.textContent=a.label;pr.style.display='block';$('act').style.opacity=1}
- else{pr.style.display='none';$('act').style.opacity=.45}
+ if(a){pr.textContent=a.label;pr.style.display='block';$('act').style.opacity=1;$('act').textContent=a.kind==='join'?'JOIN RIDE':a.kind==='out'?'GET OUT':'DO IT'}
+ else{pr.style.display='none';$('act').style.opacity=.45;$('act').textContent='DO IT'}
  if(now-slowT>600){slowT=now;checkRespawns();cullStatic()}
  if(now-mapT>160){mapT=now;drawMap();hud()}
  renderer.render(scene,camera)}
@@ -1142,13 +1224,13 @@ function drawMap(){const g=$('map').getContext('2d'),W=276,H=212;
 /* ============ real server: presence, text, opt-in voice ============ */
 function publicMe(){return{id:me.id,name:me.name,outfit:me.outfit,form:me.form,pet:me.pet,region:me.region,
  zone:zoneOf(),x:Math.round(me.x*10)/10,y:Math.round(me.y*10)/10,z:Math.round(me.z*10)/10,
- yaw:Math.round(me.yaw*100)/100,ride:me.ride,power:me.power,voice:me.voice}}
+ yaw:Math.round(me.yaw*100)/100,ride:me.ride,role:rideRole,seat:rideSeat,spd:Math.round(Math.hypot(vel.x,vel.z,rideVy)*10)/10,vx:Math.round(vel.x*10)/10,vz:Math.round(vel.z*10)/10,power:me.power,voice:me.voice}}
 function norm(p){return{id:p.id,name:clean(p.name,18)||'Player',
  outfit:OUTFITS.includes(p.outfit)?p.outfit:'street',form:FORMS[p.form]?p.form:'human',
  pet:PETS.some(x=>x[0]===p.pet)?p.pet:'',region:p.region==='space'?'space':'earth',
  zone:clean(p.zone,12),x:clamp(+p.x||0,-390,372),y:clamp(+p.y||0,-18,195),z:clamp(+p.z||0,-310,310),
- yaw:+p.yaw||0,ride:clean(p.ride,16),power:clean(p.power,24),voice:!!p.voice}}
-function sendPos(force){const n=Date.now();if(!ch||(!force&&n-lastPos<130))return;lastPos=n;
+ yaw:+p.yaw||0,ride:clean(p.ride,16),role:p.role==='pass'?'pass':p.ride?'driver':'',seat:clamp(+p.seat||0,0,15),spd:clamp(+p.spd||0,0,90),vx:clamp(+p.vx||0,-70,70),vz:clamp(+p.vz||0,-70,70),power:clean(p.power,24),voice:!!p.voice}}
+function sendPos(force){const n=Date.now();if(!ch||(!force&&n-lastPos<170))return;lastPos=n;
  ch.send({type:'broadcast',event:'pos',payload:publicMe()})}
 function addMsg(p,own){if(blocked.has(p.id))return;
  const d=document.createElement('div');d.className='msg';
@@ -1273,8 +1355,8 @@ $('enter').onclick=async()=>{
  if(!me.name){$('joinErr').textContent='Put a game name in first.';return}
  $('enter').disabled=true;$('joinErr').textContent='Connecting to the live server and building the world…';
  try{
-  const s=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
-  ch=s.channel('your-realm-world-dd-v2',{config:{presence:{key:me.id},broadcast:{self:false,ack:true}}});
+  const s=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:20}}});
+  ch=s.channel('your-realm-world-dd-v2',{config:{presence:{key:me.id},broadcast:{self:false,ack:false}}});
   ch.on('presence',{event:'sync'},()=>{const seen=new Set();
    Object.values(ch.presenceState()).flat().forEach(p=>{if(p.id&&p.id!==me.id){seen.add(p.id);
      const q=norm(p);if(players.has(p.id))players.get(p.id).voice=q.voice;else players.set(p.id,q);
@@ -1283,11 +1365,15 @@ $('enter').onclick=async()=>{
   ch.on('broadcast',{event:'pos'},({payload:p})=>{if(p.id!==me.id&&!blocked.has(p.id)){const q=norm(p);players.set(p.id,q);voicePeerSeen(q)}});
   ch.on('broadcast',{event:'chat'},({payload:p})=>addMsg(p,false));
   ch.on('broadcast',{event:'rtc'},({payload:p})=>onRTC(p));
+  ch.on('broadcast',{event:'veh'},({payload:p})=>{if(p.from!==me.id&&(!p.to||p.to===me.id))(p.list||[]).slice(0,40).forEach(applyVeh)});
+  ch.on('broadcast',{event:'vehask'},({payload:p})=>{if(p.from===me.id||!vehicles.length)return;
+   const list=vehicles.filter(v=>!v.ai&&(v.abandonedAt||v.net||Math.hypot(v.x-v.home.x,v.z-v.home.z)>1||v.region!==(v.id==='rocket2'||v.mode==='space'?'space':'earth'))).slice(0,40).map(vehState);
+   if(list.length)ch.send({type:'broadcast',event:'veh',payload:{from:me.id,to:p.from,list}})});
   await new Promise((res,rej)=>{const t=setTimeout(()=>rej(new Error('connection timed out')),15000);
    ch.subscribe(async(st,err)=>{if(st==='SUBSCRIBED'){clearTimeout(t);await ch.track(publicMe());res()}
     if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){clearTimeout(t);rej(new Error(err?.message||st))}})});
   entered=true;$('join').style.display='none';$('game').style.display='block';
-  init3D();renderPowers();hud();save();
+  init3D();renderPowers();hud();save();ch.send({type:'broadcast',event:'vehask',payload:{from:me.id}});sendPos(true);
   setInterval(()=>{save();ch?.track(publicMe())},12000);
   addEventListener('beforeunload',save);
   addMsg({id:'dd',name:'DD',text:'You are in the 3D world. Only real players show here — if it is quiet, invite somebody.'},true);
@@ -1295,9 +1381,9 @@ $('enter').onclick=async()=>{
  }catch(e){$('enter').disabled=false;
   $('joinErr').textContent='Could not connect to the live server: '+e.message+'. Nothing fake was opened.'}};
 window.__realm={me,players,vehicles,get vehicle(){return vehicle},get money(){return money},
- get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,respawnRide,respawnVehicle,checkRespawns,unstick,questNow,get visited(){return [...visited]},peers,syncVoice,
+ get working(){return working},owned,nearestAction,travel,usePower,fire,save,zoneOf,mount,dismount,joinRide,occupants,driverOf,launchRocket,get rideRole(){return rideRole},get rideSeat(){return rideSeat},respawnRide,respawnVehicle,checkRespawns,unstick,questNow,get visited(){return [...visited]},peers,syncVoice,sendPos,get ch(){return ch},get renderer(){return renderer},publicMe,
  tp(x,z,y,region){if(vehicle)dismount();if(region)me.region=region;me.x=x;me.z=z;
   me.y=y===undefined?groundAt(x,z):y;vel={x:0,z:0};loop.init=0;sendPos(true);ch?.track(publicMe())},
  cam(y,p){if(y!==undefined)camYaw=y;if(p!==undefined)camPitch=p;return[camYaw,camPitch]},
- calls:()=>renderer?renderer.info.render:null};
+ calls:()=>renderer?{...renderer.info.render,quality,frameMs:Math.round(frameMs*10)/10,objects:scene.children.length,colliders:colliders.length}:null};
 </script><script src="../assets/site/pass-it-on.js"></script></body></html>
