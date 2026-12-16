@@ -369,6 +369,9 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 .ba-grid img{display:block;width:100%;height:250px;object-fit:contain;background:#000;border:2px solid #FF6A00;border-radius:12px}
 .ba-grid figure:last-child img{border-color:#39FF14}
 .ba-empty{height:250px;border:2px dashed #555;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px}
+/* v35: Voice Posts, one big player, never autoplay. */
+.voice-player{display:block;width:100%;margin:10px 0}
+.voice-clock{font-size:26px;font-weight:900}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -442,7 +445,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Before / After v34.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Voice Posts v35.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -465,7 +468,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, Trade Battles, and Before / After. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, Trade Battles, Before / After, and Voice Posts. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -792,6 +795,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="drops"><span>👕</span>Crew Drops</button>
 <button class="menu-one" type="button" data-menu="battles"><span>🏆</span>Trade Battles</button>
 <button class="menu-one" type="button" data-menu="beforeafter"><span>🔀</span>Before / After</button>
+<button class="menu-one" type="button" data-menu="voice"><span>🎙️</span>Voice Posts</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -847,6 +851,8 @@ var birthdays=[],birthdaysBad=false,myBirthday=null,gasFood=[],gasFoodBad=false;
 var battleWeek=null,battleCounts={},battlesBad=false;
 var beforeAfter=[],beforeAfterBad=false;
 var pendingBA={profileId:null,before:null,after:null,caption:""};
+var voicePosts=[],voiceBad=false,voiceRec=null;
+var pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};
 var alertTrades=[],alertSeen={at:"",ids:[]};
 try{alertTrades=JSON.parse(localStorage.getItem("dd-job-alert-trades")||"[]");
  if(!Array.isArray(alertTrades))alertTrades=[];
@@ -887,7 +893,14 @@ function hydrateImages(root){root=root||document;
  [].forEach.call(root.querySelectorAll("[data-video-path]"),function(video){
   if(video.dataset.loading)return;video.dataset.loading="1";
   signedVideo(video.dataset.videoPath).then(function(r){
-   if(r.url)video.src=r.url;else imageProblem(r.error);});});}
+   if(r.url)video.src=r.url;else imageProblem(r.error);});});
+ [].forEach.call(root.querySelectorAll("[data-voice-path]"),function(audio){
+  if(audio.dataset.loading)return;audio.dataset.loading="1";
+  signedVideo(audio.dataset.voicePath).then(function(r){
+   if(r.url)audio.src=r.url;
+   else{var note=document.createElement("p");note.className="status error";
+    note.textContent="That recording could not load: "+r.error;
+    if(audio.parentNode)audio.parentNode.replaceChild(note,audio);}});});}
 function hasStory(id){return stories.some(function(x){return x.profile_id===id;});}
 function isRush(id){return rushRequests.some(function(x){return x.request_id===id;});}
 function crownBadge(id){return crewWeek&&crewWeek.profile_id===id?'<span class="crown-badge">👑 CREW OF THE WEEK</span>':"";}
@@ -1574,6 +1587,8 @@ el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for go
  mediaPaths=mediaPaths.concat((storyMedia.data||[]).map(function(x){return x.media_path;}).filter(Boolean));
  var baMedia=await db.rpc("network_my_before_after_media_paths");
  mediaPaths=mediaPaths.concat((baMedia.data||[]).map(function(x){return x.media_path;}).filter(Boolean));
+ var voiceMedia=await db.rpc("network_my_voice_media_paths");
+ mediaPaths=mediaPaths.concat((voiceMedia.data||[]).map(function(x){return x.media_path;}).filter(Boolean));
  if(mediaPaths.length)await db.storage.from("network-post-media").remove(mediaPaths);
  if(paths.length)await db.storage.from("network-profile-images").remove(paths);
  var r=await db.from("network_profiles").delete().eq("owner_id",user.id);
@@ -2548,6 +2563,136 @@ function beforeAfterPanel(){
         :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
       +'</div>';}).join(""))
   +'<p class="small">Newest 100, owner-written and owner-picked pictures, <strong>not checked or endorsed by Dismukes Recruiting</strong> — a pair of pictures does not prove who did the work or promise anybody a job. Pictures live in the private bucket and stop showing when a profile is hidden. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';}
+
+/* v35 Voice Posts: its own additive table and panel. The microphone
+   starts only on the RECORD tap and the browser's own permission
+   ask, stops at 60 seconds, on STOP, or when the page is hidden, and
+   its tracks are turned off every time. Nothing uploads until the
+   preview is heard and POST is tapped. Exact formats only --
+   audio/webm on Android Chrome, audio/mp4 on Safari -- and a plain
+   refusal anywhere else. A recording is not transcribed or checked,
+   so the panel says plainly to keep contact and private numbers out
+   of it. The draft lives in memory, never crosses accounts, and a
+   recording started under one account is thrown away under another. */
+function clearVoice(){if(pendingVoice.url)URL.revokeObjectURL(pendingVoice.url);
+ pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};}
+function voiceDraft(){
+ if(voiceRec&&(!myProfile||voiceRec.profileId!==myProfile.profile_id)){
+  voiceRec.discard=true;stopVoiceRec();}
+ if(pendingVoice.profileId&&(!myProfile||pendingVoice.profileId!==myProfile.profile_id))clearVoice();
+ return pendingVoice;}
+function voiceType(){
+ if(!window.MediaRecorder||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return null;
+ var kinds=["audio/webm;codecs=opus","audio/webm","audio/mp4"];
+ for(var i=0;i<kinds.length;i++){
+  try{if(MediaRecorder.isTypeSupported(kinds[i]))return kinds[i];}catch(e){}}
+ return null;}
+function voiceBase(t){return String(t||"").split(";")[0].trim().toLowerCase();}
+function voiceClock(sec){sec=Math.max(0,Math.min(60,Math.floor(sec)));
+ return Math.floor(sec/60)+":"+(sec%60<10?"0":"")+(sec%60);}
+function voiceSay(m,bad){var n=document.querySelector("[data-voice-status]");
+ if(n){n.className=bad?"status error":"status";n.textContent=m;}}
+function stopVoiceRec(){
+ if(voiceRec&&voiceRec.recorder&&voiceRec.recorder.state!=="inactive")voiceRec.recorder.stop();}
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden)stopVoiceRec();});
+async function startVoiceRec(){
+ if(voiceRec)return;
+ var kind=voiceType();
+ if(!kind)return voiceSay("This browser cannot record here. Nothing was recorded.",true);
+ if(!myProfile||!myProfile.is_public)
+  return voiceSay("Publish your public profile first, then you can record.",true);
+ voiceSay("Your browser will ask about the microphone. Recording starts only if you allow it.");
+ var who=myProfile.profile_id,stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}
+ catch(e){return voiceSay("The microphone did not open — it may be blocked or busy. Nothing was recorded.",true);}
+ if(!myProfile||myProfile.profile_id!==who||!myProfile.is_public){
+  stream.getTracks().forEach(function(t){t.stop();});
+  return voiceSay("Your profile changed, so the microphone was turned back off. Nothing was recorded.",true);}
+ var recorder;
+ try{recorder=new MediaRecorder(stream,{mimeType:kind,audioBitsPerSecond:64000});}
+ catch(e){stream.getTracks().forEach(function(t){t.stop();});
+  return voiceSay("This browser would not start recording. Nothing was recorded.",true);}
+ var rec={recorder:recorder,stream:stream,chunks:[],started:Date.now(),
+  profileId:who,type:voiceBase(recorder.mimeType||kind),
+  discard:false,problem:"",timer:null,cap:null};
+ if(rec.type!=="audio/webm"&&rec.type!=="audio/mp4"){
+  stream.getTracks().forEach(function(t){t.stop();});
+  return voiceSay("This browser records in a format this network cannot take. Nothing was recorded.",true);}
+ voiceRec=rec;
+ recorder.ondataavailable=function(e){if(e.data&&e.data.size)rec.chunks.push(e.data);};
+ recorder.onstop=function(){
+  clearInterval(rec.timer);clearTimeout(rec.cap);
+  rec.stream.getTracks().forEach(function(t){t.stop();});
+  if(voiceRec===rec)voiceRec=null;
+  if(rec.discard){renderJobDoors();
+   if(rec.problem)voiceSay(rec.problem,true);return;}
+  var blob=new Blob(rec.chunks,{type:rec.type});
+  var seconds=Math.max(1,Math.min(60,Math.round((Date.now()-rec.started)/1000)));
+  if(!blob.size){renderJobDoors();
+   return voiceSay("That recording came back empty. Nothing was sent — try again.",true);}
+  if(blob.size>5*1024*1024){renderJobDoors();
+   return voiceSay("That recording came back too big. Nothing was sent — try a shorter one.",true);}
+  var words=pendingVoice.caption;
+  if(pendingVoice.url)URL.revokeObjectURL(pendingVoice.url);
+  pendingVoice={profileId:rec.profileId,blob:blob,url:URL.createObjectURL(blob),
+   type:rec.type,seconds:seconds,caption:words};
+  renderJobDoors();
+  voiceSay("✅ Recorded, about "+seconds+" seconds. Hear it first — nothing is sent until you tap POST.");};
+ recorder.onerror=function(){rec.discard=true;
+  rec.problem="Recording hit a problem and stopped. Nothing was sent.";stopVoiceRec();};
+ try{recorder.start();}
+ catch(e){stream.getTracks().forEach(function(t){t.stop();});voiceRec=null;
+  return voiceSay("This browser would not start recording. Nothing was recorded.",true);}
+ rec.timer=setInterval(function(){
+  var n=document.querySelector("[data-voice-clock]");
+  if(n)n.textContent=voiceClock((Date.now()-rec.started)/1000);},250);
+ rec.cap=setTimeout(stopVoiceRec,60000);
+ renderJobDoors();
+ voiceSay("🔴 Recording your voice only. Tap STOP when you are done — it stops itself at 1 minute.");}
+function voiceRows(){
+ return voiceBad?[]:voicePosts.filter(function(x){
+  return hidden.indexOf(x.profile_id)<0&&boardHidden.indexOf(x.entry_id)<0;});}
+function voicePanel(){
+ var rows=voiceRows(),draft=voiceDraft();
+ var form=!user?'<p><strong>Sign in first</strong> to put your voice up. Listening is open.</p>'
+  :!myProfile||!myProfile.is_public?'<p><strong>Publish your public profile first</strong> — tap Me below — then you can record here.</p>'
+  :!voiceType()&&!draft.blob?'<p><strong>This browser cannot record here.</strong> Try a current Chrome or Safari browser; nothing was recorded, and listening below still works.</p>'
+  :'<div class="board-form"><p><strong>🎙️ SAY IT IN YOUR OWN VOICE — UP TO 1 MINUTE</strong></p>'
+   +(voiceRec?'<p class="voice-clock">🔴 <span data-voice-clock>'
+      +voiceClock((Date.now()-voiceRec.started)/1000)+'</span> / 1:00</p>'
+      +'<button class="bigbtn" type="button" data-voice-stop>⏹️ STOP RECORDING</button>'
+     :draft.blob?'<p><strong>Your recording — about '+esc(draft.seconds)+' seconds.</strong> Hear it first.</p>'
+      +'<audio class="voice-player" controls preload="metadata" data-voice-preview src="'+esc(draft.url)+'"></audio>'
+      +'<p><button class="hours-del" type="button" data-voice-clear>🗑️ DELETE THIS RECORDING</button></p>'
+     :'<button class="bigbtn" type="button" data-voice-record>🎙️ RECORD MY VOICE</button>'
+      +'<p class="small">The microphone starts only when you tap that button and allow it — never by itself.</p>')
+   +'<label>CAPTION — write under it. You can leave this empty.'
+   +'<textarea data-voice-caption rows="3" maxlength="500" placeholder="Example: Ready to travel Monday, blasting and coating.">'+esc(draft.caption)+'</textarea></label>'
+   +'<p class="small"><strong>Do not say a phone number, email, address, social handle, bank, ID, or password, or any private information in the recording.</strong> Record only yourself. Recordings are <strong>not transcribed and not checked</strong> — the contact guard can read the caption, not your voice. Nothing uploads until you tap POST.</p>'
+   +(draft.blob&&!voiceRec?'<button class="bigbtn" type="button" data-voice-post>✅ POST MY VOICE</button>':"")
+   +'<p class="status" data-voice-status role="status" aria-live="polite"></p></div>';
+ return '<div class="job-door-panel"><p class="explore-section">🎙️ VOICE POSTS'
+  +(voiceBad?"":' ('+rows.length+')')+'</p>'
+  +'<p>Real hands saying it themselves — ready to work, a tip, how the job went. Tap play; nothing ever plays by itself.</p>'
+  +form
+  +(voiceBad?'<p><strong>Voice Posts could not load.</strong> Nothing was counted or made up.</p>'
+   :!rows.length?'<p><strong>0 Voice Posts up yet.</strong> The first real hand who says it out loud lands here.</p>'
+   :rows.map(function(x){
+     var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="
+      +encodeURIComponent("DD Trade Network Voice Post report "+x.entry_id);
+     return '<div class="board-row">'
+      +'<audio class="voice-player" controls preload="none" data-voice-path="'+esc(x.voice_path)+'" aria-label="Voice post by '+esc(x.display_name)+'"></audio>'
+      +(x.caption?'<p class="post-body">'+esc(x.caption)+'</p>':"")
+      +'<div class="board-who">'
+      +profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" page")
+      +'<div><strong>'+profileTap(x.profile_id,esc(x.display_name))+'</strong><p class="small">'
+      +esc(x.trade)+' · '+kindLabel(x.kind)
+      +' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
+      +(x.mine?'<p><button class="hours-del" type="button" data-voice-delete="'+esc(x.entry_id)+'">Delete my Voice Post</button></p>'
+        :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
+      +'</div>';}).join(""))
+  +'<p class="small">Newest 100, owner-recorded, <strong>not transcribed, checked, or endorsed by Dismukes Recruiting</strong> — a voice does not prove the work or promise anybody a job. A recording made on another kind of phone may not play in every browser. Recordings live in the private bucket and stop showing when a profile is hidden. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';}
 /* v29 Job Alerts by Trade: choices and the seen mark live only in
    this phone's storage. Matching reads the trade line of the real
    crew jobs already loaded -- in-app only, nothing is sent anywhere.
@@ -2815,6 +2960,8 @@ function renderJobDoors(){
    small:battlesBad||feedBad?"could not load":battleRows().length+" this week"},
   {key:"beforeafter",icon:"🔀",name:"BEFORE / AFTER",
    small:beforeAfterBad?"could not load":beforeAfterRows().length+" real pair"+(beforeAfterRows().length===1?"":"s")},
+  {key:"voice",icon:"🎙️",name:"VOICE POSTS",
+   small:voiceBad?"could not load":voiceRows().length+" real voice"+(voiceRows().length===1?"":"s")},
   {key:"hawkfeed",icon:"🦅",name:"HAWK IN FEED",small:"your own hawk"},
   {key:"secondchance",icon:"🚪",name:"SECOND CHANCE",small:"straight talk"},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
@@ -2951,6 +3098,7 @@ function renderJobDoors(){
  else if(jobDoor==="drops"){html+=dropsPanel();}
  else if(jobDoor==="battles"){html+=battlesPanel();}
  else if(jobDoor==="beforeafter"){html+=beforeAfterPanel();}
+ else if(jobDoor==="voice"){html+=voicePanel();}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -3136,6 +3284,51 @@ function renderJobDoors(){
     baSay(r.error?r.error.message:"That Before / After is not yours to delete.",true);return;}
    if(row)await db.storage.from("network-post-media").remove([row.before_path,row.after_path]);
    await loadFeed();};});
+
+ var voiceRecordBtn=box.querySelector("[data-voice-record]");
+ if(voiceRecordBtn)voiceRecordBtn.onclick=startVoiceRec;
+ var voiceStopBtn=box.querySelector("[data-voice-stop]");
+ if(voiceStopBtn)voiceStopBtn.onclick=stopVoiceRec;
+ var voiceCaption=box.querySelector("[data-voice-caption]");
+ if(voiceCaption)voiceCaption.oninput=function(){var d=voiceDraft();
+  d.profileId=myProfile?myProfile.profile_id:null;d.caption=voiceCaption.value;};
+ var voiceClearBtn=box.querySelector("[data-voice-clear]");
+ if(voiceClearBtn)voiceClearBtn.onclick=function(){
+  var d=voiceDraft(),words=d.caption,who=d.profileId;clearVoice();
+  pendingVoice.caption=words;pendingVoice.profileId=who;renderJobDoors();
+  voiceSay("Recording deleted. Nothing was sent. Your caption words are still here.");};
+ var voicePostBtn=box.querySelector("[data-voice-post]");
+ if(voicePostBtn)voicePostBtn.onclick=async function(){
+  var draft=voiceDraft(),caption=String(draft.caption||"").trim();
+  if(voiceRec)return voiceSay("Tap STOP first, then hear it before you post.",true);
+  if(!myProfile||!myProfile.profile_id||!myProfile.is_public)
+   return voiceSay("Publish your public profile first, then you can post.",true);
+  if(!draft.blob)return voiceSay("Record your voice first.",true);
+  if(caption&&CONTACT_BAD.test(caption))
+   return voiceSay("Take the phone number, email, link, or social handle out of that caption. Contact is never public — connections go through Dismukes.",true);
+  voicePostBtn.disabled=true;voiceSay("Sending your voice…");
+  var path=myProfile.profile_id+"/voice-"+newUuid()+(draft.type==="audio/mp4"?".m4a":".webm");
+  var up=await db.storage.from("network-post-media")
+   .upload(path,draft.blob,{contentType:draft.type,upsert:false});
+  if(up.error){voicePostBtn.disabled=false;return voiceSay("Did not post: "+up.error.message,true);}
+  var r=await db.rpc("network_create_voice_post",{p_caption:caption||null,p_voice_path:path});
+  if(r.error){await db.storage.from("network-post-media").remove([path]);
+   voicePostBtn.disabled=false;return voiceSay("Did not post: "+r.error.message,true);}
+  clearVoice();await loadFeed();
+  voiceSay("✅ Voice Post posted.");};
+ [].forEach.call(box.querySelectorAll("[data-voice-delete]"),function(b){
+  b.onclick=async function(){if(!confirm("Delete your Voice Post for good?"))return;
+   var row=voicePosts.filter(function(x){return x.entry_id===b.dataset.voiceDelete;})[0];
+   b.disabled=true;
+   var r=await db.rpc("network_delete_voice_post",{p_entry:b.dataset.voiceDelete});
+   if(r.error||!r.data){b.disabled=false;
+    voiceSay(r.error?r.error.message:"That Voice Post is not yours to delete.",true);return;}
+   if(row)await db.storage.from("network-post-media").remove([row.voice_path]);
+   await loadFeed();};});
+ [].forEach.call(box.querySelectorAll("audio"),function(audio){
+  audio.onplay=function(){
+   [].forEach.call(document.querySelectorAll("audio"),function(other){
+    if(other!==audio)other.pause();});};});
  [].forEach.call(box.querySelectorAll("[data-paycheck]"),function(input){
   input.oninput=function(){paycheckDraft[input.dataset.paycheck]=input.value;};});
  function paycheckSay(m,bad){var n=box.querySelector("[data-paycheck-status]");
@@ -3332,6 +3525,8 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
   battleCounts[x.post_id]={count:Number(x.vote_count)||0,mine:!!x.i_voted};});
  var ba=await db.rpc("network_before_after_feed");
  beforeAfterBad=!!ba.error;beforeAfter=ba.error?[]:(ba.data||[]);
+ var vp=await db.rpc("network_voice_feed");
+ voiceBad=!!vp.error;voicePosts=vp.error?[]:(vp.data||[]);
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -3781,6 +3976,7 @@ var MENU_ACTIONS={
  drops:function(){menuDoor("drops");},
  battles:function(){menuDoor("battles");},
  beforeafter:function(){menuDoor("beforeafter");},
+ voice:function(){menuDoor("voice");},
  shield:function(){menuDoor("shield");},
  alerts:function(){menuDoor("alerts");},
  morning:function(){menuDoor("morning");},
