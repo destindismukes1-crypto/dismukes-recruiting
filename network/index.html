@@ -436,7 +436,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Paycheck Check + Shutdown Calendar + Hawk in Feed + Second Chance v30.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Mentor Minute + First Paycheck Wall + Hotel Truth + Land Board + Gear Deals v31.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -459,7 +459,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, and Second Chance. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, and Gear Deals. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -776,6 +776,11 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="ride"><span>🚗</span>Ride Board</button>
 <button class="menu-one" type="button" data-menu="tools"><span>🧰</span>Tool Swap</button>
 <button class="menu-one" type="button" data-menu="prayer"><span>🙏</span>Prayer Wall</button>
+<button class="menu-one" type="button" data-menu="mentor"><span>🧠</span>Mentor Minute</button>
+<button class="menu-one" type="button" data-menu="paywall"><span>💵</span>First Paycheck Wall</button>
+<button class="menu-one" type="button" data-menu="hotel"><span>🏨</span>Hotel Truth</button>
+<button class="menu-one" type="button" data-menu="land"><span>🌲</span>Land Board</button>
+<button class="menu-one" type="button" data-menu="gear"><span>🥾</span>Gear Deals</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -826,6 +831,7 @@ var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedB
 var jobDoor=null,activeState=null;
 var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
 var memberBoards=[],boardsBad=false,boardHidden=[],storiesBad=false,storiesLoaded=false;
+var crewBoards=[],crewBoardsBad=false;
 var alertTrades=[],alertSeen={at:"",ids:[]};
 try{alertTrades=JSON.parse(localStorage.getItem("dd-job-alert-trades")||"[]");
  if(!Array.isArray(alertTrades))alertTrades=[];
@@ -2256,6 +2262,71 @@ function boardPanel(key){
         :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
       +'</div>';}).join(""))
   +'<p class="small">Owner-written, not checked or endorsed by Dismukes Recruiting, and gone after 30 days. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>. Dismukes holds no money or tools here — no payment, escrow, booking, ride, room, or sale is promised. Confirm it before money moves, and never pay a stranger in full up front.</p></div>';}
+
+/* v31 crew boards: real signed-in public profiles, contact and
+   private numbers guarded in the database. Hotel/Land/Gear show
+   30 days, Mentor/Paycheck 90. Report is the existing report link;
+   hide is this phone. Nothing here is checked or promised. */
+var CREW_META={
+ mentor:{board:"mentor",icon:"🧠",name:"MENTOR MINUTE",days:90,
+  blurb:"One short trade tip from a real hand. <strong>Not training, not a class, not certification, and not a safety authority</strong> — the job site’s rules, training, and supervisor always win.",
+  hint:"Example: Check your profile before you spray. Fixing it after costs the whole day.",
+  empty:"0 mentor tips up yet. The first real hand lands here for 90 days.",
+  fine:"Owner-written, not checked or endorsed by Dismukes Recruiting. Never copy a tip over your site rules, your training, or your supervisor."},
+ paywall:{board:"paycheck",icon:"💵",name:"FIRST PAYCHECK WALL",days:90,
+  blurb:"Your own first check, celebrated in your own words. <strong>Posting it is your permission</strong> — only post your own, never somebody else’s. There is no amount box and you never have to share an amount.",
+  hint:"Example: First check as a blaster landed today. Still standing.",
+  empty:"0 first paychecks up yet. The first real hand lands here for 90 days.",
+  fine:"No paycheck picture, no bank, account, routing, check, or card numbers, and no accusation against an employer — this wall is a celebration only. Owner-written, not checked by Dismukes Recruiting, and no work or pay is promised to anybody."},
+ hotel:{board:"hotel",icon:"🏨",name:"HOTEL TRUTH",days:30,priceLabel:"Price exactly as you saw it",priceHint:"Example: $79 a night before tax",
+  blurb:"Real rooms traveling hands actually saw: hotel, town and state, price exactly as written, and when you saw it in your note.",
+  hint:"Example: Example Inn by the interstate, clean, truck parking. Saw it this Monday.",
+  empty:"0 hotel notes up yet. The first real room lands here for 30 days.",
+  fine:"Owner-written, not checked or endorsed by Dismukes Recruiting. Prices and rooms change fast — confirm before you drive. No booking is made or promised here, and Dismukes holds no money."},
+ land:{board:"land",icon:"🌲",name:"LAND BOARD",days:30,priceLabel:"Acres and price note, exactly as written",priceHint:"Example: 2 acres, $18,000",
+  blurb:"Land for hands who want their own. Town and state only — never an exact address.",
+  hint:"Example: Wooded, near the river, gravel road in. Power at the road, seller says.",
+  empty:"0 land notes up yet. The first real piece lands here for 30 days.",
+  fine:"<strong>Dismukes Recruiting is not the broker or the seller.</strong> Owner-written and not checked: title, zoning, utilities, legal access, flood ground, taxes, and the real seller all have to be checked before money moves. No sale is promised and Dismukes holds no money."},
+ gear:{board:"gear",icon:"🥾",name:"GEAR DEALS",days:30,priceLabel:"Price exactly as written",priceHint:"Example: $119 on the shelf",
+  blurb:"Boots, hoods, gloves, and work gear hands really saw: item, store, town and state, price exactly as written. No links and no affiliate deals.",
+  hint:"Example: Steel toe boots at the farm store, plenty of sizes this week.",
+  empty:"0 gear deals up yet. The first real one lands here for 30 days.",
+  fine:"Owner-written, not checked or endorsed by Dismukes Recruiting. Stock and prices change — confirm before you drive. No link, no affiliate cut, no sale promised, and Dismukes holds no money."}};
+function crewBoardRows(key){
+ return crewBoardsBad?[]:crewBoards.filter(function(x){
+  return x.board===CREW_META[key].board&&hidden.indexOf(x.profile_id)<0
+   &&boardHidden.indexOf(x.entry_id)<0;});}
+function crewBoardPanel(key){
+ var m=CREW_META[key],rows=crewBoardRows(key);
+ var form=!user?'<p><strong>Sign in first</strong> to put a note up. Reading is open.</p>'
+  :!myProfile||!myProfile.is_public?'<p><strong>Publish your public profile first</strong> — tap Me below — then you can post here.</p>'
+  :'<div class="board-form"><p><strong>'+m.icon+' PUT YOUR NOTE UP</strong></p>'
+   +'<label>Town and state'+(m.priceLabel?"":" — you can leave this empty")+'<input data-crew-place maxlength="100" placeholder="Example: Mobile, AL" autocomplete="off"></label>'
+   +(m.priceLabel?'<label>'+m.priceLabel+'<input data-crew-price maxlength="80" placeholder="'+esc(m.priceHint)+'" autocomplete="off"></label>':"")
+   +'<label>Your note<textarea data-crew-body rows="3" maxlength="300" placeholder="'+esc(m.hint)+'"></textarea></label>'
+   +'<p class="small">No phone number, email, link, social handle, exact address, or bank, account, routing, check, or card number. Connections go through Dismukes Recruiting.</p>'
+   +'<button class="bigbtn" type="button" data-crew-post="'+key+'">✅ POST IT</button>'
+   +'<p class="status" data-crew-status role="status" aria-live="polite"></p></div>';
+ return '<div class="job-door-panel"><p class="explore-section">'+m.icon+' '+m.name
+  +(crewBoardsBad?"":' ('+rows.length+')')+'</p><p>'+m.blurb+'</p>'+form
+  +(crewBoardsBad?'<p><strong>The crew boards could not load.</strong> Nothing was counted or made up.</p>'
+   :!rows.length?'<p><strong>'+m.empty+'</strong></p>'
+   :rows.map(function(x){
+     var place=safePlace(x.place);
+     var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="
+      +encodeURIComponent("DD Trade Network board report "+x.entry_id);
+     return '<div class="board-row"><div class="board-who">'
+      +profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" page")
+      +'<div><strong>'+profileTap(x.profile_id,esc(x.display_name))+'</strong><p class="small">'
+      +esc(x.trade)+' · '+kindLabel(x.kind)+(place.label?' · 📍 '+esc(place.label):"")
+      +' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
+      +'<p>'+esc(x.body)+'</p>'
+      +(x.price?'<p><strong>💵 '+esc(x.price)+'</strong> <span class="small">exactly as written</span></p>':"")
+      +(x.mine?'<p><button class="hours-del" type="button" data-crew-delete="'+esc(x.entry_id)+'">Delete my note</button></p>'
+        :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
+      +'</div>';}).join(""))
+  +'<p class="small">'+m.fine+' Gone after '+m.days+' days. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>. Never pay a stranger in full up front.</p></div>';}
 /* v29 Job Alerts by Trade: choices and the seen mark live only in
    this phone's storage. Matching reads the trade line of the real
    crew jobs already loaded -- in-app only, nothing is sent anywhere.
@@ -2504,6 +2575,16 @@ function renderJobDoors(){
    small:boardsBad?"could not load":boardRows("tools").length+" real tool"+(boardRows("tools").length===1?"":"s")},
   {key:"prayer",icon:"🙏",name:"PRAYER WALL",
    small:boardsBad?"could not load":boardRows("prayer").length+" real prayer"+(boardRows("prayer").length===1?"":"s")},
+  {key:"mentor",icon:"🧠",name:"MENTOR MINUTE",
+   small:crewBoardsBad?"could not load":crewBoardRows("mentor").length+" real tip"+(crewBoardRows("mentor").length===1?"":"s")},
+  {key:"paywall",icon:"💵",name:"FIRST PAYCHECK WALL",
+   small:crewBoardsBad?"could not load":crewBoardRows("paywall").length+" real first check"+(crewBoardRows("paywall").length===1?"":"s")},
+  {key:"hotel",icon:"🏨",name:"HOTEL TRUTH",
+   small:crewBoardsBad?"could not load":crewBoardRows("hotel").length+" real room"+(crewBoardRows("hotel").length===1?"":"s")},
+  {key:"land",icon:"🌲",name:"LAND BOARD",
+   small:crewBoardsBad?"could not load":crewBoardRows("land").length+" real note"+(crewBoardRows("land").length===1?"":"s")},
+  {key:"gear",icon:"🥾",name:"GEAR DEALS",
+   small:crewBoardsBad?"could not load":crewBoardRows("gear").length+" real deal"+(crewBoardRows("gear").length===1?"":"s")},
   {key:"hawkfeed",icon:"🦅",name:"HAWK IN FEED",small:"your own hawk"},
   {key:"secondchance",icon:"🚪",name:"SECOND CHANCE",small:"straight talk"},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
@@ -2634,6 +2715,7 @@ function renderJobDoors(){
  else if(jobDoor==="hawkfeed"){html+=hawkFeedPanel();}
  else if(jobDoor==="secondchance"){html+=secondChancePanel();}
  else if(BOARD_META[jobDoor]){html+=boardPanel(jobDoor);}
+ else if(CREW_META[jobDoor]){html+=crewBoardPanel(jobDoor);}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -2692,6 +2774,27 @@ function renderJobDoors(){
   b.onclick=function(){boardHidden.push(b.dataset.boardHide);
    try{localStorage.setItem("dd-board-hidden",JSON.stringify(boardHidden));}catch(e){}
    renderJobDoors();};});
+ [].forEach.call(box.querySelectorAll("[data-crew-post]"),function(b){
+  b.onclick=async function(){
+   var key=b.dataset.crewPost,m=CREW_META[key],note=box.querySelector("[data-crew-status]");
+   var place=box.querySelector("[data-crew-place]").value.trim();
+   var body=box.querySelector("[data-crew-body]").value.trim();
+   var priceBox=box.querySelector("[data-crew-price]");
+   function say(msg,bad){note.className=bad?"status error":"status";note.textContent=msg;}
+   if(m.priceLabel&&place.length<2){say("Write the town and state only.",true);return;}
+   if(m.priceLabel&&(!priceBox||!priceBox.value.trim())){say("Write the price note exactly as you saw it.",true);return;}
+   if(body.length<3){say("Write your note first.",true);return;}
+   b.disabled=true;say("Putting it up…");
+   var r=await db.rpc("network_create_crew_board_entry",
+    {p_board:m.board,p_place:place||null,p_body:body,
+     p_price:priceBox?priceBox.value.trim()||null:null});
+   if(r.error){b.disabled=false;say(r.error.message,true);return;}
+   await loadFeed();};});
+ [].forEach.call(box.querySelectorAll("[data-crew-delete]"),function(b){
+  b.onclick=async function(){if(!confirm("Delete your note for good?"))return;
+   b.disabled=true;
+   var r=await db.rpc("network_delete_crew_board_entry",{p_entry:b.dataset.crewDelete});
+   if(r.error)b.disabled=false;else await loadFeed();};});
  [].forEach.call(box.querySelectorAll("[data-paycheck]"),function(input){
   input.oninput=function(){paycheckDraft[input.dataset.paycheck]=input.value;};});
  function paycheckSay(m,bad){var n=box.querySelector("[data-paycheck-status]");
@@ -2875,6 +2978,7 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  var ru=await db.rpc("network_rush_crew_feed");rushBad=!!ru.error;rushRequests=ru.error?[]:(ru.data||[]);
  var wk=await db.rpc("network_crew_of_week_pick");crewWeekBad=!!wk.error;crewWeek=(!wk.error&&wk.data&&wk.data[0])||null;
  var mb=await db.rpc("network_member_boards_feed");boardsBad=!!mb.error;memberBoards=mb.error?[]:(mb.data||[]);
+ var cb=await db.rpc("network_crew_boards_feed");crewBoardsBad=!!cb.error;crewBoards=cb.error?[]:(cb.data||[]);
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -3314,6 +3418,11 @@ var MENU_ACTIONS={
  ride:function(){menuDoor("ride");},
  tools:function(){menuDoor("tools");},
  prayer:function(){menuDoor("prayer");},
+ mentor:function(){menuDoor("mentor");},
+ paywall:function(){menuDoor("paywall");},
+ hotel:function(){menuDoor("hotel");},
+ land:function(){menuDoor("land");},
+ gear:function(){menuDoor("gear");},
  shield:function(){menuDoor("shield");},
  alerts:function(){menuDoor("alerts");},
  morning:function(){menuDoor("morning");},
