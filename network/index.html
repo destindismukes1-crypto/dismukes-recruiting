@@ -445,7 +445,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Voice Posts v35.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Job Weather v36.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -468,7 +468,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, Trade Battles, Before / After, and Voice Posts. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, Trade Battles, Before / After, Voice Posts, and Job Weather. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -796,6 +796,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="battles"><span>🏆</span>Trade Battles</button>
 <button class="menu-one" type="button" data-menu="beforeafter"><span>🔀</span>Before / After</button>
 <button class="menu-one" type="button" data-menu="voice"><span>🎙️</span>Voice Posts</button>
+<button class="menu-one" type="button" data-menu="weather"><span>🌦️</span>Job Weather</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -2892,6 +2893,163 @@ function secondChancePanel(){
   +'<button class="btn" type="button" data-second-go="post">➕ POST — COMPANIES, NEED A CREW</button>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +'<p class="small">Connections go through Dismukes Recruiting and contact is never public. <strong>Workers never pay.</strong> Opening this door records no status here and promises no job, call, crew, or pay.</p></div>';}
+/* v36 Job Weather, real only. Town + state, never device location,
+   an exact address, or a ZIP. The town is matched exactly, inside
+   the state picked, against U.S. Census Bureau TIGERweb incorporated
+   places and Census designated places; more than one match is shown
+   for a tap, never picked silently. The forecast and active alerts
+   come straight from the National Weather Service for that Census
+   place point, only on a tap, cached 15 minutes in this session.
+   Nothing polls in the background and no weather is made up. */
+var DD_FIPS={AL:"01",AK:"02",AZ:"04",AR:"05",CA:"06",CO:"08",CT:"09",
+ DE:"10",DC:"11",FL:"12",GA:"13",HI:"15",ID:"16",IL:"17",IN:"18",
+ IA:"19",KS:"20",KY:"21",LA:"22",ME:"23",MD:"24",MA:"25",MI:"26",
+ MN:"27",MS:"28",MO:"29",MT:"30",NE:"31",NV:"32",NH:"33",NJ:"34",
+ NM:"35",NY:"36",NC:"37",ND:"38",OH:"39",OK:"40",OR:"41",PA:"42",
+ RI:"44",SC:"45",SD:"46",TN:"47",TX:"48",UT:"49",VT:"50",VA:"51",
+ WA:"53",WV:"54",WI:"55",WY:"56"};
+var weatherDraft={town:"",state:""},weatherBusy=false,weatherError="",
+ weatherChoices=[],weatherResult=null,weatherMemory={};
+function weatherJobTowns(jobs){
+ var seen={},out=[];
+ (jobs||[]).forEach(function(x){
+  var m=/^(.+), ([A-Z]{2})$/.exec(safePlace(x.place).label||"");
+  if(!m||!DD_FIPS[m[2]]||/\d/.test(m[1]))return;
+  var key=m[1].toLowerCase()+"|"+m[2];
+  if(!seen[key]){seen[key]=1;out.push({town:m[1],state:m[2]});}});
+ return out;}
+async function weatherJson(url,accept){
+ var ctl=window.AbortController?new AbortController():null;
+ var timer=ctl?setTimeout(function(){ctl.abort();},15000):null;
+ try{
+  var r=await fetch(url,{headers:{Accept:accept||"application/json"},
+   signal:ctl?ctl.signal:undefined});
+  if(!r.ok)throw new Error("the service answered "+r.status);
+  var d=await r.json();
+  if(d&&d.error)throw new Error("the service refused that look-up");
+  return d;
+ }finally{if(timer)clearTimeout(timer);}}
+function weatherCache(){
+ try{return JSON.parse(sessionStorage.getItem("dd-weather-v36")||"{}");}
+ catch(e){return {};}}
+async function weatherForPlace(place){
+ var key=place.geoid+"|"+place.kind,cache=weatherCache();
+ var hit=weatherMemory[key]||cache[key];
+ if(hit&&Date.now()-hit.at<15*60*1000)return hit.result;
+ var lat=Number(place.lat),lon=Number(place.lon);
+ if(!isFinite(lat)||!isFinite(lon))throw new Error("that place came back with no point");
+ var point=lat.toFixed(4)+","+lon.toFixed(4);
+ var alertsP=weatherJson("https://api.weather.gov/alerts/active?point="
+   +encodeURIComponent(point),"application/geo+json")
+  .then(function(d){return (d.features||[]).map(function(f){
+    var p=f.properties||{};
+    return {event:p.event||"",headline:p.headline||"",
+     effective:p.effective||"",expires:p.expires||"",severity:p.severity||""};});})
+  .catch(function(){return null;});
+ var pts=await weatherJson("https://api.weather.gov/points/"+point,
+  "application/geo+json");
+ var props=pts.properties||{};
+ if(String(props.forecast||"").indexOf("https://api.weather.gov/")!==0)
+  throw new Error("the Weather Service gave no forecast door for that point");
+ var fc=await weatherJson(props.forecast,"application/geo+json");
+ var fp=fc.properties||{},periods=(fp.periods||[]).slice(0,4);
+ if(!periods.length)throw new Error("the Weather Service returned no forecast periods");
+ var rel=props.relativeLocation&&props.relativeLocation.properties||{};
+ var result={place:place,nwsCity:rel.city||"",nwsState:rel.state||"",
+  timeZone:props.timeZone||"",generatedAt:fp.generatedAt||"",
+  updateTime:fp.updateTime||"",checkedAt:new Date().toISOString(),
+  alerts:await alertsP,
+  periods:periods.map(function(p){return {name:p.name||"",
+   startTime:p.startTime||"",endTime:p.endTime||"",
+   temperature:p.temperature,temperatureUnit:p.temperatureUnit||"",
+   windSpeed:p.windSpeed||"",windDirection:p.windDirection||"",
+   shortForecast:p.shortForecast||"",detailedForecast:p.detailedForecast||"",
+   rain:p.probabilityOfPrecipitation?p.probabilityOfPrecipitation.value:null};})};
+ weatherMemory[key]={at:Date.now(),result:result};
+ try{cache[key]=weatherMemory[key];
+  sessionStorage.setItem("dd-weather-v36",JSON.stringify(cache));}catch(e){}
+ return result;}
+async function weatherLook(town,state){
+ weatherBusy=true;weatherError="";weatherChoices=[];weatherResult=null;
+ renderJobDoors();
+ try{
+  var clean=String(town||"").trim().replace(/\s+/g," ");
+  if(clean.length<2||/\d/.test(clean)||!DD_FIPS[state])
+   throw new Error("Write the town only — no address, no ZIP — and pick its state.");
+  var safe=clean.toUpperCase().replace(/'/g,"''");
+  var where="STATE='"+DD_FIPS[state]+"' AND (UPPER(BASENAME)='"+safe
+   +"' OR UPPER(NAME)='"+safe+"')";
+  var layers=[[28,"Incorporated place"],[30,"Census designated place"]];
+  var found=[];
+  for(var i=0;i<layers.length;i++){
+   var q="where="+encodeURIComponent(where)
+    +"&outFields="+encodeURIComponent("BASENAME,NAME,STATE,GEOID,INTPTLAT,INTPTLON")
+    +"&returnGeometry=false&f=json";
+   var d=await weatherJson("https://tigerweb.geo.census.gov/arcgis/rest/services/"
+    +"TIGERweb/tigerWMS_Current/MapServer/"+layers[i][0]+"/query?"+q);
+   (d.features||[]).forEach(function(f){var a=f.attributes||{};
+    found.push({town:a.BASENAME||clean,name:a.NAME||clean,state:state,
+     geoid:a.GEOID||"",lat:a.INTPTLAT,lon:a.INTPTLON,kind:layers[i][1]});});}
+  if(!found.length)
+   throw new Error("No Census place named “"+clean+"” in "+state
+    +" came back. Check the spelling — small unincorporated spots may not be in the Census place list, and nothing was guessed.");
+  if(found.length>1){weatherChoices=found;return;}
+  weatherResult=await weatherForPlace(found[0]);
+ }catch(e){
+  weatherError=(e&&e.name==="AbortError")
+   ?"That look-up took too long and was stopped. No weather was made up — try again."
+   :String(e&&e.message||"That weather look-up did not work. No weather was made up.");
+ }finally{weatherBusy=false;renderJobDoors();}}
+async function weatherPick(place){
+ weatherBusy=true;weatherError="";weatherChoices=[];renderJobDoors();
+ try{weatherResult=await weatherForPlace(place);}
+ catch(e){weatherError=String(e&&e.message||"That weather look-up did not work. No weather was made up.");}
+ finally{weatherBusy=false;renderJobDoors();}}
+function weatherPanel(jobs){
+ var towns=weatherJobTowns(jobs),r=weatherResult;
+ var html='<div class="job-door-panel"><p class="explore-section">🌦️ JOB WEATHER</p>'
+  +'<p>Real National Weather Service forecast for a job town. <strong>Town and state only</strong> — this never asks where your phone is, and never takes an exact address or ZIP.</p>'
+  +(crewBad?'<p class="small">🚨 Crew jobs could not load, so no job town is offered. You can still write a town.</p>'
+    :towns.length?'<p class="explore-section">🚨 REAL CREW-JOB TOWNS ('+towns.length+')</p>'
+      +towns.map(function(t){return '<button class="btn" type="button" data-weather-town="'
+        +esc(t.town)+'" data-weather-state="'+esc(t.state)+'">🌦️ '
+        +esc(t.town)+', '+esc(t.state)+'</button>';}).join("")
+    :'<p class="small"><strong>0 crew-job towns up yet.</strong> Write any town and state below.</p>')
+  +'<label>Town only<input data-weather-input maxlength="80" placeholder="Example: Morristown" autocomplete="off" value="'+esc(weatherDraft.town)+'"></label>'
+  +'<label>State<select data-weather-pick><option value="">Pick the state</option>'
+  +DD_STATES.map(function(s){return '<option value="'+s.abbr+'"'
+    +(weatherDraft.state===s.abbr?" selected":"")+'>'+esc(s.name)+' ('+s.abbr+')</option>';}).join("")
+  +'</select></label>'
+  +'<button class="btn orange" type="button" data-weather-go'+(weatherBusy?" disabled":"")+'>🌦️ GET THE FORECAST</button>'
+  +(weatherBusy?'<p class="status">Asking the Census place list and the National Weather Service…</p>':"")
+  +(weatherError?'<p class="status error">'+esc(weatherError)+'</p>':"")
+  +(weatherChoices.length?'<p><strong>More than one Census place with that name in that state.</strong> Nothing was picked for you — tap the right one:</p>'
+     +weatherChoices.map(function(c,i){return '<button class="btn" type="button" data-weather-choice="'+i+'">📍 '
+       +esc(c.name)+', '+esc(c.state)+' · '+esc(c.kind)+'</button>';}).join(""):"");
+ if(r){
+  html+='<p class="explore-section">🌦️ '+esc(r.place.name)+', '+esc(r.place.state)+'</p>'
+   +'<p class="small">Place matched by the U.S. Census Bureau TIGERweb list ('+esc(r.place.kind)+').'
+   +(r.nwsCity?' National Weather Service point: '+esc(r.nwsCity)+(r.nwsState?', '+esc(r.nwsState):"")+'.':"")
+   +(r.timeZone?' Time zone: '+esc(r.timeZone)+'.':"")
+   +'<br>Forecast generated: '+esc(r.generatedAt||"not given")
+   +' · updated: '+esc(r.updateTime||"not given")
+   +'<br>Checked here: '+esc(r.checkedAt)+' (kept 15 minutes in this session so taps do not hammer the services).</p>'
+   +(r.alerts===null?'<p class="status error">⚠️ Active alerts could not load. That does not mean there are none.</p>'
+     :r.alerts.length?r.alerts.map(function(a){
+       return '<p class="status error">⚠️ <strong>'+esc(a.event)+'</strong>'
+        +(a.severity?' · '+esc(a.severity):"")
+        +(a.headline?'<br>'+esc(a.headline):"")
+        +'<br>Effective: '+esc(a.effective||"not given")+' · expires: '+esc(a.expires||"not given")+'</p>';}).join("")
+     :'<p class="small">The National Weather Service returned 0 active alerts for that point at that check.</p>')
+   +r.periods.map(function(p){
+     return '<div class="map-state"><p><strong>'+esc(p.name)+'</strong>'
+      +(p.shortForecast?' — '+esc(p.shortForecast):"")+'</p>'
+      +'<p>'+(p.temperature!=null?'🌡️ '+esc(p.temperature)+'°'+esc(p.temperatureUnit):"")
+      +(p.windSpeed?' · 💨 '+esc(p.windDirection)+' '+esc(p.windSpeed):"")
+      +(p.rain!=null?' · 🌧️ Rain chance '+esc(p.rain)+'%':"")+'</p>'
+      +(p.detailedForecast?'<p>'+esc(p.detailedForecast)+'</p>':"")
+      +'<p class="small">Source times: '+esc(p.startTime)+' to '+esc(p.endTime)+'</p></div>';}).join("");}
+ return html+'<p class="small"><strong>A forecast can change, and the job site’s rules, supervisor, and official warnings always win.</strong> Weather: National Weather Service, api.weather.gov. Place point: U.S. Census Bureau TIGERweb. This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau. United States places only; nothing is checked in the background.</p></div>';}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
  var jobs=newestJobs(),matches=matchRows(jobs),states=stateRoomData(jobs);
@@ -2962,6 +3120,7 @@ function renderJobDoors(){
    small:beforeAfterBad?"could not load":beforeAfterRows().length+" real pair"+(beforeAfterRows().length===1?"":"s")},
   {key:"voice",icon:"🎙️",name:"VOICE POSTS",
    small:voiceBad?"could not load":voiceRows().length+" real voice"+(voiceRows().length===1?"":"s")},
+  {key:"weather",icon:"🌦️",name:"JOB WEATHER",small:"National Weather Service"},
   {key:"hawkfeed",icon:"🦅",name:"HAWK IN FEED",small:"your own hawk"},
   {key:"secondchance",icon:"🚪",name:"SECOND CHANCE",small:"straight talk"},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
@@ -3099,6 +3258,7 @@ function renderJobDoors(){
  else if(jobDoor==="battles"){html+=battlesPanel();}
  else if(jobDoor==="beforeafter"){html+=beforeAfterPanel();}
  else if(jobDoor==="voice"){html+=voicePanel();}
+ else if(jobDoor==="weather"){html+=weatherPanel(jobs);}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -3377,6 +3537,18 @@ function renderJobDoors(){
   b.onclick=function(){
    if(b.dataset.secondGo==="ready"){showTab("feed");menuGo("todayCard");}
    else showTab(b.dataset.secondGo==="post"?"post":"me");};});
+ var wInput=box.querySelector("[data-weather-input]");
+ if(wInput)wInput.oninput=function(){weatherDraft.town=wInput.value;};
+ var wState=box.querySelector("[data-weather-pick]");
+ if(wState)wState.onchange=function(){weatherDraft.state=wState.value;};
+ var wGo=box.querySelector("[data-weather-go]");
+ if(wGo)wGo.onclick=function(){weatherLook(weatherDraft.town,weatherDraft.state);};
+ [].forEach.call(box.querySelectorAll("[data-weather-town]"),function(b){
+  b.onclick=function(){weatherDraft={town:b.dataset.weatherTown,state:b.dataset.weatherState};
+   weatherLook(weatherDraft.town,weatherDraft.state);};});
+ [].forEach.call(box.querySelectorAll("[data-weather-choice]"),function(b){
+  b.onclick=function(){var c=weatherChoices[+b.dataset.weatherChoice];
+   if(c)weatherPick(c);};});
  bindPosts(box);hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
@@ -3977,6 +4149,7 @@ var MENU_ACTIONS={
  battles:function(){menuDoor("battles");},
  beforeafter:function(){menuDoor("beforeafter");},
  voice:function(){menuDoor("voice");},
+ weather:function(){menuDoor("weather");},
  shield:function(){menuDoor("shield");},
  alerts:function(){menuDoor("alerts");},
  morning:function(){menuDoor("morning");},
