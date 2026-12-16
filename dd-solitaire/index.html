@@ -1,0 +1,413 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DD Solitaire — Dismukes Recruiting</title><meta name="description" content="DD Solitaire: a free Klondike-style card game with Hawks, Tools, Ankhs and Crowns. No gambling, no money, just cards.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%}
+body{font-family:system-ui,sans-serif;color:#f4f1e8;overflow:hidden;
+ background:radial-gradient(120% 80% at 50% 0%,#1d5c2a 0%,#0e3a1a 45%,#06240f 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;
+ background:repeating-linear-gradient(45deg,#ffffff08 0 2px,transparent 2px 7px),radial-gradient(70% 55% at 50% 42%,#39ff1418,transparent 70%)}
+#app{position:relative;height:100dvh;max-width:720px;margin:0 auto;display:grid;grid-template-rows:auto auto auto 1fr auto auto;
+ padding:calc(52px + env(safe-area-inset-top)) 6px calc(6px + env(safe-area-inset-bottom));gap:5px;
+ --cw:min(13.1vw,86px);--ch:calc(var(--cw)*1.42)}
+header{display:flex;align-items:center;gap:5px;min-height:44px}
+header a{color:#39ff14;font-weight:900;text-decoration:none;font-size:22px;padding:6px 4px}
+h1{margin:0;font-size:clamp(16px,4.8vw,26px);letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
+h1 b{color:#39ff14;text-shadow:0 0 14px #39ff1488}
+.icon{margin-left:auto;display:flex;gap:5px;flex:none}
+button{font:inherit;font-weight:900;border:0;border-radius:13px;cursor:pointer;touch-action:manipulation;color:#04140a;background:#39ff14}
+button:active{transform:scale(.92);filter:brightness(1.35)}
+.icon button{width:40px;height:40px;font-size:17px;flex:none;background:#0a2a12dd;color:#eaffea;border:2px solid #39ff1466}
+#hud{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;font-size:13px;font-weight:800}
+#hud span{background:#04140acc;border:1px solid #39ff1455;border-radius:99px;padding:4px 10px}#hud b{color:#39ff14}
+#top,#tab{display:grid;grid-template-columns:repeat(7,var(--cw));gap:calc((100% - 7*var(--cw))/6);justify-content:center}
+#top{height:var(--ch)}
+#tab{min-height:0}
+.col{position:relative;height:100%}
+.slot{position:relative;width:var(--cw);height:var(--ch);border-radius:9px;border:2px dashed #ffffff3d;background:#00000030;
+ display:flex;align-items:center;justify-content:center;font-size:calc(var(--cw)*.42);color:#ffffff55}
+.slot small{position:absolute;bottom:3px;font-size:8px;font-weight:900;letter-spacing:.5px;color:#ffffff66}
+.slot.dest{border-color:#ffe600;box-shadow:0 0 0 2px #ffe600,0 0 18px #ffe600aa;animation:pulse .7s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 0 3px #ffe600,0 0 28px #ffe600}}
+.card{position:absolute;left:0;width:var(--cw);height:var(--ch);border-radius:9px;cursor:pointer;user-select:none;-webkit-user-select:none;
+ background:linear-gradient(160deg,#fffdf4,#efe6cf);border:1.5px solid #9a8a68;box-shadow:0 3px 7px #000a;overflow:hidden;touch-action:manipulation}
+.card:active{filter:brightness(1.12)}
+.card.red{color:#c81e1e}.card.dark{color:#10251a}
+.card .corner{position:absolute;top:2px;left:4px;line-height:.92;font-weight:1000;font-size:calc(var(--cw)*.25);text-align:center;z-index:2}
+.card .corner i{display:block;font-style:normal;font-size:calc(var(--cw)*.19)}
+.card .corner.br{top:auto;left:auto;bottom:2px;right:4px;transform:rotate(180deg)}
+.card .pip{position:absolute;inset:14% 10% 16%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.card .big{font-size:calc(var(--cw)*.58);line-height:1;filter:drop-shadow(0 2px 2px #0005)}
+.card .mini{font-size:calc(var(--cw)*.175);letter-spacing:0;line-height:1.15;text-align:center;font-weight:900}
+.card.face .scene{position:absolute;inset:15% 7% 13%;border-radius:7px;border:2px solid currentColor;display:flex;flex-direction:column;
+ align-items:center;justify-content:center;background:radial-gradient(80% 60% at 50% 30%,#ffe9a8,#e8b64c 55%,#8a5a14)}
+.card.dark.face .scene{background:radial-gradient(80% 60% at 50% 30%,#b9ffd0,#2e8b4f 55%,#0c3a20)}
+.card .who{font-size:calc(var(--cw)*.44);line-height:1;filter:drop-shadow(0 3px 3px #0008)}
+.card .role{font-size:calc(var(--cw)*.105);font-weight:1000;letter-spacing:0;line-height:1.15;overflow-wrap:anywhere;color:#fff;text-shadow:0 1px 3px #000;text-align:center;padding:0 2px}
+.card.back{background:linear-gradient(150deg,#0d3d1c,#06240f);border-color:#39ff14}
+.card.back::before{content:"";position:absolute;inset:5px;border:2px solid #39ff1488;border-radius:6px;
+ background:repeating-linear-gradient(45deg,#39ff1422 0 3px,transparent 3px 9px),repeating-linear-gradient(-45deg,#ffe60018 0 3px,transparent 3px 9px)}
+.card.back .crest{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#39ff14;
+ font-weight:1000;font-size:calc(var(--cw)*.34);text-shadow:0 0 10px #39ff14;line-height:1;z-index:1}
+.card.back .crest i{font-style:normal;font-size:calc(var(--cw)*.30)}
+.card.sel{box-shadow:0 0 0 3px #ffe600,0 0 22px #ffe600;transform:translateY(-7px);z-index:60!important}
+.card.hint{box-shadow:0 0 0 3px #00e5ff,0 0 22px #00e5ff;animation:pulse .5s 4 alternate}
+.count{position:absolute;right:-5px;bottom:-7px;z-index:70;background:#ffe600;color:#000;font-size:11px;font-weight:1000;
+ border-radius:99px;padding:2px 7px;box-shadow:0 2px 6px #000a}
+#msg{min-height:24px;text-align:center;font-weight:800;font-size:15px;text-shadow:0 2px 4px #000}
+#bar{display:flex;gap:6px}
+#bar button{flex:1;min-height:58px;font-size:15px;padding:6px 2px;line-height:1.1}
+#bar .alt{background:#ff6a00;color:#fff}#bar .ghost{background:#0a2a12;color:#eaffea;border:2px solid #39ff1466}
+#bar .gold{background:linear-gradient(180deg,#ffe600,#e8b64c)}
+.overlay{position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+ text-align:center;padding:20px;background:radial-gradient(90% 70% at 50% 22%,#1d6b30ee,#06240ff5 75%)}
+.overlay[hidden]{display:none}
+.overlay h2{margin:0;font-size:clamp(38px,12vw,68px);line-height:.95;text-transform:uppercase;text-shadow:0 4px 0 #000,0 0 34px #39ff1466}
+.overlay h2 b{color:#39ff14}.overlay p{margin:0;max-width:420px;line-height:1.5;font-size:16px}
+.fan{position:relative;height:150px;width:300px;max-width:92vw}
+.fan .card{--cw:96px;--ch:136px;left:50%;margin-left:-48px;transform-origin:50% 130%;animation:deal .7s backwards}
+@keyframes deal{from{transform:translateY(60px) rotate(0);opacity:0}}
+.big-btn{min-height:68px;padding:14px 34px;font-size:22px;border-radius:18px;box-shadow:0 8px 0 #166b08,0 14px 30px #000a}
+.big-btn:active{box-shadow:0 2px 0 #166b08}
+.overlay .row{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+.overlay .row button,.overlay .row a{min-height:54px;padding:12px 18px;font-size:16px;background:#0a2a12;color:#eaffea;
+ border:2px solid #39ff1466;border-radius:13px;font-weight:900;text-decoration:none;display:inline-flex;align-items:center}
+.note{font-size:12.5px;opacity:.8}
+.spark{position:fixed;z-index:900;pointer-events:none;font-size:24px;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(78vh) rotate(340deg);opacity:0}}
+@media(min-width:700px){#app{--cw:86px}}
+</style></head><body>
+<div id="app">
+ <header><a href="../games.html" aria-label="All DD games">‹</a><h1>DD <b>Solitaire</b></h1>
+  <div class="icon"><button id="sound" aria-label="Sound on or off">🔊</button>
+  <button id="pause" aria-label="Pause">⏸</button></div></header>
+ <div id="hud"></div>
+ <div id="top"></div>
+ <div id="tab"></div>
+ <div id="msg" aria-live="polite"></div>
+ <div id="bar">
+  <button id="undo" class="ghost">↩️<br>UNDO</button>
+  <button id="hint" class="gold">💡<br>HINT</button>
+  <button id="auto">⬆️<br>AUTO</button>
+  <button id="daily" class="ghost">📅<br>DAILY</button>
+  <button id="fresh" class="alt">🔀<br>NEW</button>
+ </div>
+</div>
+
+<div class="overlay" id="open">
+ <div class="fan" id="fan"></div>
+ <h2>DD<br><b>Solitaire</b></h2>
+ <p>🦅 Hawks · 🔧 Tools · ☥ Ankhs · 👑 Crowns.<br>Stack dark on red, red on dark, and send every card home to the kingdom.</p>
+ <button class="big-btn" id="play">▶ PLAY CARDS</button>
+ <div class="row"><button id="playDaily">📅 Today's deal</button><button id="how">❓ How to play</button><a href="../games.html">🎮 All games</a></div>
+ <p class="note" id="openNote">Free cards only — no gambling, no money, no prizes. Your game saves on this phone.</p>
+</div>
+
+<div class="overlay" id="pauseBox" hidden>
+ <h2>⏸ <b>Paused</b></h2><p id="pauseText">Your cards are saved right where you left them.</p>
+ <button class="big-btn" id="resume">▶ KEEP PLAYING</button>
+ <div class="row"><button id="pauseNew">🔀 New deal</button><button id="pauseSound">🔊 Sound</button><a href="../games.html">🎮 All games</a></div>
+ <p class="note">Tap the green room button up top to talk to real players in this game's own room.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="../assets/dd-game-server.js" data-dd-game="dd-solitaire" data-dd-title="DD Solitaire"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const SUITS=[
+ {name:'Hawks', sym:'🦅', red:false, label:'HAWKS'},
+ {name:'Tools', sym:'🔧', red:true,  label:'TOOLS'},
+ {name:'Ankhs', sym:'☥',  red:false, label:'ANKHS'},
+ {name:'Crowns',sym:'👑', red:true,  label:'CROWNS'}];
+const RANKS=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const FACES={11:{who:'🦺',role:'THE HAND'},12:{who:'🦅',role:'HAWK QUEEN'},13:{who:'🤠',role:'KING DD'}};
+const KEY='dd-solitaire-v1', STAT='dd-solitaire-stats-v1';
+let G=null, sel=null, history=[], paused=false, started=false, hintCards=[], lastReport=0, timer=null;
+let stats={wins:0,best:0,games:0,bestMoves:0};
+try{Object.assign(stats,JSON.parse(localStorage.getItem(STAT)||'{}'))}catch(e){}
+let muted=localStorage.getItem('dd-solitaire-muted')==='1', AC=null;
+function tone(f,d=.09,type='triangle',v=.12){ if(muted)return;
+ try{AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended')AC.resume();
+  const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
+  o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){} }
+const sFlip=()=>tone(520,.07,'triangle',.08), sPlace=()=>{tone(300,.08,'sine',.14);setTimeout(()=>tone(620,.1),45)},
+ sBad=()=>tone(140,.14,'sawtooth',.06), sWin=()=>[523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.28,'triangle',.14),i*130));
+function msg(t){$('msg').textContent=t}
+function rng(seed){let a=seed>>>0||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function deck(seed){const r=rng(seed),d=[];
+ for(let s=0;s<4;s++)for(let n=1;n<=13;n++)d.push({s,n});
+ for(let i=d.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[d[i],d[j]]=[d[j],d[i]]} return d}
+function deal(seed,label){
+ const d=deck(seed), tab=[[],[],[],[],[],[],[]];
+ for(let c=0;c<7;c++)for(let i=0;i<=c;i++)tab[c].push({c:d.pop(),up:i===c});
+ G={seed,label:label||'Deal',stock:d,waste:[],found:[[],[],[],[]],tab,moves:0,score:0,seconds:0,won:false,recycles:0};
+ sel=null;history=[];hintCards=[];stats.games++;saveStats();save();render();
+ msg(label==='Daily'?'📅 Today\'s deal — same cards for everybody today. Good luck, hand!':'🔀 Fresh deal. Tap a card, then tap where it goes.');
+ report(true);
+}
+function dailySeed(){const t=new Date();return t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
+function saveStats(){try{localStorage.setItem(STAT,JSON.stringify(stats))}catch(e){}}
+function restore(){try{const g=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(g&&g.tab&&g.tab.length===7&&g.found&&!g.won){G=g;return true}}catch(e){} return false}
+const clone=()=>JSON.parse(JSON.stringify(G));
+function snapshot(){history.push(clone());if(history.length>120)history.shift()}
+const isRed=c=>SUITS[c.s].red;
+const cardName=c=>RANKS[c.n]+' of '+SUITS[c.s].name;
+function canFound(c,f){const t=G.found[f];return t.length? (t[t.length-1].s===c.s&&c.n===t[t.length-1].n+1) : c.n===1}
+function canTab(c,i){const p=G.tab[i];if(!p.length)return c.n===13;
+ const t=p[p.length-1];return t.up&&isRed(t.c)!==isRed(c)&&c.n===t.c.n-1}
+function validRun(pile,idx){for(let i=idx;i<pile.length;i++){if(!pile[i].up)return false;
+ if(i>idx&&(isRed(pile[i].c)===isRed(pile[i-1].c)||pile[i].c.n!==pile[i-1].c.n-1))return false}return true}
+// Every legal move right now. from:{t:'w'|'tab'|'found',i,idx} to:{t:'tab'|'found',i}
+function legalMoves(){
+ const out=[], sources=[];
+ if(G.waste.length)sources.push({t:'w',i:0,idx:G.waste.length-1,c:G.waste[G.waste.length-1],n:1});
+ G.tab.forEach((p,i)=>p.forEach((e,idx)=>{if(e.up&&validRun(p,idx))sources.push({t:'tab',i,idx,c:e.c,n:p.length-idx})}));
+ G.found.forEach((p,i)=>{if(p.length)sources.push({t:'found',i,idx:p.length-1,c:p[p.length-1],n:1})});
+ for(const s of sources){
+  if(s.n===1&&s.t!=='found')for(let f=0;f<4;f++)if(canFound(s.c,f))out.push({from:s,to:{t:'found',i:f}});
+  for(let i=0;i<7;i++){if(s.t==='tab'&&s.i===i)continue;
+   if(canTab(s.c,i))out.push({from:s,to:{t:'tab',i}})}
+ }
+ return out;
+}
+function moveValue(m){
+ const f=m.from, reveals=f.t==='tab'&&f.idx>0&&!G.tab[f.i][f.idx-1].up;
+ if(m.to.t==='found')return (f.t==='tab'?90:80)+(reveals?30:0)+(f.c.n===1?25:0);
+ if(f.t==='found')return 5;
+ if(!G.tab[m.to.i].length){ // king to an empty column
+   if(f.t==='tab'&&f.idx===0)return -50; // moving a whole pile sideways helps nobody
+   return reveals?75:45}
+ return (reveals?85:f.t==='w'?55:35)+Math.min(f.n,6);
+}
+function bestMove(){const ms=legalMoves().filter(m=>moveValue(m)>0).sort((a,b)=>moveValue(b)-moveValue(a));return ms[0]||null}
+function applyMove(m,quiet){
+ if(!m)return false;
+ snapshot();
+ const f=m.from; let cards=[];
+ if(f.t==='w')cards=[G.waste.pop()];
+ else if(f.t==='found')cards=[G.found[f.i].pop()];
+ else cards=G.tab[f.i].splice(f.idx).map(e=>e.c);
+ if(m.to.t==='found'){G.found[m.to.i].push(cards[0]);G.score+=f.t==='w'?15:15}
+ else{G.tab[m.to.i].push(...cards.map(c=>({c,up:true})));
+   G.score+=f.t==='w'?10:f.t==='found'?-15:0}
+ let flipped=null;
+ if(f.t==='tab'){const p=G.tab[f.i];if(p.length&&!p[p.length-1].up){p[p.length-1].up=true;flipped=p[p.length-1].c;G.score+=5}}
+ G.score=Math.max(0,G.score);G.moves++;sel=null;hintCards=[];
+ if(!quiet){sPlace();if(flipped)setTimeout(sFlip,90);
+  msg(flipped?'🃏 Flipped the '+cardName(flipped)+'!':m.to.t==='found'?'⬆️ '+cardName(cards[0])+' went home to the kingdom.':'✅ Moved the '+cardName(cards[0])+(cards.length>1?' and '+(cards.length-1)+' more':'')+'.')}
+ save();render();checkWin();report();
+ return true;
+}
+function draw(){
+ if(G.stock.length){snapshot();G.waste.push(G.stock.pop());G.moves++;sel=null;hintCards=[];sFlip();
+  msg('🃏 Drew the '+cardName(G.waste[G.waste.length-1])+'.')}
+ else if(G.waste.length){snapshot();G.stock=G.waste.reverse();G.waste=[];G.recycles++;G.moves++;
+  G.score=Math.max(0,G.score-20);sel=null;hintCards=[];sFlip();msg('♻️ Stock turned back over. Tap it to draw again.')}
+ else{sBad();msg('The stock is empty — every card is on the table.');return}
+ save();render();report();
+}
+function undo(){
+ if(!history.length){sBad();msg('Nothing to undo yet.');return}
+ G=history.pop();sel=null;hintCards=[];sFlip();msg('↩️ Undone. '+history.length+' undo'+(history.length===1?'':'s')+' left in the stack.');
+ save();render();report();
+}
+function hint(){
+ const m=bestMove();
+ if(m){hintCards=[keyOf(m.from)];sel={t:m.from.t,i:m.from.i,idx:m.from.idx};
+  const where=m.to.t==='found'?'home to the '+SUITS[m.from.c.s].name+' pile up top'
+   :G.tab[m.to.i].length?'onto the '+cardName(G.tab[m.to.i][G.tab[m.to.i].length-1].c):'into the empty column';
+  tone(880,.12,'sine',.1);msg('💡 Move the '+cardName(m.from.c)+' '+where+'. It\'s picked up — tap the glowing spot.');
+  render();return m}
+ if(G.stock.length){msg('💡 No card moves right now — tap the stock pile up left to draw.');hintCards=['stock'];render();return null}
+ if(G.waste.length){msg('💡 Tap the empty stock spot to turn the waste back over.');hintCards=['stock'];render();return null}
+ msg('💡 This deal looks stuck, hand. UNDO a few, or hit NEW for a fresh shuffle.');sBad();return null;
+}
+function auto(){
+ let n=0, guard=0; const before=history.length;
+ while(guard++<60){
+  const ms=legalMoves().filter(m=>m.to.t==='found');
+  if(!ms.length)break;
+  const m=ms.sort((a,b)=>a.from.c.n-b.from.c.n)[0];
+  // one undo step for the whole sweep
+  const snap=history.length; applyMove(m,true);
+  if(n>0)history.splice(before+1,history.length-before-1);
+  n++; if(G.won)break;
+ }
+ if(!n){sBad();msg('Nothing can go home yet — aces first, then build up.')}
+ else{sPlace();msg('⬆️ Sent '+n+' card'+(n===1?'':'s')+' home to the kingdom.')}
+ render();return n;
+}
+function checkWin(){
+ const home=G.found.reduce((a,p)=>a+p.length,0);
+ if(home<52||G.won)return;
+ G.won=true;G.score+=500;stats.wins++;stats.best=Math.max(stats.best,G.score);
+ stats.bestMoves=stats.bestMoves?Math.min(stats.bestMoves,G.moves):G.moves;
+ saveStats();save();sWin();report(true);
+ msg('👑 KINGDOM COMPLETE! All 52 home in '+G.moves+' moves. That\'s a win, hand!');
+ for(let i=0;i<34;i++){const s=document.createElement('div');s.className='spark';
+  s.textContent=['👑','🦅','☥','⭐','💚'][i%5];s.style.left=(Math.random()*96)+'vw';s.style.top='-30px';
+  s.style.animationDelay=(Math.random()*.7)+'s';document.body.append(s);setTimeout(()=>s.remove(),2800)}
+ setTimeout(()=>{if(G.won){$('pauseText').textContent='👑 You won in '+G.moves+' moves · score '+G.score+' · wins on this phone: '+stats.wins;
+  $('resume').textContent='👀 LOOK AT THE TABLE';$('pauseBox').hidden=false;paused=true}},1400);
+}
+const keyOf=f=>f.t+':'+f.i+':'+f.idx;
+function destsFor(s){if(!s)return[];
+ return legalMoves().filter(m=>m.from.t===s.t&&m.from.i===s.i&&m.from.idx===s.idx)}
+function tapSource(t,i,idx){
+ if(paused)return;
+ // Tapping a glowing destination finishes the move.
+ if(sel&&!(sel.t===t&&sel.i===i&&sel.idx===idx)){
+  const m=destsFor(sel).find(m=>(t==='tab'&&m.to.t==='tab'&&m.to.i===i)||(t==='found'&&m.to.t==='found'&&m.to.i===i));
+  if(m)return applyMove(m);
+ }
+ if(sel&&sel.t===t&&sel.i===i&&sel.idx===idx){ // tap it again = send it to its best spot
+  const ms=destsFor(sel).filter(m=>moveValue(m)>-50).sort((a,b)=>moveValue(b)-moveValue(a));
+  if(ms.length)return applyMove(ms[0]);
+  sel=null;sBad();msg('That card has nowhere legal to go yet.');render();return;
+ }
+ let c=null;
+ if(t==='w')c=G.waste[G.waste.length-1];
+ else if(t==='found')c=G.found[i][G.found[i].length-1];
+ else{const e=G.tab[i][idx];if(!e)return;
+  if(!e.up){sBad();msg('That one is face down — clear the cards on top of it first.');return}
+  if(!validRun(G.tab[i],idx)){sBad();msg('Those cards are not in a run — pick up from a card that starts one.');return}
+  c=e.c}
+ if(!c)return;
+ sel={t,i,idx};hintCards=[];tone(700,.06,'sine',.07);
+ const d=destsFor(sel);
+ msg(d.length?'🃏 '+cardName(c)+' picked up. Tap a glowing spot — or tap the card again and DD places it.'
+             :'🃏 '+cardName(c)+' — nowhere legal for it yet. Try HINT or draw a card.');
+ render();
+}
+function tapDest(t,i){
+ if(paused)return;
+ if(sel){const m=destsFor(sel).find(m=>m.to.t===t&&m.to.i===i);if(m)return applyMove(m);
+  sBad();msg(t==='found'?'Home piles go Ace up, same suit.':'Columns go down in order, dark on red, red on dark. Empty columns take Kings.');return}
+ msg(t==='found'?'That is a home pile — Aces start it, then build up in the same suit.':'Empty column — only a King can start it.');
+}
+function cardEl(c,up){
+ const d=document.createElement('div');
+ if(!up){d.className='card back';d.innerHTML='<div class="crest"><i>🦅</i>DD</div>';return d}
+ const s=SUITS[c.s];
+ d.className='card '+(s.red?'red':'dark')+(c.n>10?' face':'');
+ const corner='<div class="corner">'+RANKS[c.n]+'<i>'+s.sym+'</i></div><div class="corner br">'+RANKS[c.n]+'<i>'+s.sym+'</i></div>';
+ if(c.n>10)d.innerHTML='<div class="scene"><div class="who">'+FACES[c.n].who+'</div><div class="role">'+FACES[c.n].role+'</div><div class="role">'+s.label+'</div></div>'+corner;
+ else if(c.n===1)d.innerHTML='<div class="pip"><div class="big" style="font-size:calc(var(--cw)*.78)">'+s.sym+'</div><div class="mini">'+s.label+'</div></div>'+corner;
+ else{const rows=[];let left=c.n;while(left>0){const k=Math.min(3,left);rows.push(s.sym.repeat(k));left-=k}
+  d.innerHTML='<div class="pip"><div class="big">'+s.sym+'</div><div class="mini">'+rows.join('<br>')+'</div></div>'+corner}
+ d.setAttribute('aria-label',cardName(c));
+ return d;
+}
+function render(hudOnly){
+ if(!G)return;
+ const home=G.found.reduce((a,p)=>a+p.length,0);
+ const mm=String(Math.floor(G.seconds/60)), ss=String(G.seconds%60).padStart(2,'0');
+ $('hud').innerHTML=['👑 Home <b>'+home+'/52</b>','🃏 Moves <b>'+G.moves+'</b>','⏱️ <b>'+mm+':'+ss+'</b>',
+  '💯 <b>'+G.score+'</b>','🏆 Wins <b>'+stats.wins+'</b>','⭐ Best <b>'+Math.max(stats.best,G.score)+'</b>',
+  G.label==='Daily'?'📅 <b>Daily</b>':''].filter(Boolean).map(x=>'<span>'+x+'</span>').join('');
+ if(hudOnly)return;
+ const dests=destsFor(sel), top=$('top'); top.replaceChildren();
+ // stock
+ const st=document.createElement('div');st.className='slot'+(hintCards.includes('stock')?' dest':'');
+ if(G.stock.length){const b=cardEl(null,false);b.style.top='0';st.append(b);
+  const n=document.createElement('div');n.className='count';n.textContent=G.stock.length;st.append(n)}
+ else st.innerHTML='♻️<small>AGAIN</small>';
+ st.onclick=()=>{if(!paused)draw()}; top.append(st);
+ // waste (top three fanned a touch)
+ const wa=document.createElement('div');wa.className='slot';
+ G.waste.slice(-3).forEach((c,k,arr)=>{const e=cardEl(c,true);e.style.top='0';
+  e.style.left=((k-(arr.length-1))*7)+'px';e.style.zIndex=k+1;
+  if(k===arr.length-1){if(sel&&sel.t==='w')e.classList.add('sel');
+   if(hintCards.includes('w:0:'+(G.waste.length-1)))e.classList.add('hint');
+   e.onclick=ev=>{ev.stopPropagation();tapSource('w',0,G.waste.length-1)}}
+  wa.append(e)});
+ if(!G.waste.length)wa.innerHTML='<small>DRAWN</small>';
+ top.append(wa);
+ const gap=document.createElement('div');top.append(gap);
+ // foundations
+ for(let f=0;f<4;f++){
+  const s=document.createElement('div');
+  s.className='slot'+(dests.some(m=>m.to.t==='found'&&m.to.i===f)?' dest':'');
+  const p=G.found[f];
+  if(p.length){const e=cardEl(p[p.length-1],true);e.style.top='0';
+   if(sel&&sel.t==='found'&&sel.i===f)e.classList.add('sel');
+   e.onclick=ev=>{ev.stopPropagation();
+    if(sel&&dests.some(m=>m.to.t==='found'&&m.to.i===f))tapDest('found',f);
+    else tapSource('found',f,p.length-1)};
+   s.append(e)}
+  else s.innerHTML=SUITS[f].sym+'<small>ACE</small>';
+  s.onclick=()=>tapDest('found',f); top.append(s);
+ }
+ // tableau
+ const tab=$('tab'); tab.replaceChildren();
+ const ch=$('top').clientHeight||80;
+ const avail=Math.max(160,tab.clientHeight||360);
+ G.tab.forEach((p,i)=>{
+  const col=document.createElement('div');col.className='col';
+  const slot=document.createElement('div');
+  slot.className='slot'+(dests.some(m=>m.to.t==='tab'&&m.to.i===i)?' dest':'');
+  if(!p.length)slot.innerHTML='🤠<small>KING</small>';
+  slot.onclick=()=>tapDest('tab',i); col.append(slot);
+  if(p.length){
+   const weights=p.slice(0,-1).map(e=>e.up?1:.42), total=weights.reduce((a,b)=>a+b,0);
+   const unit=total?Math.max(13,Math.min(34,(avail-ch)/total)):30;
+   let y=0;
+   p.forEach((e,idx)=>{
+    const el=cardEl(e.c,e.up); el.style.top=y+'px'; el.style.zIndex=idx+1;
+    if(sel&&sel.t==='tab'&&sel.i===i&&idx>=sel.idx)el.classList.add('sel');
+    if(hintCards.includes('tab:'+i+':'+idx))el.classList.add('hint');
+    if(dests.some(m=>m.to.t==='tab'&&m.to.i===i)&&idx===p.length-1)el.style.boxShadow='0 0 0 3px #ffe600,0 0 20px #ffe600';
+    el.onclick=ev=>{ev.stopPropagation();tapSource('tab',i,idx)};
+    col.append(el); y+=idx<weights.length?weights[idx]*unit:0;
+   });
+  }
+  tab.append(col);
+ });
+}
+function report(force){
+ if(!window.DDServer||!G)return;
+ const home=G.found.reduce((a,p)=>a+p.length,0);
+ try{DDServer.sendState({status:G.won?'won':paused?'paused':'playing',progress:home+'/52 home',moves:G.moves,deal:G.label})}catch(e){}
+ if(force||Date.now()-lastReport>9000){lastReport=Date.now();
+  try{DDServer.sendScore(G.score,'Score')}catch(e){}}
+}
+(function waitRoom(){if(window.DDServer){DDServer.ready.then(()=>report(true)).catch(()=>{})}else setTimeout(waitRoom,80)})();
+function start(){started=true;paused=false;$('open').hidden=true;$('pauseBox').hidden=true;
+ tone(523,.12);setTimeout(()=>tone(784,.16),90);render();report(true);
+ if(!timer)timer=setInterval(()=>{if(started&&!paused&&G&&!G.won){G.seconds++;if(G.seconds%10===0)save();render(true)}},1000)}
+function setSound(){$('sound').textContent=muted?'🔇':'🔊';$('pauseSound').textContent=muted?'🔇 Sound off':'🔊 Sound on'}
+$('play').onclick=start;
+$('playDaily').onclick=()=>{deal(dailySeed(),'Daily');start()};
+$('how').onclick=()=>{$('openNote').innerHTML='<b>How it goes:</b> tap the stock (top left) to draw. Tap a card to pick it up, then tap a glowing spot — or tap the card again and DD places it. Columns build <b>down</b>, dark 🦅☥ on red 🔧👑 and back. Empty columns take Kings 🤠. Home piles build <b>Ace up</b> in one suit. Get all 52 home. UNDO and HINT always have your back.';tone(700,.1)};
+$('undo').onclick=undo; $('hint').onclick=hint; $('auto').onclick=auto;
+$('fresh').onclick=()=>{deal((Math.random()*1e9)|0,'Deal');tone(440,.1)};
+$('daily').onclick=()=>deal(dailySeed(),'Daily');
+$('pause').onclick=()=>{paused=true;$('resume').textContent='▶ KEEP PLAYING';
+ $('pauseText').textContent='Your cards are saved right where you left them. Wins on this phone: '+stats.wins+' · best score '+Math.max(stats.best,G?G.score:0)+'.';
+ $('pauseBox').hidden=false;save();report()};
+$('resume').onclick=()=>{paused=false;$('pauseBox').hidden=true;render()};
+$('pauseNew').onclick=()=>{paused=false;$('pauseBox').hidden=true;deal((Math.random()*1e9)|0,'Deal')};
+const flipSound=()=>{muted=!muted;localStorage.setItem('dd-solitaire-muted',muted?'1':'0');setSound();if(!muted)tone(700,.1);
+ msg(muted?'🔇 Sound off.':'🔊 Sound on.')};
+$('sound').onclick=flipSound; $('pauseSound').onclick=flipSound;
+addEventListener('resize',()=>render());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+// opening fan of DD's own cards
+[[3,13,-26],[0,12,-13],[2,1,0],[1,11,13],[0,13,26]].forEach(([s,n,r],i)=>{
+ const c=cardEl({s,n},true);c.style.transform='rotate('+r+'deg)';c.style.animationDelay=(i*.09)+'s';
+ c.style.zIndex=i;$('fan').append(c)});
+setSound();
+if(!restore()){deal((Math.random()*1e9)|0,'Deal');stats.games=Math.max(0,stats.games-1);saveStats()}
+else{render();msg('🃏 Your saved game is right where you left it.')}
+if(stats.wins||stats.best)$('openNote').textContent='🏆 Wins on this phone: '+stats.wins+' · ⭐ best score '+stats.best+'. Free cards only — no gambling, no money, no prizes.';
+window.__game={start,deal,newGame:()=>deal((Math.random()*1e9)|0,'Deal'),daily:()=>deal(dailySeed(),'Daily'),
+ dailySeed,undo,hint,auto,draw,legalMoves,bestMove,applyMove,tapSource,tapDest,render,
+ applyHint:()=>{const m=bestMove();return m?applyMove(m):(draw(),true)},
+ state:()=>({G,sel,paused,started,stats,history:history.length,
+  home:G?G.found.reduce((a,p)=>a+p.length,0):0,
+  cards:G?G.stock.length+G.waste.length+G.found.reduce((a,p)=>a+p.length,0)+G.tab.reduce((a,p)=>a+p.length,0):0})};
+</script></body></html>
