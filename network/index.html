@@ -363,6 +363,12 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 /* v28: one member board, four doors. */
 .board-row{border-top:2px solid #333;padding:12px 0}.board-row p{margin:5px 0}
 .board-who{display:flex;gap:10px;align-items:center}.board-form{border:2px solid #39FF14;border-radius:13px;padding:12px;margin:12px 0}
+/* v34: Before / After, two real pictures side by side. */
+.ba-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.ba-grid figure{margin:0;min-width:0}.ba-grid figcaption{font-weight:900;text-align:center;padding:6px 2px}
+.ba-grid img{display:block;width:100%;height:250px;object-fit:contain;background:#000;border:2px solid #FF6A00;border-radius:12px}
+.ba-grid figure:last-child img{border-color:#39FF14}
+.ba-empty{height:250px;border:2px dashed #555;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 </head>
@@ -436,7 +442,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Trade Battles v33.</p>
+<p>Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small">Before / After v34.</p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -459,7 +465,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 </div>
 <div class="card" id="jobDoorsCard">
 <h3>🚪 JOB DOORS</h3>
-<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, and Trade Battles. Tap one door at a time.</p>
+<p class="small">Pay up front, jobs that may fit you, real people and jobs by state, rooms, apprentices, veterans, foremen, member learn/teach/tip posts, Ready hands to crew up, real companies, roommates, rides, tool swap, prayer, Scam Shield, job alerts by trade on this phone, DD Morning, Bring Your Company, a private Paycheck Check, real shutdown and turnaround jobs, your own Hawk, Second Chance, Mentor Minute, First Paycheck Wall, Hotel Truth, Land Board, Gear Deals, opt-in Crew Birthdays, Cheap Gas &amp; Food, Crew Drops, Trade Battles, and Before / After. Tap one door at a time.</p>
 <div id="jobDoorsBox"><p>Loading the job doors…</p></div>
 </div>
 <div class="feed-mode" role="group" aria-label="Everybody or people you follow">
@@ -785,6 +791,7 @@ body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:st
 <button class="menu-one" type="button" data-menu="gasfood"><span>⛽</span>Cheap Gas &amp; Food</button>
 <button class="menu-one" type="button" data-menu="drops"><span>👕</span>Crew Drops</button>
 <button class="menu-one" type="button" data-menu="battles"><span>🏆</span>Trade Battles</button>
+<button class="menu-one" type="button" data-menu="beforeafter"><span>🔀</span>Before / After</button>
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
@@ -838,6 +845,8 @@ var memberBoards=[],boardsBad=false,boardHidden=[],storiesBad=false,storiesLoade
 var crewBoards=[],crewBoardsBad=false;
 var birthdays=[],birthdaysBad=false,myBirthday=null,gasFood=[],gasFoodBad=false;
 var battleWeek=null,battleCounts={},battlesBad=false;
+var beforeAfter=[],beforeAfterBad=false;
+var pendingBA={profileId:null,before:null,after:null,caption:""};
 var alertTrades=[],alertSeen={at:"",ids:[]};
 try{alertTrades=JSON.parse(localStorage.getItem("dd-job-alert-trades")||"[]");
  if(!Array.isArray(alertTrades))alertTrades=[];
@@ -1563,6 +1572,8 @@ el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for go
  var mediaPaths=(media.data||[]).map(function(x){return x.media_path;}).filter(Boolean);
  var storyMedia=await db.rpc("network_my_story_media_paths");
  mediaPaths=mediaPaths.concat((storyMedia.data||[]).map(function(x){return x.media_path;}).filter(Boolean));
+ var baMedia=await db.rpc("network_my_before_after_media_paths");
+ mediaPaths=mediaPaths.concat((baMedia.data||[]).map(function(x){return x.media_path;}).filter(Boolean));
  if(mediaPaths.length)await db.storage.from("network-post-media").remove(mediaPaths);
  if(paths.length)await db.storage.from("network-profile-images").remove(paths);
  var r=await db.from("network_profiles").delete().eq("owner_id",user.id);
@@ -2476,6 +2487,67 @@ function battlesPanel(){
          :'<button class="bigbtn" type="button" data-battle-vote="'+esc(x.post_id)+'">🏆 '
            +(mine?"MOVE MY VOTE HERE":"VOTE FOR THIS WORK")+'</button>');}).join(""))
   +'<p class="small">Newest loaded original posts only, the same feed everybody sees, so a this-week post older than the loaded feed is not shown as a card here; shares never enter or duplicate a post. People and posts hidden on this phone stay out of its counts. Real votes only — no prize, no cash, no job, and no guarantee rides on this, and Dismukes Recruiting does not check or endorse the work. Contact is never public.</p></div>';}
+
+/* v34 Before / After: its own additive table and panel, so the core
+   feed never changes shape. Two pictures through the same pipeline
+   as post pictures (re-encoded JPEG, EXIF/location stripped, never
+   the original), private bucket, caption underneath, contact
+   guarded in the database. Report is the existing link; hide is
+   this phone. The draft lives in memory so a feed reload does not
+   eat picked pictures or typed words, and never crosses accounts. */
+function clearBA(){["before","after"].forEach(function(k){
+  if(pendingBA[k])URL.revokeObjectURL(pendingBA[k].url);});
+ pendingBA={profileId:null,before:null,after:null,caption:""};}
+function baDraft(){
+ if(pendingBA.profileId&&(!myProfile||pendingBA.profileId!==myProfile.profile_id))clearBA();
+ return pendingBA;}
+function beforeAfterRows(){
+ return beforeAfterBad?[]:beforeAfter.filter(function(x){
+  return hidden.indexOf(x.profile_id)<0&&boardHidden.indexOf(x.entry_id)<0;});}
+function beforeAfterPanel(){
+ var rows=beforeAfterRows(),draft=baDraft();
+ function pick(which,words){
+  return '<label class="bigbtn">'+(draft[which]?"✅ ":"📷 ")+words
+   +(draft[which]?" — TAP TO CHANGE":"")
+   +'<input class="file-tap" type="file" accept="image/jpeg,image/png,image/webp" data-ba-file="'+which+'"></label>';}
+ function slot(which,words){
+  return '<figure><figcaption>'+words+'</figcaption>'
+   +(draft[which]?'<img src="'+esc(draft[which].url)+'" alt="'+words+' picture preview">'
+     :'<div class="ba-empty">No '+words.toLowerCase()+' picture picked yet</div>')+'</figure>';}
+ var form=!user?'<p><strong>Sign in first</strong> to put your work up. Reading is open.</p>'
+  :!myProfile||!myProfile.is_public?'<p><strong>Publish your public profile first</strong> — tap Me below — then you can post here.</p>'
+  :'<div class="board-form"><p><strong>🔀 SHOW THE WORK — TWO PICTURES</strong></p>'
+   +pick("before","BEFORE PICTURE")+pick("after","AFTER PICTURE")
+   +((draft.before||draft.after)
+     ?'<div class="ba-grid">'+slot("before","BEFORE")+slot("after","AFTER")+'</div>'
+      +'<p><button class="hours-del" type="button" data-ba-clear>TAKE BOTH PICTURES OFF</button></p>':"")
+   +'<label>CAPTION — write under them. You can leave this empty.'
+   +'<textarea data-ba-caption rows="3" maxlength="500" placeholder="Example: Tank blasted and coated, start to finish.">'+esc(draft.caption)+'</textarea></label>'
+   +'<p class="small">JPEG, PNG, or WebP, up to 15 MB each. This page re-makes each picture smaller before it sends it, which takes the location and camera details out — the original never uploads. No phone number, email, link, or social handle in the caption or the pictures; only show work you have the right to show.</p>'
+   +'<button class="bigbtn" type="button" data-ba-post>✅ POST BEFORE / AFTER</button>'
+   +'<p class="status" data-ba-status role="status" aria-live="polite"></p></div>';
+ return '<div class="job-door-panel"><p class="explore-section">🔀 BEFORE / AFTER'
+  +(beforeAfterBad?"":' ('+rows.length+')')+'</p>'
+  +'<p>The job when you got there and the job when you finished, side by side. Real work from real hands — nothing dressed up.</p>'
+  +form
+  +(beforeAfterBad?'<p><strong>Before / After could not load.</strong> Nothing was counted or made up.</p>'
+   :!rows.length?'<p><strong>0 Before / Afters up yet.</strong> The first real hand who shows start to finish lands here.</p>'
+   :rows.map(function(x){
+     var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="
+      +encodeURIComponent("DD Trade Network Before After report "+x.entry_id);
+     return '<div class="board-row"><div class="ba-grid">'
+      +'<figure><figcaption>BEFORE</figcaption><img data-media-path="'+esc(x.before_path)+'" alt="Before picture" hidden></figure>'
+      +'<figure><figcaption>AFTER</figcaption><img data-media-path="'+esc(x.after_path)+'" alt="After picture" hidden></figure></div>'
+      +(x.caption?'<p class="post-body">'+esc(x.caption)+'</p>':"")
+      +'<div class="board-who">'
+      +profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" page")
+      +'<div><strong>'+profileTap(x.profile_id,esc(x.display_name))+'</strong><p class="small">'
+      +esc(x.trade)+' · '+kindLabel(x.kind)
+      +' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
+      +(x.mine?'<p><button class="hours-del" type="button" data-ba-delete="'+esc(x.entry_id)+'">Delete my Before / After</button></p>'
+        :'<p class="small"><a href="'+report+'">Report</a> · <button type="button" data-board-hide="'+esc(x.entry_id)+'">Hide on my phone</button></p>')
+      +'</div>';}).join(""))
+  +'<p class="small">Newest 100, owner-written and owner-picked pictures, <strong>not checked or endorsed by Dismukes Recruiting</strong> — a pair of pictures does not prove who did the work or promise anybody a job. Pictures live in the private bucket and stop showing when a profile is hidden. No direct contact: connections go through Dismukes Recruiting, <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';}
 /* v29 Job Alerts by Trade: choices and the seen mark live only in
    this phone's storage. Matching reads the trade line of the real
    crew jobs already loaded -- in-app only, nothing is sent anywhere.
@@ -2741,6 +2813,8 @@ function renderJobDoors(){
   {key:"drops",icon:"👕",name:"CREW DROPS",small:"merch · books"},
   {key:"battles",icon:"🏆",name:"TRADE BATTLES",
    small:battlesBad||feedBad?"could not load":battleRows().length+" this week"},
+  {key:"beforeafter",icon:"🔀",name:"BEFORE / AFTER",
+   small:beforeAfterBad?"could not load":beforeAfterRows().length+" real pair"+(beforeAfterRows().length===1?"":"s")},
   {key:"hawkfeed",icon:"🦅",name:"HAWK IN FEED",small:"your own hawk"},
   {key:"secondchance",icon:"🚪",name:"SECOND CHANCE",small:"straight talk"},
   {key:"shield",icon:"🛡️",name:"SCAM SHIELD",small:"before you drive"}];
@@ -2876,6 +2950,7 @@ function renderJobDoors(){
  else if(jobDoor==="gasfood"){html+=gasFoodPanel();}
  else if(jobDoor==="drops"){html+=dropsPanel();}
  else if(jobDoor==="battles"){html+=battlesPanel();}
+ else if(jobDoor==="beforeafter"){html+=beforeAfterPanel();}
  else if(jobDoor==="shield"){
   /* v25: a general checklist only. It never scores, flags, or
      accuses any real job or person up here. */
@@ -3003,6 +3078,63 @@ function renderJobDoors(){
   b.onclick=async function(){b.disabled=true;
    var r=await db.rpc("network_set_trade_battle_vote",{p_post:null});
    if(r.error){b.disabled=false;battleSay(r.error.message);return;}
+   await loadFeed();};});
+
+ function baSay(m,bad){var n=box.querySelector("[data-ba-status]");
+  if(n){n.className=bad?"status error":"status";n.textContent=m;}}
+ [].forEach.call(box.querySelectorAll("[data-ba-file]"),function(input){
+  input.onchange=async function(){
+   var which=input.dataset.baFile,file=input.files&&input.files[0];input.value="";
+   if(!file)return;
+   baSay("Getting your "+which+" picture ready…");
+   try{var blob=await makePicture(file,"post"),draft=baDraft();
+    if(draft[which])URL.revokeObjectURL(draft[which].url);
+    draft.profileId=myProfile?myProfile.profile_id:null;
+    draft[which]={blob:blob,url:URL.createObjectURL(blob)};
+    renderJobDoors();
+    baSay(draft.before&&draft.after?"Both pictures are ready. Tap the caption box if you want words, then POST."
+     :"✅ "+which.toUpperCase()+" picture ready. Pick the other one.");
+   }catch(e){baSay(e.message||"That picture did not work.",true);}};});
+ var baCaption=box.querySelector("[data-ba-caption]");
+ if(baCaption)baCaption.oninput=function(){var d=baDraft();
+  d.profileId=myProfile?myProfile.profile_id:null;d.caption=baCaption.value;};
+ var baClear=box.querySelector("[data-ba-clear]");
+ if(baClear)baClear.onclick=function(){var d=baDraft(),words=d.caption,who=d.profileId;clearBA();
+  pendingBA.caption=words;pendingBA.profileId=who;renderJobDoors();
+  baSay("Pictures off. Your caption words are still here.");};
+ var baPost=box.querySelector("[data-ba-post]");
+ if(baPost)baPost.onclick=async function(){
+  var draft=baDraft(),caption=String(draft.caption||"").trim();
+  if(!myProfile||!myProfile.profile_id||!myProfile.is_public)
+   return baSay("Publish your public profile first, then you can post.",true);
+  if(!draft.before||!draft.after)
+   return baSay("Pick both pictures first — BEFORE and AFTER.",true);
+  if(caption&&CONTACT_BAD.test(caption))
+   return baSay("Take the phone number, email, link, or social handle out of that caption. Contact is never public — connections go through Dismukes.",true);
+  baPost.disabled=true;baSay("Sending both pictures…");
+  var beforePath=myProfile.profile_id+"/before-"+newUuid()+".jpg";
+  var afterPath=myProfile.profile_id+"/after-"+newUuid()+".jpg";
+  var up=await db.storage.from("network-post-media")
+   .upload(beforePath,draft.before.blob,{contentType:"image/jpeg",upsert:false});
+  if(up.error){baPost.disabled=false;return baSay("Did not post: "+up.error.message,true);}
+  up=await db.storage.from("network-post-media")
+   .upload(afterPath,draft.after.blob,{contentType:"image/jpeg",upsert:false});
+  if(up.error){await db.storage.from("network-post-media").remove([beforePath]);
+   baPost.disabled=false;return baSay("Did not post: "+up.error.message,true);}
+  var r=await db.rpc("network_create_before_after",
+   {p_caption:caption||null,p_before_path:beforePath,p_after_path:afterPath});
+  if(r.error){await db.storage.from("network-post-media").remove([beforePath,afterPath]);
+   baPost.disabled=false;return baSay("Did not post: "+r.error.message,true);}
+  clearBA();await loadFeed();
+  baSay("✅ Before / After posted.");};
+ [].forEach.call(box.querySelectorAll("[data-ba-delete]"),function(b){
+  b.onclick=async function(){if(!confirm("Delete your Before / After for good?"))return;
+   var row=beforeAfter.filter(function(x){return x.entry_id===b.dataset.baDelete;})[0];
+   b.disabled=true;
+   var r=await db.rpc("network_delete_before_after",{p_entry:b.dataset.baDelete});
+   if(r.error||!r.data){b.disabled=false;
+    baSay(r.error?r.error.message:"That Before / After is not yours to delete.",true);return;}
+   if(row)await db.storage.from("network-post-media").remove([row.before_path,row.after_path]);
    await loadFeed();};});
  [].forEach.call(box.querySelectorAll("[data-paycheck]"),function(input){
   input.oninput=function(){paycheckDraft[input.dataset.paycheck]=input.value;};});
@@ -3198,6 +3330,8 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  battleWeek=(!bw.error&&bw.data&&bw.data[0])||null;battleCounts={};
  if(!bc.error)(bc.data||[]).forEach(function(x){
   battleCounts[x.post_id]={count:Number(x.vote_count)||0,mine:!!x.i_voted};});
+ var ba=await db.rpc("network_before_after_feed");
+ beforeAfterBad=!!ba.error;beforeAfter=ba.error?[]:(ba.data||[]);
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -3646,6 +3780,7 @@ var MENU_ACTIONS={
  gasfood:function(){menuDoor("gasfood");},
  drops:function(){menuDoor("drops");},
  battles:function(){menuDoor("battles");},
+ beforeafter:function(){menuDoor("beforeafter");},
  shield:function(){menuDoor("shield");},
  alerts:function(){menuDoor("alerts");},
  morning:function(){menuDoor("morning");},
