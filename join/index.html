@@ -20,9 +20,15 @@
 <button id="share" type="button">📣 SHARE THE NETWORK</button>
 <a class="alt" id="sms" href="#">💬 TEXT THE JOIN LINK</a>
 <a class="alt" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fdismukesrecruiting.com%2Fjoin%2F">📘 SHARE ON FACEBOOK</a>
-<button class="alt" id="copy" type="button">🔗 COPY JOIN LINK</button><p id="status" role="status"></p></div>
+<button class="alt" id="copy" type="button">🔗 COPY JOIN LINK</button><p id="status" role="status" aria-live="polite"></p></div>
 <a class="sticky" href="../network/">🕸️ JOIN DD TRADE NETWORK FREE</a><p class="small">Dismukes Recruiting · (423) 523-9361<br>© 2026 Destin Alexander Dismukes</p></main>
 <script>const url="https://dismukesrecruiting.com/join/",text="Join DD Trade Network by Dismukes Recruiting. Workers and companies, make a free account and post your work. Contact stays private.",s=document.getElementById("status");
 document.getElementById("sms").href="sms:?&body="+encodeURIComponent(text+" "+url);
-document.getElementById("share").onclick=async()=>{try{if(navigator.share){await navigator.share({title:"Join DD Trade Network",text,url});s.textContent="Share sheet opened."}else{await navigator.clipboard.writeText(url);s.textContent="Join link copied."}}catch(e){if(e.name!=="AbortError")s.textContent="Copy the link: "+url}};
-document.getElementById("copy").onclick=async()=>{try{await navigator.clipboard.writeText(url);s.textContent="Join link copied."}catch(e){s.textContent=url}};</script></body></html>
+async function copyLink(){try{await navigator.clipboard.writeText(url);return true}catch(e){
+ const b=document.createElement("textarea");b.value=url;b.setAttribute("readonly","");b.style.position="fixed";b.style.opacity="0";
+ document.body.appendChild(b);b.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}b.remove();return ok}}
+document.getElementById("share").onclick=async()=>{s.textContent="Opening your share choices…";
+ if(navigator.share){try{await navigator.share({title:"Join DD Trade Network",text,url});s.textContent="Thank you for passing it on."}
+  catch(e){s.textContent=e.name==="AbortError"?"Share closed. Nothing was sent.":(await copyLink()?"Join link copied.":"Copy this link: "+url)}}
+ else s.textContent=await copyLink()?"Join link copied.":"Copy this link: "+url};
+document.getElementById("copy").onclick=async()=>{s.textContent=await copyLink()?"Join link copied.":"Copy this link: "+url};</script></body></html>

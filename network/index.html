@@ -451,6 +451,17 @@ body[data-auth="in"][data-tab="feed"] #work-feed{display:flex;flex-direction:col
  #appTabs{max-width:840px;margin:0 auto;border-left:2px solid #39FF14;border-right:2px solid #39FF14;border-radius:18px 18px 0 0;overflow:hidden}
  body[data-auth="in"] #ddTopBar{border-radius:0 0 14px 14px}
 }
+/* Dec 17 audit: mode conflicts + local Before/After slider. */
+body.dd-glove #ddMenu .menu-one{min-height:124px!important}
+body.dd-sun #ddTopBar,body.dd-sun #appTabs{background:#fff!important;color:#000!important}
+body.dd-sun #appTabs button,body.dd-sun #appTabs a,body.dd-sun .menu-one{background:#fff!important;color:#000!important;border-color:#000!important}
+body.dd-sun :focus-visible{outline-color:#000!important}
+body.dd-sun .status{color:#005a00!important}body.dd-sun .status.error{color:#a00000!important}
+#baSlider{position:relative;overflow:hidden;border-radius:16px;border:3px solid #39FF14;background:#000;aspect-ratio:4/3;touch-action:none}
+#baSlider img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#baSliderAfter{clip-path:inset(0 0 0 50%)}
+#baSliderLine{position:absolute;top:0;bottom:0;left:50%;width:5px;margin-left:-2px;background:#FFD21F;pointer-events:none}
+#baRange{width:100%;min-height:64px}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <style>
@@ -857,6 +868,15 @@ body.dd-sun main button{border-width:3px}
 <h3>✅ Tool Checklist</h3>
 <label>Add a tool<input id="tcName" maxlength="60" placeholder="Example: Hood lenses"></label>
 <button class="bigbtn" type="button" id="tcAdd">➕ ADD TOOL</button><div id="tcList"></div>
+<h3>🔀 Before / After Slider</h3>
+<p class="small">Pick two pictures and drag the line — rust to finished. <strong>These stay on this phone and nothing uploads here.</strong> To post a pair, use the Before / After door in the menu.</p>
+<button class="bigbtn" type="button" id="baPickBefore">📷 PICK BEFORE PICTURE</button>
+<button class="bigbtn" type="button" id="baPickAfter">📷 PICK AFTER PICTURE</button>
+<input class="file-tap" id="baFileBefore" type="file" accept="image/*" aria-label="Before picture">
+<input class="file-tap" id="baFileAfter" type="file" accept="image/*" aria-label="After picture">
+<div id="baSlider" hidden><img id="baSliderBefore" alt="Before picture"><img id="baSliderAfter" alt="After picture"><div id="baSliderLine"></div></div>
+<label id="baRangeLabel" hidden>Drag the line<input id="baRange" type="range" min="0" max="100" value="50" aria-label="Before after slider"></label>
+<p class="status" id="baSliderStatus" role="status" aria-live="polite"></p>
 <h3>🚨 Emergency Card</h3>
 <p class="small"><strong>Only if you want it. This stays on this phone — never public, never uploaded.</strong> Anybody holding your unlocked phone could read it.</p>
 <label>Your name<input id="emName" maxlength="80"></label>
@@ -3010,7 +3030,7 @@ function beforeAfterPanel(){
       +'<p><button class="hours-del" type="button" data-ba-clear>TAKE BOTH PICTURES OFF</button></p>':"")
    +'<label>CAPTION — write under them. You can leave this empty.'
    +'<textarea data-ba-caption rows="3" maxlength="500" placeholder="Example: Tank blasted and coated, start to finish.">'+esc(draft.caption)+'</textarea></label>'
-   +'<p class="small">JPEG, PNG, or WebP, up to 15 MB each. This page re-makes each picture smaller before it sends it, which takes the location and camera details out — the original never uploads. No phone number, email, link, or social handle in the caption or the pictures; only show work you have the right to show.</p>'
+   +'<p class="small">Normal phone pictures, up to 25 MB each. This page re-makes each picture smaller before it sends it, which takes the location and camera details out — the original never uploads. No phone number, email, link, or social handle in the caption or the pictures; only show work you have the right to show.</p>'
    +'<button class="bigbtn" type="button" data-ba-post>✅ POST BEFORE / AFTER</button>'
    +'<p class="status" data-ba-status role="status" aria-live="polite"></p></div>';
  return '<div class="job-door-panel"><p class="explore-section">🔀 BEFORE / AFTER'
@@ -4968,6 +4988,28 @@ el("readGo").onclick=function(){
  st.textContent="Reading in "+voice.name+" — tap STOP READING any time.";
  speechSynthesis.speak(u);};
 if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=function(){};
+/* Local Before/After slider: object URLs only, never uploaded. */
+(function(){var urls={before:"",after:""};
+function say(m){el("baSliderStatus").textContent=m;}
+function set(x){x=Math.max(0,Math.min(100,x));el("baRange").value=x;
+ el("baSliderAfter").style.clipPath="inset(0 0 0 "+x+"%)";el("baSliderLine").style.left=x+"%";}
+function show(){var both=urls.before&&urls.after;el("baSlider").hidden=!both;el("baRangeLabel").hidden=!both;
+ if(both){set(50);say("Drag the gold line, or use the slider under it.");}}
+[["before","baPickBefore","baFileBefore","baSliderBefore","BEFORE"],
+ ["after","baPickAfter","baFileAfter","baSliderAfter","AFTER"]].forEach(function(x){
+ el(x[1]).onclick=function(){say("Opening your photos for the "+x[4]+" picture…");el(x[2]).click();};
+ el(x[2]).onchange=function(){var f=this.files&&this.files[0];this.value="";
+  if(!f){say("No picture picked. Tap again when you are ready.");return;}
+  if(!/^image\//.test(f.type||"")){say("That was not a picture. Pick a picture from your photos.");return;}
+  if(urls[x[0]])URL.revokeObjectURL(urls[x[0]]);
+  urls[x[0]]=URL.createObjectURL(f);el(x[3]).src=urls[x[0]];
+  el(x[1]).textContent="✅ "+x[4]+" PICKED — TAP TO CHANGE";
+  if(!(urls.before&&urls.after))say(x[4]+" is in. Now pick the other picture.");show();};});
+el("baRange").oninput=function(){set(Number(this.value));};
+var box=el("baSlider");
+box.addEventListener("pointerdown",function(e){box.setPointerCapture&&box.setPointerCapture(e.pointerId);move(e);});
+box.addEventListener("pointermove",function(e){if(e.buttons)move(e);});
+function move(e){var r=box.getBoundingClientRect();if(r.width)set((e.clientX-r.left)/r.width*100);}})();
 var MENU_ACTIONS={
  feed:function(){showTab("feed");},
  stories:function(){showTab("feed");menuGo("storiesCard");},
