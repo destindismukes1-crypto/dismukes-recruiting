@@ -100,6 +100,7 @@ body[data-auth="in"][data-tab="doors"] #put-dd-on-my-phone,
 body[data-auth="in"][data-tab="me"] #my-profile-first,
 body[data-auth="in"][data-tab="me"] #make-my-profile,
 body[data-auth="in"][data-tab="me"] #plain-rules{display:block}
+.coat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.coat-row button{min-height:60px;border-radius:12px;border:2px solid #39FF14;background:#0d0d0d;color:#fff;font:800 17px Arial,sans-serif;padding:10px;cursor:pointer}.coat-row button[aria-pressed="true"]{background:#39FF14;color:#000}
 .small-link{display:block;margin:14px auto 0;border:0;background:none;color:#39FF14;font:700 16px Arial,sans-serif;text-decoration:underline;min-height:48px;cursor:pointer}
 .avatar{width:58px;height:58px;border-radius:50%;background:#123d08;border:3px solid #39FF14;color:#39FF14;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:800;float:left;margin:0 13px 8px 0}
 .card{overflow:hidden} #postBody{font-size:20px;min-height:150px}
@@ -1076,6 +1077,19 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 <h2>👷 People</h2>
 <p>Workers and companies. <strong>Contact never shows</strong> — connect through Dismukes.</p>
 <div class="card">
+<h3>🎨 Coatings field</h3>
+<p class="small">Public network profiles only — never Destin&rsquo;s private crew board. Tickets and skills are <strong>self-reported until checked</strong>. Contact stays private; Destin makes the intro.</p>
+<div class="coat-row" role="group" aria-label="Coatings field filters">
+<button type="button" data-coat="" aria-pressed="true">👷 All</button>
+<button type="button" data-coat="c7" aria-pressed="false">💨 C7 Blasters</button>
+<button type="button" data-coat="c12" aria-pressed="false">🎨 C12 Spray</button>
+<button type="button" data-coat="osha" aria-pressed="false">🦺 OSHA</button>
+<button type="button" data-coat="shipyard" aria-pressed="false">⚓ Shipyard</button>
+<button type="button" data-coat="travel" aria-pressed="false">🧳 Travel</button>
+<button type="button" data-coat="plural" aria-pressed="false">🧪 Plural Component</button>
+<button type="button" data-coat="gulf" aria-pressed="false">🌊 Gulf / Southeast</button>
+</div>
+<p class="small" id="coatNote" role="status" aria-live="polite"></p>
 <div class="filters">
 <label for="fSearch">🔎 Search people or trades</label>
 <input id="fSearch" placeholder="Name, trade, skill, or city" autocomplete="off">
@@ -1956,13 +1970,59 @@ function workerCard(p){
  +(f?' \u00b7 👥 '+esc(f.followers)+' follower'+(Number(f.followers)===1?"":"s"):"")+'</span></span>'
  +'<span class="worker-open">THEIR<br>PAGE ›</span></button>'
  +followBtn(p,false)+'</div>';}
+
+/* Coatings field filters: only words already returned for public
+   profiles (trade, skills, certifications, looking, travel, place).
+   Self-reported until checked; no private roster, no contact, no
+   matching or start promise. profileSays honors a plain "not". */
+var coatFilter="",ddFieldLink=false;
+var COAT_LABELS={c7:"C7 Blasters",c12:"C12 Spray",osha:"OSHA",shipyard:"Shipyard",travel:"Travel",plural:"Plural Component",gulf:"Gulf / Southeast"};
+function coatMatch(p){
+ if(!coatFilter)return true;
+ if(!p||p.kind==="company")return false;
+ if(coatFilter==="c7")return !!profileSays(p,"\\bC[-\\s]?7\\b");
+ if(coatFilter==="c12")return !!profileSays(p,"\\bC[-\\s]?12\\b");
+ if(coatFilter==="osha")return !!profileSays(p,"\\bOSHA\\b");
+ if(coatFilter==="shipyard")return !!profileSays(p,"\\bship\\s?yards?\\b");
+ if(coatFilter==="plural")return !!profileSays(p,"\\bplural[-\\s]?(?:component|pumps?)\\b");
+ if(coatFilter==="travel"){
+  var t=String(p.travel||"").trim();
+  if(t&&!/^(?:no|none|local(?:\s+only)?|not\s+traveling|don'?t\s+travel)\b/i.test(t))return true;
+  return !!profileSays(p,"\\b(?:travel(?:ing|s)?|road\\s+work|anywhere)\\b");}
+ if(coatFilter==="gulf"){
+  var place=String(p.place||"");
+  if(/\b(?:AL|MS|LA|TX|FL|TN|GA|SC|NC|VA|KY)\b/.test(place))return true;
+  if(/\b(?:Alabama|Mississippi|Louisiana|Texas|Florida|Tennessee|Georgia|South Carolina|North Carolina|Virginia|Kentucky)\b/i.test(place))return true;
+  return /\b(?:gulf|south\s?east|southeast)\b/i.test([p.trade,p.skills,p.looking,p.travel,place].join(" "));}
+ return true;}
+function setCoat(k,quiet){
+ coatFilter=COAT_LABELS[k]?k:"";
+ [].forEach.call(document.querySelectorAll("[data-coat]"),function(b){
+  b.setAttribute("aria-pressed",b.dataset.coat===coatFilter);});
+ el("coatNote").textContent=coatFilter
+  ?COAT_LABELS[coatFilter]+": public profiles whose own words say it. Self-reported until checked. Tap a person, then Request Intro / Connect Through Dismukes."
+  :"";
+ if(!quiet)render();}
+[].forEach.call(document.querySelectorAll("[data-coat]"),function(b){
+ b.onclick=function(){setCoat(b.dataset.coat);};});
+(function(){var k=new URLSearchParams(location.search).get("field")||"";
+ if(COAT_LABELS[k]){ddFieldLink=true;setCoat(k,true);}})();
+el("dirList").addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest("[data-coat-go]"):null;if(!b)return;
+ if(b.dataset.coatGo==="ready"){showTab("feed");menuGo("todayCard");}
+ else showTab("me");});
 function render(){
  var t=v("fType"),tr=v("fTrade").toLowerCase(),st=v("fState").toLowerCase(),q=v("fSearch").toLowerCase();
  var hits=profiles.filter(function(p){var all=[p.display_name,p.trade,p.place,p.skills,p.certs,p.looking].join(" ").toLowerCase();
-  return hidden.indexOf(p.profile_id)<0&&(!t||(t==="ready"?!!readyIds[p.profile_id]:p.kind===t))&&(!tr||all.indexOf(tr.split(" ")[0])>-1)&&(!st||(p.place||"").toLowerCase().indexOf(st)>-1)&&(!q||all.indexOf(q)>-1);});
+  return hidden.indexOf(p.profile_id)<0&&coatMatch(p)&&(!t||(t==="ready"?!!readyIds[p.profile_id]:p.kind===t))&&(!tr||all.indexOf(tr.split(" ")[0])>-1)&&(!st||(p.place||"").toLowerCase().indexOf(st)>-1)&&(!q||all.indexOf(q)>-1);});
  el("dirCount").textContent=hits.length+" public profile"+(hits.length===1?"":"s")+". Tap anybody for just their page.";
  el("dirList").innerHTML=hits.length?hits.map(workerCard).join("")
-  :"<p><strong>No public profiles match yet.</strong> Sign in or make yours below.</p>";
+  :(coatFilter?'<p><strong>No public '+esc(COAT_LABELS[coatFilter])+' profiles yet.</strong> Nobody was guessed at or made up, and Destin\'s private crew board never shows here. If that is your field, put the real word on your public profile.</p>'
+    +'<button class="bigbtn" type="button" data-coat-go="me">✏️ PUBLISH / FIX MY PROFILE</button>'
+    +'<button class="btn orange" type="button" data-coat-go="ready">🟢 READY TO WORK</button>'
+    +'<button class="btn orange" type="button" data-coat-go="me">🎟️ SHARE MY PROFILE</button>'
+    +'<p class="small">New here? <a href="../join/">Join free</a>. Workers never pay. No job is guaranteed.</p>'
+   :"<p><strong>No public profiles match yet.</strong> Sign in or make yours below.</p>");
  hydrateImages(el("dirList"));
 }
 async function loadRespectCounts(){var rc=await db.rpc("network_profile_respect_counts");
@@ -1976,7 +2036,7 @@ async function loadDir(){await loadRespectCounts();await loadFollows();await loa
  if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";renderJobDoors();return;}
  profiles=r.data||[];render();renderExplore();renderCrewMap();renderJobDoors();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
-el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});render();};
+el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});setCoat("");};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
  el("ownerNotice").hidden=k!=="owner";el("pickGroup").hidden=k==="owner";
  el("nameLabel").textContent=k==="company"?"Company name":"Your name";
@@ -5694,7 +5754,7 @@ async function applySession(session){
  else renderMine(null);
  await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();
  if(ddHandleIntro())return;
- if(user&&profileHashId())goProfile(profileHashId(),true);else openWantedPost();}
+ if(user&&profileHashId())goProfile(profileHashId(),true);else if(user&&myProfile&&ddFieldLink)showTab("people",true);else openWantedPost();}
 function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
  el("linkStatus").className="status error";el("linkStatus").textContent=msg;
