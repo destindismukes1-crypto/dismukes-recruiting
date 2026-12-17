@@ -37,4 +37,13 @@
   var host = into && document.getElementById(into);
   if (host) host.insertBefore(nav, host.firstChild);
   else document.body.insertBefore(nav, document.body.firstChild);
+  /* Dec 17: same nine-tap bottom bar stays up inside Dismukes, so a
+     door never throws the app away. Fullscreen game pages are the
+     exception: their controls keep the bottom of the screen. */
+  if (!/^\/(og-dd-world|watch-hawk-game)(\/|$)/.test(location.pathname) &&
+      !document.querySelector('script[src*="app-tabs.js"]')) {
+    var tabs = document.createElement("script");
+    tabs.src = "/assets/site/app-tabs.js";
+    document.body.appendChild(tabs);
+  }
 })();

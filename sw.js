@@ -30,19 +30,25 @@ self.addEventListener("fetch", function (e) {
 self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) {}
-  e.waitUntil(self.registration.showNotification(d.title || "DD Trade Network", {
-    body: d.body || "Something new in DD Trade Network.",
+  /* Fixed door only: a push can never send this phone anywhere but
+     the network, and lock-screen words stay short and generic. */
+  e.waitUntil(self.registration.showNotification("DD Trade Network", {
+    body: String(d.body || "Something new in DD Trade Network.").slice(0, 120),
     icon: "/assets/site/cowboy-icon-192.png",
     badge: "/assets/site/cowboy-icon-192.png",
-    data: { url: d.url || "/network/" }
+    data: { url: "/network/" }
   }));
 });
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
-  var url = (e.notification.data && e.notification.data.url) || "/network/";
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-    for (var i = 0; i < list.length; i++)
-      if (list[i].url.indexOf("/network/") > -1 && "focus" in list[i]) return list[i].focus();
-    return clients.openWindow(url);
+    for (var i = 0; i < list.length; i++) {
+      try {
+        var u = new URL(list[i].url);
+        if (u.origin === self.location.origin && u.pathname === "/network/" && "focus" in list[i])
+          return list[i].focus();
+      } catch (err) {}
+    }
+    return clients.openWindow("/network/");
   }));
 });
