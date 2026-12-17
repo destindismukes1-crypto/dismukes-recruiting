@@ -712,7 +712,7 @@ body.dd-sun main button{border-width:3px}
 .tool-row button{min-height:54px;flex:none}
 #emergencyShow{border:4px solid #ff5252;border-radius:16px;padding:14px;font-size:21px;font-weight:900;white-space:pre-wrap}
 /* Dec 17 growth foundations: real first steps and a person-picked invite. */
-#work-feed>#startChecklist,#work-feed>#firstPostInvite{order:4}
+#work-feed>#startChecklist,#work-feed>#firstPostInvite,#work-feed>#messageDestinCard{order:4}
 .start-step{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #333}
 .start-step:first-of-type{border-top:0}.start-mark{font-size:28px;flex:none;width:36px;text-align:center}
 .start-step p{flex:1;margin:0;font-size:19px;font-weight:800}
@@ -815,6 +815,7 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 </div>
 <div class="card" id="startChecklist" hidden></div>
 <div class="card" id="firstPostInvite" hidden><h3>🤲 Your post is up. Bring 2 Hands.</h3><p>Know two good hands who belong here? You pick who gets the join link. Nothing sends by itself, and no contact shows.</p><div id="firstPostInviteTools"></div><button class="clear" type="button" id="firstPostInviteClose">NOT NOW</button></div>
+<div class="card" id="messageDestinCard" hidden><button class="bigbtn" type="button" id="messageDestinOpen" aria-expanded="false">✉️ MESSAGE DESTIN</button><div id="messageDestinPanel" hidden><h3>✉️ Message Destin</h3><p><strong>Destin only. Nobody can message other people here.</strong> Write your message, tap the button below, then tap <strong>Send</strong> in your email app. This is not an in-network inbox yet — it goes to Destin's Dismukes email, and Destin will see the email address you send from. Nothing is public and nothing sends by itself.</p><label for="messageDestinText">YOUR MESSAGE TO DESTIN</label><textarea id="messageDestinText" rows="5" maxlength="1200" placeholder="Destin, I need..."></textarea><button class="bigbtn" type="button" id="messageDestinSend">✉️ OPEN MY EMAIL TO SEND IT</button><button class="clear" type="button" id="messageDestinClose">CLOSE</button><p class="status" id="messageDestinStatus" role="status" aria-live="polite"></p><p class="small">Never put a Social Security number, password, bank number, or ID number in a message.</p></div><p class="small" id="messageDestinOwner" hidden>✉️ <strong>Message Destin is on for members.</strong> Their messages come to your Dismukes email when they tap Send in their email app. There is no in-network inbox yet, and nobody can message other people here.</p></div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
 <p class="feed-intro">Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p>
@@ -1214,6 +1215,7 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 <button class="menu-one" type="button" data-menu="people"><span>👷</span>People</button>
 <button class="menu-one" type="button" data-menu="post"><span>➕</span>Post</button>
 <button class="menu-one" type="button" data-menu="bringhands"><span>🤲</span>Bring 2 Hands</button>
+<button class="menu-one" type="button" data-menu="messagedestin"><span>✉️</span>Message Destin</button>
 <button class="menu-one" type="button" data-menu="jobs"><span>🚨</span>Jobs First</button>
 <button class="menu-one" type="button" data-menu="rush"><span>⚡</span>Rush Crew</button>
 <button class="menu-one" type="button" data-menu="crewweek"><span>🏆</span>Crew of the Week</button>
@@ -1721,7 +1723,7 @@ function renderProfilePage(p){
   +'<p class="status" data-crown-status role="status" aria-live="polite"></p>'
   +'<a class="btn" href="'+connect+'">🤝 CONNECT THROUGH DISMUKES</a>'
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
-  +'<a class="btn" href="'+message+'">✉️ MESSAGE DISMUKES</a>'
+  +'<a class="btn" href="'+message+'">✉️ MESSAGE DESTIN</a>'
   +'<div class="profile-tabs" role="group" aria-label="This page">'
   +[["posts","🕸️ POSTS"],["about","🧰 ABOUT"],["gallery","🖼️ GALLERY"]].map(function(t){
      return '<button type="button" data-profile-tab="'+t[0]+'" aria-pressed="'+(profilePageTab===t[0])+'">'+t[1]+'</button>';}).join("")
@@ -1953,7 +1955,7 @@ async function loadMine(){var r=await db.from("network_profiles").select("*").eq
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
  el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";return p;}
 function renderMine(p){
- el("my-profile-first").hidden=!user; renderJobDoors(); renderHoursLog(); if(!user){el("myPosts").innerHTML="";return;}
+ el("my-profile-first").hidden=!user; renderJobDoors(); renderHoursLog(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
@@ -1983,7 +1985,7 @@ function renderMine(p){
   await refreshMine();await loadDir();renderAllPosts();};
  if(p&&p.kind==="owner")loadCrewInbox();
  el("crewCard").hidden=!(p&&p.is_public&&(p.kind==="company"||p.kind==="owner"));
- hydrateImages(el("myProfileCard"));renderMyPosts();renderStartChecklist();}
+ hydrateImages(el("myProfileCard"));renderMyPosts();renderStartChecklist();renderMessageDestin();}
 function photoSay(msg,bad){var x=el("photoStatus");if(!x)return;x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 async function decodeImage(file){
  if(window.createImageBitmap){try{return await createImageBitmap(file,{imageOrientation:"from-image"});}catch(e){}}
@@ -5096,12 +5098,49 @@ function showFirstPostInvite(){if(!user)return;
  box.hidden=false;box.scrollIntoView({behavior:"smooth",block:"center"});}
 el("firstPostInviteClose").onclick=function(){el("firstPostInvite").hidden=true;};
 el("bringHandsTools").innerHTML=ddInviteHtml();bindInvite(el("bringHandsTools"));
+
+/* Message Destin: owner-only. No person-to-person messages and no
+   fake inbox. The database has no owner-message table/RPC and no
+   safe DB-admin apply flow in records, so this uses the existing
+   real Dismukes email route. The member must tap Send in their own
+   email app; nothing is public or sent by the page itself. */
+function renderMessageDestin(){var c=el("messageDestinCard");if(!c)return;
+ c.hidden=!user;if(!user)return;
+ var owner=!!(myProfile&&myProfile.kind==="owner");
+ el("messageDestinOpen").hidden=owner;el("messageDestinOwner").hidden=!owner;
+ if(owner){el("messageDestinPanel").hidden=true;
+  el("messageDestinOpen").setAttribute("aria-expanded","false");}}
+function openMessageDestin(){renderMessageDestin();
+ if(!user||(myProfile&&myProfile.kind==="owner"))return;
+ el("messageDestinPanel").hidden=false;
+ el("messageDestinOpen").setAttribute("aria-expanded","true");}
+el("messageDestinOpen").onclick=function(){
+ if(el("messageDestinPanel").hidden){openMessageDestin();el("messageDestinText").focus();}
+ else{el("messageDestinPanel").hidden=true;
+  el("messageDestinOpen").setAttribute("aria-expanded","false");}};
+el("messageDestinClose").onclick=function(){el("messageDestinPanel").hidden=true;
+ el("messageDestinOpen").setAttribute("aria-expanded","false");};
+el("messageDestinSend").onclick=function(){
+ var s=el("messageDestinStatus"),words=el("messageDestinText").value.trim();
+ function say(x,bad){s.className=bad?"status error":"status";s.textContent=x;}
+ if(!user)return say("Sign in first, then you can message Destin.",true);
+ if(myProfile&&myProfile.kind==="owner")return say("You are Destin. Member messages come to your Dismukes email.",true);
+ if(words.length<2)return say("Write your message first.",true);
+ var who=myProfile?("\n\nDD Trade Network profile: "+(myProfile.display_name||"")
+   +(myProfile.trade?" — "+myProfile.trade:"")
+   +(myProfile.place?" — "+myProfile.place:"")
+   +"\nProfile ID: "+myProfile.profile_id):"\n\nI am signed in to DD Trade Network, but I have not made a profile yet.";
+ say("Opening your email app. Nothing is sent until you tap Send there.");
+ location.href="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="
+  +encodeURIComponent("DD Trade Network message for Destin")
+  +"&body="+encodeURIComponent("Destin,\n\n"+words+who);};
 var MENU_ACTIONS={
  feed:function(){showTab("feed");},
  stories:function(){showTab("feed");menuGo("storiesCard");},
  people:function(){showTab("people");},
  post:function(){showTab("post");},
  bringhands:function(){showTab("feed");menuGo("bringHandsCard");},
+ messagedestin:function(){showTab("feed");openMessageDestin();menuGo("messageDestinCard");},
  jobs:function(){showTab("feed");clearExplore();jobsFirst=true;feedWho="everybody";
   [].forEach.call(document.querySelectorAll("[data-feed-who]"),function(x){
    x.setAttribute("aria-pressed",x.dataset.feedWho==="everybody");});
@@ -5183,7 +5222,7 @@ function ddAuthMode(have){el("createAccountBtn").hidden=have;el("signInBtn").hid
 el("authNew").onclick=function(){ddAuthMode(false);};
 el("authHave").onclick=function(){ddAuthMode(true);};
 (function(){var grid=el("ddMenu").querySelector(".menu-grid");if(!grid)return;
- var groups=[["Every day","feed stories people post bringhands bell me doors clips"],
+ var groups=[["Every day","feed stories people post messagedestin bringhands bell me doors clips"],
  ["Jobs","jobs rush ready map pay match alerts shutdown secondchance company bringcompany handshake shield states perdiem foreman crewup learn"],
  ["Boards","rooms roommates ride tools prayer mentor paywall hotel land gear birthdays gasfood drops battles beforeafter voice morning hawkfeed crewweek"],
  ["My tools","pdcalc handtools hours certs paycheck weather readme hawksearch search calendar saved break"],
