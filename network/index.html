@@ -785,8 +785,20 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 #ddMerchPromo img{width:100%;height:150px;object-fit:cover;border-radius:12px;background:#111}
 #ddMerchPromo .merch-hide{float:right;min-height:44px;border:1px solid #555;border-radius:999px;background:#111;color:#fff;padding:8px 14px;font-weight:900}
 body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
+/* Dec 17 guests: same one-app bar and real public screens. The
+   bell/top bar stay signed-in only; account actions go to Me. */
+body[data-auth="out"],body[data-auth="checking"]{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+body[data-auth="out"] #put-dd-on-my-phone{display:none}
+body[data-auth="out"][data-tab="feed"] #work-feed{display:flex;flex-direction:column}
+body[data-auth="out"][data-tab="people"] #directory,
+body[data-auth="out"][data-tab="profile"] #profile-page,
+body[data-auth="out"][data-tab="doors"] #all-our-doors,
+body[data-auth="out"][data-tab="doors"] #put-dd-on-my-phone,
+body[data-auth="out"][data-tab="me"] #make-my-profile,
+body[data-auth="out"][data-tab="me"] #put-dd-on-my-phone{display:block}
+body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 </style>
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent1">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent2">
 <script src="../assets/site/qrcode-generator.js"></script>
 <script src="../assets/site/dd-profile-card.js"></script>
 </head>
@@ -1378,7 +1390,7 @@ body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
 </div>
 <p class="small">Every button goes to a real door that is already built. Bids, auction, books, merch, and the rest are inside 🚪 All Doors.</p>
 </div>
-<nav id="appTabs" aria-label="DD Trade Network" hidden>
+<nav id="appTabs" aria-label="DD Trade Network">
 <a href="../" aria-label="Home — Dismukes Recruiting website"><span>🏠</span>Home</a>
 <button type="button" data-app-tab="feed" aria-pressed="true"><span>🕸️</span>Feed</button>
 <button type="button" data-app-tab="people" aria-pressed="false"><span>👷</span>People</button>
@@ -1398,6 +1410,11 @@ body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
  if(["feed","people","doors","bell","me"].indexOf(t)>-1){document.body.dataset.tab=t;
   [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){
    b.setAttribute("aria-pressed",b.dataset.appTab===t);});}
+ [].forEach.call(document.querySelectorAll("#appTabs [data-app-tab]"),function(b){
+  b.onclick=function(){document.body.dataset.tab=b.dataset.appTab;
+   [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(x){
+    x.setAttribute("aria-pressed",x.dataset.appTab===b.dataset.appTab);});
+   window.scrollTo(0,0);};});
  var warmed={};
  function warm(a){try{var u=new URL(a.href,location.href);
   if(u.origin!==location.origin||warmed[u.href])return;
@@ -1496,7 +1513,7 @@ var pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};
 var myHandshakes=[],ownerHandshakes=[],handshakesBad=false;
 var ownerCrewLeads=[],ownerLeadThreads={},ownerLeadsBad=false;
 var myCrewOrders=[],ownerCrewOrders=[],crewOrdersBad=false,myStreak=null,streakBad=false;
-var myResume=null,ownerResumes=[],resumesBad=false,resumeLoadedFor=null,resumeDraft=null;
+var myResume=null,ownerResumes=[],resumeError="",resumeLoadedFor=null,resumeDraft=null;
 var crewOrderDraft={trade:"",count:"",place:"",start:"",pay:"",per:""};
 var handshakeDraft={profileId:null,target:"",note:""};
 var reminders=[],remindersBad=false,noticeFilter="all",editingReminder=null,calCursor=new Date(),calDay=null;calCursor.setDate(1);
@@ -1955,7 +1972,6 @@ function profileHashId(){
  var m=/^#profile\/([0-9a-f-]{36})$/i.exec(location.hash||"");
  return m?m[1].toLowerCase():"";}
 window.addEventListener("popstate",function(e){
- if(!user)return;
  var id=profileHashId();
  if(id){if(e.state&&e.state.ddReturn)profileReturnTab=e.state.ddReturn;
   goProfile(id,true);return;}
@@ -3972,13 +3988,19 @@ function bindCrewOrders(box){
 /* Dec 17 private resumes. Feature-detected: until migration 037
    is applied, Me says plainly it is not switched on and offers no
    fake upload. Real file/history goes only to Destin. */
+function resumeErrorKind(e){
+ if(!e)return "";
+ var words=[e.code,e.status,e.message,e.details,e.hint].join(" ");
+ return /PGRST202|42883|42P01|\b404\b|Could not find the function|function .* does not exist|schema cache/i.test(words)
+  ?"missing":"temporary";}
 function resumeSize(n){n=Number(n)||0;return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";}
 async function loadMyResume(force){
  if(!user||!myProfile||myProfile.kind!=="worker"){
-  myResume=null;resumeLoadedFor=null;resumeDraft=null;return;}
+  myResume=null;resumeLoadedFor=null;resumeDraft=null;
+  if(!myProfile||myProfile.kind!=="owner")resumeError="";return;}
  if(!force&&resumeLoadedFor===user.id)return;
  var r=await db.rpc("network_my_resume");
- resumesBad=!!r.error;
+ resumeError=resumeErrorKind(r.error);
  myResume=r.error?null:((r.data||[])[0]||null);
  resumeLoadedFor=user.id;
  if(resumeDraft===null)resumeDraft=myResume&&myResume.work_history||"";
@@ -3989,8 +4011,12 @@ function renderResume(){
  var html='<div class="card" style="margin:12px 0"><p class="explore-section">📄 MY PRIVATE RESUME FOR DESTIN</p>'
   +'<p><strong>Send Destin your resume, private.</strong> Only you and Destin can read it. Companies do not get it here and no public link is made. Your public profile only says “Resume on file with Destin” when one is really in.</p>'
   +'<p class="warn"><strong>Do not upload</strong> a Social Security card/number, ID, bank or card numbers, or passwords. A normal resume or work-history picture is enough.</p>';
- if(resumesBad){
-  box.innerHTML=html+'<p><strong>Private resumes are not switched on in the database yet.</strong> Nothing was uploaded or made up. Message Destin in the network, or <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';
+ if(resumeError){
+  box.innerHTML=html+(resumeError==="missing"
+   ?'<p><strong>Private resumes are not switched on in the database yet.</strong> Nothing was uploaded or made up. Message Destin in the network, or <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p>'
+   :'<p><strong>Your private resume could not load just now.</strong> Nothing was lost or made up. Check your signal and try again.</p><button class="bigbtn" type="button" id="resumeRetryBtn">🔄 TRY AGAIN</button>')+'</div>';
+  var again=el("resumeRetryBtn");
+  if(again)again.onclick=function(){again.disabled=true;again.textContent="Checking again…";loadMyResume(true);};
   return;}
  if(resumeLoadedFor!==user.id){
   box.innerHTML=html+'<p>Checking whether your resume is already in…</p></div>';
@@ -4119,20 +4145,25 @@ function ownerResumeCard(x){
     :'<p class="small">No messages from them yet.</p>')
   +'<p class="status" data-resume-say role="status" aria-live="polite"></p></div>';}
 function ownerResumesHtml(){
+ if(resumeError)return '<p class="explore-section">📄 YOUR RESUMES</p>'+(resumeError==="missing"
+  ?'<p><strong>Private resumes are not switched on in the database yet.</strong> No count was made up.</p>'
+  :'<p><strong>Private resumes could not load just now.</strong> No count was made up.</p><button class="btn" type="button" data-resume-retry>🔄 TRY AGAIN</button>');
  var html='<p class="explore-section">📄 YOUR RESUMES ('+ownerResumes.length+')</p>';
- if(resumesBad)return html+'<p><strong>Private resumes are not switched on in the database yet.</strong> No count was made up.</p>';
  if(!ownerResumes.length)return html+'<p><strong>0 private resumes in yet.</strong> Real ones land here, only for you.</p>';
  return html+ownerResumes.map(ownerResumeCard).join("");}
 function ownerResumeHtml(profileId){
  if(!myProfile||myProfile.kind!=="owner")return "";
  var x=ownerResumes.filter(function(r){return r.profile_id===profileId;})[0];
- if(!x)return resumesBad
+ if(!x)return resumeError==="missing"
   ?'<p class="small">📄 Private resumes are not switched on in the database yet.</p>'
+  :resumeError?'<p class="small">📄 Their private resume could not load just now. No count was made up.</p><button class="btn" type="button" data-resume-retry>🔄 TRY AGAIN</button>'
   :'<p class="small">📄 No private resume from them yet.</p>';
  return '<p class="explore-section">📄 THEIR PRIVATE RESUME — DESTIN ONLY</p>'
   +ownerResumeCard(x);}
 function bindOwnerResumes(box){
  if(!box)return;
+ [].forEach.call(box.querySelectorAll("[data-resume-retry]"),function(b){
+  b.onclick=async function(){b.disabled=true;b.textContent="Checking again…";await loadFeed();renderCurrentProfile();};});
  [].forEach.call(box.querySelectorAll("[data-resume-view]"),function(b){
   b.onclick=function(){openResumeFile(b.dataset.resumeView,b);};});
  [].forEach.call(box.querySelectorAll("[data-resume-seen]"),function(b){
@@ -4185,7 +4216,7 @@ function handshakePanel(){
    :'<p><strong>0 requests from you yet.</strong></p>');
  html+=crewOrderPanel();
  if(myProfile.kind==="owner"){
-  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS ('+(ownerHandshakes.length+ownerCrewLeads.length+ownerCrewOrders.length+ownerResumes.length)+')</p>'
+  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS'+(resumeError?"":' ('+(ownerHandshakes.length+ownerCrewLeads.length+ownerCrewOrders.length+ownerResumes.length)+')')+'</p>'
    +'<p class="small">Every hand raised in one place: private crew orders, Handshake Requests, and 🙋 I\'M IN taps. New, seen, connected, closed. Nobody messages each other — every conversation is with you. Companies still sign through Dismukes before taking crew.</p>'
    +(ownerLeadsBad?'<p><strong>Crew leads or messages could not load.</strong> Handshake leads below are still real.</p>':"")
    +ownerResumesHtml()
@@ -4931,7 +4962,7 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
    if(!crewOrdersBad){var oc=await db.rpc("network_crew_orders_for_owner");
     crewOrdersBad=!!oc.error;ownerCrewOrders=oc.error?[]:(oc.data||[]);}
    var ors=await db.rpc("network_resumes_for_owner");
-   resumesBad=!!ors.error;ownerResumes=ors.error?[]:(ors.data||[]);}}
+   resumeError=resumeErrorKind(ors.error);ownerResumes=ors.error?[]:(ors.data||[]);}}
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -5997,8 +6028,23 @@ el("authHave").onclick=function(){ddAuthMode(true);};
  grid.parentNode.replaceChild(frag,grid);})();
 
 var bellReturnTab="feed",bellReturnProfile=null;
+function ddGuestAccount(words){
+ showTab("me",true);
+ var a=el("authStatus");
+ if(a){a.className="status";a.textContent=words||"Look around free. Make your free account or log in to do that — workers never pay.";}
+ var c=el("authCard");if(c)c.scrollIntoView({block:"start"});}
+document.addEventListener("click",function(e){
+ if(user||document.body.dataset.auth!=="out"||!e.target.closest)return;
+ var action=e.target.closest("#storyAdd,#quickPostBtn,#profilePostBtn,[data-like],[data-superlike],[data-share-post],[data-follow],[data-save],[data-endorse],[data-imin],[data-ready-today],[data-message-destin],[data-lead-connect],[data-handshake-send],[data-board-post],[data-crew-post],[data-gas-post],[data-battle-vote],[data-ba-post],[data-voice-record],[data-send-comment],[data-order-send],[data-crew-week]");
+ if(action){e.preventDefault();e.stopPropagation();ddGuestAccount();}
+},true);
 function showTab(name,noPush){
  if(["feed","people","post","doors","bell","me"].indexOf(name)<0)name="feed";
+ if(!user&&(name==="post"||name==="bell")){
+  var guestWords=name==="bell"
+   ?"Notifications need your account. Make your free account or log in — workers never pay."
+   :"Posting needs your account. Make your free account or log in — workers never pay.";
+  name="me";setTimeout(function(){ddGuestAccount(guestWords);},0);}
  if(name==="bell"&&document.body.dataset.tab!=="bell"){
   bellReturnTab=document.body.dataset.tab||"feed";
   bellReturnProfile=bellReturnTab==="profile"?currentProfileId:null;}
@@ -6013,7 +6059,7 @@ function showTab(name,noPush){
  window.scrollTo(0,0);
  el("bellBtn").setAttribute("aria-label",name==="bell"?"Close notifications":"Notifications");
  if(name==="bell"){loadNotices();ddPushState();}
- if(name==="feed"&&user)loadStories();
+ if(name==="feed")loadStories();
 }
 [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.onclick=function(){showTab(b.dataset.appTab);};});
 /* Bell is a toggle: tap it, notifications show; tap it again, they go
@@ -6024,7 +6070,7 @@ el("bellBtn").onclick=function(){
  if(bellReturnTab==="profile"&&bellReturnProfile){el("bellBtn").setAttribute("aria-label","Notifications");goProfile(bellReturnProfile);return;}
  showTab(["feed","people","post","doors","me"].indexOf(bellReturnTab)>=0?bellReturnTab:"feed");};
 document.addEventListener("click",function(e){
- var a=e.target.closest?e.target.closest('a[href^="#"]'):null; if(!a||!user)return;
+ var a=e.target.closest?e.target.closest('a[href^="#"]'):null; if(!a)return;
  var map={"#work-feed":"feed","#directory":"people","#post-tab":"post","#all-our-doors":"doors","#put-dd-on-my-phone":"doors","#my-profile-first":"me","#make-my-profile":"me"};
  if(map[a.getAttribute("href")]){e.preventDefault();showTab(map[a.getAttribute("href")]);}});
 
@@ -6106,6 +6152,7 @@ function ddClearIntro(){ddIntroId="";
 function ddHandleIntro(){
  if(!ddIntroId)return false;
  if(!user){
+  showTab("me",true);
   var a=el("authStatus");
   if(a){a.className="status";
    a.textContent="Sign in or make your free account first. Your intro request will be waiting here — opening the profile created no lead.";}
@@ -6152,7 +6199,7 @@ var shownId=undefined;
 async function applySession(session){
  var id=session&&session.user?session.user.id:null;
  if(id===shownId)return; shownId=id; user=session?session.user:null;
- document.body.dataset.auth=user?"in":"out";el("appTabs").hidden=!user;
+ document.body.dataset.auth=user?"in":"out";el("appTabs").hidden=false;
  el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
  el("accountBtn").textContent=user?"✅ MY PROFILE":"SIGN IN / MAKE MY ACCOUNT";
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
@@ -6162,11 +6209,14 @@ async function applySession(session){
   /* A bottom-bar or bell link lands on its own screen first,
      instead of flashing Feed while everything loads. */
   showTab(ddWantedTab||(!mine||cameFromLink||goStraight?"me":"feed"),true);cameFromLink=false;goStraight=false;}
- else renderMine(null);
+ else{renderMine(null);showTab(ddWantedTab||"me",true);}
  await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();
  if(ddHandleIntro())return;
  if(user&&ddWantedTab)showTab(ddWantedTab,true);
- else if(user&&profileHashId())goProfile(profileHashId(),true);else if(user&&myProfile&&ddFieldLink)showTab("people",true);else openWantedPost();}
+ else if(profileHashId())goProfile(profileHashId(),true);
+ else if(ddFieldLink&&(!user||myProfile))showTab("people",true);
+ else if(!user&&ddWantedTab)showTab(ddWantedTab,true);
+ else openWantedPost();}
 function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
  el("linkStatus").className="status error";el("linkStatus").textContent=msg;
