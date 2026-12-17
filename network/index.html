@@ -655,11 +655,18 @@ body[data-auth="in"] #ddTopBar{background:rgba(0,0,0,.94);backdrop-filter:blur(1
 #frontDoor ol{font-size:20px;font-weight:800;line-height:1.7;padding-left:26px}
 body[data-auth="in"] #frontDoor{display:none}
 .auth-rule{font-size:16px;color:var(--dd-soft);margin:4px 0 10px}
+/* Dec 17 upgrade: bigger pictures, calculator, read-aloud. */
+.story-ring{width:100px;height:100px}.story-circle{flex-basis:108px}
+.story-ring .avatar-wrap,.story-ring .avatar-wrap .avatar,.story-ring .avatar-wrap .avatar-img{width:88px;height:88px;flex-basis:88px}
+.post-media{max-height:86dvh}#storyPreviewImg{width:100%;max-height:70dvh;object-fit:contain;background:#000;border-radius:14px}
+.calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.calc-grid label{display:block;font-weight:900}
+.calc-grid input{width:100%;min-height:58px;font-size:20px;box-sizing:border-box}
+#pdOut{font-size:20px;font-weight:900;line-height:1.5}
 </style>
 </head>
 <body class="easy-board" data-auth="checking" data-tab="feed">
 <main class="wrap">
-<div id="ddTopBar"><div class="dd-wordmark" aria-label="DD Trade Network, version 44, Marketplace in the bottom bar"><span aria-hidden="true">🕸️</span><strong>DD <em>TRADE NETWORK</em></strong><b>v44</b></div><button id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false">☰ MENU</button></div>
+<div id="ddTopBar"><div class="dd-wordmark" aria-label="DD Trade Network"><span aria-hidden="true">🕸️</span><strong>DD <em>TRADE NETWORK</em></strong></div><button id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false">☰ MENU</button></div>
 <p class="brand">DISMUKES RECRUITING</p>
 <h1>DD TRADE <span>NETWORK</span></h1>
 <p class="status" id="linkStatus" role="alert" aria-live="polite"></p>
@@ -707,10 +714,10 @@ body[data-auth="in"] #frontDoor{display:none}
 <div id="storyPanel" hidden>
 <p><strong>Your story. One picture or one video, gone in 24 hours.</strong></p>
 <div class="post-choices story-choices">
-<label for="storyPictureFile"><span>📷</span>PICTURE</label>
-<label for="storyVideoFile"><span>🎥</span>VIDEO</label>
+<button type="button" id="storyPictureBtn"><span>📷</span>PICTURE</button>
+<button type="button" id="storyVideoBtn"><span>🎥</span>VIDEO</button>
 </div>
-<input class="file-tap" id="storyPictureFile" type="file" accept="image/jpeg,image/png,image/webp">
+<input class="file-tap" id="storyPictureFile" type="file" accept="image/*">
 <input class="file-tap" id="storyVideoFile" type="file" accept="video/mp4,video/webm">
 <div id="storyWords" hidden>
 <div class="photo-preview"><p><strong id="storyMediaText"></strong></p>
@@ -745,7 +752,7 @@ body[data-auth="in"] #frontDoor{display:none}
 </div>
 <div id="rushCrewCard" aria-label="Rush Crew jobs"><h3>⚡ RUSH CREW</h3><div id="rushCrewBox"><p>Loading Rush Crew…</p></div></div>
 <h2>🕸️ Feed</h2>
-<p class="feed-intro">Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p><p class="small v38-line">🕸️ FULL SCREEN v44</p>
+<p class="feed-intro">Real work updates, newest first. <strong>Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.</strong></p>
 <div class="card today-card" id="todayCard">
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
@@ -780,6 +787,22 @@ body[data-auth="in"] #frontDoor{display:none}
 <button type="button" data-feed-mode="clips" aria-pressed="false">🎥 DD Clips</button>
 </div>
 <div class="feed-extras" id="feedExtras">
+<article class="card feed-extra" id="pdCalcCard"><h3>💵 Per Diem Calculator</h3>
+<p class="small">Your numbers only, figured on your phone. Nothing is sent anywhere, and no job or pay is promised.</p>
+<div class="calc-grid">
+<label>Per diem a day $<input id="pdDay" type="number" inputmode="decimal" min="0" placeholder="100"></label>
+<label>Days out<input id="pdDays" type="number" inputmode="numeric" min="0" placeholder="14"></label>
+<label>Room a night $<input id="pdRoom" type="number" inputmode="decimal" min="0" placeholder="60"></label>
+<label>Food a day $<input id="pdFood" type="number" inputmode="decimal" min="0" placeholder="25"></label>
+<label>Travel total $<input id="pdTravel" type="number" inputmode="decimal" min="0" placeholder="0"></label>
+</div>
+<button class="bigbtn" type="button" id="pdGo">💵 FIGURE IT</button>
+<p id="pdOut" role="status" aria-live="polite"></p></article>
+<article class="card feed-extra" id="readMeCard"><h3>🔊 Read It To Me</h3>
+<p class="small">Reads the feed on this page out loud in a man's voice from your phone, when your phone has one.</p>
+<button class="bigbtn" type="button" id="readGo">🔊 READ THE FEED TO ME</button>
+<button class="clear" type="button" id="readStop">⏹ STOP READING</button>
+<p class="status" id="readStatus" role="status" aria-live="polite"></p></article>
 <article class="card feed-extra" id="crewWeekCard" aria-labelledby="crewWeekHeading">
 <h3 id="crewWeekHeading">🏆 Crew of the Week</h3>
 <p class="small">Destin picks one real public worker or company. No automatic winner, nothing made up.</p>
@@ -850,7 +873,7 @@ body[data-auth="in"] #frontDoor{display:none}
 <label for="postPictureFile"><span>📷</span>PICTURE</label>
 <label for="postVideoFile"><span>🎥</span>VIDEO</label>
 </div>
-<input class="file-tap" id="postPictureFile" type="file" accept="image/jpeg,image/png,image/webp">
+<input class="file-tap" id="postPictureFile" type="file" accept="image/*">
 <input class="file-tap" id="postVideoFile" type="file" accept="video/mp4,video/webm">
 <div class="photo-preview" id="postMediaPreview" hidden><p><strong id="postMediaText"></strong></p>
 <img id="postPreviewImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Post picture preview" hidden>
@@ -1132,6 +1155,8 @@ body[data-auth="in"] #frontDoor{display:none}
 <button class="menu-one" type="button" data-menu="shield"><span>🛡️</span>Scam Shield</button>
 <button class="menu-one" type="button" data-menu="certs"><span>📜</span>Cert Wallet</button>
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
+<button class="menu-one" type="button" data-menu="pdcalc"><span>💵</span>Per Diem Calculator</button>
+<button class="menu-one" type="button" data-menu="readme"><span>🔊</span>Read It To Me</button>
 <a class="menu-one" href="../my-hawk/"><span>🦅</span>Hawk</a>
 <a class="menu-one" href="../"><span>🏠</span>Website</a>
 </div>
@@ -1817,8 +1842,8 @@ async function loadMine(){var r=await db.from("network_profiles").select("*").eq
 function renderMine(p){
  el("my-profile-first").hidden=!user; renderJobDoors(); renderHoursLog(); if(!user){el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
-  ?'<input class="file-tap" id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp">'
-   +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/jpeg,image/png,image/webp">'
+  ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
+   +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
    +profileTop(p,true)
    +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
    +'<div class="photo-preview" id="photoPreview" hidden><p><strong id="photoPreviewText"></strong></p><img id="photoPreviewImg" alt="Picture preview">'
@@ -1854,8 +1879,8 @@ async function decodeImage(file){
   img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("That picture could not be read."));};img.src=url;});}
 function canvasBlob(canvas,q){return new Promise(function(resolve){canvas.toBlob(resolve,"image/jpeg",q);});}
 async function makePicture(file,which){
- if(["image/jpeg","image/png","image/webp"].indexOf(file.type)<0&&!/\.(jpe?g|png|webp)$/i.test(file.name||""))throw new Error("Pick a JPEG, PNG, or WebP picture.");
- if(file.size>15*1024*1024)throw new Error("That picture is over 15 MB. Pick a smaller one.");
+ if(!/^image\//.test(file.type||"")&&!/\.(jpe?g|png|webp|heic|heif|gif|bmp|avif)$/i.test(file.name||""))throw new Error("That was not a picture. Pick a picture from your photos.");
+ if(file.size>25*1024*1024)throw new Error("That picture is over 25 MB. Pick a smaller one.");
  var src=await decodeImage(file),sw=src.width,sh=src.height;
  if(!sw||!sh)throw new Error("That picture could not be read.");
  var canvas=document.createElement("canvas");
@@ -2899,7 +2924,7 @@ function beforeAfterPanel(){
  function pick(which,words){
   return '<label class="bigbtn">'+(draft[which]?"✅ ":"📷 ")+words
    +(draft[which]?" — TAP TO CHANGE":"")
-   +'<input class="file-tap" type="file" accept="image/jpeg,image/png,image/webp" data-ba-file="'+which+'"></label>';}
+   +'<input class="file-tap" type="file" accept="image/*" data-ba-file="'+which+'"></label>';}
  function slot(which,words){
   return '<figure><figcaption>'+words+'</figcaption>'
    +(draft[which]?'<img src="'+esc(draft[which].url)+'" alt="'+words+' picture preview">'
@@ -4304,7 +4329,7 @@ function renderStories(){
  el("storyAdd").onclick=function(){
   if(!user){storySay("Sign in first, then post your story.",true);return;}
   if(!myProfile||!myProfile.is_public){storySay("Publish your public profile first — tap Me below — then post your story.",true);return;}
-  el("storyPanel").hidden=false;storySay("Pick a picture or a video.");};
+  el("storyPanel").hidden=false;storySay("Tap PICTURE and pick one from your photos.");el("storyPanel").scrollIntoView({behavior:"smooth",block:"center"});};
  [].forEach.call(el("storiesRow").querySelectorAll("[data-story-person]"),function(b){
   b.onclick=function(){openStories(b.dataset.storyPerson);};});
  hydrateImages(el("storiesRow"));}
@@ -4428,14 +4453,17 @@ function clearStory(){if(pendingStory)URL.revokeObjectURL(pendingStory.url);pend
  el("storyWords").hidden=true;el("storyPreviewImg").hidden=true;el("storyPreviewVideo").hidden=true;
  el("storyPreviewVideo").removeAttribute("src");el("storyCaption").value="";}
 el("storyClose").onclick=function(){clearStory();el("storyPanel").hidden=true;storySay("");};
+el("storyPictureBtn").onclick=function(){storySay("Opening your photos…");el("storyPictureFile").click();};
+el("storyVideoBtn").onclick=function(){storySay("Opening your videos…");el("storyVideoFile").click();};
+el("storyPictureFile").addEventListener("cancel",function(){storySay("No picture picked. Tap PICTURE to try again.");});
 el("storyPictureFile").onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
  storySay("Getting your picture ready…");
  try{var blob=await makePicture(file,"post");clearStory();
   pendingStory={kind:"picture",blob:blob,ext:"jpg",contentType:"image/jpeg",url:URL.createObjectURL(blob)};
   el("storyPreviewImg").src=pendingStory.url;el("storyPreviewImg").hidden=false;
   el("storyMediaText").textContent="Your picture";el("storyWords").hidden=false;
-  storySay("Looks good? Tap POST MY STORY.");
- }catch(e){storySay(e.message||"That picture did not work.",true);}};
+  storySay("Looks good? Tap POST MY STORY.");el("storyWords").scrollIntoView({behavior:"smooth",block:"center"});
+ }catch(e){storySay((e.message||"That picture did not work.")+" Tap PICTURE and pick another one.",true);}};
 el("storyVideoFile").onchange=async function(){var file=this.files&&this.files[0];this.value="";if(!file)return;
  try{var media=await readVideo(file);clearStory();pendingStory=media;
   el("storyPreviewVideo").src=media.url;el("storyPreviewVideo").hidden=false;
@@ -4443,15 +4471,19 @@ el("storyVideoFile").onchange=async function(){var file=this.files&&this.files[0
   storySay("Looks good? Tap POST MY STORY.");
  }catch(e){storySay(e.message||"That video did not work.",true);}};
 el("storySubmit").onclick=async function(){
- if(!user||!pendingStory)return;
+ if(!user){storySay("Sign in first, then post your story.",true);return;}
+ if(!pendingStory){storySay("Pick a picture or a video first — tap PICTURE above.",true);return;}
  if(!myProfile||!myProfile.profile_id||!myProfile.is_public){storySay("Publish your public profile first, then post your story.",true);return;}
  var caption=v("storyCaption");
  if(caption&&CONTACT_BAD.test(caption)){storySay("Take the phone number, email, link, or social handle out of that caption. Contact is never public — connections go through Dismukes.",true);return;}
  el("storySubmit").disabled=true;storySay("Sending your story…");
  var path=myProfile.profile_id+"/story-"+newUuid()+"."+pendingStory.ext;
- var up=await db.storage.from("network-post-media").upload(path,pendingStory.blob,{contentType:pendingStory.contentType,upsert:false});
- if(up.error){el("storySubmit").disabled=false;storySay("Did not post: "+up.error.message,true);return;}
- var r=await db.rpc("network_create_story",{p_caption:caption||null,p_media_path:path,p_media_kind:pendingStory.kind});
+ var up,r;
+ try{up=await db.storage.from("network-post-media").upload(path,pendingStory.blob,{contentType:pendingStory.contentType,upsert:false});}
+ catch(e){el("storySubmit").disabled=false;storySay("Did not post — signal problem: "+(e.message||e)+". Your picture is still here. Tap POST MY STORY again.",true);return;}
+ if(up.error){el("storySubmit").disabled=false;storySay("Did not post: "+up.error.message+". Your picture is still here — tap POST MY STORY again.",true);return;}
+ try{r=await db.rpc("network_create_story",{p_caption:caption||null,p_media_path:path,p_media_kind:pendingStory.kind});}
+ catch(e){el("storySubmit").disabled=false;storySay("Did not post — signal problem: "+(e.message||e)+". Tap POST MY STORY again.",true);return;}
  el("storySubmit").disabled=false;
  if(r.error){await db.storage.from("network-post-media").remove([path]);storySay("Did not post: "+r.error.message,true);return;}
  var tagError=await saveTags("story",r.data,el("storyTagPicker"));
@@ -4704,6 +4736,36 @@ function clearExplore(){activeRoom=null;el("networkSearch").value="";renderExplo
 function menuDoor(key){showTab("feed");clearExplore();
  if(feedMode!=="feed")setFeedMode("feed");
  jobDoor=key;renderJobDoors();menuGo("jobDoorsCard");}
+/* Dec 17: Per Diem Calculator (phone only) + Read It To Me (man's voice only). */
+el("pdGo").onclick=function(){
+ function n(id){var x=parseFloat(el(id).value);return isFinite(x)&&x>0?x:0;}
+ var days=n("pdDays"),total=n("pdDay")*days,room=n("pdRoom")*days,food=n("pdFood")*days,tr=n("pdTravel"),keep=total-room-food-tr;
+ if(!days||!n("pdDay")){el("pdOut").textContent="Put in your per diem a day and how many days out, then tap FIGURE IT.";return;}
+ function m(x){return "$"+x.toFixed(2);}
+ el("pdOut").textContent="Per diem total: "+m(total)+" · Room: "+m(room)+" · Food: "+m(food)+" · Travel: "+m(tr)+" · "+(keep>=0?"You keep about "+m(keep)+".":"That runs "+m(-keep)+" short — the room and food eat the per diem.");};
+var ddReadOn=false;
+function ddManVoice(){if(!window.speechSynthesis)return null;
+ var vs=speechSynthesis.getVoices()||[];
+ var male=/\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
+ var en=vs.filter(function(x){return /^en/i.test(x.lang||"");});
+ return en.filter(function(x){return male.test(x.name||"");})[0]||null;}
+el("readStop").onclick=function(){ddReadOn=false;if(window.speechSynthesis)speechSynthesis.cancel();el("readStatus").textContent="Stopped.";};
+el("readGo").onclick=function(){
+ var st=el("readStatus");
+ if(!window.speechSynthesis){st.textContent="This phone browser cannot read out loud.";return;}
+ var voice=ddManVoice();
+ if(!voice){st.textContent="No man's voice found on this phone yet, so I will not use the wrong voice. Add a man's English voice in your phone speech settings, then tap again.";return;}
+ var parts=[];
+ [].forEach.call(document.querySelectorAll("#storiesRow .story-name"),function(x){parts.push(x.textContent);});
+ var feed=el("feedList")||el("feedCard");
+ var text=("DD Trade Network. Stories: "+parts.join(", ")+". Feed. "+(feed?feed.innerText:"")).replace(/\s+/g," ").slice(0,6000);
+ speechSynthesis.cancel();ddReadOn=true;
+ var u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;u.rate=1;
+ u.onend=function(){if(ddReadOn)st.textContent="Done reading.";ddReadOn=false;};
+ u.onerror=function(){st.textContent="The reading stopped. Tap READ THE FEED TO ME again.";ddReadOn=false;};
+ st.textContent="Reading in "+voice.name+" — tap STOP READING any time.";
+ speechSynthesis.speak(u);};
+if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=function(){};
 var MENU_ACTIONS={
  feed:function(){showTab("feed");},
  stories:function(){showTab("feed");menuGo("storiesCard");},
@@ -4765,7 +4827,9 @@ var MENU_ACTIONS={
  "break":function(){showTab("doors");menuGo("breakRoom");},
  certs:function(){showTab("me");
   menuGo(el("myProfileCard").querySelector(".cert-wallet")||"myProfileCard");},
- hours:function(){showTab("me");renderHoursLog();menuGo("myHours");}
+ hours:function(){showTab("me");renderHoursLog();menuGo("myHours");},
+ pdcalc:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("pdCalcCard");},
+ readme:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("readMeCard");}
 };
 el("menuBtn").onclick=function(){el("ddMenu").hidden=false;
  el("menuBtn").setAttribute("aria-expanded","true");el("ddMenu").scrollTop=0;};
