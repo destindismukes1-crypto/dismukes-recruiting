@@ -662,6 +662,18 @@ body[data-auth="in"] #frontDoor{display:none}
 .calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.calc-grid label{display:block;font-weight:900}
 .calc-grid input{width:100%;min-height:58px;font-size:20px;box-sizing:border-box}
 #pdOut{font-size:20px;font-weight:900;line-height:1.5}
+/* Dec 17: Talk Instead of Type, Big Words, Draft Saver. Big Words
+   grows the page and menu only — the fixed bottom bar (Me included)
+   keeps its size so nothing gets covered. */
+body.dd-bigwords main p,body.dd-bigwords main li,body.dd-bigwords #ddMenu p{font-size:22px!important;line-height:1.6}
+body.dd-bigwords main .small,body.dd-bigwords #ddMenu .small{font-size:19px!important;line-height:1.55}
+body.dd-bigwords main label{font-size:21px!important}
+body.dd-bigwords main input,body.dd-bigwords main select,body.dd-bigwords main textarea{font-size:22px!important}
+body.dd-bigwords main button,body.dd-bigwords #ddMenu button{font-size:20px!important;min-height:66px}
+body.dd-bigwords main h2{font-size:36px!important}body.dd-bigwords main h3{font-size:28px!important}
+body.dd-bigwords main .post-body{font-size:clamp(29px,7.5vw,39px)!important}
+body.dd-bigwords main .post-date,body.dd-bigwords main .post-small{font-size:17px!important}
+.dd-listening{background:#5a0d0d!important;border-color:#ff5252!important}
 </style>
 </head>
 <body class="easy-board" data-auth="checking" data-tab="feed">
@@ -725,9 +737,13 @@ body[data-auth="in"] #frontDoor{display:none}
 <video id="storyPreviewVideo" class="post-media" controls playsinline preload="metadata" hidden></video></div>
 <label for="storyCaption">CAPTION — you can leave this empty</label>
 <textarea id="storyCaption" rows="2" maxlength="200" placeholder="Write your caption here."></textarea>
+<button class="bigbtn" type="button" id="storyTalk">🎤 TALK INSTEAD OF TYPE</button>
+<p class="status" id="storyTalkStatus" role="status" aria-live="polite"></p>
 <div id="storyTagPicker"></div>
 <button class="bigbtn" type="button" id="storySubmit">✅ POST MY STORY</button>
 </div>
+<p class="small" id="storyDraftNote" hidden></p>
+<button class="clear" type="button" id="storyDraftClear" hidden>🗑 CLEAR SAVED CAPTION</button>
 <button class="clear" type="button" id="storyClose">CLOSE</button>
 <p class="small">Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in the caption, picture, or video; only show work you have the right to show.</p>
 </div>
@@ -882,6 +898,10 @@ body[data-auth="in"] #frontDoor{display:none}
 <div id="postWords" hidden>
 <label for="postBody" id="postBodyLabel">What work are you doing?</label>
 <textarea id="postBody" rows="3" maxlength="500" placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one."></textarea>
+<button class="bigbtn" type="button" id="postTalk">🎤 TALK INSTEAD OF TYPE</button>
+<p class="status" id="postTalkStatus" role="status" aria-live="polite"></p>
+<p class="small" id="postDraftNote" hidden></p>
+<button class="clear" type="button" id="postDraftClear" hidden>🗑 CLEAR SAVED WORDS</button>
 <div id="postTagPicker"></div>
 <button type="submit" id="postSubmit">✅ POST</button>
 </div>
@@ -1157,6 +1177,7 @@ body[data-auth="in"] #frontDoor{display:none}
 <button class="menu-one" type="button" data-menu="hours"><span>🕐</span>Hours Log</button>
 <button class="menu-one" type="button" data-menu="pdcalc"><span>💵</span>Per Diem Calculator</button>
 <button class="menu-one" type="button" data-menu="readme"><span>🔊</span>Read It To Me</button>
+<button class="menu-one" type="button" data-menu="bigwords" id="bigWordsBtn" aria-pressed="false"><span>🔠</span>Big Words</button>
 <a class="menu-one" href="../my-hawk/"><span>🦅</span>Hawk</a>
 <a class="menu-one" href="../"><span>🏠</span>Website</a>
 </div>
@@ -4283,7 +4304,7 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
  el("postSubmit").disabled=false;
  if(r.error){postSay("Did not post: "+r.error.message,true);return;}
  var tagError=await saveTags("post",r.data,el("postTagPicker"));
- el("postBody").value="";clearPostMedia();clearTagPicker(el("postTagPicker"));el("postWords").hidden=true;
+ el("postBody").value="";ddDraftClear("post");clearPostMedia();clearTagPicker(el("postTagPicker"));el("postWords").hidden=true;
  await loadFeed();
  if(tagError)postSay("Your post is up, but the tags did not go on: "+tagError,true);
  else{postSay("✅ Posted.");showTab("feed");}});
@@ -4451,7 +4472,7 @@ document.addEventListener("visibilitychange",function(){
  var b=el("storyPause");if(b)b.textContent="▶ PLAY";});
 function clearStory(){if(pendingStory)URL.revokeObjectURL(pendingStory.url);pendingStory=null;
  el("storyWords").hidden=true;el("storyPreviewImg").hidden=true;el("storyPreviewVideo").hidden=true;
- el("storyPreviewVideo").removeAttribute("src");el("storyCaption").value="";}
+ el("storyPreviewVideo").removeAttribute("src");}
 el("storyClose").onclick=function(){clearStory();el("storyPanel").hidden=true;storySay("");};
 el("storyPictureBtn").onclick=function(){storySay("Opening your photos…");el("storyPictureFile").click();};
 el("storyVideoBtn").onclick=function(){storySay("Opening your videos…");el("storyVideoFile").click();};
@@ -4487,7 +4508,7 @@ el("storySubmit").onclick=async function(){
  el("storySubmit").disabled=false;
  if(r.error){await db.storage.from("network-post-media").remove([path]);storySay("Did not post: "+r.error.message,true);return;}
  var tagError=await saveTags("story",r.data,el("storyTagPicker"));
- clearStory();clearTagPicker(el("storyTagPicker"));el("storyPanel").hidden=true;
+ el("storyCaption").value="";ddDraftClear("story");clearStory();clearTagPicker(el("storyTagPicker"));el("storyPanel").hidden=true;
  await loadStories();
  storySay(tagError?"Your story is up, but the tags did not go on: "+tagError:"✅ Your story is up for 24 hours.",!!tagError);};
 /* Friday wind-down: Destin's real pick or the honest empty state. The
@@ -4736,6 +4757,66 @@ function clearExplore(){activeRoom=null;el("networkSearch").value="";renderExplo
 function menuDoor(key){showTab("feed");clearExplore();
  if(feedMode!=="feed")setFeedMode("feed");
  jobDoor=key;renderJobDoors();menuGo("jobDoorsCard");}
+
+/* Dec 17: Talk Instead of Type, Big Words, Draft Saver.
+   Drafts are words only, on this phone/browser (localStorage);
+   picture and video files are NOT saved, and no password is touched.
+   A draft is removed only after the post/story is confirmed up, or
+   when the person taps their CLEAR SAVED button. */
+function ddDraftIds(k){return k==="story"
+ ?{key:"dd-draft-story-caption",field:"storyCaption",note:"storyDraftNote",clear:"storyDraftClear",what:"caption is"}
+ :{key:"dd-draft-post-words",field:"postBody",note:"postDraftNote",clear:"postDraftClear",what:"words are"};}
+function ddDraftShow(k){var d=ddDraftIds(k),has=!!el(d.field).value.trim();
+ el(d.note).hidden=!has;el(d.clear).hidden=!has;
+ if(has)el(d.note).textContent="💾 Your "+d.what+" saved on this phone as you go — bad signal or closing this will not eat them. A picture or video is not saved; pick it again if you close this.";}
+function ddDraftClear(k){var d=ddDraftIds(k);
+ try{localStorage.removeItem(d.key);}catch(e){}
+ el(d.note).hidden=true;el(d.clear).hidden=true;}
+["post","story"].forEach(function(k){var d=ddDraftIds(k),saved="";
+ try{saved=localStorage.getItem(d.key)||"";}catch(e){}
+ if(saved&&!el(d.field).value)el(d.field).value=saved.slice(0,el(d.field).maxLength||500);
+ if(k==="post"&&el(d.field).value.trim())el("postWords").hidden=false;
+ ddDraftShow(k);
+ el(d.field).addEventListener("input",function(){
+  try{localStorage.setItem(d.key,el(d.field).value);}catch(e){}
+  ddDraftShow(k);});
+ el(d.clear).onclick=function(){el(d.field).value="";ddDraftClear(k);
+  el(d.field).focus();};});
+var ddRec=null;
+function ddTalk(btnId,fieldId,statusId){var btn=el(btnId),st=el(statusId);
+ function rest(){btn.textContent="🎤 TALK INSTEAD OF TYPE";btn.classList.remove("dd-listening");}
+ btn.onclick=function(){
+  if(ddRec){var r=ddRec;ddRec=null;try{r.stop();}catch(e){}
+   rest();st.textContent="Stopped. Check your words in the box — nothing posts until you tap POST yourself.";return;}
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){st.textContent="This phone browser does not let the page listen. Tap the box and use your keyboard's mic if it has one, or type.";return;}
+  var rec=new SR(),failed=false;rec.lang="en-US";rec.continuous=true;rec.interimResults=false;
+  rec.onresult=function(e){var add="";
+   for(var i=e.resultIndex;i<e.results.length;i++)
+    if(e.results[i].isFinal)add+=(add?" ":"")+e.results[i][0].transcript.trim();
+   if(!add)return;var f=el(fieldId);
+   f.value=((f.value.trim()?f.value.trim()+" ":"")+add).slice(0,f.maxLength||500);
+   f.dispatchEvent(new Event("input",{bubbles:true}));
+   st.textContent="🎤 Listening… your words are in the box. Tap STOP LISTENING when you are done.";};
+  rec.onerror=function(e){failed=true;
+   st.textContent=(e.error==="not-allowed"||e.error==="service-not-allowed")
+    ?"The mic is blocked for this page. Allow the microphone in your browser settings, then tap TALK INSTEAD OF TYPE again — or just type."
+    :e.error==="no-speech"?"I did not hear anything. Tap TALK INSTEAD OF TYPE and talk close to the phone."
+    :e.error==="network"?"Bad signal stopped the listening. Your saved words are still in the box."
+    :"Listening stopped ("+e.error+"). Your saved words are still in the box.";};
+  rec.onend=function(){if(ddRec===rec)ddRec=null;rest();
+   if(!failed&&/Listening/.test(st.textContent))
+    st.textContent="Done listening. Check your words — nothing posts until you tap POST yourself.";};
+  try{rec.start();}catch(e){st.textContent="The mic would not start here. Tap the box and type, or use your keyboard's mic.";return;}
+  ddRec=rec;btn.textContent="⏹ STOP LISTENING";btn.classList.add("dd-listening");
+  st.textContent="🎤 Listening… talk now. Tap STOP LISTENING when you are done.";};}
+ddTalk("postTalk","postBody","postTalkStatus");
+ddTalk("storyTalk","storyCaption","storyTalkStatus");
+function ddBigWords(on){document.body.classList.toggle("dd-bigwords",!!on);
+ el("bigWordsBtn").setAttribute("aria-pressed",on?"true":"false");
+ el("bigWordsBtn").innerHTML="<span>🔠</span>"+(on?"Big Words — ON, tap for normal":"Big Words");
+ try{localStorage.setItem("dd-big-words",on?"1":"0");}catch(e){}}
+try{if(localStorage.getItem("dd-big-words")==="1")ddBigWords(true);}catch(e){}
 /* Dec 17: Per Diem Calculator (phone only) + Read It To Me (man's voice only). */
 el("pdGo").onclick=function(){
  function n(id){var x=parseFloat(el(id).value);return isFinite(x)&&x>0?x:0;}
@@ -4829,7 +4910,8 @@ var MENU_ACTIONS={
   menuGo(el("myProfileCard").querySelector(".cert-wallet")||"myProfileCard");},
  hours:function(){showTab("me");renderHoursLog();menuGo("myHours");},
  pdcalc:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("pdCalcCard");},
- readme:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("readMeCard");}
+ readme:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("readMeCard");},
+ bigwords:function(){ddBigWords(!document.body.classList.contains("dd-bigwords"));}
 };
 el("menuBtn").onclick=function(){el("ddMenu").hidden=false;
  el("menuBtn").setAttribute("aria-expanded","true");el("ddMenu").scrollTop=0;};
