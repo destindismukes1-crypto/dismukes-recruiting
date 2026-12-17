@@ -1,76 +1,31 @@
 /* ============================================================
-   DD's Song — persistent player for dismukesrecruiting.com
+   DD's Song — RECRUITING HOME PAGE ONLY (Destin's order, 2026-12-17).
    J Truth — "Show Mix" (The Debut) — YouTube BK5l-m2_uiY
 
-   What this does (Destin's orders, 2026-12-03):
-   "I don't want the song to stop whenever you go to click at
-    different things in the menu on the damn recruiting site."
-   "Remove the song from the bottom — no long banner for it on
-    the bottom. Put the praying hands to play the song in the
-    bottom too."
+   The praying hands stay exactly as they were: one button in the
+   home page's top banner, next to the Menu button, playing and
+   pausing the one hidden player on THIS page. Tap-to-play rules
+   are unchanged — a tap creates/starts the player inside the tap
+   (gesture-true, the mobile fix), the mini-player safety net
+   still catches a refused start, and the in-page "The Song"
+   section's embed becomes a play button for this same player.
 
-   1. The player itself lives in a small hidden holder parked
-      off-screen — NO bar or banner across the bottom anywhere.
-      It is created ONCE and never unloaded.
-   1b. Two compact praying-hands buttons control that one player:
-      one in the top banner next to the Menu button, and one small
-      round button floating at the bottom. Both always show the
-      same play/pause state.
-   2. Clicks on same-site links are routed in-page (fetch + swap
-      the page content, pushState for the URL) so the holder and
-      its player survive menu clicks — the song keeps playing.
-   3. Links that can't swap safely (game engines, files, new-tab
-      links) fall back to a normal full load — but first the
-      playing state + position are saved to sessionStorage, and
-      the next page tries to pick the song back up where it left
-      off (the bottom button lights up for a one-tap resume if the
-      browser blocks sound autoplay — never faked).
-
-   Fix (2026-12-03, Destin's phone report: "Praying hands ain't
-   playing song on that link" — the /start/ hub): a tap that landed
-   while the YouTube API was still loading was silently DROPPED —
-   toggleSong() returned without recording anything, so the song
-   never started and the button never even pulsed. On a light page
-   like the hub that's the normal way to tap. Now an early tap
-   queues the play intent (wantPlay + saved state) and pulses both
-   buttons; onReady starts the song on its own when it lands. The
-   plain-iframe fallback got the same honesty pass: it no longer
-   flips to "playing" on faith — it waits for the player itself to
-   confirm through infoDelivery before the buttons show pause.
-
-   Fix 3 (2026-12-03, Destin's phone: "when you tap on jobs and
-   stuff like that it glitches out and don't take you to it" +
-   "the song don't keep playing when you click in the menu...
-   it wants to start over"): (a) Chrome fires popstate for
-   #fragment jumps, and the router's popstate handler treated
-   every one as a full page change — re-fetching the same page,
-   swapping the body and forcing scrollTo(0,0). Every in-page
-   link (Jobs, How It Works, the door-grid Jobs door...) felt
-   dead. popstate now ignores fragment-only changes, and swaps
-   honor a link's #fragment (the hub's game doors land on their
-   game, not the page top). (b) Song position is now saved every
-   second while playing — the fallback embed's position too
-   (it reports currentTime in infoDelivery; before, only the
-   API player's position was saved, so a fallback page turn
-   restarted from 0) — and on pagehide/visibilitychange. A
-   resume uses the saved position plus the seconds the page
-   turn took, and if autoplay is refused, the next tap anywhere
-   resumes AT that position instead of from the top.
-
-   Fix 2 (2026-12-03, Destin's phone again: "Still not playing
-   the song when you hit the hands"): the queued intent still
-   failed on his Android Chrome — a playVideo() called seconds
-   after the tap, outside the gesture, loses the tap's user
-   activation and mobile Chrome blocks the sound. The tap path is
-   now gesture-true: a tap that finds no ready player CREATES
-   the player inside the tap handler itself (YT.Player with
-   autoplay=1, or the embed iframe built on the spot with
-   autoplay=1 and the autoplay permission on the iframe), so the
-   browser ties the new player to the tap. And it can never fail
-   silently anymore: if ~3s after a tap the player still hasn't
-   confirmed PLAYING, the holder swings on-screen as a small
-   visible mini-player, so the next tap lands on YouTube's own
-   play button — which no browser refuses. PLAYING hides it.
+   What changed on 2026-12-17: this script used to ride along on
+   36 pages with an in-page router and a sessionStorage resume, so
+   the song followed Destin from the recruiting home to the
+   network, bid, rooms and everywhere else. He ordered the song
+   scoped to the recruiting home page only. So:
+   - This file is now included ONLY by the recruiting home page
+     (index.html). Every other page dropped the include.
+   - The SPA router is GONE. Tapping any door on the home page is
+     a plain full-page load, so the audio dies with this page —
+     it cannot follow, and nothing on the other side can resume it.
+   - The cross-page saved state is GONE (loadState/saveState are
+     stubs that remember nothing). Coming back to the home page
+     never auto-resumes; the song starts again only from a tap on
+     the praying hands or the song button, from the top.
+   - The floating bottom hands button never showed on the home
+     page and still does not; the banner hands are the home hands.
    ============================================================ */
 (function () {
   'use strict';
@@ -81,22 +36,9 @@
   var STORE_KEY = 'ddSongState.v1';
 
   /* ---------------- state ---------------- */
-  function loadState() {
-    try { return JSON.parse(sessionStorage.getItem(STORE_KEY)) || null; }
-    catch (e) { return null; }
-  }
-  function saveState(patch) {
-    try {
-      var s = loadState() || {};
-      for (var k in patch) s[k] = patch[k];
-      /* An explicit t in the patch wins (the ENDED handler saves
-         t:0 on purpose); otherwise stamp the live position. */
-      if (!('t' in patch)) s.t = playerTime();
-      s.at = Date.now();
-      sessionStorage.setItem(STORE_KEY, JSON.stringify(s));
-    } catch (e) { /* private mode etc. — controls still work for the page */ }
-  }
-  /* Where the song should pick back up after a full page load:
+  function loadState() { return null; }
+  function saveState(patch) { /* home-only: nothing is saved, nothing resumes */ }
+    /* Where the song should pick back up after a full page load:
      the saved position, plus the seconds that passed while the
      page was turning IF it was playing when saved (the song was
      still running in the listener's ear until the page went
@@ -298,13 +240,6 @@
   }
   window.addEventListener('resize', layoutStack);
   window.addEventListener('load', layoutStack);
-  document.addEventListener('dd-spa-navigated', function () {
-    syncFabMount();
-    layoutStack();
-    injectHeadBtn();
-    setTimeout(layoutStack, 350);
-    setTimeout(injectHeadBtn, 350);
-  });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutStack);
   setTimeout(layoutStack, 350); setTimeout(layoutStack, 1200);
   if (document.body) mount();
@@ -599,40 +534,6 @@
     }
   });
 
-  /* ---------------- one-tap-anywhere resume ----------------
-     When a page turn killed the song mid-play and this page's
-     own autoplay attempt was refused (no gesture yet on THIS
-     page), the debt is resumePending. The very next tap anywhere
-     — on a heading, a picture, anywhere that isn't the song's
-     own controls — pays it: seek to the saved position if the
-     player is behind it, then play. The song picks up where it
-     left off; it never restarts from 0 while a saved position
-     exists. Capture phase, and it never blocks the tap itself:
-     the tap still does whatever it was going to do. */
-  document.addEventListener('click', function (e) {
-    if (!resumePending) return;
-    if (e.target && e.target.closest &&
-        (e.target.closest('#dd-song-headbtn') || e.target.closest('#dd-song-fab') ||
-         e.target.closest('#dd-song-holder'))) return; /* the song's own controls handle themselves */
-    resumePending = false;
-    showResume(false);
-    var at = resumePosition();
-    if (player && playerReady) {
-      try {
-        if (at > 2 && (player.getCurrentTime() || 0) < at - 2) player.seekTo(at, true);
-        player.playVideo();
-      } catch (err) {}
-      saveState({ playing: true });
-      setPending(true);
-      armMiniWatchdog();
-      setTimeout(setToggleLabel, 300);
-    } else if (document.getElementById('dd-song-fallback')) {
-      fbSeekAndPlay(at);
-    } else if (player) {
-      wantPlay = true; saveState({ playing: true }); setPending(true); armMiniWatchdog();
-    }
-  }, true);
-
   /* Public handle so in-page "The Song" sections can start the player */
   window.DDSong = {
     play: function () {
@@ -670,193 +571,12 @@
     });
   }
 
-  /* ---------------- SPA router ---------------- */
-  var FALLBACK_PATHS = [
-    '/og-dd-godot/', '/og-dd-path-b/', '/og-dd-real/', '/og-dd-true/',
-    '/og-dd-3d/', '/og-dd-vast/', '/og-dd-tap/', '/og-dd-play/', '/og-dd-world/',
-    '/watch-hawk-game/', '/little-dd-run/'
-  ];
-  function isFallback(url) {
-    for (var i = 0; i < FALLBACK_PATHS.length; i++) {
-      if (url.pathname.indexOf(FALLBACK_PATHS[i]) !== -1) return true;
-    }
-    return /\.(pdf|zip|mp4|mp3|png|jpe?g|gif|webp|svg)$/i.test(url.pathname);
-  }
-  function persistForFullLoad() {
-    var playing = false;
-    try { playing = !!(player && playerReady && player.getPlayerState() === 1); } catch (e) {}
-    if (!player && document.getElementById('dd-song-fallback')) playing = fbPlaying;
-    saveState({ playing: playing, t: playerTime() });
-  }
-  window.addEventListener('beforeunload', persistForFullLoad);
-  /* pagehide is the reliable "this page is going away" signal on
-     phones (beforeunload often never fires there), and a tab
-     switch to hidden is the last sure save point before the
-     browser freezes or kills the page. */
-  window.addEventListener('pagehide', persistForFullLoad);
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden') persistForFullLoad();
-  });
-
-  function runScripts(scopeDoc, container) {
-    var scripts = Array.prototype.slice.call(scopeDoc.querySelectorAll('script'));
-    var chain = Promise.resolve();
-    scripts.forEach(function (old) {
-      var src = old.getAttribute('src') || '';
-      if (src.indexOf('persistent-song') !== -1) return;
-      if (old.id === 'dd-song-holder' || old.id === 'dd-song-style' || old.id === 'dd-song-fab') return;
-      chain = chain.then(function () {
-        return new Promise(function (resolve) {
-          var s = document.createElement('script');
-          for (var i = 0; i < old.attributes.length; i++) {
-            var a = old.attributes[i];
-            if (a.name !== 'src' && a.name !== 'type') s.setAttribute(a.name, a.value);
-          }
-          if (old.type && old.type !== 'text/javascript' && old.type !== 'module' && old.type !== '') { resolve(); return; }
-          if (src) {
-            s.src = old.src;
-            s.onload = s.onerror = function () { resolve(); };
-            setTimeout(resolve, 3500);
-            document.body.appendChild(s);
-          } else {
-            s.textContent = old.textContent;
-            try { document.body.appendChild(s); } catch (e) {}
-            resolve();
-          }
-        });
-      });
-    });
-    return chain;
-  }
-
-  function swapTo(url, push) {
-    return fetch(url.href, { credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw new Error('fetch ' + r.status); return r.text(); })
-      .then(function (html) {
-        var doc = new DOMParser().parseFromString(html, 'text/html');
-        if (!doc.body) throw new Error('no body');
-        /* head styles: replace previously swapped-in ones */
-        document.querySelectorAll('[data-dd-spa-head]').forEach(function (n) { n.remove(); });
-        var seen = {};
-        document.querySelectorAll('head style, head link[rel="stylesheet"]').forEach(function (n) {
-          seen[n.tagName + ':' + (n.getAttribute('href') || n.textContent)] = true;
-        });
-        doc.querySelectorAll('head style, head link[rel="stylesheet"]').forEach(function (n) {
-          var key = n.tagName + ':' + (n.getAttribute('href') || n.textContent);
-          if (seen[key]) return;
-          var clone = document.importNode(n, true);
-          clone.setAttribute('data-dd-spa-head', '1');
-          document.head.appendChild(clone);
-        });
-        /* strip the incoming song embeds + our own script from the new body */
-        doc.querySelectorAll('iframe[src*="' + VIDEO_ID + '"]').forEach(function (fr) {
-          var holder2 = fr.closest('.song-frame') || fr.parentNode;
-          var btn = doc.createElement('button');
-          btn.type = 'button'; btn.className = 'dd-song-playbtn';
-          btn.textContent = '▶ Play the song — it keeps playing while you look around the site';
-          holder2.replaceChildren(btn);
-        });
-        /* Park the persistent nodes, swap the body, put them back.
-           Dec 17 fluent shell: when the destination uses the shared
-           app bar, the bar node itself rides through the swap in
-           this same task, so it never blinks out while destination
-           scripts load. Its script then only lights the right door
-           and remounts the top-left bell. The network has its own
-           live bar in the incoming body; games and bar-less pages
-           never inherit this one. */
-        var appBar = document.getElementById('ddAppTabs');
-        var keepBar = !!(appBar && doc.querySelector('script[src*="app-tabs.js"]') &&
-          !/\/network\/?$/.test(url.pathname));
-        var park = document.createElement('div');
-        park.style.display = 'none';
-        park.appendChild(holder); park.appendChild(fab);
-        if (keepBar) park.appendChild(appBar);
-        document.documentElement.appendChild(park);
-        var newBody = document.importNode(doc.body, true);
-        document.body.replaceWith(newBody);
-        document.body.appendChild(holder);
-        if (keepBar) {
-          document.body.appendChild(appBar);
-          document.body.classList.add('dd-has-app-tabs');
-        }
-        /* Floating hands only where they belong: never carried into
-           the homepage or DD Trade Network (2026-12-15). */
-        syncFabMount();
-        park.remove();
-        if (doc.body.getAttribute('class')) document.body.setAttribute('class', doc.body.getAttribute('class'));
-        document.body.classList.add('dd-song-on');
-        if (keepBar) document.body.classList.add('dd-has-app-tabs');
-        document.title = doc.title || document.title;
-        if (push) { history.pushState({ ddSpa: true }, '', url.href); lastUrl = url.href; }
-        /* Land where the link actually pointed: a link carrying a
-           #fragment (the hub's game doors point at
-           games.html#game-truck-run and friends) must arrive AT
-           that section, not at the top of the page. */
-        var hashTarget = null;
-        if (url.hash) { try { hashTarget = document.querySelector(url.hash); } catch (e) {} }
-        if (hashTarget) hashTarget.scrollIntoView();
-        else window.scrollTo(0, 0);
-        bindPlayButtons(document);
-        return runScripts(doc, document.body).then(function () {
-          if (hashTarget) hashTarget.scrollIntoView(); /* again, once the page's own scripts have settled the layout */
-          document.dispatchEvent(new CustomEvent('dd-spa-navigated', { detail: { url: url.href } }));
-        });
-      });
-  }
-
   function bindPlayButtons(root) {
     root.querySelectorAll('.dd-song-playbtn').forEach(function (b) {
       if (b.__ddBound) return; b.__ddBound = true;
       b.addEventListener('click', function () { window.DDSong.play(); });
     });
   }
-
-  document.addEventListener('click', function (e) {
-    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    if (!a) return;
-    if (a.target && a.target !== '_self') return;
-    if (a.hasAttribute('download')) return;
-    var href = a.getAttribute('href') || '';
-    if (!href || href.charAt(0) === '#' || /^(mailto:|tel:|sms:|javascript:)/i.test(href)) return;
-    var url;
-    try { url = new URL(a.href, location.href); } catch (err) { return; }
-    if (url.origin !== location.origin) return;
-    if (url.pathname === location.pathname && url.search === location.search) return;
-    if (isFallback(url) || a.hasAttribute('data-no-spa')) {
-      persistForFullLoad();
-      return; /* normal full load */
-    }
-    e.preventDefault();
-    persistSoftState();
-    swapTo(url, true).catch(function () { persistForFullLoad(); location.href = url.href; });
-  }, true);
-
-  function persistSoftState() {
-    if (player && playerReady) saveState({ playing: player.getPlayerState() === 1 });
-  }
-
-  /* The last URL this router knows about, so popstate can tell a
-     real page change from a plain in-page jump. */
-  var lastUrl = location.href;
-  window.addEventListener('popstate', function () {
-    var url = new URL(location.href);
-    var prev = null;
-    try { prev = new URL(lastUrl); } catch (e) {}
-    lastUrl = location.href;
-    if (prev && url.pathname === prev.pathname && url.search === prev.search) {
-      /* Only the #fragment changed. Chrome fires popstate for
-         fragment jumps too — and swapping here WAS the tap
-         glitch Destin reported (2026-12-03): tap Jobs (or How It
-         Works, or any in-page link) and the router re-fetched the
-         same page, swapped the whole body and slammed the scroll
-         back to the top, so the tap "glitched out and didn't take
-         you to it." A fragment jump is the browser's own job —
-         leave its scroll exactly where it put it. */
-      return;
-    }
-    if (isFallback(url)) { location.reload(); return; }
-    swapTo(url, false).catch(function () { location.reload(); });
-  });
 
   /* first load on this page */
   function init() {
@@ -865,9 +585,6 @@
     bindPlayButtons(document);
     layoutStack();
     setTimeout(layoutStack, 600);
-    var st = loadState();
-    if (st && st.playing) resumePending = true; /* cleared the moment PLAYING is confirmed */
-    if (st && st.playing && playerReady) tryResume();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
