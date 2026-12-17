@@ -225,6 +225,17 @@
   .hawkform label { display: block; font-size: 16px; font-weight: bold; margin: 0 0 12px; }
   .hawkform input { display: block; width: 100%; box-sizing: border-box; font-size: 17px; padding: 11px 12px; margin-top: 5px; border: 2px solid #000000; border-radius: 8px; font-family: inherit; }
   .hawkform button.paybtn { border: 0; cursor: pointer; font-family: inherit; }
+  /* Tip-Off box (2026-12-17): anonymous shady-listing reports,
+     straight to Destin only. Big taps, nothing under 48px. */
+  .tipoff { background: #fff5f5; border: 2.5px solid #a12622; border-radius: 12px; padding: 18px; margin: 0 0 22px; }
+  .tipoff h2 { margin: 2px 0 4px; font-size: 25px; }
+  .tipoff .esline { font-size: 15px; color: #6b5410; margin: 0 0 10px; }
+  .tipoff textarea { display: block; width: 100%; box-sizing: border-box; font-size: 17px; padding: 12px; margin-top: 5px; border: 2px solid #000000; border-radius: 8px; font-family: inherit; min-height: 120px; }
+  .tipoff input { min-height: 52px; }
+  .tipoff .tipgo { width: 100%; min-height: 56px; font-size: 19px; }
+  .tipoff .tipstatus { font-size: 16px; margin: 12px 0 0; }
+  .tipoff .tipstatus.ok { color: #0a6b00; font-weight: bold; }
+  .tipoff .tipstatus.bad { color: #a12622; font-weight: bold; }
   .searchbox h2 { margin-top: 0; }
   .sresult { display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid #ddd; padding: 10px 0; }
   .sresult:first-child { border-top: 0; }
@@ -333,6 +344,71 @@
   </div>
   <p class="oneliner">Watch Hawk is set up to check your business email door from the outside — no password, ever.</p>
   <p style="font-size:17px;line-height:1.55;margin:0 0 24px;">In plain words: if your business email stops working, customers can't reach you — and you may never know it happened. Start free in My Hawk, add the business email door you control, and the hawk checks its public mail routing from the outside on scheduled rounds, about every 30 minutes. <strong>We only turn green on a real answer — silence is never called working.</strong> It costs nothing to start, and we never ask for your password.</p>
+
+  <!-- TIP-OFF (built 2026-12-17): anonymous shady-listing reports.
+       No account, no sign-in. A report goes to Destin ONLY — it is
+       never posted, never a public wall, and the company named gets
+       no message and no contact from this form. First door is the
+       leads database (migration 041, watchhawk_submit_tipoff);
+       until that is switched on, the same private site inbox that
+       already takes worker applications carries the report to
+       Destin. Either way the report lands with Destin alone. -->
+  <section class="tipoff" id="tipoff" aria-label="Report a shady listing — anonymous tip-off to Destin">
+    <h2>🚨 Report a Shady Listing</h2>
+    <p class="esline">Reporta un anuncio sospechoso — es anónimo y va directo a Destin.</p>
+    <p style="font-size:16.5px;line-height:1.5;margin:0 0 12px;">Ran into a fake job post, a recruiter asking you to pay for equipment, or a listing that smells wrong? Tell Destin here. <strong>It is anonymous — no account, no sign-in — and your report goes to Destin only.</strong> It is never posted in public, and the company you name gets no message from this form.</p>
+    <form class="hawkform" id="tipForm" novalidate>
+      <label>What happened? *
+        <textarea id="tipWhat" maxlength="2000" placeholder="Say it plain: what the listing promised, what they asked you for, and what felt wrong." aria-label="What happened"></textarea>
+      </label>
+      <label>Company name (only if you know it)
+        <input type="text" id="tipCompany" maxlength="120" autocomplete="off" placeholder="the company or recruiter name" aria-label="Company name, optional">
+      </label>
+      <label>Job or listing link (only if you have it)
+        <input type="text" id="tipLink" maxlength="500" autocomplete="off" placeholder="paste the listing link" aria-label="Job or listing link, optional">
+      </label>
+      <label>Your name (only if you want credit)
+        <input type="text" id="tipName" maxlength="80" autocomplete="name" placeholder="leave blank to stay anonymous" aria-label="Your name, optional, only if you want credit">
+      </label>
+      <button type="submit" class="paybtn tipgo" id="tipGo">🚨 Send my report to Destin</button>
+      <p class="tipstatus" id="tipStatus" role="status" aria-live="polite"></p>
+    </form>
+    <p class="small" style="margin:10px 0 0;">Workers never pay to get hired — not for equipment, not for training, not for a "processing fee." If a listing asks you to, that is the first red flag. Destin reads every report himself.</p>
+  </section>
+  <script>
+  (function(){
+    var form=document.getElementById('tipForm');if(!form)return;
+    var status=document.getElementById('tipStatus'),go=document.getElementById('tipGo');
+    var SB="https://wwqorezsjerwpizvindp.supabase.co/rest/v1/rpc/watchhawk_submit_tipoff";
+    var KEY="sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+    var FS="https://formspree.io/f/xaeolnra";
+    function say(t,kind){status.textContent=t;status.className='tipstatus'+(kind?' '+kind:'');}
+    function val(id){return document.getElementById(id).value.trim();}
+    form.addEventListener('submit',async function(e){
+      e.preventDefault();
+      var what=val('tipWhat');
+      if(what.length<10){say('Tell Destin what happened first — a few real words about the listing, then send.','bad');document.getElementById('tipWhat').focus();return;}
+      var body={p_what:what,p_company:val('tipCompany')||null,p_link:val('tipLink')||null,p_name:val('tipName')||null};
+      go.disabled=true;say('Sending your report to Destin…');
+      var inDb=false;
+      try{
+        var r=await fetch(SB,{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+        if(r.ok){inDb=true;}
+        else if(r.status!==404){var j=null;try{j=await r.json();}catch(x){}
+          if(j&&j.message&&!/could not find|does not exist|schema cache/i.test(j.message)){say(j.message,'bad');go.disabled=false;return;}}
+      }catch(x){/* database door unreachable — the private inbox below still carries it */}
+      if(!inDb){
+        try{
+          var f=await fetch(FS,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({_subject:'Watch Hawk Tip-Off — shady listing report',what_happened:what,company_name:val('tipCompany'),listing_link:val('tipLink'),reporter_name:val('tipName')})});
+          if(!f.ok)throw new Error('inbox');
+        }catch(x){
+          say('Your report could not send just now — nothing was lost, your words are still in the box. Try again in a minute, or call Destin at (423) 523-9361.','bad');go.disabled=false;return;}
+      }
+      form.reset();go.disabled=false;
+      say('✅ Report sent. It went straight to Destin — private. Nobody else sees it, and the company you named hears nothing from this form.','ok');
+    });
+  })();
+  </script>
 
   <!-- The page explains itself (Destin, 2026-12-03): 3 easy steps,
        what free gets you, what $15 gets you — plain and short, so a

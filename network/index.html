@@ -1785,6 +1785,7 @@ var voicePosts=[],voiceBad=false,voiceRec=null;
 var pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};
 var myHandshakes=[],ownerHandshakes=[],handshakesBad=false;
 var ownerCrewLeads=[],ownerLeadThreads={},ownerLeadsBad=false;
+var ownerTipoffs=[],ownerTipoffsLive=false,ownerTipoffsBad=false;
 var myCrewOrders=[],ownerCrewOrders=[],crewOrdersBad=false,crewOrdersMissing=false,myStreak=null,streakBad=false;
 var myResume=null,ownerResumes=[],resumeError="",resumeLoadedFor=null,resumeDraft=null;
 var crewOrderDraft={trade:"",count:"",place:"",start:"",pay:"",per:""};
@@ -4704,6 +4705,23 @@ function ownerResumesHtml(){
  var html='<p class="explore-section">📄 YOUR RESUMES ('+ownerResumes.length+')</p>';
  if(!ownerResumes.length)return html+'<p><strong>0 private resumes in yet.</strong> Real ones land here, only for you.</p>';
  return html+ownerResumes.map(ownerResumeCard).join("");}
+function ownerTipoffsHtml(){
+ if(!ownerTipoffsLive)return ownerTipoffsBad
+  ?'<p class="explore-section">🚨 WATCH HAWK TIP-OFFS</p><p><strong>Tip-Offs could not load just now.</strong> No count was made up.</p>'
+  :"";
+ var html='<p class="explore-section">🚨 WATCH HAWK TIP-OFFS ('+ownerTipoffs.length+')</p>'
+  +'<p class="small">Anonymous reports of shady listings from the Watch Hawk page. Yours alone — never posted, and the company named hears nothing from the report.</p>';
+ if(!ownerTipoffs.length)return html+'<p><strong>0 Tip-Offs in yet.</strong> Real ones land here, only for you.</p>';
+ return html+ownerTipoffs.map(function(x){
+  return '<div class="map-state"><p>🚨 <strong>'+esc(x.company_name||"No company named")+'</strong>'
+   +' · '+(x.status==="open"?"🆕 NEW":x.status==="seen"?"👀 SEEN":"✕ CLOSED")
+   +' · '+esc(new Date(x.created_at).toLocaleDateString())+'</p>'
+   +'<p>'+esc(x.what_happened)+'</p>'
+   +(x.listing_link?'<p class="small">Listing: '+esc(x.listing_link)+'</p>':"")
+   +'<p class="small">'+(x.reporter_name?"Credit name left: "+esc(x.reporter_name):"Anonymous — no name left.")+'</p>'
+   +(x.status==="open"?'<button class="btn" type="button" data-tipoff-seen="'+esc(x.tipoff_id)+'">👀 MARK SEEN</button>':"")
+   +(x.status!=="closed"?'<button class="btn" type="button" data-tipoff-close="'+esc(x.tipoff_id)+'">✕ CLOSE THIS TIP-OFF</button>':"")
+   +'<p class="status" data-lead-say role="status" aria-live="polite"></p></div>';}).join("");}
 function ownerResumeHtml(profileId){
  if(!myProfile||myProfile.kind!=="owner")return "";
  var x=ownerResumes.filter(function(r){return r.profile_id===profileId;})[0];
@@ -4769,10 +4787,11 @@ function handshakePanel(){
    :'<p><strong>0 requests from you yet.</strong></p>');
  html+=crewOrderPanel();
  if(myProfile.kind==="owner"){
-  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS'+(resumeError?"":' ('+(ownerHandshakes.length+ownerCrewLeads.length+ownerCrewOrders.length+ownerResumes.length)+')')+'</p>'
+  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS'+(resumeError?"":' ('+(ownerHandshakes.length+ownerCrewLeads.length+ownerCrewOrders.length+ownerResumes.length+(ownerTipoffsLive?ownerTipoffs.length:0))+')')+'</p>'
    +'<p class="small">Every hand raised in one place: private crew orders, Handshake Requests, and 🙋 I\'M IN taps. New, seen, connected, closed. Nobody messages each other — every conversation is with you. Companies still sign through Dismukes before taking crew.</p>'
    +(ownerLeadsBad?'<p><strong>Crew leads or messages could not load.</strong> Handshake leads below are still real.</p>':"")
    +ownerResumesHtml()
+   +ownerTipoffsHtml()
    +crewOrdersOwnerHtml()
    +(ownerHandshakes.length?ownerHandshakes.map(function(x){
       function who(name,kind,trade,place,pub){
@@ -5336,6 +5355,14 @@ function renderJobDoors(){
      if(say){say.className="status error";
       say.textContent=kind[2]==="connected"?"Connected is not switched on in the database yet — nothing changed. Seen and Close still work.":ddPlainError(r.error);}}
     else await loadFeed();};});});
+ [["data-tipoff-seen","tipoffSeen","seen"],["data-tipoff-close","tipoffClose","closed"]].forEach(function(kind){
+  [].forEach.call(box.querySelectorAll("["+kind[0]+"]"),function(b){
+   b.onclick=async function(){b.disabled=true;
+    var r=await db.rpc("watchhawk_owner_tipoff_status",
+     {p_tipoff:b.dataset[kind[1]],p_status:kind[2]});
+    if(r.error){b.disabled=false;var say=b.closest(".map-state").querySelector("[data-lead-say]");
+     if(say){say.className="status error";say.textContent=ddPlainError(r.error);}}
+    else await loadFeed();};});});
  [].forEach.call(box.querySelectorAll("[data-lead-thread]"),function(b){
   b.onclick=function(){openMessages();mdOpenThread(b.dataset.leadThread);};});
  bindCrewOrders(box);bindOwnerResumes(box);bindPosts(box);hydrateImages(box);}
@@ -5507,6 +5534,7 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
  var vp=_c[4];
  voiceBad=!!vp.error;voicePosts=vp.error?[]:(vp.data||[]);
  handshakesBad=false;myHandshakes=[];ownerHandshakes=[];ownerCrewLeads=[];ownerLeadThreads={};ownerLeadsBad=false;
+ ownerTipoffs=[];ownerTipoffsLive=false;ownerTipoffsBad=false;
  myCrewOrders=[];ownerCrewOrders=[];crewOrdersBad=false;crewOrdersMissing=false;
  ownerResumes=[];
  if(user){var hs=await db.rpc("network_my_handshake_requests");
@@ -5529,6 +5557,9 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
     crewOrdersBad=!!oc.error;if(oc.error)crewOrdersMissing=resumeErrorKind(oc.error)==="missing";ownerCrewOrders=oc.error?[]:(oc.data||[]);}
    var ors=await db.rpc("network_resumes_for_owner");
    resumeError=resumeErrorKind(ors.error);ownerResumes=ors.error?[]:(ors.data||[]);
+   var tf=await db.rpc("watchhawk_tipoffs_for_owner");
+   ownerTipoffsLive=!tf.error;ownerTipoffsBad=!!tf.error&&resumeErrorKind(tf.error)!=="missing";
+   ownerTipoffs=tf.error?[]:(tf.data||[]);
    ownerDataLoaded=true;paintOwnerCommand();}}
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
