@@ -498,14 +498,14 @@
 <!-- ================= FLIGHT FARES + HOTELS ================= -->
 <section class="block wrap" id="fares">
   <div class="sec-head">
-    <h2>Flight fares &amp; hotel prices — checked live</h2>
-    <p>Fares and room rates change by the hour, so this site doesn't guess them. Tell it your route and dates, and it hands you ready-made checks on the sites that show today's real numbers.</p>
+    <h2>Flight fares &amp; hotel prices — no guessed prices</h2>
+    <p>Fares and room rates change by the hour, so this page doesn't guess them or book anything. Save your route and stay to the trip plan below, then compare the full live total on the travel site you choose.</p>
   </div>
 
   <div class="panels">
     <div class="panel">
       <h3>✈️ Fare finder</h3>
-      <p>Enter a route and get one-tap fare checks, plus the tips that actually move the price.</p>
+      <p>Enter a route and add it to your trip plan, plus the tips that actually move the price.</p>
       <form id="fare-form">
         <div class="grid c2">
           <div>
@@ -518,17 +518,13 @@
           </div>
         </div>
         <div class="btn-row">
-          <button type="submit" class="btn btn-coral">Get my fare checks</button>
+          <button type="submit" class="btn btn-coral">Add route to my plan</button>
         </div>
       </form>
       <div class="result-box" id="fare-result" aria-live="polite">
-        <h4 id="fare-title">Your fare checks</h4>
-        <p>Open each one, compare the total price (fare + taxes + bag fees), then book with the airline or site you trust:</p>
-        <div class="btn-row">
-          
-          
-          
-        </div>
+        <h4 id="fare-title">Your route</h4>
+        <p>Your route is in the trip plan below. No fare is quoted here — compare the total price (fare + taxes + bag fees) where you book:</p>
+        <div class="btn-row"><a class="btn btn-teal" href="#planner">See my trip plan</a></div>
       </div>
       <ul>
         <li><strong>Be flexible by a day or two</strong> — midweek flights are often cheaper than Friday/Sunday.</li>
@@ -540,7 +536,7 @@
 
     <div class="panel">
       <h3>🛏 Hotel price check</h3>
-      <p>Same idea for rooms: pick a destination and dates, then compare live rates side by side.</p>
+      <p>Same idea for rooms: pick a destination and add it to your trip plan.</p>
       <form id="hotel-form">
         <div class="grid c2">
           <div>
@@ -556,17 +552,13 @@
           </div>
         </div>
         <div class="btn-row">
-          <button type="submit" class="btn btn-coral">Get my hotel checks</button>
+          <button type="submit" class="btn btn-coral">Add stay to my plan</button>
         </div>
       </form>
       <div class="result-box" id="hotel-result" aria-live="polite">
-        <h4 id="hotel-title">Your hotel checks</h4>
-        <p>Compare the nightly rate <em>and</em> the total with taxes and resort/parking fees before you book:</p>
-        <div class="btn-row">
-          
-          
-          
-        </div>
+        <h4 id="hotel-title">Your stay</h4>
+        <p>Your destination is in the trip plan below. No room rate is quoted here — compare the nightly rate <em>and</em> the total with taxes and resort/parking fees before you book:</p>
+        <div class="btn-row"><a class="btn btn-teal" href="#planner">See my trip plan</a></div>
       </div>
       <ul>
         <li><strong>Free cancellation</strong> options cost a little more but protect you if plans change.</li>
@@ -707,10 +699,7 @@
       <button class="btn btn-ghost" id="btn-download" type="button">⬇ Download plan (.txt)</button>
       <a class="btn btn-ghost" id="btn-email" href="mailto:?subject=My%20getaway%20trip%20plan">✉️ Email plan</a>
     </div>
-    <div class="btn-row">
-      
-      
-    </div>
+
   </div>
 </section>
 
@@ -1098,10 +1087,6 @@
     lines.push("then book on the travel site you choose. Prices are confirmed there before you pay.");
     $("plan-summary").textContent = lines.join("\n");
 
-    var destQ = encodeURIComponent(plan.dest || "");
-    var fromQ = encodeURIComponent(plan.from || "");
-    $("plan-hotels").href = plan.dest ? "index.html" + destQ : "index.html";
-    $("plan-flights").href = (plan.from || plan.dest) ? "index.html" + encodeURIComponent("Flights from " + (plan.from||"") + " to " + (plan.dest||"")) : "index.html";
     $("btn-email").href = "mailto:?subject=" + encodeURIComponent("My getaway trip plan" + (plan.dest ? " — " + plan.dest : "")) + "&body=" + encodeURIComponent(lines.join("\n"));
   }
 
@@ -1128,12 +1113,7 @@
     var n = nightsBetween(plan.inDate, plan.outDate);
     if(plan.inDate && plan.outDate && !n){ toast("Check-out needs to be after check-in — adjust the dates in your plan."); }
     syncFormFromPlan();
-    $("stay-ext").href = plan.dest ? "index.html" + encodeURIComponent(plan.dest) : "index.html";
     goPlanner("Stay search added to your trip plan — check live prices when you're ready.");
-  });
-  $("stay-dest").addEventListener("input", function(){
-    var v = this.value.trim();
-    $("stay-ext").href = v ? "index.html" + encodeURIComponent(v) : "index.html";
   });
 
   $("form-flights").addEventListener("submit", function(e){
@@ -1146,14 +1126,8 @@
     plan.extra = "Flight search: " + $("fly-travelers").value + ", " + $("fly-cabin").value + " cabin";
     plan.travelers = $("fly-travelers").value.replace(/[^0-9+]/g,"") || plan.travelers;
     syncFormFromPlan();
-    goPlanner("Flight search added to your trip plan — use the fare checks for live prices.");
+    goPlanner("Flight search added to your trip plan — compare live prices where you book.");
   });
-  function updateFlyExt(){
-    var f = $("fly-from").value.trim(), t = $("fly-to").value.trim();
-    $("fly-ext").href = (f || t) ? "index.html" + encodeURIComponent("Flights from " + f + " to " + t) : "index.html";
-  }
-  $("fly-from").addEventListener("input", updateFlyExt);
-  $("fly-to").addEventListener("input", updateFlyExt);
 
   $("form-packages").addEventListener("submit", function(e){
     e.preventDefault();
@@ -1203,11 +1177,11 @@
     var f = $("fare-from").value.trim(), t = $("fare-to").value.trim();
     if(!f && !t){ toast("Add a departure or destination city first."); return; }
     var route = (f || "your city") + " → " + (t || "your getaway");
-    $("fare-title").textContent = "Fare checks for " + route;
-    var q = encodeURIComponent("Flights from " + f + " to " + t);
-    $("fare-gf").href = "index.html" + q;
-    $("fare-exp").href = "index.html" + encodeURIComponent("from:" + f + ",to:" + t);
-    $("fare-sky").href = "index.html" ;
+    plan.from = f || plan.from;
+    plan.dest = t || plan.dest;
+    plan.getting = "Fly";
+    syncFormFromPlan(); renderPlan();
+    $("fare-title").textContent = "Route saved — " + route;
     $("fare-result").classList.add("show");
     $("fare-result").scrollIntoView({behavior:"smooth", block:"nearest"});
   });
@@ -1217,11 +1191,10 @@
     e.preventDefault();
     var d = $("hotel-dest").value.trim();
     if(!d){ toast("Add a destination first."); return; }
-    $("hotel-title").textContent = "Hotel checks for " + d + " · " + $("hotel-nights").value;
-    var ss = encodeURIComponent(d);
-    $("hotel-bk").href = "index.html" + ss;
-    $("hotel-exp").href = "index.html" + ss;
-    $("hotel-gh").href = "index.html" + encodeURIComponent("Hotels in " + d);
+    plan.dest = d;
+    plan.extra = "Hotel stay: " + $("hotel-nights").value;
+    syncFormFromPlan(); renderPlan();
+    $("hotel-title").textContent = "Destination saved — " + d + " · " + $("hotel-nights").value;
     $("hotel-result").classList.add("show");
     $("hotel-result").scrollIntoView({behavior:"smooth", block:"nearest"});
   });

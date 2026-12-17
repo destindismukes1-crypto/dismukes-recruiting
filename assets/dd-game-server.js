@@ -67,6 +67,7 @@ async function join(nextGame,nextTitle){
  if(ch&&client){await client.removeChannel(ch);ch=null}
  game=nextGame;title=clean(nextTitle,60)||nextGame;players.clear();chatLog.length=0;$('ddSrvLog').replaceChildren();
  $('ddSrvTitle').textContent='🟢 '+title;$('ddSrvBtn').textContent='🟢 … · 💬';
+ if(!client&&!window.supabase?.createClient)throw new Error('the live room library did not load');
  client=client||window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
  const channelName='dd-game-'+game+'-v1';
  ch=client.channel(channelName,{config:{presence:{key:id},broadcast:{self:false,ack:true}}});
@@ -87,3 +88,4 @@ window.DDServer={id,players,chatLog,join,sendChat,channelName:'',
  onState(f){stateHandlers.push(f)},me};
 const tag=document.querySelector('script[data-dd-game]');
 window.DDServer.ready=tag?join(tag.dataset.ddGame,tag.dataset.ddTitle).catch(e=>{$('ddSrvBtn').textContent='⚠️ ROOM OFFLINE · 💬';$('ddSrvStatus').textContent='Live room could not connect: '+e.message;throw e}):Promise.resolve();
+window.DDServer.ready.catch(()=>{});
