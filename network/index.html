@@ -1806,7 +1806,7 @@ function renderProfilePage(p){
        +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
   +(myProfile&&myProfile.kind==="owner"&&!own?'<button class="crown-btn" type="button" data-crew-week="'+esc(p.profile_id)+'">'+(crewWeek&&crewWeek.profile_id===p.profile_id?"👑 CREW OF THE WEEK — TAP TO CLEAR":"🏆 PICK CREW OF THE WEEK")+'</button>':"")
   +'<p class="status" data-crown-status role="status" aria-live="polite"></p>'
-  +'<button class="btn" type="button" data-message-destin data-prefill="'+esc("Destin, I want to connect through Dismukes Recruiting with "+p.display_name+" — "+p.trade+". What I need: ")+'">🤝 CONNECT THROUGH DISMUKES</button>'
+  +((myProfile&&myProfile.is_public&&!own&&((myProfile.kind==="company"&&p.kind==="worker")||(myProfile.kind!=="company"&&p.kind==="company")))?'<button class="btn" type="button" data-lead-connect="'+esc(p.profile_id)+'">🤝 CONNECT THROUGH DISMUKES</button>':'<button class="btn" type="button" data-message-destin data-prefill="'+esc("Destin, I want to connect through Dismukes Recruiting with "+p.display_name+" — "+p.trade+". What I need: ")+'">🤝 CONNECT THROUGH DISMUKES</button>')
   +'<a class="btn orange" href="tel:+14235239361">CALL (423) 523-9361</a>'
   +'<button class="btn" type="button" data-message-destin data-prefill="'+esc("Destin, about "+p.display_name+" — "+p.trade+": ")+'">✉️ MESSAGE DESTIN</button>'
   +'<div class="profile-tabs" role="group" aria-label="This page">'
@@ -5382,6 +5382,11 @@ el("messageDestinSend").onclick=async function(){
   el("messageDestinText").value="";mdSay("Sent to Destin, private. His reply shows right here.");
   await mdLoadThread();return;}
  mdInboxOn=null;mdSay("Your messages could not load just now. Your words are still here — tap SEND TO DESTIN again in a minute.",true);};
+/* Connect tap = a private lead to Destin, never direct contact. */
+document.addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest("[data-lead-connect]"):null;if(!b||!myProfile)return;
+ handshakeDraft={profileId:myProfile.profile_id,target:b.dataset.leadConnect,note:""};
+ menuDoor("handshake");});
 /* Every message door in the network lands here — never email. */
 document.addEventListener("click",function(e){
  var b=e.target.closest?e.target.closest("[data-message-destin]"):null;if(!b)return;
