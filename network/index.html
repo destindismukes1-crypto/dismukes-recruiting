@@ -492,6 +492,19 @@ body[data-auth="checking"] #ddChecking{display:block}
 #authCard button:active{transform:translateY(2px);filter:brightness(1.3)}
 #authCard button:disabled{opacity:.65}
 .auth-or{text-align:center;font-weight:900;color:#ddd;margin:16px 0 0}
+/* Dec 17 network wave: language, owner command, ready card, steady feed. */
+#ddLangRow{display:flex;gap:8px;justify-content:center;margin:6px 0 10px}
+#ddLangRow button{min-height:48px;min-width:92px;border:2px solid #39FF14;border-radius:999px;background:#0d0d0d;color:#fff;font:900 16px Arial,sans-serif;cursor:pointer}
+#ddLangRow button[aria-pressed="true"]{background:#39FF14;color:#000}
+.command-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.command-tile{min-height:104px;border:2px solid #39FF14;border-radius:16px;background:#0d0d0d;color:#fff;font-family:inherit;cursor:pointer;padding:12px;text-align:left}
+.command-tile b{display:block;font-size:34px;line-height:1;color:#39FF14}
+.command-tile span{display:block;font-weight:900;margin-top:6px}
+.command-tile small{display:block;color:#d9d9d9;font-size:14px;margin-top:3px}
+.ready-lines p{margin:8px 0}
+img.post-media{aspect-ratio:4/3}
+#feedRefreshBtn{width:100%;min-height:56px;border:2px solid #39FF14;border-radius:999px;background:#0d0d0d;color:#fff;font:900 18px Arial,sans-serif;cursor:pointer;margin:4px 0 10px}
+body.dd-sun #ddLangRow button,body.dd-sun .command-tile,body.dd-sun #feedRefreshBtn{background:#fff!important;color:#000!important;border-color:#000!important}
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <style>
@@ -807,6 +820,7 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 <div id="ddTopBar"><button id="bellBtn" type="button" data-app-tab="bell" aria-pressed="false" aria-label="Notifications"><span aria-hidden="true">🔔</span><span id="noticeBadge" hidden></span></button><div class="dd-wordmark" aria-label="DD Trade Network"><span aria-hidden="true">🕸️</span><strong>DD <em>TRADE NETWORK</em></strong></div><button id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false">☰ MENU</button></div>
 <p class="brand">DISMUKES RECRUITING</p>
 <h1>DD TRADE <span>NETWORK</span></h1>
+<div id="ddLangRow" role="group" aria-label="Language / Idioma"><button type="button" data-dd-lang="en" aria-pressed="true">ENGLISH</button><button type="button" data-dd-lang="es" aria-pressed="false">ESPAÑOL</button></div>
 <p class="status" id="linkStatus" role="alert" aria-live="polite"></p><p id="ddChecking" role="status">⏳ Opening DD Trade Network…<br><span style="color:#fff;font-size:16px">Checking if this phone is already signed in.</span></p>
 <section class="easy-start" aria-label="Pick one">
 <p class="easy-kicker" style="font-size:30px">🕸️ 🚪</p><svg viewBox="0 0 340 170" role="img" aria-label="A glowing web of workers and companies inside an open door, with DD in the middle" style="display:block;width:min(340px,92%);height:auto;margin:4px auto 2px">
@@ -837,6 +851,7 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 
 
 <section id="my-profile-first" hidden>
+<div id="ownerCommand"></div>
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
 <div id="myResume"></div>
@@ -1026,8 +1041,9 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 </div>
 <div class="card" id="feedCard">
 <button class="viewer-close" type="button" id="clipsClose" hidden>✕ CLOSE CLIPS</button>
-<p class="status" id="feedStatus" role="status" aria-live="polite"></p>
-<div id="feedList"><p>Loading the Work Feed…</p></div>
+<button type="button" id="feedRefreshBtn">🔄 REFRESH FEED</button>
+<p class="status" id="feedStatus" role="status" aria-live="polite">Loading the Work Feed…</p>
+<div id="feedList" aria-busy="true"><p>Loading the Work Feed…</p></div>
 </div>
 </section>
 
@@ -1261,7 +1277,7 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 <nav class="doors" aria-label="All our doors">
 <a class="door" href="../#jobs"><span aria-hidden="true">🔨</span>FIND WORK</a>
 <a class="door" href="../need-a-crew.html"><span aria-hidden="true">👷</span>NEED A CREW</a>
-<a class="door" href="../bid/"><span aria-hidden="true">🤝</span>COMPANIES — BID FOR A CREW</a>
+<a class="door" href="../bid/"><span aria-hidden="true">🤝</span>CREW BID — CLOSED</a>
 <a class="door" href="../sign/"><span aria-hidden="true">✍️</span>SIGN THE AGREEMENT</a>
 <a class="door" href="../bid/jobs/"><span aria-hidden="true">🏛️</span>GOVERNMENT JOB BIDS</a>
 <a class="door" href="../bid/big-board/"><span aria-hidden="true">📌</span>BID BOARD</a>
@@ -1457,6 +1473,83 @@ setTimeout(function(){if(window.__ddAuthReady)return;
  x.appendChild(b);},8000);
 </script>
 <script>
+/* Dec 17 Spanish: main shell/screens only, saved on this phone.
+   Exact interface words are translated; names, posts, comments and
+   anything a member wrote are left alone. Long board/tool panels
+   stay English rather than half-broken. */
+(function(){
+ var lang="en";try{lang=localStorage.getItem("dd-network-lang")==="es"?"es":"en";}catch(e){}
+ window.DDLang=lang;document.documentElement.lang=lang;
+ var M={
+ "Home":"Inicio","Feed":"Trabajo","People":"Gente","Bid":"Licitar","Rooms":"Cuartos","Doors":"Puertas","Market":"Mercado","Hawk":"Halcón","Me":"Yo","☰ MENU":"☰ MENÚ","MENU":"MENÚ",
+ "🕸️ Feed":"🕸️ Trabajo","👷 People":"👷 Gente","➕ Post":"➕ Publicar","🔔 Bell":"🔔 Campana","🕸️🚪 All Our Doors":"🕸️🚪 Todas Nuestras Puertas","✅ Your profile":"✅ Tu perfil","Plain rules":"Reglas claras",
+ "YOUR STORY":"TU HISTORIA","Loading stories…":"Cargando historias…","No stories in the last 24 hours yet.":"Todavía no hay historias en las últimas 24 horas.","The first real one goes here.":"La primera real va aquí.",
+ "➕ What work are you doing?":"➕ ¿Qué trabajo estás haciendo?","SEARCH":"BUSCAR","🔎 NETWORK SEARCH":"🔎 BUSCAR EN LA RED","🧰 TRADE ROOMS":"🧰 SALAS DE OFICIOS","📍 CREW MAP":"📍 MAPA DE CUADRILLAS","🚪 JOB DOORS":"🚪 PUERTAS DE TRABAJO","🌅 TODAY":"🌅 HOY","⚡ RUSH CREW":"⚡ CUADRILLA URGENTE",
+ "Real work updates, newest first.":"Trabajo real, lo más nuevo primero.","Words, pictures, and videos. Comment under a post. Share stays inside DD Trade Network. Messages and connections go through Dismukes Recruiting.":"Palabras, fotos y videos. Comenta debajo de una publicación. Compartir se queda dentro de DD Trade Network. Los mensajes y las conexiones pasan por Dismukes Recruiting.",
+ "🕸️ EVERYBODY":"🕸️ TODOS","👥 FOLLOWING":"👥 QUE SIGO","🎥 DD Clips":"🎥 Clips DD","Loading the Work Feed…":"Cargando el trabajo…","🔄 REFRESH FEED":"🔄 ACTUALIZAR","Loading fresh work…":"Cargando trabajo nuevo…",
+ "No work posts yet. The first real one goes here.":"Todavía no hay publicaciones de trabajo. La primera real va aquí.","No work posts yet.":"Todavía no hay publicaciones de trabajo.","➕ POST YOUR WORK":"➕ PUBLICA TU TRABAJO","👷 FIND PEOPLE":"👷 BUSCAR GENTE",
+ "🟢 READY TO WORK":"🟢 LISTO PARA TRABAJAR","🟢 I'M READY TODAY":"🟢 ESTOY LISTO HOY","✅ READY TODAY — TAP TO UNDO":"✅ LISTO HOY — TOCA PARA QUITAR","🟢 READY TODAY":"🟢 LISTO HOY","Nobody checked in yet today.":"Nadie se ha marcado listo hoy todavía.","The first real hand goes here.":"La primera persona real va aquí.",
+ "Workers and companies.":"Trabajadores y compañías.","Contact never shows":"El contacto nunca se muestra","— connect through Dismukes.":"— conecta por medio de Dismukes.","🎨 Coatings field":"🎨 Recubrimientos","👷 All":"👷 Todos","💨 C7 Blasters":"💨 Arenadores C7","⚓ Shipyard":"⚓ Astillero","🧳 Travel":"🧳 Viaja","🌊 Gulf / Southeast":"🌊 Golfo / Sureste",
+ "🔎 Search people or trades":"🔎 Buscar gente u oficios","Show":"Mostrar","Owner, workers and companies":"Dueño, trabajadores y compañías","Owner":"Dueño","Workers only":"Solo trabajadores","Companies only":"Solo compañías","🟢 Ready to work":"🟢 Listo para trabajar","Trade or field":"Oficio","Every trade":"Todos los oficios","State":"Estado","CLEAR THE FILTERS":"QUITAR LOS FILTROS","Loading the directory…":"Cargando la gente…","Directory could not load.":"La gente no pudo cargar.","Try again in a minute.":"Intenta otra vez en un minuto.",
+ "Make your free account":"Haz tu cuenta gratis","Your profile":"Tu perfil","Sign in / make your account":"Entrar / hacer tu cuenta","✅ MY PROFILE":"✅ MI PERFIL","Log in":"Entrar","🕸️ Workers and companies. Free.":"🕸️ Trabajadores y compañías. Gratis.","Post your work. Find crews and jobs.":"Publica tu trabajo. Encuentra cuadrillas y trabajos.",
+ "Companies find you. Your number stays private. Destin makes the intro.":"Las compañías te encuentran. Tu número se queda privado. Destin hace la presentación.",
+ "Workers free. Workers never pay. No job is guaranteed.":"Trabajadores gratis. Los trabajadores nunca pagan. Ningún trabajo está garantizado.",
+ "Workers never pay. No job is guaranteed.":"Los trabajadores nunca pagan. Ningún trabajo está garantizado.",
+ "NEW HERE":"SOY NUEVO","I HAVE AN ACCOUNT":"YA TENGO CUENTA","Free. Email + a password you make. That is all.":"Gratis. Correo + una contraseña que tú haces. Eso es todo.","Your email":"Tu correo","Your password":"Tu contraseña","Password: at least 6 characters. You make it up — nobody here can see it.":"Contraseña: por lo menos 6 caracteres. Tú la inventas — nadie aquí puede verla.","👁️ SHOW PASSWORD":"👁️ VER CONTRASEÑA","MAKE FREE ACCOUNT":"HACER CUENTA GRATIS","Already made one?":"¿Ya hiciste una?","LOG IN":"ENTRAR","📧 FORGOT PASSWORD? EMAIL ME A SIGN-IN LINK":"📧 ¿OLVIDASTE TU CONTRASEÑA? MÁNDAME UN ENLACE","How it works":"Cómo funciona","SIGN OUT":"SALIR",
+ "✏️ Change my profile":"✏️ Cambiar mi perfil","✏️ Make my profile":"✏️ Hacer mi perfil","TAP ONE":"TOCA UNO","👷 WORKER":"👷 TRABAJADOR","🤝 COMPANY":"🤝 COMPAÑÍA","YOUR NAME, TRADE, AND TOWN":"TU NOMBRE, OFICIO Y PUEBLO","Your name":"Tu nombre","Company name":"Nombre de la compañía","Your trade — tap one or type your own":"Tu oficio — toca uno o escribe el tuyo","Your town and state":"Tu pueblo y estado","What work are you looking for?":"¿Qué trabajo buscas?","What crews or trades do you need?":"¿Qué cuadrillas u oficios necesitas?","Who are you looking for?":"¿A quién buscas?",
+ "➕ Add more — travel, years, cards, skills":"➕ Agrega más — viaje, años, tarjetas, habilidades","How far will you travel?":"¿Qué tan lejos viajas?","Years doing it":"Años haciendo esto","Certifications — only ones you really hold":"Certificaciones — solo las que de verdad tienes","Skills":"Habilidades","Best contact — private, never shown":"Mejor contacto — privado, nunca se muestra",
+ "No phone numbers, emails, links, or social handles in the public boxes. Connections go through Dismukes Recruiting.":"Nada de teléfonos, correos, enlaces o redes sociales en las cajas públicas. Las conexiones pasan por Dismukes Recruiting.",
+ "✅ SAVE MY PROFILE":"✅ GUARDAR MI PERFIL","✅ PUBLISH MY PROFILE":"✅ PUBLICAR MI PERFIL","SAVE PRIVATE INSTEAD":"GUARDAR PRIVADO","HIDE MY PROFILE":"OCULTAR MI PERFIL","DELETE MY PROFILE":"BORRAR MI PERFIL","Never put a Social Security number, ID numbers, bank or card numbers, or passwords in the profile form.":"Nunca pongas número de Seguro Social, identificación, banco, tarjeta o contraseñas en el perfil.",
+ "✏️ CHANGE MY PROFILE":"✏️ CAMBIAR MI PERFIL","🎟️ SHARE MY PROFILE":"🎟️ COMPARTIR MI PERFIL","👀 SEE MY PAGE":"👀 VER MI PÁGINA","WORK FEED":"TRABAJO","🟢 READY TO WORK — TAP TO TURN OFF":"🟢 LISTO PARA TRABAJAR — TOCA PARA APAGAR",
+ "📄 MY PRIVATE RESUME FOR DESTIN":"📄 MI CURRÍCULUM PRIVADO PARA DESTIN","Send Destin your resume, private.":"Manda tu currículum a Destin, privado.","Only you and Destin can read it. Companies do not get it here and no public link is made. Your public profile only says “Resume on file with Destin” when one is really in.":"Solo tú y Destin pueden leerlo. Las compañías no lo reciben aquí y no se hace enlace público. Tu perfil público solo dice “Currículum con Destin” cuando de verdad hay uno.",
+ "📄 RESUME ON FILE WITH DESTIN":"📄 CURRÍCULUM CON DESTIN","No resume in yet.":"Todavía no hay currículum.","Add a file, your work history, or both.":"Agrega un archivo, tu historial de trabajo, o los dos.","Resume file — PDF or picture, up to 10 MB":"Archivo — PDF o foto, hasta 10 MB","📄 SEND MY RESUME FILE TO DESTIN":"📄 MANDAR MI CURRÍCULUM A DESTIN","📄 REPLACE MY RESUME FILE":"📄 CAMBIAR MI ARCHIVO","My work history — type it or talk it":"Mi historial de trabajo — escríbelo o dilo","✅ SAVE MY WORK HISTORY FOR DESTIN":"✅ GUARDAR MI HISTORIAL PARA DESTIN","🔄 TRY AGAIN":"🔄 INTENTAR OTRA VEZ",
+ "✉️ MESSAGE DESTIN":"✉️ MENSAJE A DESTIN","✉️ YOUR MESSAGES":"✉️ TUS MENSAJES","✉️ Message Destin":"✉️ Mensaje a Destin","YOUR MESSAGE TO DESTIN":"TU MENSAJE PARA DESTIN","✉️ SEND TO DESTIN":"✉️ MANDAR A DESTIN","CLOSE":"CERRAR","Destin only. Nobody can message other people here.":"Solo Destin. Nadie puede mandar mensajes a otra gente aquí.","Never put a Social Security number, password, bank number, or ID number in a message.":"Nunca pongas Seguro Social, contraseña, banco o identificación en un mensaje.",
+ "Pick one.":"Escoge uno.","WORDS":"PALABRAS","PICTURE":"FOTO","VIDEO":"VIDEO","What work are you doing?":"¿Qué trabajo estás haciendo?","✅ POST":"✅ PUBLICAR","No contact details; messages and connections go through Dismukes Recruiting.":"Sin contacto; los mensajes y las conexiones pasan por Dismukes Recruiting.","🚨 NEED A CREW":"🚨 NECESITO CUADRILLA","Trade you need":"Oficio que necesitas","City and state":"Ciudad y estado","How many workers":"Cuántos trabajadores","Pay — you can leave this empty":"Pago — puedes dejarlo vacío","Per diem — you can leave this empty":"Viáticos — puedes dejarlo vacío","When does it start":"Cuándo empieza","🚨 POST NEED A CREW":"🚨 PUBLICAR CUADRILLA",
+ "🔔 NOTIFICATION LOG":"🔔 AVISOS","📱 TURN ON PHONE NOTIFICATIONS":"📱 ACTIVAR AVISOS DEL TELÉFONO","ALL":"TODOS","UNREAD":"SIN LEER","✓ MARK ALL READ":"✓ MARCAR TODO LEÍDO","Loading notifications…":"Cargando avisos…","⏰ REMINDERS — JUST YOU":"⏰ RECORDATORIOS — SOLO TÚ","📅 MY WORK CALENDAR":"📅 MI CALENDARIO DE TRABAJO",
+ "⬇️ DOWNLOAD DD TRADE NETWORK":"⬇️ DESCARGAR DD TRADE NETWORK","📣 Invite people":"📣 Invitar gente","🎮 BREAK ROOM":"🎮 DESCANSO","FIND WORK":"BUSCAR TRABAJO","NEED A CREW":"NECESITO CUADRILLA","SIGN THE AGREEMENT":"FIRMAR EL ACUERDO","GOVERNMENT JOB BIDS":"TRABAJOS DEL GOBIERNO","BID BOARD":"TABLERO DE LICITACIONES","MARKETPLACE":"MERCADO","ROOMS — PER DIEM STAYS":"CUARTOS — VIÁTICOS","MY HAWK":"MI HALCÓN","THE BOOKS":"LOS LIBROS","MERCH":"ROPA DD","DD JOKES":"CHISTES DD","CALL DESTIN":"LLAMAR A DESTIN","ALL BOARDS":"TODOS LOS TABLEROS","HOME":"INICIO","📲 Put DD on my phone":"📲 Pon DD en mi teléfono",
+ "☰ Everything":"☰ Todo","✕ CLOSE MENU":"✕ CERRAR MENÚ","Stories":"Historias","Post":"Publicar","Message Destin":"Mensaje a Destin","Jobs First":"Trabajos primero","Ready Today":"Listo hoy","All Doors":"Todas las puertas","Bell":"Campana","Network Search":"Buscar en la red","Trade Rooms":"Salas de oficios","Saved":"Guardado","Phone Notifications":"Avisos del teléfono","Website":"Sitio web","Every day":"Cada día","Jobs":"Trabajos","Boards":"Tableros","My tools":"Mis herramientas","Screen":"Pantalla",
+ "Report":"Reportar","🔖 SAVE":"🔖 GUARDAR","🔖 SAVED — TAP TO UNSAVE":"🔖 GUARDADO — TOCA PARA QUITAR","· 👷 Worker":"· 👷 Trabajador","· 🤝 Company":"· 🤝 Compañía","· 🤠 Owner":"· 🤠 Dueño","👷 Worker":"👷 Trabajador","🤝 Company":"🤝 Compañía","🤠 Owner":"🤠 Dueño","Hide on my phone":"Ocultar en mi teléfono","Delete my post":"Borrar mi publicación","🚨 NEED A CREW":"🚨 NECESITA CUADRILLA",
+ "Workers are people, not products. Nobody is for sale here.":"Los trabajadores son personas, no productos. Nadie está en venta aquí.","Contact is never public.":"El contacto nunca es público.","No job, crew, connection, income, or result is promised. Profiles are written by their owners, not checked or endorsed by Dismukes Recruiting.":"No se promete trabajo, cuadrilla, conexión, ingreso ni resultado. Los perfiles los escriben sus dueños; Dismukes Recruiting no los revisa ni los respalda.",
+ "OUR OWN TRADE NETWORK":"NUESTRA PROPIA RED DE OFICIOS","Workers and companies, seen for the work they really do.":"Trabajadores y compañías, vistos por el trabajo que de verdad hacen.","SIGN IN / MAKE MY ACCOUNT":"ENTRAR / HACER MI CUENTA","🕸️🚪 ALL OUR DOORS":"🕸️🚪 TODAS NUESTRAS PUERTAS","Workers free. Companies free too.":"Trabajadores gratis. Compañías gratis también.","Email and a password you make, then publish. No approval line.":"Correo y una contraseña que tú haces, y publica. Sin fila de aprobación."
+ };
+ var P=[
+  [/^🟢 READY TODAY \((\d+)\)$/,"🟢 LISTOS HOY ($1)"],
+  [/^👍 Like \((\d+)\)$/,"👍 Me gusta ($1)"],
+  [/^💬 Comments \((\d+)\)$/,"💬 Comentarios ($1)"],
+  [/^🔁 Share \((\d+)\)$/,"🔁 Compartir ($1)"],
+  [/^✓ Shared \((\d+)\)$/,"✓ Compartido ($1)"],
+  [/^🙋 I'M IN \((\d+)\)$/,"🙋 YO VOY ($1)"],
+  [/^✉️ YOUR MESSAGES — (\d+) NEW$/,"✉️ TUS MENSAJES — $1 NUEVOS"],
+  [/^(\d+) public profiles?\. Tap anybody for just their page\.$/,"$1 perfiles públicos. Toca a cualquiera para ver su página."],
+  [/^🚨 JOBS FIRST \((\d+)\)$/,"🚨 TRABAJOS PRIMERO ($1)"],
+  [/^🕸️ BACK TO NEWEST FIRST$/,"🕸️ VOLVER A LO MÁS NUEVO"]
+ ];
+ var PH={"Jobs, games, a truck, anything":"Trabajos, juegos, una troca, lo que sea","Example: blaster Tennessee":"Ejemplo: arenador Tennessee","Name, trade, skill, or city":"Nombre, oficio, habilidad o ciudad","At least 6 characters":"Por lo menos 6 caracteres","Example: Industrial painter and blaster":"Ejemplo: Pintor industrial y arenador","Example: Morristown, TN":"Ejemplo: Morristown, TN","Phone or email":"Teléfono o correo","Destin, I need...":"Destin, necesito..."};
+ function skip(n){var e=n.parentElement;if(!e)return true;
+  if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(e.tagName))return true;
+  return !!e.closest(".post-body,.story-name,.post-person h3,#messageDestinThread,#messageDestinInbox .small");}
+ function tr(root){if(lang!=="es")return;
+  var w=document.createTreeWalker(root||document.body,NodeFilter.SHOW_TEXT),n;
+  while(n=w.nextNode()){if(skip(n))continue;var t=n.nodeValue.trim();if(!t)continue;
+   var out=M[t];
+   if(!out)for(var i=0;i<P.length;i++)if(P[i][0].test(t)){out=t.replace(P[i][0],P[i][1]);break;}
+   if(out&&out!==t)n.nodeValue=n.nodeValue.replace(t,out);}
+  [].forEach.call((root||document).querySelectorAll("[placeholder]"),function(x){
+   if(PH[x.placeholder])x.placeholder=PH[x.placeholder];});}
+ function paint(){[].forEach.call(document.querySelectorAll("[data-dd-lang]"),function(b){
+   b.setAttribute("aria-pressed",b.dataset.ddLang===lang);});}
+ [].forEach.call(document.querySelectorAll("[data-dd-lang]"),function(b){
+  b.onclick=function(){if(b.dataset.ddLang===lang)return;
+   try{localStorage.setItem("dd-network-lang",b.dataset.ddLang);}catch(e){}
+   location.reload();};});
+ paint();tr(document.body);
+ if(lang==="es"&&window.MutationObserver){var timer=null;
+  new MutationObserver(function(){clearTimeout(timer);
+   timer=setTimeout(function(){tr(document.body);},60);})
+   .observe(document.body,{childList:true,subtree:true,characterData:true});}
+})();
+</script>
+<script>
 (function(){
 "use strict";
 /* Email links must work when requested on one device and tapped on
@@ -1500,6 +1593,8 @@ var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="
 var mySaves=null,activeRoom=null,endorsementCounts=null;
 var readyToday=null,myCheckin=null,jobsFirst=false;
 var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedBad=false;
+var directoryLoaded=false,readyLoaded=false,ownerDataLoaded=false,ownerInboxBad=false,ownerInboxUnread=null;
+function ddT(en,es){return window.DDLang==="es"?es:en;}
 var jobDoor=null,activeState=null;
 var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
 var memberBoards=[],boardsBad=false,boardHidden=[],storiesBad=false,storiesLoaded=false;
@@ -1562,6 +1657,14 @@ function signedVideo(path){
     return {url:r.data.signedUrl,error:null};})
   .catch(function(e){delete videoCache[path];return {url:null,error:e.message||"network error"};});
  return videoCache[path];}
+var ddLazySeen=(window.IntersectionObserver?new IntersectionObserver(function(rows){
+ rows.forEach(function(r){if(r.isIntersecting){ddLazySeen.unobserve(r.target);
+  var f=r.target.__ddLoad;if(f){r.target.__ddLoad=null;f();}}});},
+ {rootMargin:"600px 0px"}):null);
+function ddWhenNear(x,f){/* Feed pictures/videos load near the screen,
+  not all at once. Profile bubbles stay immediate (Dec 17 bubble fix). */
+ if(!ddLazySeen||x.closest("#storyViewer,#galleryViewer")){f();return;}
+ x.__ddLoad=f;ddLazySeen.observe(x);}
 function hydrateImages(root){root=root||document;
  [["data-img-path","imgPath","network-profile-images"],["data-media-path","mediaPath","network-post-media"]].forEach(function(kind){
   [].forEach.call(root.querySelectorAll("["+kind[0]+"]"),function(img){
@@ -1572,7 +1675,7 @@ function hydrateImages(root){root=root||document;
       visible). Give it its real box first, load it now, show it
       when it lands. Initials stay only when there is no picture. */
    img.hidden=false;img.style.opacity="0";
-   (function attempt(tries){
+   function attempt(tries){
     privateImage(img.dataset[kind[1]],kind[2]).then(function(r){
      if(!r.url){img.dataset.failed="1";imageProblem(r.error);return;}
      img.onload=function(){img.style.opacity="1";delete img.dataset.failed;};
@@ -1580,11 +1683,13 @@ function hydrateImages(root){root=root||document;
       if(tries<1){var k=kind[2]+"/"+img.dataset[kind[1]];
        delete imageCache[k];delete imageCacheAt[k];attempt(tries+1);}
       else{img.dataset.failed="1";imageProblem("the picture link did not open.");}};
-     img.src=r.url;});})(0);});});
+     img.src=r.url;});}
+   if(kind[0]==="data-media-path")ddWhenNear(img,function(){attempt(0);});
+   else attempt(0);});});
  [].forEach.call(root.querySelectorAll("[data-video-path]"),function(video){
   if(video.dataset.loading)return;video.dataset.loading="1";
-  signedVideo(video.dataset.videoPath).then(function(r){
-   if(r.url)video.src=r.url;else imageProblem(r.error);});});
+  ddWhenNear(video,function(){signedVideo(video.dataset.videoPath).then(function(r){
+   if(r.url)video.src=r.url;else imageProblem(r.error);});});});
  [].forEach.call(root.querySelectorAll("[data-voice-path]"),function(audio){
   if(audio.dataset.loading)return;audio.dataset.loading="1";
   signedVideo(audio.dataset.voicePath).then(function(r){
@@ -2114,9 +2219,9 @@ async function loadDir(){await loadRespectCounts();await loadFollows();await loa
  var rr=await db.rpc("network_ready_profiles");
  readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
  var r=await db.rpc("network_directory");
- directoryBad=!!r.error;
- if(r.error){el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";renderJobDoors();return;}
- profiles=r.data||[];render();renderExplore();renderCrewMap();renderJobDoors();}
+ directoryBad=!!r.error;directoryLoaded=true;
+ if(r.error){paintOwnerCommand();el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML="<p>Try again in a minute.</p>";renderJobDoors();return;}
+ profiles=r.data||[];render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});setCoat("");};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
@@ -2203,53 +2308,134 @@ async function loadMine(){var r=await db.from("network_profiles").select("*").eq
 /* Dec 17: honest private profile score + real Ready streak, own Me
    only. Real filled fields only; no ranking, badge, punishment, or
    job promise. Streak comes only from stored check-in days. */
+function readyTodayMine(p){return (readyToday||[]).some(function(x){return x.mine||x.profile_id===p.profile_id;})
+ ||!!(myCheckin&&myCheckin.last_day&&myCheckin.last_day===myCheckin.server_day);}
 function profileScoreHtml(p){
  function has(x){return !!String(x==null?"":x).trim();}
  var items=[
-  ["your name",has(p.display_name),"form"],["your trade",has(p.trade),"form"],
-  ["your town",has(p.place)&&p.place!=="Not listed","form"],
-  ["what you are looking for",has(p.looking),"form"],
-  ["a profile picture",!!p.avatar_path,"picture"],
-  ["a wallpaper",!!p.wallpaper_path,"wallpaper"],
-  ["travel",has(p.travel),"form"],["years",p.years!=null,"form"],
-  ["certifications",has(p.certs),"form"],["skills",has(p.skills),"form"],
-  ["a private contact for Destin only",has(p.private_contact),"form"],
-  ["published",!!p.is_public,"form"]];
- if(p.kind==="worker"||p.kind==="owner")
-  items.push(["READY TO WORK on",!!p.ready_to_work,"ready"]);
+  [ddT("your name","tu nombre"),has(p.display_name),"form"],[ddT("your trade","tu oficio"),has(p.trade),"form"],
+  [ddT("your town","tu pueblo"),has(p.place)&&p.place!=="Not listed","form"],
+  [ddT("what you are looking for","lo que buscas"),has(p.looking),"form"],
+  [ddT("a profile picture","una foto de perfil"),!!p.avatar_path,"picture"],
+  [ddT("a wallpaper","una portada"),!!p.wallpaper_path,"wallpaper"],
+  [ddT("travel","viaje"),has(p.travel),"form"],[ddT("years","años"),p.years!=null,"form"],
+  [ddT("certifications","certificaciones"),has(p.certs),"form"],[ddT("skills","habilidades"),has(p.skills),"form"],
+  [ddT("a private contact for Destin only","un contacto privado solo para Destin"),has(p.private_contact),"form"],
+  [ddT("published","publicado"),!!p.is_public,"form"]];
+ var hand=p.kind==="worker"||p.kind==="owner";
+ if(hand)items.push([ddT("READY TO WORK on","LISTO PARA TRABAJAR"),!!p.ready_to_work,"ready"]);
  var done=items.filter(function(x){return x[1];}).length;
  var next=items.filter(function(x){return !x[1];})[0];
- var html='<div class="card" style="margin:12px 0"><p><strong>🔒 Your profile: '
-  +Math.round(done*100/items.length)+'% filled in</strong> ('+done+' of '+items.length
-  +' real pieces). Only you see this. No ranks, no badge, and it promises no job.</p>';
- if(next)html+='<button class="bigbtn" type="button" data-score-next="'+next[2]
-  +'">➕ NEXT: ADD '+esc(next[0].toUpperCase())+'</button>';
- else html+='<p class="small">Every piece is filled in. Keep it true.</p>';
- if(p.kind==="worker"||p.kind==="owner"){
-  if(streakBad)html+='<p class="small">🟢 Ready streak is not switched on in the database yet, so no streak is claimed. READY TODAY check-ins still count for today.</p>';
+ var html='<div class="card ready-lines" style="margin:12px 0"><p class="explore-section">'
+  +(hand?ddT("🟢 READY FOR WORK","🟢 LISTO PARA TRABAJAR"):ddT("🔒 YOUR PROFILE","🔒 TU PERFIL"))+'</p>'
+  +'<p><strong>🔒 '+ddT("Profile","Perfil")+': '+Math.round(done*100/items.length)+'% '
+  +ddT("filled in","lleno")+'</strong> ('+done+' '+ddT("of","de")+' '+items.length+' '
+  +ddT("real pieces). Only you see this. No ranks, no badge, and it promises no job.",
+        "piezas reales). Solo tú ves esto. Sin rangos, sin insignia, y no promete trabajo.")+'</p>';
+ if(hand){
+  html+='<p>'+(p.ready_to_work?"✅ ":"⚪ ")+'<strong>'+ddT("Ready to work","Listo para trabajar")+':</strong> '
+   +(p.ready_to_work?ddT("on","activado"):ddT("off","apagado"))+'</p>'
+   +'<p>'+(!readyLoaded?"⏳ ":!readyToday?"⚠️ ":readyTodayMine(p)?"✅ ":"⚪ ")
+   +'<strong>'+ddT("Ready Today","Listo hoy")+':</strong> '
+   +(!readyLoaded?ddT("checking…","revisando…")
+    :!readyToday?ddT("could not load. Nothing was counted or made up.","no pudo cargar. Nada se contó ni se inventó.")
+    :readyTodayMine(p)?ddT("checked in today.","marcado hoy."):ddT("not checked in yet today.","todavía no marcado hoy."))+'</p>';
+  if(p.kind==="worker"){
+   var r=myResume,inFile=!!(r&&(r.file_path||r.work_history));
+   html+='<p>'+(resumeError?"⚠️ ":resumeLoadedFor!==user.id?"⏳ ":inFile?"✅ ":"⚪ ")
+    +'<strong>'+ddT("Private resume","Currículum privado")+':</strong> '
+    +(resumeError?ddT("could not load just now. No count was made up.","no pudo cargar ahora. Nada se inventó.")
+     :resumeLoadedFor!==user.id?ddT("checking…","revisando…")
+     :inFile?ddT("on file with Destin, private.","con Destin, privado.")
+     :ddT("not in yet.","todavía no está."))+'</p>'
+    +'<button class="btn orange" type="button" data-ready-resume>📄 '
+    +(inFile?ddT("SEE MY PRIVATE RESUME","VER MI CURRÍCULUM PRIVADO")
+           :ddT("ADD MY PRIVATE RESUME","AGREGAR MI CURRÍCULUM PRIVADO"))+'</button>';}
+  if(readyToday&&p.is_public)
+   html+='<button class="bigbtn" type="button" data-ready-card-today aria-pressed="'+readyTodayMine(p)+'">'
+    +(readyTodayMine(p)?ddT("✅ READY TODAY — TAP TO UNDO","✅ LISTO HOY — TOCA PARA QUITAR")
+                      :ddT("🟢 I'M READY TODAY","🟢 ESTOY LISTO HOY"))+'</button>'
+    +'<p class="status" data-ready-card-say role="status" aria-live="polite"></p>';
+  if(streakBad)html+='<p class="small">🟢 '+ddT("Ready streak could not load, so no streak is claimed.","La racha no pudo cargar, así que no se reclama ninguna.")+'</p>';
   else if(myStreak&&Number(myStreak.current_streak)>0)
-   html+='<p><strong>🟢 Ready streak: '+esc(myStreak.current_streak)+' day'
-    +(Number(myStreak.current_streak)===1?"":"s")+' in a row</strong> — real stored check-ins only'
-    +(myStreak.checked_today?", today included.":". Check in today to keep it going.")+'</p>';
-  else if(myStreak)html+='<p class="small">🟢 No current Ready streak. One real READY TODAY check-in starts it at 1. No pressure.</p>';}
+   html+='<p><strong>🟢 '+ddT("Ready streak","Racha")+': '+esc(myStreak.current_streak)+' '
+    +ddT(Number(myStreak.current_streak)===1?"day":"days",Number(myStreak.current_streak)===1?"día":"días")
+    +'</strong> — '+ddT("real stored check-ins only.","solo marcas reales guardadas.")+'</p>';
+  else if(myStreak)html+='<p class="small">🟢 '+ddT("No current Ready streak. No pressure.","Sin racha ahora. Sin presión.")+'</p>';}
+ if(next)html+='<button class="bigbtn" type="button" data-score-next="'+next[2]
+  +'">➕ '+ddT("NEXT: ADD","SIGUE: AGREGAR")+' '+esc(next[0].toUpperCase())+'</button>';
+ else html+='<p class="small">'+ddT("Every piece is filled in. Keep it true.","Todo está lleno. Mantenlo verdadero.")+'</p>';
  return html+'</div>';}
 function bindProfileScore(p){
- var b=el("myProfileCard").querySelector("[data-score-next]");if(!b)return;
- b.onclick=function(){
+ var box=el("readyWorkBox");if(!box)return;
+ var b=box.querySelector("[data-score-next]");
+ if(b)b.onclick=function(){
   if(b.dataset.scoreNext==="picture"&&el("avatarFile")){el("avatarFile").click();return;}
   if(b.dataset.scoreNext==="wallpaper"&&el("wallpaperFile")){el("wallpaperFile").click();return;}
   if(b.dataset.scoreNext==="ready"&&el("readyBtn")){
    el("readyBtn").scrollIntoView({behavior:"smooth",block:"center"});el("readyBtn").focus();return;}
-  var c=el("changeProfileBtn");if(c)c.click();};}
+  var c=el("changeProfileBtn");if(c)c.click();};
+ var t=box.querySelector("[data-ready-card-today]");
+ if(t)t.onclick=async function(){t.disabled=true;
+  var r=await db.rpc("network_toggle_ready_today");
+  if(r.error){t.disabled=false;var x=box.querySelector("[data-ready-card-say]");
+   if(x){x.className="status error";x.textContent=ddPlainError(r.error);}return;}
+  await loadReadyToday();paintReadyWork();renderToday();paintOwnerCommand();};
+ var rr=box.querySelector("[data-ready-resume]");
+ if(rr)rr.onclick=function(){el("myResume").scrollIntoView({behavior:"smooth",block:"start"});};}
+function paintReadyWork(){var box=el("readyWorkBox");
+ if(!box||!myProfile)return;box.innerHTML=profileScoreHtml(myProfile);bindProfileScore(myProfile);}
+/* Destin only: one screen from the owner reads already loaded.
+   A failed or unfinished read never becomes a zero. */
+function paintOwnerCommand(){var box=el("ownerCommand");if(!box)return;
+ if(!user||!myProfile||myProfile.kind!=="owner"){box.innerHTML="";return;}
+ function tile(key,icon,name,value,small){
+  return '<button class="command-tile" type="button" data-command="'+key+'"><b>'+value
+   +'</b><span>'+icon+' '+name+'</span><small>'+small+'</small></button>';}
+ var load=ddT("checking…","revisando…"),bad=ddT("could not load — no count made up","no pudo cargar — nada inventado");
+ var openHs=ownerHandshakes.filter(function(x){return x.status==="open";}).length;
+ var openOrders=ownerCrewOrders.filter(function(x){return x.status==="open";}).length;
+ var leadsBad=handshakesBad||crewOrdersBad||ownerLeadsBad;
+ var unseen=ownerResumes.filter(function(x){return !x.owner_seen_at;}).length;
+ box.innerHTML='<div class="card orange"><p class="explore-section">🤠 '
+  +ddT("DESTIN ONLY — COMMAND CENTER","SOLO DESTIN — CENTRO DE MANDO")+'</p>'
+  +'<p class="small">'+ddT("Real network reads only. Tap a box to go straight there. Connected is not a contract or a hire.",
+      "Solo datos reales de la red. Toca una caja para ir directo. Conectado no es contrato ni contratación.")+'</p>'
+  +'<div class="command-grid">'
+  +tile("messages","✉️",ddT("Unread messages","Mensajes sin leer"),
+     ownerInboxBad?"—":ownerInboxUnread==null?"…":ownerInboxUnread,
+     ownerInboxBad?bad:ownerInboxUnread==null?load:ddT("your member inbox","tu buzón"))
+  +tile("leads","🎯",ddT("New leads","Prospectos nuevos"),
+     !ownerDataLoaded?"…":leadsBad?"—":openHs+openOrders+ownerCrewLeads.length,
+     !ownerDataLoaded?load:leadsBad?bad:openHs+" "+ddT("handshake","saludos")+" · "+openOrders+" "+ddT("orders","órdenes")+" · "+ownerCrewLeads.length+" I'M IN")
+  +tile("orders","👷",ddT("Crew orders","Órdenes de cuadrilla"),
+     !ownerDataLoaded?"…":crewOrdersBad?"—":openOrders,
+     !ownerDataLoaded?load:crewOrdersBad?bad:ownerCrewOrders.length+" "+ddT("total, private to you","total, privadas"))
+  +tile("resumes","📄",ddT("Resumes","Currículums"),
+     !ownerDataLoaded?"…":resumeError?"—":unseen,
+     !ownerDataLoaded?load:resumeError?bad:ownerResumes.length+" "+ddT("private total","privados en total"))
+  +tile("ready","🟢",ddT("Ready Today","Listos hoy"),
+     !readyLoaded?"…":!readyToday?"—":readyToday.length,
+     !readyLoaded?load:!readyToday?bad:ddT("real check-ins today","marcas reales hoy"))
+  +tile("profiles","👷",ddT("Profiles","Perfiles"),
+     !directoryLoaded?"…":directoryBad?"—":profiles.length,
+     !directoryLoaded?load:directoryBad?bad:ddT("public network profiles","perfiles públicos"))
+  +'</div></div>';
+ [].forEach.call(box.querySelectorAll("[data-command]"),function(b){
+  b.onclick=function(){var k=b.dataset.command;
+   if(k==="profiles"){showTab("people");return;}
+   if(k==="ready"){showTab("feed");menuGo("todayCard");return;}
+   if(k==="messages"){showTab("feed");openMessageDestin();menuGo("messageDestinCard");return;}
+   menuDoor("handshake");};});}
 function renderMine(p){
- el("my-profile-first").hidden=!user; renderJobDoors(); renderHoursLog(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
+ el("my-profile-first").hidden=!user; paintOwnerCommand(); renderJobDoors(); renderHoursLog(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
    +profileTop(p,true)
    +'<button class="bigbtn" type="button" id="changeProfileBtn">✏️ CHANGE MY PROFILE</button>'
    +'<button class="bigbtn" type="button" id="shareMyProfileBtn" aria-expanded="false" style="background:#FF6A00">🎟️ SHARE MY PROFILE</button>'
-   +'<div id="mySharePanel" hidden></div>'+profileScoreHtml(p)
+   +'<div id="mySharePanel" hidden></div>'+'<div id="readyWorkBox">'+profileScoreHtml(p)+'</div>'
    +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
    +'<div class="photo-preview" id="photoPreview" hidden><p><strong id="photoPreviewText"></strong></p><img id="photoPreviewImg" alt="Picture preview">'
    +'<button class="bigbtn" type="button" id="savePhotoBtn">✅ SAVE THIS PICTURE</button>'
@@ -2737,7 +2923,7 @@ el("networkSearch").addEventListener("input",function(){
    those cards live. */
 async function loadReadyToday(){
  var r=await db.rpc("network_ready_today");
- readyToday=r.error?null:(r.data||[]);
+ readyToday=r.error?null:(r.data||[]);readyLoaded=true;
  if(!user){myCheckin=null;myStreak=null;streakBad=false;return;}
  var both=await Promise.all([db.rpc("network_my_ready_checkin"),
   db.rpc("network_my_ready_streak")]);
@@ -4004,7 +4190,7 @@ async function loadMyResume(force){
  myResume=r.error?null:((r.data||[])[0]||null);
  resumeLoadedFor=user.id;
  if(resumeDraft===null)resumeDraft=myResume&&myResume.work_history||"";
- renderResume();}
+ renderResume();paintReadyWork();}
 function renderResume(){
  var box=el("myResume");if(!box)return;
  if(!user||!myProfile||myProfile.kind!=="worker"){box.innerHTML="";return;}
@@ -4884,7 +5070,7 @@ function renderAllPosts(){
    +(feedWho==="following"?" from people you follow":"")+" · real work videos inside DD Trade Network. Tap play — nothing plays on its own.";
   list.innerHTML=clips.length?postCards(clips,"")
    :'<div class="clips-empty"><span>🎥</span><p><strong>'+esc(feedWho==="following"?whoEmpty:"No DD Clips yet.")+'</strong></p>'
-    +(feedWho==="following"?"":'<p>The first real work video goes here. Tap Post below, pick VIDEO, and put your work up with a caption.</p>')+'</div>';
+    +(feedWho==="following"?'<button class="bigbtn" type="button" data-feed-next="people">👷 FIND PEOPLE</button>':'<p>The first real work video goes here.</p><button class="bigbtn" type="button" data-feed-next="post">➕ POST YOUR WORK</button>')+'</div>';
  }else{
   var originals=posts.filter(function(x){return x.item_kind==="post";}).length,shares=posts.length-originals;
   el("feedStatus").textContent=(feedWho==="following"?"👥 FOLLOWING ("+followedCount+") · ":"")
@@ -4903,18 +5089,29 @@ function renderAllPosts(){
      :'<p><strong>0 crew jobs up yet.</strong> The first real NEED A CREW goes here.</p>')
     +'<p class="explore-section">🕸️ WORK FEED</p>'
     +(feedRows.length?feedRows.map(function(x){return postCards([x],"");}).join("")
-     :'<p><strong>No work posts yet.</strong> The first real one goes here.</p>');
+     :'<p><strong>No work posts yet.</strong> The first real one goes here.</p><button class="bigbtn" type="button" data-feed-next="post">➕ POST YOUR WORK</button>');
   }else{
   var merged=posts.map(function(x){return {at:x.feed_at||x.created_at,html:postCards([x],"")};})
    .concat(crews.map(function(x){return {at:x.created_at,html:crewCard(x)};}))
    .sort(function(a,b){return new Date(b.at)-new Date(a.at);});
   list.innerHTML=merged.length?merged.map(function(x){return x.html;}).join("")
-   :postCards([],feedWho==="following"?whoEmpty:"No work posts yet. The first real one goes here.");
+   :postCards([],feedWho==="following"?whoEmpty:"No work posts yet. The first real one goes here.")
+    +'<button class="bigbtn" type="button" data-feed-next="'+(feedWho==="following"?"people":"post")+'">'
+    +(feedWho==="following"?"👷 FIND PEOPLE":"➕ POST YOUR WORK")+'</button>';
   }
  }
+ list.setAttribute("aria-busy","false");
+ [].forEach.call(list.querySelectorAll("[data-feed-next]"),function(b){
+  b.onclick=function(){if(b.dataset.feedNext==="people")showTab("people");else ddOpenPost();};});
  bindPosts(list);bindCrew(list);bindClipVideos(list);hydrateImages(list);watchClips();
  if(feedMode==="clips")list.scrollTop=clipScroll;
- renderRespectBoard(allPosts);renderRush();renderCrewWeek();renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();renderJobDoors();renderStartChecklist();}
+ renderRespectBoard(allPosts);renderRush();renderCrewWeek();renderFriday();renderMyPosts();renderSaved();render();renderCurrentProfile();renderExplore();renderToday();renderCrewMap();renderJobDoors();renderStartChecklist();paintOwnerCommand();paintReadyWork();}
+el("feedRefreshBtn").onclick=async function(){var b=this;if(b.disabled)return;
+ b.disabled=true;b.textContent=ddT("⏳ Loading fresh work…","⏳ Cargando trabajo nuevo…");
+ el("feedList").setAttribute("aria-busy","true");
+ try{await Promise.all([loadFeed(),loadStories()]);}
+ finally{el("feedList").setAttribute("aria-busy","false");b.disabled=false;
+  b.textContent=ddT("🔄 REFRESH FEED","🔄 ACTUALIZAR");}};
 async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(),loadRespectCounts(),loadSaves(),loadReadyToday()]);
  /* Dec 17 speed: independent reads ride together, not one by one. */
  var _b=await Promise.all([db.rpc("network_friday_pick"),db.rpc("network_rush_crew_feed"),
@@ -4957,15 +5154,19 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
    var cl=await db.rpc("network_crew_interest_for_owner");
    var ti=await db.rpc("network_owner_inbox");
    ownerLeadsBad=!!(cl.error||ti.error);ownerCrewLeads=cl.error?[]:(cl.data||[]);
+   ownerInboxBad=!!ti.error;
+   ownerInboxUnread=ti.error?null:(ti.data||[]).reduce(function(a,t){return a+(t.unread||0);},0);
+   if(ownerInboxUnread!=null)window.mdUnread=ownerInboxUnread;
    ownerLeadThreads={};(ti.error?[]:(ti.data||[])).forEach(function(t){
     if(t.profile_id)ownerLeadThreads[t.profile_id]=t.thread_id;});
    if(!crewOrdersBad){var oc=await db.rpc("network_crew_orders_for_owner");
     crewOrdersBad=!!oc.error;ownerCrewOrders=oc.error?[]:(oc.data||[]);}
    var ors=await db.rpc("network_resumes_for_owner");
-   resumeError=resumeErrorKind(ors.error);ownerResumes=ors.error?[]:(ors.data||[]);}}
+   resumeError=resumeErrorKind(ors.error);ownerResumes=ors.error?[]:(ors.data||[]);
+   ownerDataLoaded=true;paintOwnerCommand();}}
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
- if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
+ if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML='<p><strong>The Work Feed could not load.</strong> Nothing was made up.</p><button class="bigbtn" type="button" id="feedRetryBtn">🔄 TRY AGAIN</button>';el("feedRetryBtn").onclick=function(){el("feedRefreshBtn").click();};el("feedList").setAttribute("aria-busy","false");el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
  feedPosts=r.data||[];
  postTags=await loadTagsFor("post",feedPosts.map(function(x){return x.post_id;})
   .concat(fridayPost?[fridayPost.post_id]:[]));
@@ -5833,8 +6034,8 @@ async function mdLoadThread(){
  el("messageDestinThread").innerHTML=mdBubbles(r.data||[],false);}
 async function mdLoadInbox(){
  var r=await db.rpc("network_owner_inbox");
- if(r.error){mdInboxOn=false;return;}
- mdInboxOn=true;var rows=r.data||[];window.mdUnread=rows.reduce(function(a,t){return a+(t.unread||0);},0);
+ if(r.error){mdInboxOn=false;ownerInboxBad=true;paintOwnerCommand();return;}
+ mdInboxOn=true;ownerInboxBad=false;var rows=r.data||[];window.mdUnread=rows.reduce(function(a,t){return a+(t.unread||0);},0);ownerInboxUnread=window.mdUnread;paintOwnerCommand();
  el("messageDestinOpen").textContent="\u2709\uFE0F YOUR MESSAGES"+(window.mdUnread?" — "+window.mdUnread+" NEW":"");
  el("messageDestinOwner").innerHTML="\u2709\uFE0F <strong>Your member inbox.</strong> "
   +(rows.length?rows.length+" conversation"+(rows.length>1?"s":"")+".":"No member messages yet.")
