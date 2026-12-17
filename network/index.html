@@ -988,9 +988,9 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 <h2>🔔 Bell</h2>
 <div class="card"><h3>🔔 NOTIFICATION LOG</h3>
 <p>Likes, Super Likes, comments, shares, tags, follows, endorsements, crew interest, and Handshake Requests through Destin. Newest first; reading does not erase a current notice. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
-<button class="bigbtn" type="button" id="pushBtn">📱 TURN ON PHONE NOTIFICATIONS</button>
+<div id="pushCard"><button class="bigbtn" type="button" id="pushBtn">📱 TURN ON PHONE NOTIFICATIONS</button>
+<p class="small" id="pushNote"></p></div>
 <p class="status" id="pushStatus" role="status" aria-live="polite"></p>
-<p class="small" id="pushNote"></p>
 <div class="notice-filters"><button type="button" data-notice-filter="all" aria-pressed="true">ALL</button><button type="button" data-notice-filter="unread" aria-pressed="false">UNREAD</button><button type="button" id="markAllRead">✓ MARK ALL READ</button></div>
 <p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
 <div id="noticeList"><p>Loading notifications…</p></div>
@@ -1323,6 +1323,7 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 <button class="menu-one" type="button" data-menu="bigwords" id="bigWordsBtn" aria-pressed="false"><span>🔠</span>Big Words</button>
 <button class="menu-one" type="button" data-menu="glove" id="gloveBtn" aria-pressed="false"><span>🧤</span>Glove Mode</button>
 <button class="menu-one" type="button" data-menu="sun" id="sunBtn" aria-pressed="false"><span>☀️</span>Sunlight Mode</button>
+<button class="menu-one" type="button" data-menu="phonenotices"><span>📱</span>Phone Notifications</button>
 <button class="menu-one" type="button" data-menu="handtools"><span>🧰</span>Hand Tools</button>
 <a class="menu-one" href="../my-hawk/"><span>🦅</span>Hawk</a>
 <a class="menu-one" href="../"><span>🏠</span>Website</a>
@@ -4853,7 +4854,22 @@ el("markAllRead").onclick=async function(){
    their tap. Until the server side is switched on (public key filled in
    at deploy), the button says so plainly and nothing claims to be on. */
 var DD_PUSH_PUBLIC_KEY="";
+/* Once they say yes AND the real subscription is saved, the turn-on
+   card goes away on that phone for that signed-in person and does not
+   nag again on reopen. The saved flag alone never counts as on: every
+   check also needs the server key, granted permission, and a live
+   subscription on this phone. MENU, Phone Notifications brings the
+   card back on purpose, including the turn-off tap. */
+var ddPushOn=false,ddPushQuiet=false,ddPushReveal=false;
 function ddPushSay(w){el("pushStatus").textContent=w;}
+function ddPushFlagKey(){return user?"dd-push-on:"+user.id:"";}
+function ddPushFlag(){try{return !!ddPushFlagKey()&&localStorage.getItem(ddPushFlagKey())==="1";}catch(e){return false;}}
+function ddPushSetFlag(on){try{if(!ddPushFlagKey())return;
+  if(on)localStorage.setItem(ddPushFlagKey(),"1");else localStorage.removeItem(ddPushFlagKey());}catch(e){}}
+function ddPushPaint(){
+ el("pushBtn").dataset.on=ddPushOn?"1":"";
+ el("pushBtn").textContent=ddPushOn?"📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF":"📱 TURN ON PHONE NOTIFICATIONS";
+ el("pushCard").hidden=!ddPushReveal&&(ddPushOn||ddPushQuiet);}
 function ddPushNote(){
  var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
  el("pushNote").textContent=(!DD_PUSH_PUBLIC_KEY
@@ -4863,13 +4879,13 @@ function ddPushNote(){
 function ddPushKey(k){var pad="=".repeat((4-k.length%4)%4);
  var b=atob((k+pad).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);
  for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
-async function ddPushState(){ddPushNote();
- if(!DD_PUSH_PUBLIC_KEY||!("serviceWorker" in navigator)||!("PushManager" in window))return;
- try{var reg=await navigator.serviceWorker.getRegistration("../");
-  var sub=reg&&await reg.pushManager.getSubscription();
-  if(sub&&Notification.permission==="granted"){
-   el("pushBtn").textContent="📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF";
-   el("pushBtn").dataset.on="1";}}catch(e){}}
+async function ddPushState(){ddPushNote();ddPushOn=false;
+ if(DD_PUSH_PUBLIC_KEY&&user&&ddPushFlag()&&("serviceWorker" in navigator)
+  &&("PushManager" in window)&&("Notification" in window)&&Notification.permission==="granted"){
+  try{var reg=await navigator.serviceWorker.getRegistration("../");
+   var sub=reg&&await reg.pushManager.getSubscription();
+   ddPushOn=!!sub;if(!sub)ddPushSetFlag(false);}catch(e){}}
+ ddPushPaint();}
 el("pushBtn").onclick=async function(){
  if(!user)return ddPushSay("Sign in first.");
  if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("Not switched on yet — the bell in here still catches every like, tag, and follow.");
@@ -4881,10 +4897,11 @@ el("pushBtn").onclick=async function(){
   var reg=await navigator.serviceWorker.register("../sw.js");
   if(el("pushBtn").dataset.on){var old=await reg.pushManager.getSubscription();
    if(old){await db.rpc("network_delete_push_subscription",{p_endpoint:old.endpoint});await old.unsubscribe();}
-   el("pushBtn").dataset.on="";el("pushBtn").textContent="📱 TURN ON PHONE NOTIFICATIONS";
+   ddPushOn=false;ddPushSetFlag(false);ddPushReveal=false;ddPushQuiet=false;ddPushPaint();
    return ddPushSay("Phone notifications off. The bell in here still works.");}
   var perm=await Notification.requestPermission();
-  if(perm!=="granted")return ddPushSay("No problem — nothing was turned on. The bell in here still works.");
+  if(perm!=="granted"){ddPushQuiet=true;ddPushReveal=false;ddPushPaint();
+   return ddPushSay("No problem — nothing was turned on, and this will not keep asking. The bell in here still works. MENU, then Phone Notifications, if you change your mind.");}
   var sub=await reg.pushManager.subscribe({userVisibleOnly:true,
    applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)});
   var j=sub.toJSON();
@@ -4892,9 +4909,8 @@ el("pushBtn").onclick=async function(){
    {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
   if(r.error){await sub.unsubscribe();
    return ddPushSay("Could not save it: "+r.error.message+" Nothing claims to be on.");}
-  el("pushBtn").dataset.on="1";
-  el("pushBtn").textContent="📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF";
-  ddPushSay("✅ On for this phone — likes, tags, and follows.");
+  ddPushOn=true;ddPushSetFlag(true);ddPushQuiet=false;ddPushReveal=false;ddPushPaint();
+  ddPushSay("✅ On for this phone — likes, tags, and follows. To turn them off later: MENU, then Phone Notifications.");
  }catch(e){ddPushSay("It would not turn on here. The bell in here still works.");}};
 ddPushState();
 
@@ -5421,7 +5437,8 @@ var MENU_ACTIONS={
  bigwords:function(){ddBigWords(!document.body.classList.contains("dd-bigwords"));},
  glove:function(){ddGlove(!document.body.classList.contains("dd-glove"));},
  sun:function(){ddSun(!document.body.classList.contains("dd-sun"));},
- handtools:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("handToolsCard");}
+ handtools:function(){showTab("feed");clearExplore();if(feedMode!=="feed")setFeedMode("feed");menuGo("handToolsCard");},
+ phonenotices:function(){ddPushReveal=true;showTab("bell");ddPushPaint();menuGo("pushCard");}
 };
 el("menuBtn").onclick=function(){el("ddMenu").hidden=false;
  el("menuBtn").setAttribute("aria-expanded","true");el("ddMenu").scrollTop=0;};
@@ -5448,7 +5465,7 @@ el("authHave").onclick=function(){ddAuthMode(true);};
  ["Jobs","jobs rush ready map pay match alerts shutdown secondchance company bringcompany handshake shield states perdiem foreman crewup learn"],
  ["Boards","rooms roommates ride tools prayer mentor paywall hotel land gear birthdays gasfood drops battles beforeafter voice morning hawkfeed crewweek"],
  ["My tools","pdcalc handtools hours certs paycheck weather readme hawksearch search calendar saved break"],
- ["Screen","bigwords glove sun"]];
+ ["Screen","bigwords glove sun phonenotices"]];
  var buttons={};[].forEach.call(grid.querySelectorAll("[data-menu]"),function(b){buttons[b.dataset.menu]=b;});
  var used={},frag=document.createDocumentFragment();
  groups.forEach(function(g){var h=document.createElement("h3");h.className="menu-group";h.textContent=g[0];
@@ -5461,8 +5478,13 @@ el("authHave").onclick=function(){ddAuthMode(true);};
   left.forEach(function(k){d2.appendChild(buttons[k]);});frag.appendChild(h2);frag.appendChild(d2);}
  grid.parentNode.replaceChild(frag,grid);})();
 
+var bellReturnTab="feed",bellReturnProfile=null;
 function showTab(name,noPush){
  if(["feed","people","post","doors","bell","me"].indexOf(name)<0)name="feed";
+ if(name==="bell"&&document.body.dataset.tab!=="bell"){
+  bellReturnTab=document.body.dataset.tab||"feed";
+  bellReturnProfile=bellReturnTab==="profile"?currentProfileId:null;}
+ if(name!=="bell")ddPushReveal=false;
  if(!noPush&&profileHashId()&&window.history&&history.pushState){
   history.pushState({ddTab:name},"",location.pathname+location.search);
   profilePushed=false;currentProfileId=null;}
@@ -5471,10 +5493,18 @@ function showTab(name,noPush){
  document.body.dataset.tab=name;
  [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.setAttribute("aria-pressed",b.dataset.appTab===name);});
  window.scrollTo(0,0);
- if(name==="bell")loadNotices();
+ el("bellBtn").setAttribute("aria-label",name==="bell"?"Close notifications":"Notifications");
+ if(name==="bell"){loadNotices();ddPushState();}
  if(name==="feed"&&user)loadStories();
 }
 [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){b.onclick=function(){showTab(b.dataset.appTab);};});
+/* Bell is a toggle: tap it, notifications show; tap it again, they go
+   away and you land back on the screen you were on. The bell itself
+   stays top left either way. */
+el("bellBtn").onclick=function(){
+ if(document.body.dataset.tab!=="bell"){showTab("bell");return;}
+ if(bellReturnTab==="profile"&&bellReturnProfile){el("bellBtn").setAttribute("aria-label","Notifications");goProfile(bellReturnProfile);return;}
+ showTab(["feed","people","post","doors","me"].indexOf(bellReturnTab)>=0?bellReturnTab:"feed");};
 document.addEventListener("click",function(e){
  var a=e.target.closest?e.target.closest('a[href^="#"]'):null; if(!a||!user)return;
  var map={"#work-feed":"feed","#directory":"people","#post-tab":"post","#all-our-doors":"doors","#put-dd-on-my-phone":"doors","#my-profile-first":"me","#make-my-profile":"me"};
