@@ -1171,7 +1171,8 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 <div class="card" id="authCard">
 <form id="authForm" autocomplete="on" novalidate>
 <div class="auth-pick" role="group" aria-label="New here or already have an account"><button type="button" id="authNew" aria-pressed="true">NEW HERE</button><button type="button" id="authHave" aria-pressed="false">I HAVE AN ACCOUNT</button></div>
-<p style="margin-top:0"><strong>Free. Email + a password you make. That is all.</strong><br><span class="small"><strong>Companies find you. Your number stays private. Destin makes the intro.</strong> Workers never pay. No job is guaranteed.</span></p><label for="authEmail">Your email</label><input id="authEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="name@gmail.com">
+<p class="step-head" style="margin-top:0">STEP 1 OF 2 — EMAIL + PASSWORD</p>
+<p style="margin-top:0"><strong>Free. Email + a password you make. That is all.</strong> Then one short step 2: your name, trade, and town.<br><span class="small"><strong>Companies find you. Your number stays private. Destin makes the intro.</strong> Workers never pay. No job is guaranteed.</span></p><label for="authEmail">Your email</label><input id="authEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="name@gmail.com">
 <label for="authPassword">Your password</label><input id="authPassword" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" minlength="6" required placeholder="At least 6 characters">
 <p class="auth-rule">Password: at least 6 characters. You make it up — nobody here can see it.</p>
 <button class="clear" id="showPasswordBtn" type="button" aria-pressed="false">👁️ SHOW PASSWORD</button>
@@ -1190,6 +1191,7 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 </div>
 <form id="profileForm" hidden novalidate>
 <h3 id="profileFormHead">✏️ Change my profile</h3>
+<p class="step-head" id="profileStepLabel" hidden>STEP 2 OF 2 — YOUR NAME, TRADE, AND TOWN. ONE MINUTE.</p>
 <p class="small">Change anything here, then tap the big green SAVE at the bottom. Your name changes everywhere — profile, feed, stories, and people.</p>
 <div id="editShortcuts" hidden>
 <button class="clear" id="editPictureBtn" type="button">📷 CHANGE MY PICTURE</button>
@@ -2234,6 +2236,17 @@ el("pickWorker").onclick=function(){pick("worker");}; el("pickCompany").onclick=
 function autoLooking(){return kind==="company"?"Good crews and trade workers. Connect through Dismukes Recruiting.":kind==="owner"?"Companies that need crews and workers who want honest pay up front. Connect through Dismukes Recruiting.":"Work with honest pay up front. Connect through Dismukes Recruiting.";}
 el("lookingQuick").onclick=function(){el("looking").value=autoLooking();};
 var goStraight=false;
+/* Stupid-easy step 2: after a fresh account (or a login with no
+   profile yet), carry the person straight to the name/trade/town
+   form, label it, and put the cursor in the name box. If a profile
+   already exists the name box is filled and this does nothing. */
+function ddStep2(){setTimeout(function(){try{
+ var f=el("profileForm");if(!f||f.hidden)return;
+ if(v("name"))return;
+ var lbl=el("profileStepLabel");if(lbl)lbl.hidden=false;
+ f.scrollIntoView({behavior:"smooth",block:"start"});
+ var n=el("name");if(n)n.focus({preventScroll:true});
+}catch(e){}},700);}
 function authSay(msg,bad){var x=el("authStatus");x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 function authProblem(needPassword){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("authEmail"))){authSay("That email does not look finished. It needs an @ and a dot, like name@gmail.com.",true);el("authEmail").focus();return true;}
@@ -2266,7 +2279,7 @@ async function ddCreate(){ if(authProblem(true))return;
    if(/already registered|already exists/i.test(ddPlainError(r.error)))alreadyIn();
    else authSay(authError(ddPlainError(r.error)),true);return;}
   if(r.data&&r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length){goStraight=false;alreadyIn();return;}
-  if(r.data&&r.data.session){el("authPassword").value="";authSay("\u2705 Account made. You are in.");applySession(r.data.session);return;}
+  if(r.data&&r.data.session){el("authPassword").value="";authSay("\u2705 Account made. You are in. Now step 2 \u2014 your name, trade, and town. One minute.");applySession(r.data.session);ddStep2();return;}
   goStraight=false;
   authSay("Account made, one step left: check that email on this phone and tap the confirm link. Check spam too. Then come back and tap LOG IN.");
  }catch(err){authBusy(false);goStraight=false;authSay(authError(err&&err.message),true);}}
@@ -2276,7 +2289,7 @@ async function ddLogin(){ if(authProblem(true))return;
   var r=await db.auth.signInWithPassword({email:v("authEmail"),password:el("authPassword").value});
   authBusy(false);
   if(r.error){goStraight=false;authSay(authError(ddPlainError(r.error)),true);return;}
-  el("authPassword").value="";authSay("\u2705 You are in.");applySession(r.data.session);
+  el("authPassword").value="";authSay("\u2705 You are in.");applySession(r.data.session);ddStep2();
  }catch(err){authBusy(false);goStraight=false;authSay(authError(err&&err.message),true);}}
 el("createAccountBtn").onclick=function(){ddHave=false;ddCreate();};
 el("signInBtn").onclick=function(){ddHave=true;ddLogin();};
