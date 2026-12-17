@@ -113,6 +113,7 @@
 <div class="ctl stickBase" id="stickR"><div class="stickKnob"></div></div>
 <button class="ctl smallBtn" id="pauseBtn">⏸ PAUSE</button>
 <button class="ctl smallBtn" id="unstickBtn">🧭 UNSTICK</button>
+<button class="ctl smallBtn" id="camBtn">🎥 CAM: THIRD</button>
 <button class="ctl roundBtn" id="jumpBtn">JUMP</button>
 <div id="pauseOverlay"><div><h2 style="color:#FF6A00;margin:0 0 8px">PAUSED</h2><p>The kingdom waits for its king.</p><button id="resumeBtn">▶ KEEP GOING</button></div></div>
 <button class="ctl roundBtn" id="actBtn">GET IN</button>
@@ -1592,6 +1593,12 @@ const player={
    snapCamera() re-anchors it instantly (character switch, realm jump,
    boot); the per-frame code then damps toward the desired position. */
 let camPos=null,camLook=null;
+let camMode=['first','second','third'].includes(localStorage.getItem('dd-cam-ogworld'))?localStorage.getItem('dd-cam-ogworld'):'third';
+function syncCamBtn(){const b=document.getElementById('camBtn');if(b)b.textContent='🎥 CAM: '+camMode.toUpperCase()}
+document.getElementById('camBtn').addEventListener('click',()=>{
+ camMode=camMode==='third'?'first':camMode==='first'?'second':'third';
+ localStorage.setItem('dd-cam-ogworld',camMode);syncCamBtn();toast('🎥 Camera: '+camMode.toUpperCase()+' PERSON',1800)});
+syncCamBtn();
 function insideCollider(R,pt,pad){
   for(const c of R.colliders){
     if(pt.x>c.x1-pad&&pt.x<c.x2+pad&&pt.z>c.z1-pad&&pt.z<c.z2+pad)return true;
@@ -2266,8 +2273,11 @@ function animate(){
   const cR=new THREE.Vector3().crossVectors(cF,new THREE.Vector3(0,1,0));
   const dist=inCar?9.5:(player.aiming?3.2:6.4);
   const hgt=inCar?3.6:(player.aiming?1.75:2.6);
-  const camTarget=focus.clone().addScaledVector(cF,-dist);camTarget.y=focus.y+hgt;
-  if(player.aiming)camTarget.addScaledVector(cR,1.05); // over the right shoulder
+  let camTarget;
+  if(camMode==='first'&&!inCar){camTarget=focus.clone();camTarget.y=focus.y+1.55} // FIRST PERSON: through his eyes
+  else if(camMode==='second'){camTarget=focus.clone().addScaledVector(cF,dist);camTarget.y=focus.y+hgt} // SECOND PERSON: in front, looking back
+  else{camTarget=focus.clone().addScaledVector(cF,-dist);camTarget.y=focus.y+hgt;
+   if(player.aiming)camTarget.addScaledVector(cR,1.05)} // THIRD PERSON: over the right shoulder
   const camFloor=(G.realm==='SEA')?0.9:groundHeight()+0.45;
   if(camTarget.y<camFloor)camTarget.y=camFloor;
   if(insideCollider(R,camTarget,0.35)){
@@ -2280,10 +2290,13 @@ function animate(){
   if(!camPos){camPos=camTarget.clone();camLook=focus.clone();camLook.y+=1.5;}
   camPos.lerp(camTarget,1-Math.exp(-9*dt));
   const lookT=focus.clone();lookT.y+=1.5;
-  if(player.aiming)lookT.addScaledVector(cF,4);
+  if(camMode==='first'&&!inCar){lookT.copy(focus);lookT.addScaledVector(cF,10);lookT.y=focus.y+1.5}
+  else if(player.aiming)lookT.addScaledVector(cF,4);
   camLook.lerp(lookT,1-Math.exp(-13*dt));
+  if(camMode==='first'&&!inCar){camPos.copy(camTarget);camLook.copy(lookT)} // no lag in first person
   camera.position.copy(camPos);
   camera.lookAt(camLook);
+  if(player.group)player.group.visible=!(camMode==='first'&&!inCar);
   /* --- realm updaters --- */
   for(const u of R.updaters)u(dt,t);
   /* --- followers on land --- */

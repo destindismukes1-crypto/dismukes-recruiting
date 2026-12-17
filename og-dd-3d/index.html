@@ -28,6 +28,10 @@
     transition:transform .06s, background .06s;
   }
   #menuBtn:active, #menuBtn.pressed { background:#f06414; transform:translateX(-50%) scale(.93); }
+  .camBtn3 { pointer-events:auto; background:#101216; color:#fff; border:2px solid #39ff14; border-radius:24px;
+    font-size:14px; font-weight:bold; padding:8px 16px; letter-spacing:1px; cursor:pointer; }
+  .camBtn3:active { background:#39ff14; color:#000; }
+  #hud .camBtn3 { position:absolute; top:calc(8px + env(safe-area-inset-top)); right:8px; z-index:6; }
   .stickBase {
     position:absolute; width:128px; height:128px; border-radius:50%;
     background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.35);
@@ -125,6 +129,7 @@
   <div id="fps">-- FPS</div>
   <div id="score">TARGETS 0</div>
   <button id="menuBtn">☰ MENU</button>
+  <button class="camBtn3">🎥 CAM: THIRD</button>
   <div class="stickBase" id="stickL"><div class="stickKnob"></div><div class="stickLabel">WALK · LOOK</div></div>
   <div class="stickBase" id="stickR"><div class="stickKnob"></div><div class="stickLabel">AIM · SHOOT</div></div>
   <button id="ctxBtn">GET IN THE CAR</button>
@@ -138,6 +143,7 @@
   <div class="verse">"The kingdom of God is within you."</div>
   <div class="verseRef">LUKE 17:21</div>
   <button id="playBtn">▶ PLAY</button>
+  <button class="camBtn3" style="display:block;margin:10px auto 0">🎥 CAM: THIRD</button>
   <div class="howto">
     <b>LEFT STICK</b> — walk and look around &nbsp;·&nbsp; <b>RIGHT STICK</b> — aim and shoot<br>
     <b>MENU</b> (bottom) — switch characters and open the missions<br>
@@ -642,6 +648,12 @@ const S = {
   camYaw:0, playerAngle:Math.PI, walkPh:0,
   carSpeed:0, carAngle:0.25, fireCd:0, crownT:-1, time:0,
 };
+let camMode=['first','second','third'].includes(localStorage.getItem('dd-cam-og3d'))?localStorage.getItem('dd-cam-og3d'):'third';
+function syncCam3(){document.querySelectorAll('.camBtn3').forEach(b=>b.textContent='🎥 CAM: '+camMode.toUpperCase())}
+document.querySelectorAll('.camBtn3').forEach(b=>b.addEventListener('click',()=>{
+ camMode=camMode==='third'?'first':camMode==='first'?'second':'third';
+ localStorage.setItem('dd-cam-og3d',camMode);syncCam3();banner('🎥 CAMERA: '+camMode.toUpperCase()+' PERSON','',1400)}));
+syncCam3();
 const bullets=[];
 const bulletGeo=new THREE.SphereGeometry(0.09,8,6);
 function shoot(from, dir){
@@ -920,14 +932,22 @@ function animate(){
   }
   flag.rotation.y = Math.sin(t*2.4)*0.18;
 
-  /* camera — third person, behind and above */
+  /* camera — FIRST / SECOND / THIRD PERSON (player's choice, saved) */
   const focus = S.driving ? truck.position : dd.position;
   const dist = S.driving ? 10.5 : 7.2, hgt = S.driving ? 4.2 : 3.1;
-  camPos.set(focus.x + Math.sin(S.camYaw)*dist, focus.y + hgt, focus.z + Math.cos(S.camYaw)*dist);
-  camera.position.lerp(camPos, started3d ? 1-Math.pow(0.0000001,dt) : 1);
+  dd.visible=!(camMode==='first'&&!S.driving&&S.started); truck.visible=!(camMode==='first'&&S.driving&&S.started);
+  if(camMode==='first'&&S.started){
+    camera.position.set(focus.x, focus.y+1.72, focus.z);
+    camTarget.set(focus.x - Math.sin(S.camYaw)*10, focus.y+1.6, focus.z - Math.cos(S.camYaw)*10);
+    camera.lookAt(camTarget);
+  } else {
+    const sgn = camMode==='second' ? -1 : 1; // SECOND PERSON: in front, looking back at him
+    camPos.set(focus.x + sgn*Math.sin(S.camYaw)*dist, focus.y + hgt, focus.z + sgn*Math.cos(S.camYaw)*dist);
+    camera.position.lerp(camPos, started3d ? 1-Math.pow(0.0000001,dt) : 1);
+    camTarget.set(focus.x, focus.y+1.7, focus.z);
+    camera.lookAt(camTarget);
+  }
   started3d=true;
-  camTarget.set(focus.x, focus.y+1.7, focus.z);
-  camera.lookAt(camTarget);
   if(!S.started){ /* slow orbit behind the start screen */
     S.camYaw += dt*0.12;
     camera.position.set(dd.position.x + Math.sin(S.camYaw)*12, 4.5, dd.position.z + Math.cos(S.camYaw)*12);

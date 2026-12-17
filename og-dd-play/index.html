@@ -87,6 +87,7 @@
 <div id="objective"><b>MISSION 1</b><span id="objText">Reach the White House steps — follow the gold marker.</span><br><span id="hits"></span></div>
 <div id="fps">FPS --</div>
 <button id="menuBtn" aria-label="Menu">☰</button>
+<button class="camBtnP" style="position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;z-index:6;background:#101216;color:#fff;border:2px solid #39ff14;border-radius:24px;font-size:14px;font-weight:bold;padding:8px 16px;letter-spacing:1px;cursor:pointer">🎥 CAM: THIRD</button>
 
 <div id="banner"><div class="big">MISSION 1 COMPLETE</div><div class="small">The crown is yours. Free play — shoot the targets in the yard.</div></div>
 
@@ -98,6 +99,7 @@
     <h2>OG DD</h2>
     <button class="mbtn" id="btnMissions">Missions</button>
     <button class="mbtn" id="btnFree">Free Play</button>
+    <button class="mbtn camBtnP" id="btnCam">🎥 CAM: THIRD</button>
     <button class="mbtn" id="btnHow">How to Play</button>
     <button class="mbtn" id="btnClose">Close</button>
     <div id="menuText"></div>
@@ -362,6 +364,12 @@ box(0.07,0.09,0.02, GOLD, 0,1.40,0.155, rig, false);                   // namepl
 
 dd.position.set(0,0,26);
 var heading = Math.PI;               // face the White House (-z)
+var camMode=['first','second','third'].includes(localStorage.getItem('dd-cam-ogplay'))?localStorage.getItem('dd-cam-ogplay'):'third';
+function syncCamP(){document.querySelectorAll('.camBtnP').forEach(function(b){b.textContent='🎥 CAM: '+camMode.toUpperCase()})}
+document.querySelectorAll('.camBtnP').forEach(function(b){b.addEventListener('click',function(){
+ camMode=camMode==='third'?'first':camMode==='first'?'second':'third';
+ localStorage.setItem('dd-cam-ogplay',camMode);syncCamP()})});
+syncCamP();
 var camYaw = Math.PI;
 var walkPhase = 0, moving = 0;
 
@@ -594,11 +602,21 @@ function update(dt){
   armR.rotation.x = aiming ? -1.30 : Math.sin(walkPhase) * sw * 0.8;
   rig.position.y = moving > 0 ? Math.abs(Math.sin(walkPhase)) * 0.05 : 0;
   dd.rotation.y = heading;
-  // camera follows behind
+  // camera — FIRST / SECOND / THIRD PERSON (player's choice, saved)
   camYaw = angLerp(camYaw, heading, Math.min(1, dt*3.2));
-  tmpV.set(dd.position.x - Math.sin(camYaw)*8.2, 3.9, dd.position.z - Math.cos(camYaw)*8.2);
-  camera.position.lerp(tmpV, Math.min(1, dt*5));
-  tmpV2.set(dd.position.x + Math.sin(camYaw)*2.2, 1.55, dd.position.z + Math.cos(camYaw)*2.2);
+  dd.visible = camMode!=='first';
+  if(camMode==='first'){
+    camera.position.set(dd.position.x, dd.position.y+1.62, dd.position.z);
+    tmpV2.set(dd.position.x + Math.sin(heading)*10, 1.55, dd.position.z + Math.cos(heading)*10);
+  } else if(camMode==='second'){ // in front, looking back at him
+    tmpV.set(dd.position.x + Math.sin(camYaw)*8.2, 3.9, dd.position.z + Math.cos(camYaw)*8.2);
+    camera.position.lerp(tmpV, Math.min(1, dt*5));
+    tmpV2.set(dd.position.x, 1.55, dd.position.z);
+  } else {
+    tmpV.set(dd.position.x - Math.sin(camYaw)*8.2, 3.9, dd.position.z - Math.cos(camYaw)*8.2);
+    camera.position.lerp(tmpV, Math.min(1, dt*5));
+    tmpV2.set(dd.position.x + Math.sin(camYaw)*2.2, 1.55, dd.position.z + Math.cos(camYaw)*2.2);
+  }
   camera.lookAt(tmpV2);
   // marker pulse + mission check
   var tNow = performance.now()/1000;

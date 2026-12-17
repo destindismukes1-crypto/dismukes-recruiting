@@ -64,7 +64,7 @@ a{color:#39ff14}
 <div id="c"></div><div id="cam"></div>
 <canvas id="map" class="hud" width="276" height="212"></canvas>
 <div id="top" class="hud"><span class="pill" id="zoneName">DD City</span><span class="pill" id="money"></span><span class="pill" id="online">…</span></div>
-<div id="btns" class="hud"><button id="chatBtn">💬 Chat</button><button id="powBtn">⚡ Powers</button><button id="questBtn">🎯 QUEST</button><button id="homeBtn">🏠 UNSTICK</button><button id="rideBtn">↻ RIDE</button><button id="fullBtn">⛶</button></div>
+<div id="btns" class="hud"><button id="chatBtn">💬 Chat</button><button id="powBtn">⚡ Powers</button><button id="questBtn">🎯 QUEST</button><button id="homeBtn">🏠 UNSTICK</button><button id="rideBtn">↻ RIDE</button><button id="fullBtn">⛶</button><button id="camBtn">🎥 CAM: THIRD</button></div>
 <div id="sideTip" class="hud">↻ Turn your phone sideways</div>
 <div id="toast" class="hud"></div><div id="prog" class="hud"><i></i></div><div id="prompt" class="hud"></div>
 <div id="stick" class="hud"><div id="knob"></div></div>
@@ -112,7 +112,8 @@ const me={id:crypto.randomUUID(),name:'',outfit,form,pet,x:fresh?-10:clamp(S.wx,
 let money=Number.isFinite(S.money)?Math.max(0,S.money):100,house=!!S.house,biz=!!S.biz,treasure=!!S.treasure,
  owned=new Set([...STARTER,...(Array.isArray(S.powers)?S.powers.filter(k=>POWER[k]):[])]),
  ch,players=new Map(),blocked=new Set(),entered=false,vehicle=null,vy=0,vel={x:0,z:0},
- camYaw=0,camPitch=.24,speedUntil=0,flyUntil=0,night=false,weather=S.weather||'',lastReward=0,lastSend=0,lastPos=0,working=null,tool='foam';
+ camYaw=0,camPitch=.24,speedUntil=0,flyUntil=0,night=false,weather=S.weather||'',lastReward=0,lastSend=0,lastPos=0,working=null,tool='foam',
+ camMode=['first','second','third'].includes(localStorage.getItem('dd-cam-realm'))?localStorage.getItem('dd-cam-realm'):'third';
 if(me.region==='earth'&&me.y<-2&&S.ride!=='sub'&&me.form!=='mermaid'&&me.form!=='merman'){me.x=145;me.z=10;me.y=1.6} // never restore stranded underwater
 if(me.region==='space')me.y=clamp(me.y,130.4,190);
 function zoneOf(x=me.x,z=me.z){if(me.region==='space')return'space';
@@ -1170,6 +1171,10 @@ $('shopClose').onclick=()=>$('shopPanel').style.display='none';
 $('chatBtn').onclick=()=>{const p=$('chatPanel');p.style.display=p.style.display==='block'?'none':'block';$('powPanel').style.display='none'};
 $('powBtn').onclick=()=>{renderPowers();const p=$('powPanel');p.style.display=p.style.display==='block'?'none':'block';$('chatPanel').style.display='none'};
 $('fullBtn').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{})};
+function syncCamBtn(){$('camBtn').textContent='🎥 CAM: '+camMode.toUpperCase()}
+$('camBtn').onclick=()=>{camMode=camMode==='third'?'first':camMode==='first'?'second':'third';
+ localStorage.setItem('dd-cam-realm',camMode);syncCamBtn();toast('🎥 Camera: '+camMode.toUpperCase()+' PERSON')};
+syncCamBtn();
 $('fire').onclick=()=>fire();
 $('rideBtn').onclick=()=>respawnRide();
 $('homeBtn').onclick=()=>unstick();
@@ -1364,14 +1369,18 @@ function loop(now){requestAnimationFrame(loop);
  syncRemote();
  // third-person camera
  let dist=(vehicle?(vehicle.mode==='fly'||vehicle.mode==='space'?17:11.5):6.0)+Math.min(5,Math.hypot(vel.x,vel.z)*.11);
- for(let q=0;q<6;q++){const cx=me.x+Math.sin(camYaw)*dist*Math.cos(camPitch),cz=me.z+Math.cos(camYaw)*dist*Math.cos(camPitch);
-  if(!nearColliders(cx,cz).some(c=>c.hw&&Math.abs(cx-c.x)<c.hw+.6&&Math.abs(cz-c.z)<c.hd+.6&&me.y<8))break;dist*=.78}
- const tx=me.x+Math.sin(camYaw)*dist*Math.cos(camPitch),
-  tz=me.z+Math.cos(camYaw)*dist*Math.cos(camPitch),
-  ty=me.y+2+Math.sin(camPitch)*dist;
+ const camSgn=camMode==='second'?-1:1; // SECOND PERSON: camera in front, looking back at you
+ if(camMode!=='first'){
+  for(let q=0;q<6;q++){const cx=me.x+camSgn*Math.sin(camYaw)*dist*Math.cos(camPitch),cz=me.z+camSgn*Math.cos(camYaw)*dist*Math.cos(camPitch);
+   if(!nearColliders(cx,cz).some(c=>c.hw&&Math.abs(cx-c.x)<c.hw+.6&&Math.abs(cz-c.z)<c.hd+.6&&me.y<8))break;dist*=.78}}
+ const tx=camMode==='first'?me.x:me.x+camSgn*Math.sin(camYaw)*dist*Math.cos(camPitch),
+  tz=camMode==='first'?me.z:me.z+camSgn*Math.cos(camYaw)*dist*Math.cos(camPitch),
+  ty=camMode==='first'?me.y+1.85:me.y+2+Math.sin(camPitch)*dist;
  if(!loop.init){camera.position.set(tx,ty,tz);loop.init=1}
- camera.position.lerp(TMP.set(tx,Math.max(ty,(me.region==='earth'&&me.y>-2)?1.2:ty),tz),Math.min(1,dt*7));
- camera.lookAt(me.x,me.y+1.9,me.z);
+ camera.position.lerp(TMP.set(tx,Math.max(ty,(me.region==='earth'&&me.y>-2)?1.2:ty),tz),Math.min(1,dt*(camMode==='first'?18:7)));
+ if(camMode==='first'){const Fx=-Math.sin(camYaw),Fz=-Math.cos(camYaw);
+  camera.lookAt(me.x+Fx*10,me.y+1.85+(.24-camPitch)*6,me.z+Fz*10);playerG.visible=false}
+ else camera.lookAt(me.x,me.y+1.9,me.z);
  for(const p of billboards){if(!p.parent||!p.parent.visible)continue;p.parent.getWorldPosition(TMP);
   p.rotation.y=Math.atan2(camera.position.x-TMP.x,camera.position.z-TMP.z)}
  const _ph=sun.userData.dayPh||.25;sun.position.set(me.x+Math.cos(_ph*6.28)*95,me.y+35+Math.max(0,Math.sin(_ph*6.28))*85,me.z+38);sun.target.position.set(me.x,me.y,me.z);
