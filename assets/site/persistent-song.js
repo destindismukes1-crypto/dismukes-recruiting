@@ -145,8 +145,8 @@
     '@keyframes ddSongPulse{from{box-shadow:0 0 0 0 rgba(255,106,0,.55)}to{box-shadow:0 0 0 9px rgba(255,106,0,0)}}',
     '@media (prefers-reduced-motion: reduce){#dd-song-fab.dd-attn,#dd-song-headbtn.dd-attn{animation:none}}',
     /* Bottom stack now that the song bar is gone: the page's own
-       full-width bottom bar — .callbar on the homepage, .tabbar in
-       the app — sits at the very bottom again (its own CSS puts it
+       full-width bottom bar — the nine-tap app bar, plus .tabbar in
+       the getaway app — sits at the very bottom (its own CSS puts it
        there; nothing to lift), and the corner docks / walk strip /
        bubble ride above it by its measured height alone.
        --dd-mid-h is published by layoutStack() below; 0 on pages
@@ -258,8 +258,8 @@
   }
 
   /* ---------------- bottom-stack layout ----------------
-     Measure the page's own full-width bottom bar (.callbar on the
-     homepage, .tabbar in the app) when one is actually showing,
+     Measure the full-width bottom stack (#ddAppTabs everywhere,
+     plus .tabbar riding above it in the getaway app) when one is actually showing,
      and publish its height as --dd-mid-h on <html> (so it survives
      the router's body swaps). Then measure whatever is stacked at
      the bottom-right corner — the truck dock, the guard hawk, the
@@ -268,11 +268,12 @@
      of it without covering anything. */
   function layoutStack() {
     var mid = 0;
-    var bars = document.querySelectorAll('.callbar, .tabbar');
+    var bars = document.querySelectorAll('#ddAppTabs, .tabbar');
     for (var i = 0; i < bars.length; i++) {
       var cs = window.getComputedStyle(bars[i]);
       if (cs.position === 'fixed' && cs.display !== 'none') {
-        mid = Math.max(mid, bars[i].offsetHeight || 0);
+        /* Top of the stack, so a bar lifted above the app bar counts too. */
+        mid = Math.max(mid, Math.round(window.innerHeight - bars[i].getBoundingClientRect().top));
       }
     }
     document.documentElement.style.setProperty('--dd-mid-h', mid + 'px');
@@ -305,6 +306,7 @@
     setTimeout(injectHeadBtn, 350);
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutStack);
+  setTimeout(layoutStack, 350); setTimeout(layoutStack, 1200);
   if (document.body) mount();
   else document.addEventListener('DOMContentLoaded', mount);
 

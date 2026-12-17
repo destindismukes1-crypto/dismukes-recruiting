@@ -30,12 +30,11 @@
   var style = document.createElement("style");
   style.textContent =
     "body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}" +
-    /* Homepage call bar and DD/truck docks ride above the app bar,
-       never under it; the Cowboy takeover (z 9999) still covers all. */
-    ".callbar,.tabbar{bottom:calc(77px + env(safe-area-inset-bottom))!important}" +
+    /* No second bar stacked here: homepage Call/Text/Jobs row was
+       removed Dec 17. Cowboy DD and truck docks sit clear above this
+       bar (10px gap); the Cowboy takeover (z 9999) still covers all. */
+    ".tabbar{bottom:calc(77px + env(safe-area-inset-bottom))!important}" +
     ".dd-dock,.truck-dock{bottom:calc(87px + env(safe-area-inset-bottom))!important}" +
-    "@media(max-width:759px){.dd-dock,.truck-dock{" +
-    "bottom:calc(165px + env(safe-area-inset-bottom))!important}}" +
     "#ddAppTabs{position:fixed;left:0;right:0;bottom:0;z-index:9000;display:grid;" +
     "grid-template-columns:repeat(9,minmax(0,1fr));background:rgba(0,0,0,.97);" +
     "border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom);" +
