@@ -1102,6 +1102,13 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
 </div>
 <form id="profileForm" hidden novalidate>
+<h3 id="profileFormHead">✏️ Change my profile</h3>
+<p class="small">Change anything here, then tap the big green SAVE at the bottom. Your name changes everywhere — profile, feed, stories, and people.</p>
+<div id="editShortcuts" hidden>
+<button class="clear" id="editPictureBtn" type="button">📷 CHANGE MY PICTURE</button>
+<button class="clear" id="editCoverBtn" type="button">🖼️ CHANGE MY COVER</button>
+<button class="clear" id="editReadyBtn" type="button">🟢 READY TO WORK</button>
+</div>
 <p class="step-head">TAP ONE</p>
 <p class="warn" id="ownerNotice" hidden><strong>🤠 OWNER PROFILE.</strong> This is Destin's own Dismukes Recruiting profile. Nobody else can pick Owner.</p>
 <div class="pick" id="pickGroup" role="group" aria-label="Worker or company">
@@ -1109,8 +1116,8 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 <button type="button" id="pickCompany" aria-pressed="false">🤝 COMPANY</button>
 </div>
 <p class="status" id="pickStatus" role="status" aria-live="polite">Worker picked. Free.</p>
-<p class="step-head">NAME + TRADE, THEN PUBLISH</p>
-<label for="name" id="nameLabel">Your name</label><input id="name" required maxlength="80" autocomplete="name">
+<p class="step-head">YOUR NAME, TRADE, AND TOWN</p>
+<label for="name" id="nameLabel">Your name — whatever you want people to see</label><input id="name" required maxlength="80" autocomplete="name">
 <label for="trade">Your trade — tap one or type your own</label>
 <div class="chips" id="tradeChips" aria-label="Common trades">
 <button type="button" data-trade="Industrial painter">🎨 Painter</button>
@@ -1122,11 +1129,11 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 <button type="button" data-trade="">Other</button>
 </div>
 <input id="trade" required maxlength="100" placeholder="Example: Industrial painter and blaster">
-<details id="moreFields"><summary>➕ Add more — optional, any time</summary>
-<label for="place">City and state</label><input id="place" maxlength="100" placeholder="Example: Morristown, TN">
+<label for="place">Your town and state</label><input id="place" maxlength="100" placeholder="Example: Morristown, TN">
 <label for="looking" id="lookingLabel">What work are you looking for?</label>
 <div class="chips"><button type="button" id="lookingQuick">Tap for simple words — then change them if you want</button></div>
 <textarea id="looking" rows="3" maxlength="600" placeholder="Leave it blank and we put simple words in."></textarea>
+<details id="moreFields"><summary>➕ Add more — travel, years, cards, skills</summary>
 <label for="travel">How far will you travel?</label><input id="travel" maxlength="120" placeholder="Example: Anywhere for the right job">
 <label for="years">Years doing it</label><input id="years" inputmode="numeric">
 <label for="certs">Certifications — only ones you really hold</label><input id="certs" maxlength="300">
@@ -1134,8 +1141,9 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 <label for="contact">Best contact — private, never shown</label><input id="contact" maxlength="120" placeholder="Phone or email">
 </details>
 <p class="small">No phone numbers, emails, links, or social handles in the public boxes. Connections go through Dismukes Recruiting.</p>
+<button type="submit" id="saveProfileBtn">✅ SAVE MY PROFILE</button>
 <p class="status" id="formStatus" role="status" aria-live="polite"></p>
-<button type="submit">✅ PUBLISH MY PROFILE</button>
+<button class="clear" id="publishBtn" type="button" hidden>✅ PUBLISH MY PROFILE</button>
 <button class="clear" id="savePrivateBtn" type="button">SAVE PRIVATE INSTEAD</button>
 <button class="clear" id="hideBtn" type="button">HIDE MY PROFILE</button>
 <button class="clear" id="deleteBtn" type="button">DELETE MY PROFILE</button>
@@ -2027,6 +2035,7 @@ function renderMine(p){
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
    +profileTop(p,true)
+   +'<button class="bigbtn" type="button" id="changeProfileBtn">✏️ CHANGE MY PROFILE</button>'
    +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
    +'<div class="photo-preview" id="photoPreview" hidden><p><strong id="photoPreviewText"></strong></p><img id="photoPreviewImg" alt="Picture preview">'
    +'<button class="bigbtn" type="button" id="savePhotoBtn">✅ SAVE THIS PICTURE</button>'
@@ -2043,9 +2052,16 @@ function renderMine(p){
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
    +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving. Picture fix v4.</p>'
    +(p.is_public?'<button class="bigbtn" type="button" data-go-profile="'+esc(p.profile_id)+'">👀 SEE MY PAGE</button>':"")
-   +'<a class="btn" href="#make-my-profile">EDIT MY PROFILE</a><a class="btn orange" href="#work-feed">WORK FEED</a>'
+   +'<a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
  if(p)bindPhotoControls(p);
+ el("profileFormHead").textContent=p?"✏️ Change my profile":"✏️ Make my profile";
+ el("editShortcuts").hidden=!p; el("publishBtn").hidden=!(p&&!p.is_public);
+ var er=el("editReadyBtn"); if(er)er.hidden=!(p&&(p.kind==="worker"||p.kind==="owner"));
+ if(er&&p)er.textContent=p.ready_to_work?"🟢 READY TO WORK — ON (TAP TO TURN OFF)":"🟢 READY TO WORK — OFF (TAP TO TURN ON)";
+ var cp=el("changeProfileBtn"); if(cp)cp.onclick=function(){el("moreFields").open=true;
+  el("profileForm").scrollIntoView({behavior:"smooth",block:"start"});
+  setTimeout(function(){el("name").focus({preventScroll:true});},450);};
  var rb=el("readyBtn");if(rb)rb.onclick=async function(){rb.disabled=true;
   var r=await db.rpc("network_set_ready",{p_ready:!p.ready_to_work});
   if(r.error){rb.disabled=false;el("readyStatus").className="status error";el("readyStatus").textContent=r.error.message;return;}
@@ -2149,16 +2165,25 @@ async function saveProfile(makePublic){if(!user)return;
  if(v("place")&&v("place").length<2){el("moreFields").open=true;showProblem("City and state needs a little more, like Morristown, TN — or leave it empty.","place");return;}
  if(v("looking")&&v("looking").length<2){el("moreFields").open=true;showProblem("Add a few words there, or leave it empty and we put simple words in.","looking");return;}
  var prob=publicProblem(); if(prob){showProblem("Take the phone number, email, link, or social handle out of "+prob+". Contact is never public — connections go through Dismukes.");return;}
- el("formStatus").className="status";el("formStatus").textContent=makePublic?"Publishing…":"Saving…";
+ var sb=el("saveProfileBtn");sb.disabled=true;sb.textContent="SAVING…";
+ el("formStatus").className="status";el("formStatus").textContent="Saving…";
  var row={owner_id:user.id,kind:kind,display_name:v("name"),trade:v("trade"),place:v("place")||"Not listed",
   travel:v("travel")||null,years:v("years")?parseInt(v("years"),10):null,certs:v("certs")||null,
   skills:v("skills")||null,looking:v("looking")||autoLooking(),private_contact:v("contact")||null,
   show_contact:false,is_public:makePublic};
  var r=await db.from("network_profiles").upsert(row,{onConflict:"owner_id"});
- if(r.error){showProblem("Did not save: "+r.error.message);return;}
- el("formStatus").textContent=makePublic?"✅ Published. It is in the directory.":"Saved private. Only you can see it.";loadDir();refreshMine();}
-el("profileForm").addEventListener("submit",function(e){e.preventDefault();saveProfile(true);});
+ sb.disabled=false;sb.textContent="✅ SAVE MY PROFILE";
+ if(r.error){showProblem("Did not save — your words are still here. "+r.error.message);return;}
+ await refreshMine();await loadDir();await loadFeed();await loadStories();if(myProfile)renderMine(myProfile);
+ el("formStatus").className="status";
+ el("formStatus").textContent=makePublic?"✅ Saved. Your new name and words are up everywhere.":"✅ Saved private. Only you can see it.";
+ el("formStatus").scrollIntoView({behavior:"smooth",block:"center"});}
+el("profileForm").addEventListener("submit",function(e){e.preventDefault();saveProfile(myProfile?!!myProfile.is_public:true);});
 el("savePrivateBtn").onclick=function(){saveProfile(false);};
+el("publishBtn").onclick=function(){saveProfile(true);};
+el("editPictureBtn").onclick=function(){var x=el("avatarFile");if(x)x.click();else showProblem("Make your profile first, then add your picture.");};
+el("editCoverBtn").onclick=function(){var x=el("wallpaperFile");if(x)x.click();else showProblem("Make your profile first, then add your cover.");};
+el("editReadyBtn").onclick=function(){var x=el("readyBtn");if(x)x.click();};
 el("hideBtn").onclick=async function(){var r=await db.from("network_profiles").update({is_public:false}).eq("owner_id",user.id);
  el("formStatus").textContent=r.error?"Could not hide it.":"Hidden. Only you can see it.";loadDir();refreshMine();};
 el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for good?"))return;
