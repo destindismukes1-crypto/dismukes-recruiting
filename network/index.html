@@ -1413,6 +1413,7 @@ var pendingBA={profileId:null,before:null,after:null,caption:""};
 var voicePosts=[],voiceBad=false,voiceRec=null;
 var pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};
 var myHandshakes=[],ownerHandshakes=[],handshakesBad=false;
+var ownerCrewLeads=[],ownerLeadThreads={},ownerLeadsBad=false;
 var handshakeDraft={profileId:null,target:"",note:""};
 var reminders=[],remindersBad=false,noticeFilter="all",editingReminder=null,calCursor=new Date(),calDay=null;calCursor.setDate(1);
 var alertTrades=[],alertSeen={at:"",ids:[]};
@@ -3669,10 +3670,11 @@ function weatherPanel(jobs){
    contract, hire, offer, or agreement. Worker/owner to company or
    company to worker; the named profile gets no message or contact
    from this wave, and only the requester and Destin see a request. */
-function handshakeLive(x){return x.status==="open"||x.status==="seen";}
+function handshakeLive(x){return x.status==="open"||x.status==="seen"||x.status==="connected";}
 function handshakeStatus(x){
- return x.status==="open"?"🕐 OPEN — WAITING ON DESTIN"
+ return x.status==="open"?"🆕 NEW — WAITING ON DESTIN"
   :x.status==="seen"?"👀 SEEN BY DESTIN"
+  :x.status==="connected"?"✅ CONNECTED THROUGH DISMUKES"
   :x.status==="closed"?"✕ CLOSED BY DESTIN":"↩️ WITHDRAWN";}
 function handshakeTargets(){
  if(!myProfile)return [];
@@ -3721,7 +3723,9 @@ function handshakePanel(){
       +'</div>';}).join("")
    :'<p><strong>0 requests from you yet.</strong></p>');
  if(myProfile.kind==="owner"){
-  html+='<p class="explore-section">🤠 DESTIN ONLY — HANDSHAKE INBOX ('+ownerHandshakes.length+')</p>'
+  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS ('+(ownerHandshakes.length+ownerCrewLeads.length)+')</p>'
+   +'<p class="small">Every hand raised in one place: Handshake Requests and 🙋 I\'M IN taps. New, seen, connected, closed. Nobody messages each other — every conversation is with you. Companies still sign through Dismukes before taking crew.</p>'
+   +(ownerLeadsBad?'<p><strong>Crew leads or messages could not load.</strong> Handshake leads below are still real.</p>':"")
    +(ownerHandshakes.length?ownerHandshakes.map(function(x){
       function who(name,kind,trade,place,pub){
        var label=safePlace(place).label;
@@ -3733,9 +3737,19 @@ function handshakePanel(){
        +'<p class="small">'+handshakeStatus(x)+' · sent '+esc(new Date(x.created_at).toLocaleDateString())
        +' · no contact rides with this request.</p>'
        +(x.status==="open"?'<button class="btn" type="button" data-handshake-seen="'+esc(x.request_id)+'">👀 MARK SEEN</button>':"")
-       +(handshakeLive(x)?'<button class="btn" type="button" data-handshake-close="'+esc(x.request_id)+'">✕ CLOSE THIS REQUEST</button>':"")
-       +'</div>';}).join("")
-    :'<p><strong>0 Handshake Requests in yet.</strong> Real ones land here, only for you.</p>');}
+       +((x.status==="open"||x.status==="seen")?'<button class="btn" type="button" data-handshake-connected="'+esc(x.request_id)+'">✅ MARK CONNECTED</button>':"")
+       +(handshakeLive(x)?'<button class="btn" type="button" data-handshake-close="'+esc(x.request_id)+'">✕ CLOSE THIS LEAD</button>':"")
+       +(ownerLeadThreads[x.requester_profile_id]?'<button class="btn orange" type="button" data-lead-thread="'+esc(ownerLeadThreads[x.requester_profile_id])+'">✉️ OPEN THEIR MESSAGES WITH YOU</button>':'<p class="small">No messages from them yet.</p>')
+       +'<p class="status" data-lead-say role="status" aria-live="polite"></p></div>';}).join("")
+    :'<p><strong>0 Handshake Requests in yet.</strong> Real ones land here, only for you.</p>')
+   +(ownerCrewLeads.length?ownerCrewLeads.map(function(x){
+      return '<div class="map-state"><p>🙋 <strong>'+esc(x.worker_name)+'</strong> · '+esc(x.worker_trade)
+       +(x.worker_place?' · '+esc(x.worker_place):"")+'<br>🙋 I\'M IN for: '+esc(x.crew_count)+' × '+esc(x.trade)
+       +' · '+esc(x.place)+' · starts '+esc(x.start_text)+'<br>Company: <strong>'+esc(x.company_name)+'</strong></p>'
+       +'<p class="small">🆕 CREW LEAD · tapped '+esc(new Date(x.tapped_at).toLocaleDateString())
+       +' · contact for you alone is in Crew interest on your profile.</p>'
+       +(ownerLeadThreads[x.worker_profile_id]?'<button class="btn orange" type="button" data-lead-thread="'+esc(ownerLeadThreads[x.worker_profile_id])+'">✉️ OPEN THEIR MESSAGES WITH YOU</button>':'<p class="small">No messages from them yet.</p>')
+       +'</div>';}).join(""):'<p><strong>0 🙋 I\'M IN crew leads yet.</strong></p>');}
  return html+'<p class="small">Seen is a real status, not a promise. One live request per direction, 5 new requests an hour, and no direct contact is exchanged here. <a href="tel:+14235239361">CALL (423) 523-9361</a></p></div>';}
 function renderJobDoors(){
  var box=el("jobDoorsBox");if(!box||!crewMapLoaded)return;
@@ -4265,12 +4279,18 @@ function renderJobDoors(){
    b.disabled=true;
    var r=await db.rpc("network_withdraw_handshake_request",{p_request:b.dataset.handshakeWithdraw});
    if(r.error)b.disabled=false;else await loadFeed();};});
- [["data-handshake-seen","handshakeSeen","seen"],["data-handshake-close","handshakeClose","closed"]].forEach(function(kind){
+ [["data-handshake-seen","handshakeSeen","seen"],["data-handshake-connected","handshakeConnected","connected"],["data-handshake-close","handshakeClose","closed"]].forEach(function(kind){
   [].forEach.call(box.querySelectorAll("["+kind[0]+"]"),function(b){
    b.onclick=async function(){b.disabled=true;
     var r=await db.rpc("network_owner_handshake_status",
      {p_request:b.dataset[kind[1]],p_status:kind[2]});
-    if(r.error)b.disabled=false;else await loadFeed();};});});
+    if(r.error){b.disabled=false;var say=b.closest(".map-state").querySelector("[data-lead-say]");
+     if(say){say.className="status error";
+      say.textContent=kind[2]==="connected"?"Connected is not switched on in the database yet — nothing changed. Seen and Close still work.":r.error.message;}}
+    else await loadFeed();};});});
+ [].forEach.call(box.querySelectorAll("[data-lead-thread]"),function(b){
+  b.onclick=async function(){await mdLoadInbox();menuGo("messageDestinInbox");
+   mdOpenThread(b.dataset.leadThread);};});
  bindPosts(box);hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
@@ -4421,12 +4441,17 @@ async function loadFeed(){await loadCommentCounts();await loadSuperLikes();await
  beforeAfterBad=!!ba.error;beforeAfter=ba.error?[]:(ba.data||[]);
  var vp=await db.rpc("network_voice_feed");
  voiceBad=!!vp.error;voicePosts=vp.error?[]:(vp.data||[]);
- handshakesBad=false;myHandshakes=[];ownerHandshakes=[];
+ handshakesBad=false;myHandshakes=[];ownerHandshakes=[];ownerCrewLeads=[];ownerLeadThreads={};ownerLeadsBad=false;
  if(user){var hs=await db.rpc("network_my_handshake_requests");
   handshakesBad=!!hs.error;myHandshakes=hs.error?[]:(hs.data||[]);
   if(myProfile&&myProfile.kind==="owner"){
    var ho=await db.rpc("network_handshake_requests_for_owner");
-   handshakesBad=handshakesBad||!!ho.error;ownerHandshakes=ho.error?[]:(ho.data||[]);}}
+   handshakesBad=handshakesBad||!!ho.error;ownerHandshakes=ho.error?[]:(ho.data||[]);
+   var cl=await db.rpc("network_crew_interest_for_owner");
+   var ti=await db.rpc("network_owner_inbox");
+   ownerLeadsBad=!!(cl.error||ti.error);ownerCrewLeads=cl.error?[]:(cl.data||[]);
+   ownerLeadThreads={};(ti.error?[]:(ti.data||[])).forEach(function(t){
+    if(t.profile_id)ownerLeadThreads[t.profile_id]=t.thread_id;});}}
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -4794,6 +4819,7 @@ function noticeWords(n){
  if(n.kind==="endorse")return who+" 🏅 endorsed you";
  if(n.kind==="handshake")return who+" 🤝 sent a Handshake Request for Destin to check";
  if(n.kind==="handshake_seen")return "🤝 Destin has seen your Handshake Request";
+ if(n.kind==="handshake_connected")return "✅ Destin connected your Handshake Request through Dismukes";
  if(n.kind==="handshake_closed")return "🤝 Your Handshake Request was closed";
  return who+" 🙋 tapped I’M IN — "+esc(n.snippet);}
 function paintNotices(){
