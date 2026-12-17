@@ -102,8 +102,9 @@
       }).join("");
       document.body.appendChild(nav);
     }
-    /* The song router preserves this node through an in-page swap,
-       so a destination only has to light the right door. */
+    /* Every page turn is a plain full load (the old in-page song
+       router is gone — the song lives on the home page only), so
+       each destination lights its own door on arrival. */
     var active = activeTab(location.pathname);
     [].forEach.call(nav.querySelectorAll("a"), function (a) {
       a.classList.remove("dd-tapped");

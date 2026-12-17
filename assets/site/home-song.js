@@ -580,6 +580,12 @@
 
   /* first load on this page */
   function init() {
+    /* Kill any leftover cross-page state from the old follow-me
+       player (pre-2026-12-17 builds saved a "playing" flag +
+       position in sessionStorage). It is never read again; clear
+       it so nothing anywhere can resurrect the song off this page. */
+    try { sessionStorage.removeItem('ddSongState.v1'); } catch (e) {}
+    try { localStorage.removeItem('ddSongState.v1'); } catch (e) {}
     mount();
     dedupeSongEmbeds(document);
     bindPlayButtons(document);
