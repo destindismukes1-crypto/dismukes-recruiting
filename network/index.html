@@ -1227,6 +1227,15 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 <div id="successInviteTools"></div>
 <p class="small" id="signupSuccessNext">Then finish step 2 below — your name, trade, and town — so companies can find you.</p>
 </div>
+<div class="card" id="ddShareLoop" hidden style="border:3px solid #FF6A00">
+<h3 style="margin-top:0">🎟️ YOU'RE ON THE BOARD — PASS IT ON</h3>
+<p id="ddShareLoopText">Your profile is live. Send it to the companies and hands you trust — and pull your crew in behind you. <strong>Workers never pay. No job is guaranteed. Your number stays private — Destin makes the intro.</strong></p>
+<button class="bigbtn" type="button" id="ddShareLoopSend" style="background:#FF6A00">📣 SHARE MY PROFILE</button>
+<button class="btn orange" type="button" id="ddShareLoopCopy">🔗 COPY MY PROFILE LINK</button>
+<button class="btn orange" type="button" id="ddShareLoopInvite">🤲 INVITE YOUR CREW</button>
+<button class="clear" type="button" id="ddShareLoopHide">✕ NOT NOW</button>
+<p class="status" id="ddShareLoopStatus" role="status" aria-live="polite"></p>
+</div>
 <form id="profileForm" hidden novalidate>
 <h3 id="profileFormHead">✏️ Change my profile</h3>
 <p class="step-head" id="profileStepLabel" hidden>STEP 2 OF 2 — YOUR NAME, TRADE, AND TOWN. ONE MINUTE.</p>
@@ -1673,6 +1682,16 @@ function ddSetCompanyIntent(on){ddCompanyWanted=!!on;
 function ddGoCrewOrder(){menuDoor("handshake");
  setTimeout(function(){var x=el("crewOrderPanel");
   if(x)x.scrollIntoView({behavior:"smooth",block:"start"});},450);}
+/* Applicant door (?for=applicant from /join/applicants/): remember
+   on this phone that this person came in off an application, so
+   step 2 opens on WORKER and the success screen gives them their
+   first three jobs in order: Ready Today, private resume, share. */
+var ddApplicantWanted=new URLSearchParams(location.search).get("for")==="applicant";
+try{
+ if(ddApplicantWanted)localStorage.setItem("dd-for-applicant","1");
+ else ddApplicantWanted=localStorage.getItem("dd-for-applicant")==="1";
+}catch(e){}
+function ddApplicantIntent(){return ddApplicantWanted&&!ddCompanyWanted;}
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 if(!window.supabase){document.body.dataset.auth="out";
  var _s=document.getElementById("authStatus");
@@ -2352,6 +2371,8 @@ function ddSuccess(){var s=el("signupSuccess");if(!s)return;s.hidden=false;
   if(t)t.innerHTML="Your company account is made. While you are here, send the join door to the hands and companies you trust — real people bringing real people is how this grows. <strong>Free. Workers never pay. No job is guaranteed.</strong>";
   var nx=el("signupSuccessNext");
   if(nx)nx.textContent="Then finish step 2 below — your company name, town, and the trade you need — then send Destin your first private crew order.";}
+ if(ddApplicantIntent()){var ax=el("signupSuccessNext");
+  if(ax)ax.innerHTML="Your first three jobs, in order: <strong>1.</strong> Finish step 2 below — your name, trade, and town. <strong>2.</strong> On your Me page, turn on 🟢 READY TODAY and add your private resume — only you and Destin ever see it. <strong>3.</strong> Share your profile and invite your crew with the share card.";}
  setTimeout(function(){try{s.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}},350);}
 function ddStep2(){setTimeout(function(){try{
  var f=el("profileForm");if(!f||f.hidden)return;
@@ -2714,7 +2735,9 @@ function renderMine(p){
  var rb=el("readyBtn");if(rb)rb.onclick=async function(){rb.disabled=true;
   var r=await db.rpc("network_set_ready",{p_ready:!p.ready_to_work});
   if(r.error){rb.disabled=false;el("readyStatus").className="status error";el("readyStatus").textContent=ddPlainError(r.error);return;}
-  await refreshMine();await loadDir();renderAllPosts();};
+  var turnedOn=!p.ready_to_work;
+  await refreshMine();await loadDir();renderAllPosts();
+  if(turnedOn)ddMaybeShareLoop();};
  if(p&&p.kind==="owner")loadCrewInbox();
  el("crewCard").hidden=!(p&&p.is_public&&(p.kind==="company"||p.kind==="owner"));
  hydrateImages(el("myProfileCard"));renderMyPosts();renderStartChecklist();renderMessageDestin();}
@@ -2828,6 +2851,7 @@ async function saveProfile(makePublic){if(!user)return;
  el("formStatus").textContent=makePublic?"✅ Saved. Your new name and words are up everywhere.":"✅ Saved private. Only you can see it.";
  if(makePublic&&kind==="company"){ddSetCompanyIntent(false);
   el("formStatus").textContent="✅ Saved. Now send Destin your private crew order — the orange COMPANY card on your Me page takes you straight there.";}
+ if(makePublic)ddMaybeShareLoop();
  if(makePublic&&ddHandleIntro())return;
  el("formStatus").scrollIntoView({behavior:"smooth",block:"center"});}
 el("profileForm").addEventListener("submit",function(e){e.preventDefault();saveProfile(myProfile?!!myProfile.is_public:true);});
@@ -3320,7 +3344,8 @@ function renderToday(){
    st.textContent="That check-in did not go through: "+ddPlainError(r.error);return;}
   await loadReadyToday();renderToday();renderCrewMap();renderCurrentProfile();if(myProfile)renderMine(myProfile);
   st.className="status";
-  st.textContent=r.data?"✅ You are ready today.":"Check-in taken off for today.";};
+  st.textContent=r.data?"✅ You are ready today.":"Check-in taken off for today.";
+  if(r.data)ddMaybeShareLoop();};
  var jb=box.querySelector("[data-jobs-first]");
  if(jb)jb.onclick=function(){
   jobsFirst=!jobsFirst;
@@ -6259,6 +6284,50 @@ function bindInvite(root){if(!root||root.dataset.inviteBound)return;root.dataset
    catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
     :((await ddCopyJoin())?"Join link copied.":"Copy this link: "+DD_JOIN);}}
   else st.textContent=(await ddCopyJoin())?"Join link copied.":"Copy this link: "+DD_JOIN;};}
+/* Profile-to-share loop: after a member finishes step 2 (publishes)
+   or turns on Ready Today, show this card ONCE per session. It is
+   dismissible, never nagging, and nothing sends by itself — the
+   member picks share or copy. The profile link is public words
+   only; the join link is the crew door. */
+var DD_SHARE_LOOP_KEY="dd-share-loop-shown";
+async function ddCopyAny(text){try{await navigator.clipboard.writeText(text);return true;}catch(e){
+ var b=document.createElement("textarea");b.value=text;b.setAttribute("readonly","");
+ b.style.position="fixed";b.style.opacity="0";document.body.appendChild(b);b.select();
+ var ok=false;try{ok=document.execCommand("copy");}catch(x){}b.remove();return ok;}}
+function ddMyProfileUrl(){if(!myProfile||!myProfile.profile_id)return "";
+ return window.DDProfileShare?DDProfileShare.profileUrl(myProfile.profile_id)
+ :"https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(myProfile.profile_id);}
+function ddBindShareLoop(){var card=el("ddShareLoop");if(!card||card.dataset.bound)return;card.dataset.bound="1";
+ var st=el("ddShareLoopStatus");
+ el("ddShareLoopHide").onclick=function(){card.hidden=true;};
+ el("ddShareLoopCopy").onclick=async function(){var url=ddMyProfileUrl();if(!url)return;
+  st.className="status";
+  st.textContent=(await ddCopyAny(url))?"✅ Profile link copied. It carries no contact.":"Copy this link: "+url;};
+ el("ddShareLoopSend").onclick=async function(){var url=ddMyProfileUrl();if(!url)return;
+  var words=(myProfile.display_name||"A hand")+(myProfile.trade?" · "+myProfile.trade:"")
+   +" on DD Trade Network. Companies find you. Your number stays private. Destin makes the intro. Workers never pay. No job guaranteed.";
+  st.className="status";st.textContent="Opening your share choices…";
+  if(navigator.share){try{await navigator.share({title:(myProfile.display_name||"My profile")+" — DD Trade Network",text:words,url:url});
+    st.textContent="Thank you for passing it on.";}
+   catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
+    :((await ddCopyAny(url))?"Profile link copied.":"Copy this link: "+url);}}
+  else st.textContent=(await ddCopyAny(url))?"Profile link copied.":"Copy this link: "+url;};
+ el("ddShareLoopInvite").onclick=async function(){
+  st.className="status";st.textContent="Opening your share choices…";
+  if(navigator.share){try{await navigator.share({title:"Join DD Trade Network",text:DD_INVITE_TEXT,url:DD_JOIN});
+    st.textContent="Thank you for passing it on.";}
+   catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
+    :((await ddCopyJoin())?"Join link copied.":"Copy this link: "+DD_JOIN);}}
+  else st.textContent=(await ddCopyJoin())?"Join link copied.":"Copy this link: "+DD_JOIN;};}
+function ddMaybeShareLoop(){
+ try{if(sessionStorage.getItem(DD_SHARE_LOOP_KEY)==="1")return;}catch(e){}
+ var card=el("ddShareLoop");if(!card||!myProfile)return;
+ if(!myProfile.is_public){
+  el("ddShareLoopSend").hidden=true;el("ddShareLoopCopy").hidden=true;
+  el("ddShareLoopText").innerHTML="One step first: publish your profile and this card comes back with your own profile link. Until then, pull your crew in with the join door below. <strong>Workers never pay. No job is guaranteed.</strong>";}
+ try{sessionStorage.setItem(DD_SHARE_LOOP_KEY,"1");}catch(e){}
+ ddBindShareLoop();card.hidden=false;
+ setTimeout(function(){try{card.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}},450);}
 function ddStartKey(){return "dd-start-hidden-"+(user?user.id:"");}
 var ddStartSig="";
 function renderStartChecklist(){var box=el("startChecklist");if(!box)return;
