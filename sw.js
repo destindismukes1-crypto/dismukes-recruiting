@@ -23,3 +23,26 @@ self.addEventListener("fetch", function (e) {
     })
   );
 });
+
+/* Dec 17: phone notifications (web push). This only shows a notice the
+   server really sent; it caches nothing and asks for no permission.
+   Tapping the notice opens the network. */
+self.addEventListener("push", function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) {}
+  e.waitUntil(self.registration.showNotification(d.title || "DD Trade Network", {
+    body: d.body || "Something new in DD Trade Network.",
+    icon: "/assets/site/cowboy-icon-192.png",
+    badge: "/assets/site/cowboy-icon-192.png",
+    data: { url: d.url || "/network/" }
+  }));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || "/network/";
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++)
+      if (list[i].url.indexOf("/network/") > -1 && "focus" in list[i]) return list[i].focus();
+    return clients.openWindow(url);
+  }));
+});

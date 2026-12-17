@@ -974,6 +974,15 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 
 <section id="notifications">
 <h2>🔔 Bell</h2>
+<div class="card"><h3>🔔 NOTIFICATION LOG</h3>
+<p>Likes, Super Likes, comments, shares, tags, follows, endorsements, crew interest, and Handshake Requests through Destin. Newest first; reading does not erase a current notice. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
+<button class="bigbtn" type="button" id="pushBtn">📱 TURN ON PHONE NOTIFICATIONS</button>
+<p class="status" id="pushStatus" role="status" aria-live="polite"></p>
+<p class="small" id="pushNote"></p>
+<div class="notice-filters"><button type="button" data-notice-filter="all" aria-pressed="true">ALL</button><button type="button" data-notice-filter="unread" aria-pressed="false">UNREAD</button><button type="button" id="markAllRead">✓ MARK ALL READ</button></div>
+<p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
+<div id="noticeList"><p>Loading notifications…</p></div>
+</div>
 <div class="card" id="reminderCard"><h3>⏰ REMINDERS — JUST YOU</h3>
 <p><strong>Private to your account. In-app only:</strong> DD Trade Network does not push, text, or email these when the app is closed. Use Add to phone calendar for a phone alert. Never put a Social Security number, password, or bank number here.</p>
 <div id="dueList"></div>
@@ -990,12 +999,6 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 <p>Your private reminders and work dates, plus opt-in Crew Birthdays already showing for today and the next 7 days. Shutdown start words and cert text are not guessed into dates — add your own real date above.</p>
 <p><a href="../bid/jobs/">📨 Official Job Bids</a> · <button type="button" id="calShutdown">🏭 Shutdown Calendar</button></p>
 <div id="calendarBox"></div></div>
-<div class="card"><h3>🔔 NOTIFICATION LOG</h3>
-<p>Likes, Super Likes, comments, shares, tags, follows, endorsements, crew interest, and Handshake Requests through Destin. Newest first; reading does not erase a current notice. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
-<div class="notice-filters"><button type="button" data-notice-filter="all" aria-pressed="true">ALL</button><button type="button" data-notice-filter="unread" aria-pressed="false">UNREAD</button><button type="button" id="markAllRead">✓ MARK ALL READ</button></div>
-<p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
-<div id="noticeList"><p>Loading notifications…</p></div>
-</div>
 </section>
 
 <section id="post-tab">
@@ -4775,7 +4778,7 @@ function paintNotices(){
     if(st)openStories(st.profile_id,st.story_id);
     else storySay("That story is gone — stories last 24 hours.",true);}
    else if(n.post_id){wantedPost=n.post_id;showTab("feed");openWantedPost();
-    if(n.kind==="tagcomment"){var card=el("feedList").querySelector('[data-post-card="'+n.post_id+'"]');
+    if(n.kind==="tagcomment"||n.kind==="comment"){var card=el("feedList").querySelector('[data-post-card="'+n.post_id+'"]');
      var cb=card&&card.querySelector("[data-comments]");
      if(cb&&cb.getAttribute("aria-expanded")!=="true")cb.click();}}
    else if(n.kind.indexOf("handshake")===0)menuDoor("handshake");
@@ -4794,6 +4797,55 @@ el("markAllRead").onclick=async function(){
   el("noticeStatus").textContent="Could not mark them read: "+r.error.message;return;}
  notices.forEach(function(n){n.is_read=true;});paintNotices();
  el("noticeStatus").className="status";el("noticeStatus").textContent="✅ All read.";};
+
+/* Dec 17 phone notifications (web push). Permission is asked ONLY on
+   their tap. Until the server side is switched on (public key filled in
+   at deploy), the button says so plainly and nothing claims to be on. */
+var DD_PUSH_PUBLIC_KEY="";
+function ddPushSay(w){el("pushStatus").textContent=w;}
+function ddPushNote(){
+ var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ el("pushNote").textContent=(!DD_PUSH_PUBLIC_KEY
+  ?"The bell in here works now. The phone buzz when the app is closed is built on this side and waiting on its server switch — it is NOT on yet. "
+  :"Likes, tags, and follows can buzz this phone even when the app is closed. ")
+  +(ios?"iPhone: phone notifications only work after you add DD to your home screen and open it from that icon.":"");}
+function ddPushKey(k){var pad="=".repeat((4-k.length%4)%4);
+ var b=atob((k+pad).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);
+ for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+async function ddPushState(){ddPushNote();
+ if(!DD_PUSH_PUBLIC_KEY||!("serviceWorker" in navigator)||!("PushManager" in window))return;
+ try{var reg=await navigator.serviceWorker.getRegistration("../");
+  var sub=reg&&await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==="granted"){
+   el("pushBtn").textContent="📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF";
+   el("pushBtn").dataset.on="1";}}catch(e){}}
+el("pushBtn").onclick=async function(){
+ if(!user)return ddPushSay("Sign in first.");
+ if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("Not switched on yet — the bell in here still catches every like, tag, and follow.");
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))
+  return ddPushSay("This phone browser cannot do phone notifications. The bell in here still works.");
+ if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())
+  return ddPushSay("iPhone first: add DD to your home screen, open it from that icon, then tap this again.");
+ try{
+  var reg=await navigator.serviceWorker.register("../sw.js");
+  if(el("pushBtn").dataset.on){var old=await reg.pushManager.getSubscription();
+   if(old){await db.rpc("network_delete_push_subscription",{p_endpoint:old.endpoint});await old.unsubscribe();}
+   el("pushBtn").dataset.on="";el("pushBtn").textContent="📱 TURN ON PHONE NOTIFICATIONS";
+   return ddPushSay("Phone notifications off. The bell in here still works.");}
+  var perm=await Notification.requestPermission();
+  if(perm!=="granted")return ddPushSay("No problem — nothing was turned on. The bell in here still works.");
+  var sub=await reg.pushManager.subscribe({userVisibleOnly:true,
+   applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)});
+  var j=sub.toJSON();
+  var r=await db.rpc("network_save_push_subscription",
+   {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+  if(r.error){await sub.unsubscribe();
+   return ddPushSay("Could not save it: "+r.error.message+" Nothing claims to be on.");}
+  el("pushBtn").dataset.on="1";
+  el("pushBtn").textContent="📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF";
+  ddPushSay("✅ On for this phone — likes, tags, and follows.");
+ }catch(e){ddPushSay("It would not turn on here. The bell in here still works.");}};
+ddPushState();
 
 /* v41/v42: private reminders are the one system behind Bell and
    My Work Calendar. In-app only; .ics is the phone-calendar road. */
