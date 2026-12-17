@@ -756,20 +756,36 @@
           btn.textContent = '▶ Play the song — it keeps playing while you look around the site';
           holder2.replaceChildren(btn);
         });
-        /* park the persistent nodes, swap the body, put them back */
+        /* Park the persistent nodes, swap the body, put them back.
+           Dec 17 fluent shell: when the destination uses the shared
+           app bar, the bar node itself rides through the swap in
+           this same task, so it never blinks out while destination
+           scripts load. Its script then only lights the right door
+           and remounts the top-left bell. The network has its own
+           live bar in the incoming body; games and bar-less pages
+           never inherit this one. */
+        var appBar = document.getElementById('ddAppTabs');
+        var keepBar = !!(appBar && doc.querySelector('script[src*="app-tabs.js"]') &&
+          !/\/network\/?$/.test(url.pathname));
         var park = document.createElement('div');
         park.style.display = 'none';
         park.appendChild(holder); park.appendChild(fab);
+        if (keepBar) park.appendChild(appBar);
         document.documentElement.appendChild(park);
         var newBody = document.importNode(doc.body, true);
         document.body.replaceWith(newBody);
         document.body.appendChild(holder);
+        if (keepBar) {
+          document.body.appendChild(appBar);
+          document.body.classList.add('dd-has-app-tabs');
+        }
         /* Floating hands only where they belong: never carried into
            the homepage or DD Trade Network (2026-12-15). */
         syncFabMount();
         park.remove();
         if (doc.body.getAttribute('class')) document.body.setAttribute('class', doc.body.getAttribute('class'));
         document.body.classList.add('dd-song-on');
+        if (keepBar) document.body.classList.add('dd-has-app-tabs');
         document.title = doc.title || document.title;
         if (push) { history.pushState({ ddSpa: true }, '', url.href); lastUrl = url.href; }
         /* Land where the link actually pointed: a link carrying a

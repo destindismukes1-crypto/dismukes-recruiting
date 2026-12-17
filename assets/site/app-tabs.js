@@ -1,13 +1,23 @@
-/* Dec 17: one app, same bottom bar everywhere inside Dismukes.
-   Destin: tapping Hawk or another door must not make the bar go
-   away. Same nine taps as the DD Trade Network, Me last, same tab,
-   active door lit. The network page has its own live bar, so this
-   never doubles it there. Fullscreen games use game-exit.js instead
-   so controls are not covered. */
+/* Dec 17: one fluent app, same bottom bar everywhere inside
+   Dismukes. Destin: tapping Hawk or another door must not make the
+   bar go away, and it should feel the same across all of them.
+   Look lives in app-shell.css, shared with the network's own bar:
+   same nine taps, order, icons, labels, height, colors, active
+   door, and safe area. Me is last. Fullscreen games use
+   game-exit.js instead so controls are not covered.
+
+   The notifications bell is TOP-LEFT only, never a bottom tap.
+   Signed in, it carries the network bell's real count: unread
+   notifications + due reminders + Destin's unread member messages.
+   Only count fields are requested; no name, message, or reminder
+   words reach the badge. Guests get no bell at all, like the
+   network. A member's own thread is not counted here because the
+   existing thread door marks it read when opened; the network
+   badge has that same limit. */
 (function () {
   var path = location.pathname;
-  if (document.getElementById("appTabs") || document.getElementById("ddAppTabs")) return;
-  if (/\/network\/?$/.test(path)) return;
+  if (/\/network\/?$/.test(path) || document.getElementById("appTabs")) return;
+
   var tabs = [
     ["home", "🏠", "Home", "/", "Home — Dismukes Recruiting"],
     ["feed", "🕸️", "Feed", "/network/?tab=feed", "Feed — DD Trade Network"],
@@ -19,47 +29,240 @@
     ["hawk", "🦅", "Hawk", "/my-hawk/", "Hawk — my hawk"],
     ["me", "🤠", "Me", "/network/?tab=me", "Me — my profile"]
   ];
-  var active = "";
-  if (path === "/" || path === "/index.html") active = "home";
-  else if (/^\/(bid|bid-barn|all-boards-pass)(\/|$)/.test(path)) active = "bid";
-  else if (/^\/per-diem-stays(\/|$)/.test(path)) active = "rooms";
-  else if (/^\/marketplace(\/|$)/.test(path)) active = "market";
-  else if (/^\/(my-hawk|watchhawk|texthawk)(\/|$)/.test(path)) active = "hawk";
-  else if (/^\/boards(\/|$)/.test(path)) active = "doors";
-  else if (/^\/profile(\/|$)/.test(path)) active = "people";
-  var style = document.createElement("style");
-  style.textContent =
-    "body{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}" +
-    /* No second bar stacked here: homepage Call/Text/Jobs row was
-       removed Dec 17. Cowboy DD and truck docks sit clear above this
-       bar (10px gap); the Cowboy takeover (z 9999) still covers all. */
-    ".tabbar{bottom:calc(77px + env(safe-area-inset-bottom))!important}" +
-    ".dd-dock,.truck-dock{bottom:calc(87px + env(safe-area-inset-bottom))!important}" +
-    "#ddAppTabs{position:fixed;left:0;right:0;bottom:0;z-index:9000;display:grid;" +
-    "grid-template-columns:repeat(9,minmax(0,1fr));background:rgba(0,0,0,.97);" +
-    "border-top:3px solid #39FF14;padding-bottom:env(safe-area-inset-bottom);" +
-    "font-family:Arial,Helvetica,sans-serif}" +
-    "#ddAppTabs a{min-width:0;min-height:74px;color:#fff;" +
-    "font:800 clamp(8.5px,2.35vw,11px) Arial,sans-serif;letter-spacing:-.3px;" +
-    "white-space:nowrap;padding:6px 0;text-align:center;text-decoration:none;" +
-    "display:flex;flex-direction:column;align-items:center;justify-content:center;" +
-    "box-sizing:border-box;-webkit-tap-highlight-color:transparent}" +
-    "#ddAppTabs a span{display:block;font-size:clamp(18px,5.2vw,22px);line-height:1.15}" +
-    "#ddAppTabs a[aria-current=page]{background:#123d08;color:#39FF14;" +
-    "box-shadow:inset 0 4px #39FF14;border-radius:12px 12px 0 0}" +
-    "#ddAppTabs a:active{filter:brightness(1.6);background:#123d08;color:#39FF14;" +
-    "box-shadow:inset 0 4px #FF6A00}" +
-    "@media(min-width:860px){#ddAppTabs{max-width:840px;margin:0 auto;" +
-    "border-left:2px solid #39FF14;border-right:2px solid #39FF14;" +
-    "border-radius:18px 18px 0 0;overflow:hidden}}";
-  document.head.appendChild(style);
-  var nav = document.createElement("nav");
-  nav.id = "ddAppTabs";
-  nav.setAttribute("aria-label", "DD Trade Network");
-  nav.innerHTML = tabs.map(function (t) {
-    return '<a href="' + t[3] + '" aria-label="' + t[4] + '"' +
-      (t[0] === active ? ' aria-current="page"' : "") +
-      '><span aria-hidden="true">' + t[1] + "</span>" + t[2] + "</a>";
-  }).join("");
-  document.body.appendChild(nav);
+
+  function activeTab(p) {
+    if (p === "/" || p === "/index.html") return "home";
+    if (/^\/(bid|bid-barn|all-boards-pass)(\/|$)/.test(p)) return "bid";
+    if (/^\/per-diem-stays(\/|$)/.test(p)) return "rooms";
+    if (/^\/marketplace(\/|$)/.test(p)) return "market";
+    if (/^\/(my-hawk|watchhawk|texthawk)(\/|$)/.test(p)) return "hawk";
+    if (/^\/boards(\/|$)/.test(p)) return "doors";
+    if (/^\/profile(\/|$)/.test(p)) return "people";
+    return "";
+  }
+
+  /* Intent-only prefetch: a finger or cursor heading for a door
+     warms that one internal page. Nothing prerenders, so no page
+     scripts, counts, or sign-in checks run before a real tap, and
+     data-saver phones are left alone. */
+  var warmed = window.__ddWarmedDoors || (window.__ddWarmedDoors = {});
+  function warm(href) {
+    try {
+      var url = new URL(href, location.href);
+      if (url.origin !== location.origin || warmed[url.href]) return;
+      if (navigator.connection && navigator.connection.saveData) return;
+      warmed[url.href] = true;
+      var l = document.createElement("link");
+      l.rel = "prefetch"; l.as = "document"; l.href = url.href;
+      document.head.appendChild(l);
+    } catch (e) { /* a plain tap still works */ }
+  }
+
+  function bindBar(nav) {
+    [].forEach.call(nav.querySelectorAll("a"), function (a) {
+      if (a.__ddShellBound) return;
+      a.__ddShellBound = true;
+      ["pointerenter", "focus", "touchstart"].forEach(function (name) {
+        a.addEventListener(name, function () { warm(a.href); }, { passive: true });
+      });
+      a.addEventListener("pointerdown", function () {
+        [].forEach.call(nav.querySelectorAll(".dd-tapped"), function (x) {
+          x.classList.remove("dd-tapped");
+        });
+        a.classList.add("dd-tapped");
+        warm(a.href);
+      }, { passive: true });
+      a.addEventListener("click", function (e) {
+        var url;
+        try { url = new URL(a.href, location.href); } catch (err) { return; }
+        /* Tapping the door you are already on goes to its top,
+           like an app, instead of reloading the whole page. Back
+           and scroll restoration elsewhere stay the browser's. */
+        if (url.pathname === location.pathname && url.search === location.search) {
+          e.preventDefault();
+          a.classList.remove("dd-tapped");
+          var still = window.matchMedia &&
+            matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+        }
+      });
+    });
+  }
+
+  function mountBar() {
+    var nav = document.getElementById("ddAppTabs");
+    if (!nav) {
+      nav = document.createElement("nav");
+      nav.id = "ddAppTabs";
+      nav.setAttribute("aria-label", "DD Trade Network");
+      nav.innerHTML = tabs.map(function (t) {
+        return '<a data-dd-tab="' + t[0] + '" href="' + t[3] +
+          '" aria-label="' + t[4] + '"><span aria-hidden="true">' +
+          t[1] + "</span>" + t[2] + "</a>";
+      }).join("");
+      document.body.appendChild(nav);
+    }
+    /* The song router preserves this node through an in-page swap,
+       so a destination only has to light the right door. */
+    var active = activeTab(location.pathname);
+    [].forEach.call(nav.querySelectorAll("a"), function (a) {
+      a.classList.remove("dd-tapped");
+      if (a.getAttribute("data-dd-tab") === active) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+    document.body.classList.add("dd-has-app-tabs");
+    bindBar(nav);
+    return nav;
+  }
+
+  /* ---- top-left bell, existing saved network session only ---- */
+  var API = "https://wwqorezsjerwpizvindp.supabase.co";
+  var PUBLIC_KEY = "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+  var STORE = "sb-wwqorezsjerwpizvindp-auth-token";
+
+  function savedSession() {
+    try {
+      var s = JSON.parse(localStorage.getItem(STORE) || "null");
+      return s && s.access_token && s.user && s.user.id ? s : null;
+    } catch (e) { return null; }
+  }
+  function refresh(session) {
+    if (!session.refresh_token) return Promise.resolve(null);
+    return fetch(API + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { apikey: PUBLIC_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (fresh) {
+        if (!fresh || !fresh.access_token) return null;
+        fresh.expires_at = fresh.expires_at ||
+          Math.floor(Date.now() / 1000) + (fresh.expires_in || 3600);
+        var merged = Object.assign({}, session, fresh);
+        try { localStorage.setItem(STORE, JSON.stringify(merged)); } catch (e) {}
+        return merged;
+      }).catch(function () { return null; });
+  }
+  function liveSession(force) {
+    var s = savedSession();
+    if (!s) return Promise.resolve(null);
+    if (force || !s.expires_at || s.expires_at <= Date.now() / 1000 + 30) return refresh(s);
+    return Promise.resolve(s);
+  }
+  function rpc(session, name, fields) {
+    return fetch(API + "/rest/v1/rpc/" + name + "?select=" + fields, {
+      method: "POST",
+      headers: {
+        apikey: PUBLIC_KEY,
+        Authorization: "Bearer " + session.access_token,
+        "Content-Type": "application/json"
+      },
+      body: "{}"
+    }).then(function (r) {
+      if (r.status === 401) { var e = new Error("auth"); e.auth = true; throw e; }
+      if (!r.ok) throw new Error(name);
+      return r.json();
+    });
+  }
+  function dateKey(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+      "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function countFor(session) {
+    return Promise.all([
+      rpc(session, "network_notifications", "is_read"),
+      rpc(session, "network_my_reminders", "due_at,all_day,date_only,done_at"),
+      /* Empty for everyone except Destin; unread count field only. */
+      rpc(session, "network_owner_inbox", "unread").catch(function (e) {
+        if (e && e.auth) throw e;
+        return [];
+      })
+    ]).then(function (rows) {
+      var today = dateKey(new Date());
+      var unread = rows[0].filter(function (n) { return !n.is_read; }).length;
+      var due = rows[1].filter(function (x) {
+        return !x.done_at && (x.all_day ? x.date_only <= today
+          : new Date(x.due_at) <= new Date());
+      }).length;
+      var messages = rows[2].reduce(function (a, t) { return a + (+t.unread || 0); }, 0);
+      return unread + due + messages;
+    });
+  }
+  function paintBell(total) {
+    var bell = document.getElementById("ddBell");
+    if (!bell) return;
+    var badge = bell.querySelector(".dd-bell-badge");
+    badge.hidden = !total;
+    badge.textContent = total > 99 ? "99+" : String(total);
+    bell.setAttribute("aria-label", total
+      ? "Notifications — " + total + " new" : "Notifications");
+  }
+  function removeBell() {
+    var bell = document.getElementById("ddBell");
+    if (bell) bell.remove();
+    var bar = document.getElementById("ddBackBar");
+    if (bar) bar.classList.remove("dd-back-with-bell");
+  }
+  function loadBellCount() {
+    if (!document.getElementById("ddBell")) return;
+    liveSession(false).then(function (session) {
+      if (!session) { removeBell(); return null; }
+      return countFor(session).catch(function (e) {
+        if (!e || !e.auth) throw e;
+        return liveSession(true).then(function (fresh) {
+          if (!fresh) { removeBell(); return null; }
+          return countFor(fresh);
+        });
+      }).then(function (total) {
+        if (total === null || total === undefined) return;
+        window.__ddBellCache = { user: session.user.id, total: total };
+        paintBell(total);
+      });
+    }).catch(function () { /* bell stays a real door; no made-up badge */ });
+  }
+  function mountBell() {
+    var session = savedSession();
+    if (!session) { removeBell(); return; }
+    if (document.getElementById("ddBell")) { loadBellCount(); return; }
+    var bell = document.createElement("a");
+    bell.id = "ddBell";
+    bell.className = "dd-bell";
+    bell.href = "/network/?tab=bell";
+    bell.setAttribute("aria-label", "Notifications");
+    bell.innerHTML = '<span aria-hidden="true">🔔</span>' +
+      '<span class="dd-bell-badge" hidden></span>';
+    bell.addEventListener("pointerenter", function () { warm(bell.href); }, { passive: true });
+    bell.addEventListener("touchstart", function () { warm(bell.href); }, { passive: true });
+
+    var back = document.getElementById("ddBackBar");
+    var header = document.querySelector(".topbar-in");
+    if (back) {
+      back.classList.add("dd-back-with-bell");
+      back.insertBefore(bell, back.firstChild);
+    } else if (header) {
+      header.insertBefore(bell, header.firstChild);
+    } else return;
+
+    var cache = window.__ddBellCache;
+    if (cache && cache.user === session.user.id) paintBell(cache.total);
+    loadBellCount();
+  }
+
+  function mount() {
+    if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
+    mountBar();
+    if (document.getElementById("ddBackBar") || document.querySelector(".topbar-in")) mountBell();
+    else if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", mountBell, { once: true });
+    }
+  }
+  window.DDAppShellMount = mount;
+  if (!window.__ddBellClock) {
+    window.__ddBellClock = setInterval(function () {
+      if (!document.hidden && document.getElementById("ddBell")) loadBellCount();
+    }, 60000);
+    window.addEventListener("pageshow", function () {
+      if (document.getElementById("ddBell")) loadBellCount();
+    });
+  }
+  mount();
 })();

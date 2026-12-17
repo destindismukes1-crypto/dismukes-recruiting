@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="../assets/site/cowboy-icon-192.png">
@@ -17,6 +17,11 @@
  try{saved=localStorage.getItem(window.__ddInstalledKey)==="1";if(standalone)localStorage.setItem(window.__ddInstalledKey,"1");}catch(e){}
  if(standalone||saved)document.documentElement.dataset.ddInstalled="true";})();
 setTimeout(function(){if(document.body&&document.body.dataset.auth==="checking")document.body.dataset.auth="out";},7000);
+/* Dec 17 fluent shell: a saved session keeps the same bottom bar
+   up during the real sign-in check. Presence only; no token words
+   are read out, shown, or sent anywhere by this check. */
+try{var __ddSaved=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");
+ if(__ddSaved&&__ddSaved.access_token&&__ddSaved.user&&__ddSaved.user.id)document.documentElement.dataset.ddSavedSession="1";}catch(e){}
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__ddInstall=e;
  /* The browser is offering this app again (for example after an uninstall),
     so a stale saved flag should not keep the button hidden. Standalone
@@ -781,6 +786,7 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 #ddMerchPromo .merch-hide{float:right;min-height:44px;border:1px solid #555;border-radius:999px;background:#111;color:#fff;padding:8px 14px;font-weight:900}
 body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
 </style>
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent1">
 <script src="../assets/site/qrcode-generator.js"></script>
 <script src="../assets/site/dd-profile-card.js"></script>
 </head>
@@ -821,6 +827,7 @@ body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
 <section id="my-profile-first" hidden>
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
+<div id="myResume"></div>
 <button class="bigbtn" type="button" id="profilePostBtn">➕ What work are you doing?</button>
 <div id="myPosts"></div>
 <div id="myHours"></div>
@@ -1383,6 +1390,28 @@ body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
 <button type="button" data-app-tab="me" aria-pressed="false"><span>🤠</span>Me</button>
 </nav>
 <script>
+/* Dec 17 fluent shell: light the door the link asked for before the
+   sign-in check finishes, answer a finger at once, and warm one
+   internal page only on real intent. No prerender, no data-saver
+   prefetch. The bell stays top-left; these are still nine taps. */
+(function(){var t=new URLSearchParams(location.search).get("tab")||"";
+ if(["feed","people","doors","bell","me"].indexOf(t)>-1){document.body.dataset.tab=t;
+  [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){
+   b.setAttribute("aria-pressed",b.dataset.appTab===t);});}
+ var warmed={};
+ function warm(a){try{var u=new URL(a.href,location.href);
+  if(u.origin!==location.origin||warmed[u.href])return;
+  if(navigator.connection&&navigator.connection.saveData)return;
+  warmed[u.href]=true;var l=document.createElement("link");
+  l.rel="prefetch";l.as="document";l.href=u.href;document.head.appendChild(l);}catch(e){}}
+ [].forEach.call(document.querySelectorAll("#appTabs a"),function(a){
+  ["pointerenter","focus","touchstart"].forEach(function(n){
+   a.addEventListener(n,function(){warm(a);},{passive:true});});
+  a.addEventListener("pointerdown",function(){
+   [].forEach.call(document.querySelectorAll("#appTabs .dd-tapped"),function(x){x.classList.remove("dd-tapped");});
+   a.classList.add("dd-tapped");warm(a);},{passive:true});});})();
+</script>
+<script>
 /* Dead-button guard: if the main script or sign-in service never
    gets the account buttons working, say so plainly with a reload
    tap instead of leaving a silent page. */
@@ -1433,7 +1462,7 @@ var cameFromLink=authCallback.present;
 var wantedPost=new URLSearchParams(location.search).get("post")||"";
 /* The shared bottom bar on internal pages lands on the right screen. */
 var ddWantedTab=(function(){var t=new URLSearchParams(location.search).get("tab")||"";
- return ["feed","people","doors","me"].indexOf(t)>-1?t:"";})();
+ return ["feed","people","doors","bell","me"].indexOf(t)>-1?t:"";})();
 /* A public-profile intro tap carries only that public profile id.
    Keep it on this phone through free account, login and publishing;
    opening the link creates no lead and sends nothing. */
@@ -1467,6 +1496,7 @@ var pendingVoice={profileId:null,blob:null,url:"",type:"",seconds:0,caption:""};
 var myHandshakes=[],ownerHandshakes=[],handshakesBad=false;
 var ownerCrewLeads=[],ownerLeadThreads={},ownerLeadsBad=false;
 var myCrewOrders=[],ownerCrewOrders=[],crewOrdersBad=false,myStreak=null,streakBad=false;
+var myResume=null,ownerResumes=[],resumesBad=false,resumeLoadedFor=null,resumeDraft=null;
 var crewOrderDraft={trade:"",count:"",place:"",start:"",pay:"",per:""};
 var handshakeDraft={profileId:null,target:"",note:""};
 var reminders=[],remindersBad=false,noticeFilter="all",editingReminder=null,calCursor=new Date(),calDay=null;calCursor.setDate(1);
@@ -1564,6 +1594,7 @@ function profileTop(p,own,page){
   +(ring?'<p><span class="story-pill">⭕ STORY UP — TAP THE ORANGE RING</span></p>':"")
   +((own?p.ready_to_work:readyIds[p.profile_id])?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
   +(crownBadge(p.profile_id)?'<p>'+crownBadge(p.profile_id)+'</p>':"")
+  +(p.resume_on_file?'<p><span class="ready-light">📄 RESUME ON FILE WITH DESTIN</span></p>':"")
   +(yearsBadge(p)?'<p>'+yearsBadge(p)+'</p>':"")
   +'<p><strong>'+esc(p.trade)+'</strong>'+(p.place&&p.place!=="Not listed"?" \u00b7 "+esc(p.place):"")+' \u00b7 '+kindLabel(p.kind)+'</p>';}
 function pictureUuid(path){var m=/-([0-9a-f-]{36})\.jpg$/i.exec(path||"");return m?m[1].toLowerCase():"";}
@@ -1867,6 +1898,7 @@ function renderProfilePage(p){
        +'<p class="small">Following only puts their real posts in your 👥 FOLLOWING feed. No messages, no contact — hiring and connections go through Dismukes Recruiting.</p>'
        +endorseBtn(p)
        +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
+  +(myProfile&&myProfile.kind==="owner"&&!own?ownerResumeHtml(p.profile_id):"")
   +(myProfile&&myProfile.kind==="owner"&&!own?'<button class="crown-btn" type="button" data-crew-week="'+esc(p.profile_id)+'">'+(crewWeek&&crewWeek.profile_id===p.profile_id?"👑 CREW OF THE WEEK — TAP TO CLEAR":"🏆 PICK CREW OF THE WEEK")+'</button>':"")
   +'<p class="status" data-crown-status role="status" aria-live="polite"></p>'
   +((myProfile&&myProfile.is_public&&!own&&((myProfile.kind==="company"&&p.kind==="worker")||(myProfile.kind!=="company"&&p.kind==="company")))?'<button class="btn" type="button" data-lead-connect="'+esc(p.profile_id)+'">🤝 CONNECT THROUGH DISMUKES</button>':'<button class="btn" type="button" data-message-destin data-prefill="'+esc("Destin, I want to connect through Dismukes Recruiting with "+p.display_name+" — "+p.trade+". What I need: ")+'">🤝 CONNECT THROUGH DISMUKES</button>')
@@ -1887,7 +1919,7 @@ function renderProfilePage(p){
   if(hidden.indexOf(p.profile_id)<0)hidden.push(p.profile_id);
   try{localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));}catch(e){}
   currentProfileId=null;render();showTab("people");};
- bindPosts(el("profilePage"));bindCrew(el("profilePage"));
+ bindPosts(el("profilePage"));bindCrew(el("profilePage"));bindOwnerResumes(el("profilePage"));
  bindGalleries(el("profilePage"));hydrateImages(el("profilePage"));}
 function renderCurrentProfile(){
  if(document.body.dataset.tab!=="profile"||!currentProfileId)return;
@@ -2220,7 +2252,7 @@ function renderMine(p){
    +(p.is_public?'<button class="bigbtn" type="button" data-go-profile="'+esc(p.profile_id)+'">👀 SEE MY PAGE</button>':"")
    +'<a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
- if(p){bindPhotoControls(p);bindMyProfileShare(p);bindProfileScore(p);}
+ if(p){bindPhotoControls(p);bindMyProfileShare(p);bindProfileScore(p);} renderResume();
  el("profileFormHead").textContent=p?"✏️ Change my profile":"✏️ Make my profile";
  el("editShortcuts").hidden=!p; el("publishBtn").hidden=!(p&&!p.is_public);
  var er=el("editReadyBtn"); if(er)er.hidden=!(p&&(p.kind==="worker"||p.kind==="owner"));
@@ -3502,7 +3534,7 @@ function alertsPanel(jobs,rows){
  var chosen=alertChosen(),fresh=rows.filter(function(r){return r.fresh;}).length;
  return '<div class="job-door-panel"><p class="explore-section">🔔 JOB ALERTS BY TRADE'
   +(crewBad?"":' ('+rows.length+')')+'</p>'
-  +'<p><strong>In here only — no text, no email, and no push yet.</strong> Pick your trades and they stay saved on this phone only. Open this door and the real crew jobs that line up are waiting; nothing is sent to you or uploaded.</p>'
+  +'<p><strong>These job alerts are in here only — no text, email, or phone buzz for job alerts.</strong> Pick your trades and they stay saved on this phone only. Open this door and the real crew jobs that line up are waiting; nothing is sent to you or uploaded.</p>'
   +'<div class="trade-rooms">'+ALERT_TRADES.map(function(t){
      return '<button class="trade-room" type="button" data-alert-trade="'+esc(t.key)
       +'" aria-pressed="'+(alertTrades.indexOf(t.key)>-1)+'"><span>'+t.icon+'</span>'
@@ -3936,6 +3968,181 @@ function bindCrewOrders(box){
     if(r.error){b.disabled=false;var x=b.closest(".map-state").querySelector("[data-order-say]");
      if(x){x.className="status error";x.textContent="Nothing changed: "+ddPlainError(r.error);}}
     else await loadFeed();};});});}
+
+/* Dec 17 private resumes. Feature-detected: until migration 037
+   is applied, Me says plainly it is not switched on and offers no
+   fake upload. Real file/history goes only to Destin. */
+function resumeSize(n){n=Number(n)||0;return n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";}
+async function loadMyResume(force){
+ if(!user||!myProfile||myProfile.kind!=="worker"){
+  myResume=null;resumeLoadedFor=null;resumeDraft=null;return;}
+ if(!force&&resumeLoadedFor===user.id)return;
+ var r=await db.rpc("network_my_resume");
+ resumesBad=!!r.error;
+ myResume=r.error?null:((r.data||[])[0]||null);
+ resumeLoadedFor=user.id;
+ if(resumeDraft===null)resumeDraft=myResume&&myResume.work_history||"";
+ renderResume();}
+function renderResume(){
+ var box=el("myResume");if(!box)return;
+ if(!user||!myProfile||myProfile.kind!=="worker"){box.innerHTML="";return;}
+ var html='<div class="card" style="margin:12px 0"><p class="explore-section">📄 MY PRIVATE RESUME FOR DESTIN</p>'
+  +'<p><strong>Send Destin your resume, private.</strong> Only you and Destin can read it. Companies do not get it here and no public link is made. Your public profile only says “Resume on file with Destin” when one is really in.</p>'
+  +'<p class="warn"><strong>Do not upload</strong> a Social Security card/number, ID, bank or card numbers, or passwords. A normal resume or work-history picture is enough.</p>';
+ if(resumesBad){
+  box.innerHTML=html+'<p><strong>Private resumes are not switched on in the database yet.</strong> Nothing was uploaded or made up. Message Destin in the network, or <a href="tel:+14235239361">CALL (423) 523-9361</a>.</p></div>';
+  return;}
+ if(resumeLoadedFor!==user.id){
+  box.innerHTML=html+'<p>Checking whether your resume is already in…</p></div>';
+  loadMyResume(false);return;}
+ var r=myResume;
+ if(r&&(r.file_path||r.work_history))
+  html+='<p><strong>✅ Resume on file with Destin.</strong>'
+   +(r.file_path?' File: '+esc(r.file_name||"resume")+' ('+resumeSize(r.file_size)+').':"")
+   +(r.work_history?' Work history is in.':"")
+   +(r.owner_seen_at?' Destin has seen it.':' Waiting for Destin to check it.')+'</p>';
+ else html+='<p><strong>No resume in yet.</strong> Add a file, your work history, or both.</p>';
+ html+='<label for="resumeFile">Resume file — PDF or picture, up to 10 MB</label>'
+  +'<input id="resumeFile" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp">'
+  +'<button class="bigbtn" type="button" id="resumeUploadBtn">📄 '+(r&&r.file_path?"REPLACE MY RESUME FILE":"SEND MY RESUME FILE TO DESTIN")+'</button>'
+  +(r&&r.file_path?'<button class="btn" type="button" id="resumeViewBtn">👀 VIEW MY FILE</button>'
+    +'<button class="clear" type="button" id="resumeDeleteFileBtn">🗑 DELETE MY FILE</button>':"")
+  +'<label for="resumeHistory">My work history — type it or talk it</label>'
+  +'<div class="talk-row"><textarea id="resumeHistory" rows="7" maxlength="8000" placeholder="Where you worked, trades, years, cards you really hold, towns, travel. No Social Security number, ID, bank, card, or password.">'
+  +esc(resumeDraft===null?(r&&r.work_history||""):resumeDraft)+'</textarea>'
+  +'<button class="mic-btn" type="button" id="resumeTalk" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button></div>'
+  +'<p class="status" id="resumeTalkStatus" role="status" aria-live="polite"></p>'
+  +'<button class="bigbtn" type="button" id="resumeSaveHistoryBtn">✅ SAVE MY WORK HISTORY FOR DESTIN</button>'
+  +((r&&(r.file_path||r.work_history))?'<button class="clear" type="button" id="resumeDeleteAllBtn">🗑 DELETE MY WHOLE RESUME</button>':"")
+  +'<p class="status" id="resumeStatus" role="status" aria-live="polite"></p></div>';
+ box.innerHTML=html;
+ function say(m,bad){var x=el("resumeStatus");if(x){x.className=bad?"status error":"status";x.textContent=m;}}
+ el("resumeHistory").oninput=function(){resumeDraft=this.value;};
+ ddTalk("resumeTalk","resumeHistory","resumeTalkStatus",
+  "Done — check your words. Nothing sends until you tap SAVE MY WORK HISTORY.");
+ el("resumeUploadBtn").onclick=async function(){
+  var f=el("resumeFile").files&&el("resumeFile").files[0];
+  if(!f){say("Pick your resume file first.",true);return;}
+  if(!f.size||f.size>10485760){say("That file is over 10 MB. Pick a smaller PDF or picture.",true);return;}
+  var types={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+  var ext=types[f.type];
+  if(!ext){say("Use one PDF, JPG, PNG, or WebP resume file.",true);return;}
+  var head=new Uint8Array(await f.slice(0,12).arrayBuffer());
+  var ok=f.type==="application/pdf"?String.fromCharCode.apply(null,head.slice(0,4))==="%PDF"
+   :f.type==="image/jpeg"?head[0]===255&&head[1]===216
+   :f.type==="image/png"?head[0]===137&&head[1]===80&&head[2]===78&&head[3]===71
+   :String.fromCharCode.apply(null,head.slice(0,4))==="RIFF"
+     &&String.fromCharCode.apply(null,head.slice(8,12))==="WEBP";
+  if(!ok){say("That file does not look like the PDF or picture it claims to be. Pick the real resume file.",true);return;}
+  var name=String(f.name||"resume."+ext).split(/[\\/]/).pop()
+   .replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,160)||("resume."+ext);
+  var path=myProfile.profile_id+"/resume-"+crypto.randomUUID()+"."+ext;
+  this.disabled=true;say("Sending your private resume to Destin…");
+  var up=await db.storage.from("network-resumes")
+   .upload(path,f,{contentType:f.type,upsert:false});
+  if(up.error){this.disabled=false;
+   say("That did not send: "+ddPlainError(up.error)+" Your file is still picked.",true);return;}
+  var rec=await db.rpc("network_set_resume_file",
+   {p_path:path,p_name:name,p_type:f.type,p_size:f.size});
+  if(rec.error){
+   await db.storage.from("network-resumes").remove([path]);
+   this.disabled=false;
+   say("That did not send: "+ddPlainError(rec.error),true);return;}
+  if(rec.data)await db.storage.from("network-resumes").remove([rec.data]);
+  resumeDraft=el("resumeHistory").value;
+  await loadMyResume(true);await loadDir();
+  say("✅ Resume file in with Destin, private.");};
+ var view=el("resumeViewBtn");
+ if(view)view.onclick=function(){openResumeFile(r.file_path,view);};
+ var delFile=el("resumeDeleteFileBtn");
+ if(delFile)delFile.onclick=async function(){
+  if(!confirm("Delete your resume file? Your typed work history stays."))return;
+  delFile.disabled=true;
+  var rec=await db.rpc("network_delete_resume_file");
+  if(rec.error){delFile.disabled=false;say("That did not delete: "+ddPlainError(rec.error),true);return;}
+  var gone=rec.data?await db.storage.from("network-resumes").remove([rec.data]):{error:null};
+  resumeDraft=el("resumeHistory").value;
+  await loadMyResume(true);await loadDir();
+  say(gone.error?"Your resume record is cleared, but the old file cleanup did not finish. Tell Destin.":"Resume file deleted.",
+      !!gone.error);};
+ el("resumeSaveHistoryBtn").onclick=async function(){
+  var words=el("resumeHistory").value.trim();
+  if(/\b\d{3}-\d{2}-\d{4}\b/.test(words)){
+   say("Take the Social Security number out first. Destin does not need it here.",true);return;}
+  this.disabled=true;say("Saving your work history for Destin…");
+  var rec=await db.rpc("network_save_resume_history",{p_history:words||null});
+  if(rec.error){this.disabled=false;
+   say("That did not save: "+ddPlainError(rec.error)+" Your words are still here.",true);return;}
+  resumeDraft=words;await loadMyResume(true);await loadDir();
+  say(words?"✅ Work history in with Destin, private.":"Work history cleared.");};
+ var delAll=el("resumeDeleteAllBtn");
+ if(delAll)delAll.onclick=async function(){
+  if(!confirm("Delete your whole private resume — file and work history?"))return;
+  delAll.disabled=true;
+  var rec=await db.rpc("network_delete_resume");
+  if(rec.error){delAll.disabled=false;say("That did not delete: "+ddPlainError(rec.error),true);return;}
+  var gone=rec.data?await db.storage.from("network-resumes").remove([rec.data]):{error:null};
+  resumeDraft="";await loadMyResume(true);await loadDir();
+  say(gone.error?"Your resume record is deleted, but the old file cleanup did not finish. Tell Destin.":"Your whole resume is deleted.",
+      !!gone.error);};}
+async function openResumeFile(path,btn){
+ var win=window.open("about:blank","_blank");
+ if(btn)btn.disabled=true;
+ var r=await db.storage.from("network-resumes").createSignedUrl(path,300);
+ if(btn)btn.disabled=false;
+ if(r.error||!r.data||!r.data.signedUrl){
+  if(win)win.close();
+  alert("That private resume could not open: "+ddPlainError(r.error||"try again"));return;}
+ if(win){win.opener=null;win.location.href=r.data.signedUrl;}
+ else location.href=r.data.signedUrl;}
+function ownerResumeCard(x){
+ var place=safePlace(x.place).label;
+ return '<div class="map-state"><p>📄 <strong>'+esc(x.display_name)+'</strong> · '
+  +esc(x.trade)+(place?' · '+esc(place):"")
+  +(x.is_public?"":' · profile not public now')+'</p>'
+  +'<p class="small">'+(x.owner_seen_at?"👀 Seen by you":"🆕 NEW RESUME")
+  +' · updated '+esc(new Date(x.updated_at).toLocaleDateString())
+  +' · private, for you alone.</p>'
+  +(x.file_path?'<p>File: <strong>'+esc(x.file_name||"resume")+'</strong> ('
+    +resumeSize(x.file_size)+')</p>'
+    +'<button class="btn orange" type="button" data-resume-view="'+esc(x.file_path)+'">👀 VIEW RESUME FILE</button>':"")
+  +(x.work_history?'<p><strong>Work history:</strong></p><p style="white-space:pre-wrap">'
+    +esc(x.work_history)+'</p>':"")
+  +(x.private_contact?'<p class="small">🔒 Their private contact, for you alone: <strong>'
+    +esc(x.private_contact)+'</strong></p>'
+    :'<p class="small">No private contact on their profile.</p>')
+  +(!x.owner_seen_at?'<button class="btn" type="button" data-resume-seen="'
+    +esc(x.profile_id)+'">👀 MARK RESUME SEEN</button>':"")
+  +(ownerLeadThreads[x.profile_id]
+    ?'<button class="btn orange" type="button" data-lead-thread="'
+      +esc(ownerLeadThreads[x.profile_id])+'">✉️ OPEN THEIR MESSAGES WITH YOU</button>'
+    :'<p class="small">No messages from them yet.</p>')
+  +'<p class="status" data-resume-say role="status" aria-live="polite"></p></div>';}
+function ownerResumesHtml(){
+ var html='<p class="explore-section">📄 YOUR RESUMES ('+ownerResumes.length+')</p>';
+ if(resumesBad)return html+'<p><strong>Private resumes are not switched on in the database yet.</strong> No count was made up.</p>';
+ if(!ownerResumes.length)return html+'<p><strong>0 private resumes in yet.</strong> Real ones land here, only for you.</p>';
+ return html+ownerResumes.map(ownerResumeCard).join("");}
+function ownerResumeHtml(profileId){
+ if(!myProfile||myProfile.kind!=="owner")return "";
+ var x=ownerResumes.filter(function(r){return r.profile_id===profileId;})[0];
+ if(!x)return resumesBad
+  ?'<p class="small">📄 Private resumes are not switched on in the database yet.</p>'
+  :'<p class="small">📄 No private resume from them yet.</p>';
+ return '<p class="explore-section">📄 THEIR PRIVATE RESUME — DESTIN ONLY</p>'
+  +ownerResumeCard(x);}
+function bindOwnerResumes(box){
+ if(!box)return;
+ [].forEach.call(box.querySelectorAll("[data-resume-view]"),function(b){
+  b.onclick=function(){openResumeFile(b.dataset.resumeView,b);};});
+ [].forEach.call(box.querySelectorAll("[data-resume-seen]"),function(b){
+  b.onclick=async function(){b.disabled=true;
+   var r=await db.rpc("network_owner_resume_seen",{p_profile:b.dataset.resumeSeen});
+   if(r.error){b.disabled=false;
+    var x=b.closest(".map-state").querySelector("[data-resume-say]");
+    if(x){x.className="status error";x.textContent="Nothing changed: "+ddPlainError(r.error);}}
+   else await loadFeed();};});}
+
 function handshakePanel(){
  var html='<div class="job-door-panel"><p class="explore-section">🤝 HANDSHAKE REQUEST</p>'
   +'<p><strong>A private request through Destin — not a contract, signature, acceptance, hire, job offer, or agreement.</strong> Destin checks first. The person or company you name gets no message and no contact from this tap.</p>'
@@ -3978,9 +4185,10 @@ function handshakePanel(){
    :'<p><strong>0 requests from you yet.</strong></p>');
  html+=crewOrderPanel();
  if(myProfile.kind==="owner"){
-  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS ('+(ownerHandshakes.length+ownerCrewLeads.length+ownerCrewOrders.length)+')</p>'
+  html+='<p class="explore-section">🎯 DESTIN ONLY — YOUR LEADS ('+(ownerHandshakes.length+ownerCrewLeads.length+ownerCrewOrders.length+ownerResumes.length)+')</p>'
    +'<p class="small">Every hand raised in one place: private crew orders, Handshake Requests, and 🙋 I\'M IN taps. New, seen, connected, closed. Nobody messages each other — every conversation is with you. Companies still sign through Dismukes before taking crew.</p>'
    +(ownerLeadsBad?'<p><strong>Crew leads or messages could not load.</strong> Handshake leads below are still real.</p>':"")
+   +ownerResumesHtml()
    +crewOrdersOwnerHtml()
    +(ownerHandshakes.length?ownerHandshakes.map(function(x){
       function who(name,kind,trade,place,pub){
@@ -4547,7 +4755,7 @@ function renderJobDoors(){
  [].forEach.call(box.querySelectorAll("[data-lead-thread]"),function(b){
   b.onclick=async function(){await mdLoadInbox();menuGo("messageDestinInbox");
    mdOpenThread(b.dataset.leadThread);};});
- bindCrewOrders(box);bindPosts(box);hydrateImages(box);}
+ bindCrewOrders(box);bindOwnerResumes(box);bindPosts(box);hydrateImages(box);}
 function renderRespectBoard(posts){
  var people={};
  posts.filter(function(x){return x.item_kind==="post";}).forEach(function(x){
@@ -4706,10 +4914,12 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
  voiceBad=!!vp.error;voicePosts=vp.error?[]:(vp.data||[]);
  handshakesBad=false;myHandshakes=[];ownerHandshakes=[];ownerCrewLeads=[];ownerLeadThreads={};ownerLeadsBad=false;
  myCrewOrders=[];ownerCrewOrders=[];crewOrdersBad=false;
+ ownerResumes=[];
  if(user){var hs=await db.rpc("network_my_handshake_requests");
   handshakesBad=!!hs.error;myHandshakes=hs.error?[]:(hs.data||[]);
   var co=await db.rpc("network_my_crew_orders");
   crewOrdersBad=!!co.error;myCrewOrders=co.error?[]:(co.data||[]);
+  await loadMyResume(true);
   if(myProfile&&myProfile.kind==="owner"){
    var ho=await db.rpc("network_handshake_requests_for_owner");
    handshakesBad=handshakesBad||!!ho.error;ownerHandshakes=ho.error?[]:(ho.data||[]);
@@ -4719,7 +4929,9 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
    ownerLeadThreads={};(ti.error?[]:(ti.data||[])).forEach(function(t){
     if(t.profile_id)ownerLeadThreads[t.profile_id]=t.thread_id;});
    if(!crewOrdersBad){var oc=await db.rpc("network_crew_orders_for_owner");
-    crewOrdersBad=!!oc.error;ownerCrewOrders=oc.error?[]:(oc.data||[]);}}}
+    crewOrdersBad=!!oc.error;ownerCrewOrders=oc.error?[]:(oc.data||[]);}
+   var ors=await db.rpc("network_resumes_for_owner");
+   resumesBad=!!ors.error;ownerResumes=ors.error?[]:(ors.data||[]);}}
  var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML="";el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
@@ -5085,6 +5297,7 @@ function noticeWords(n){
  if(n.kind==="tagstory")return who+" 🏷️ tagged you in a story";
  if(n.kind==="follow")return who+" 👥 followed you";
  if(n.kind==="endorse")return who+" 🏅 endorsed you";
+ if(n.kind==="resume")return who+" 📄 sent a private resume for Destin to check";
  if(n.kind==="handshake")return who+" 🤝 sent a Handshake Request for Destin to check";
  if(n.kind==="handshake_seen")return "🤝 Destin has seen your Handshake Request";
  if(n.kind==="handshake_connected")return "✅ Destin connected your Handshake Request through Dismukes";
@@ -5126,7 +5339,7 @@ function paintNotices(){
     if(n.kind==="tagcomment"||n.kind==="comment"){var card=el("feedList").querySelector('[data-post-card="'+n.post_id+'"]');
      var cb=card&&card.querySelector("[data-comments]");
      if(cb&&cb.getAttribute("aria-expanded")!=="true")cb.click();}}
-   else if(n.kind.indexOf("handshake")===0)menuDoor("handshake");
+   else if(n.kind==="resume"||n.kind.indexOf("handshake")===0)menuDoor("handshake");
    else if(myProfile&&myProfile.kind==="owner")showTab("me");
    else showTab("feed");};});}
 async function loadNotices(){
@@ -5144,10 +5357,13 @@ el("markAllRead").onclick=async function(){
  notices.forEach(function(n){n.is_read=true;});paintNotices();
  el("noticeStatus").className="status";el("noticeStatus").textContent="✅ All read.";};
 
-/* Dec 17 phone notifications (web push). Permission is asked ONLY on
-   their tap. Until the server side is switched on (public key filled in
-   at deploy), the button says so plainly and nothing claims to be on. */
-var DD_PUSH_PUBLIC_KEY="";
+/* Dec 17 phone notifications (web push). Server side is ON
+   (migrations 032+036, function deployed, minute cron returning
+   200s; 0 subscriptions at switch-on). Permission is asked ONLY on
+   their tap, and a phone counts as on only after permission plus a
+   saved subscription. No closed-app buzz is claimed until a real
+   phone buzzes. */
+var DD_PUSH_PUBLIC_KEY="BHdyrSRzWDA77x95Z6h0sPMfu7GJVbOhOj3X0VOuQV67iG1fYHihRieemb9Sptd5QqKLZzcaoZBviHKz6Edsfrw";
 /* Once they say yes AND the real subscription is saved, the turn-on
    card goes away on that phone for that signed-in person and does not
    nag again on reopen. The saved flag alone never counts as on: every
@@ -5163,12 +5379,12 @@ function ddPushSetFlag(on){try{if(!ddPushFlagKey())return;
 function ddPushPaint(){
  el("pushBtn").dataset.on=ddPushOn?"1":"";
  el("pushBtn").textContent=ddPushOn?"📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF":"📱 TURN ON PHONE NOTIFICATIONS";
- el("pushCard").hidden=!ddPushReveal&&(ddPushOn||ddPushQuiet);}
+ el("pushCard").hidden=!ddPushReveal&&ddPushOn;}
 function ddPushNote(){
  var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
  el("pushNote").textContent=(!DD_PUSH_PUBLIC_KEY
-  ?"The bell in here works now. The phone buzz when the app is closed is built on this side and waiting on its server switch — it is NOT on yet. "
-  :"Likes, tags, follows, and private messages or leads can buzz this phone even when the app is closed — plain generic words only, never message words or contact on the lock screen. ")
+  ?"The bell in here works now. "
+  :"Phone notifications are switched on. Tap the button and say yes, and likes, tags, follows, and private messages or leads can buzz this phone even when the app is closed — plain generic words only, never message words or contact on the lock screen. This card goes away only after your phone says yes and the subscription is saved. ")
   +(ios?"iPhone: phone notifications only work after you add DD to your home screen and open it from that icon.":"");}
 function ddPushKey(k){var pad="=".repeat((4-k.length%4)%4);
  var b=atob((k+pad).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);
@@ -5182,7 +5398,7 @@ async function ddPushState(){ddPushNote();ddPushOn=false;
  ddPushPaint();}
 el("pushBtn").onclick=async function(){
  if(!user)return ddPushSay("Sign in first.");
- if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("Not switched on yet — the bell in here still catches every like, tag, and follow.");
+ if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("The bell in here still catches every like, tag, and follow.");
  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))
   return ddPushSay("This phone browser cannot do phone notifications. The bell in here still works.");
  if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())
@@ -5197,7 +5413,7 @@ el("pushBtn").onclick=async function(){
    return ddPushSay("Phone notifications off. The bell in here still works.");}
   var perm=await Notification.requestPermission();
   if(perm!=="granted"){ddPushQuiet=true;ddPushReveal=false;ddPushPaint();
-   return ddPushSay("No problem — nothing was turned on, and this will not keep asking. The bell in here still works. MENU, then Phone Notifications, if you change your mind.");}
+   return ddPushSay("No problem — nothing was turned on. The bell in here still works. This card stays here if you change your mind.");}
   var sub=await reg.pushManager.subscribe({userVisibleOnly:true,
    applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)});
   var j=sub.toJSON();
@@ -5341,12 +5557,12 @@ function ddDraftClear(k){var d=ddDraftIds(k);
  el(d.clear).onclick=function(){el(d.field).value="";ddDraftClear(k);
   el(d.field).focus();};});
 var ddRec=null,ddRecRest=null;
-function ddTalk(btnId,fieldId,statusId){var btn=el(btnId),st=el(statusId);
+function ddTalk(btnId,fieldId,statusId,doneWords){var btn=el(btnId),st=el(statusId);
  function rest(){btn.textContent="🎙️";btn.classList.remove("dd-listening");btn.setAttribute("aria-label","Talk instead of type");}
  btn.onclick=function(){
   if(ddRec){var r=ddRec;ddRec=null;try{r.stop();}catch(e){}
    if(ddRecRest)ddRecRest();ddRecRest=null;rest();
-   st.textContent="Done — check your words. Nothing posts until you tap post.";return;}
+   st.textContent=doneWords||"Done — check your words. Nothing posts until you tap post.";return;}
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR){st.textContent="This browser can't listen here — type, or use your keyboard mic.";return;}
   var rec=new SR(),failed=false;rec.lang="en-US";rec.continuous=true;rec.interimResults=false;
@@ -5943,7 +6159,9 @@ async function applySession(session){
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
  if(user){el("authStatus").textContent="✅ Signed in and saved on this phone. Your profile is at the top.";
   var mine=await refreshMine();
-  showTab(!mine||cameFromLink||goStraight?"me":"feed",true);cameFromLink=false;goStraight=false;}
+  /* A bottom-bar or bell link lands on its own screen first,
+     instead of flashing Feed while everything loads. */
+  showTab(ddWantedTab||(!mine||cameFromLink||goStraight?"me":"feed"),true);cameFromLink=false;goStraight=false;}
  else renderMine(null);
  await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();
  if(ddHandleIntro())return;
