@@ -43,7 +43,7 @@
   if (!/^\/(og-dd-world|watch-hawk-game)(\/|$)/.test(location.pathname) &&
       !document.querySelector('script[src*="app-tabs.js"]')) {
     var tabs = document.createElement("script");
-    tabs.src = "/assets/site/app-tabs.js";
+    tabs.src = "/assets/site/app-tabs.js?v=20261217-oneapp";
     document.body.appendChild(tabs);
   }
 })();
