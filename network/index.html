@@ -1407,15 +1407,22 @@ function avatar(n,path,big){var a=String(n||"DD").trim().split(/\s+/);
  return '<span class="avatar-wrap'+(big?" big":"")+'"><span class="avatar" aria-hidden="true">'+esc(((a[0]||"D")[0]+((a[1]||"")[0]||"")).toUpperCase())+'</span>'
  +(path?'<img class="avatar-img" data-img-path="'+esc(path)+'" alt="" hidden>':"")+'</span>';}
 function cover(path){return '<div class="profile-cover">'+(path?'<img data-img-path="'+esc(path)+'" alt="" hidden>':"")+'</div>';}
-var imageCache={},videoCache={};
+var imageCache={},imageCacheAt={},videoCache={};
 function imageProblem(msg){var x=el("photoStatus")||el("feedStatus");if(!x)return;
- x.className="status error";x.textContent="Picture is saved, but it could not load: "+msg;}
+ x.className="status error";x.innerHTML="Picture is saved, but it could not load: "+esc(msg)
+  +' <button class="clear" type="button" id="pictureRetryBtn">🔄 TRY AGAIN</button>';
+ var b=el("pictureRetryBtn");if(b)b.onclick=function(){x.textContent="Loading your pictures…";
+  [].forEach.call(document.querySelectorAll("img[data-failed]"),function(i){delete i.dataset.failed;delete i.dataset.loading;});
+  hydrateImages(document);};}
 function privateImage(path,bucket){bucket=bucket||"network-profile-images";var key=bucket+"/"+path;
- if(!imageCache[key])imageCache[key]=db.storage.from(bucket).createSignedUrl(path,3600)
+ /* Signed links live one hour. Never hand back a cached one that is
+    near death — a page left open all night got initials, not photos. */
+ if(imageCache[key]&&imageCacheAt[key]&&Date.now()-imageCacheAt[key]>50*60*1000){delete imageCache[key];delete imageCacheAt[key];}
+ if(!imageCache[key]){imageCacheAt[key]=Date.now();imageCache[key]=db.storage.from(bucket).createSignedUrl(path,3600)
   .then(function(r){if(r.error||!r.data){delete imageCache[key];
      return {url:null,error:r.error?r.error.message:"no picture link came back"};}
     return {url:r.data.signedUrl,error:null};})
-  .catch(function(e){delete imageCache[key];return {url:null,error:e.message||"network error"};});
+  .catch(function(e){delete imageCache[key];return {url:null,error:e.message||"network error"};});}
  return imageCache[key];}
 function signedVideo(path){
  if(!videoCache[path])videoCache[path]=db.storage.from("network-post-media").createSignedUrl(path,3600)
@@ -1427,11 +1434,22 @@ function signedVideo(path){
 function hydrateImages(root){root=root||document;
  [["data-img-path","imgPath","network-profile-images"],["data-media-path","mediaPath","network-post-media"]].forEach(function(kind){
   [].forEach.call(root.querySelectorAll("["+kind[0]+"]"),function(img){
-   if(img.dataset.loading)return;img.dataset.loading="1";img.loading="lazy";img.decoding="async";
-   privateImage(img.dataset[kind[1]],kind[2]).then(function(r){
-    if(r.url){img.onload=function(){img.hidden=false;};
-     img.onerror=function(){imageProblem("the picture link did not open.");};img.src=r.url;}
-    else imageProblem(r.error);});});});
+   if(img.dataset.loading)return;img.dataset.loading="1";img.decoding="async";
+   /* Dec 17 bubble fix: the picture was hidden AND lazy, so a phone
+      could put off loading it forever and leave initials in the
+      bubble (the cover showed only because its style forced it
+      visible). Give it its real box first, load it now, show it
+      when it lands. Initials stay only when there is no picture. */
+   img.hidden=false;img.style.opacity="0";
+   (function attempt(tries){
+    privateImage(img.dataset[kind[1]],kind[2]).then(function(r){
+     if(!r.url){img.dataset.failed="1";imageProblem(r.error);return;}
+     img.onload=function(){img.style.opacity="1";delete img.dataset.failed;};
+     img.onerror=function(){
+      if(tries<1){var k=kind[2]+"/"+img.dataset[kind[1]];
+       delete imageCache[k];delete imageCacheAt[k];attempt(tries+1);}
+      else{img.dataset.failed="1";imageProblem("the picture link did not open.");}};
+     img.src=r.url;});})(0);});});
  [].forEach.call(root.querySelectorAll("[data-video-path]"),function(video){
   if(video.dataset.loading)return;video.dataset.loading="1";
   signedVideo(video.dataset.videoPath).then(function(r){
