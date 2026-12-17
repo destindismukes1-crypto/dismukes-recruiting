@@ -347,8 +347,12 @@ body.clips-open{overflow:hidden}
 #work-feed>h2{margin-top:10px}
 /* v25 menu: sticky top bar in the flow, so the button has its own
    space and never covers Stories or the bottom Me tab. */
-#ddTopBar{display:none}
-body[data-auth="in"] #ddTopBar{display:flex;justify-content:flex-end;position:sticky;top:0;z-index:90;background:#000;padding:8px 0}
+/* One top bar for everybody, signed in or not: same 66px strip,
+   same spots. The bell spot never moves — the bell itself only
+   shows for signed-in members. */
+#ddTopBar{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:0;z-index:90;background:rgba(0,0,0,.96);border-bottom:2px solid #39FF14;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;min-height:66px;height:72px;box-sizing:border-box}
+#bellBtn{visibility:hidden}
+body[data-auth="in"] #bellBtn{visibility:visible}
 #menuBtn{min-height:60px;min-width:132px;border:3px solid #39FF14;border-radius:13px;background:#071207;color:#fff;font:900 20px Arial,sans-serif;cursor:pointer}
 #menuBtn:active{filter:brightness(1.6)}
 #ddMenu{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.97);overflow:auto;padding:16px 16px 40px}
@@ -811,7 +815,7 @@ body[data-auth="out"][data-tab="me"] #make-my-profile,
 body[data-auth="out"][data-tab="me"] #put-dd-on-my-phone{display:block}
 body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 </style>
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent2">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
 <script src="../assets/site/qrcode-generator.js"></script>
 <script src="../assets/site/dd-profile-card.js"></script>
 </head>
@@ -1161,6 +1165,11 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 </div>
 </section>
 
+<div class="card" id="meInviteCard" style="border:3px solid #FF6A00">
+<h3 style="margin-top:0">🤲 INVITE YOUR CREW — BRING YOUR HANDS</h3>
+<p>Real people bringing real people — that is the whole plan. Send the join door to two good hands or a company who belongs here. <strong>Free. Workers never pay. No job is guaranteed.</strong> This shares only the join link — never your posts, your contact, or anybody else's.</p>
+<div id="meInviteTools"></div>
+</div>
 <section id="make-my-profile">
 <h2 id="accountHeading">Make your free account</h2>
 <div class="card" id="frontDoor">
@@ -1188,6 +1197,12 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 <p>Same account as My Hawk. If you only ever used an email link, you have no password yet — use the email link button above.</p>
 </details>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
+</div>
+<div class="card" id="signupSuccess" hidden style="border:3px solid #39FF14">
+<h3 style="margin-top:0">✅ YOU'RE IN — NOW BRING YOUR CREW</h3>
+<p id="signupSuccessText">Your account is made. While you are here, send the join door to the hands you trust — real people bringing real people is how this grows. <strong>Free. Workers never pay. No job is guaranteed.</strong></p>
+<div id="successInviteTools"></div>
+<p class="small">Then finish step 2 below — your name, trade, and town — so companies can find you.</p>
 </div>
 <form id="profileForm" hidden novalidate>
 <h3 id="profileFormHead">✏️ Change my profile</h3>
@@ -1465,6 +1480,29 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
   say("Your phone did not pop the install box. Do these 3 taps:");
   if(steps)steps.scrollIntoView({behavior:"smooth",block:"center"});}
  ["installBtn","installBtnTop"].forEach(function(i){var b=document.getElementById(i);if(b)b.onclick=ddInstallFallback;});})();
+/* Invite tools fallback: if the main script never loads (bad signal,
+   sign-in service down), the INVITE YOUR CREW doors still get working
+   share/text/copy buttons from here instead of an empty box. */
+setTimeout(function(){
+ ["bringHandsTools","meInviteTools","successInviteTools"].forEach(function(id){
+  var box=document.getElementById(id);if(!box||box.children.length)return;
+  var JOIN="https://dismukesrecruiting.com/join/";
+  var TEXT="Join DD Trade Network by Dismukes Recruiting. Workers and companies, make a free account and post your work. Contact stays private. No job is promised.";
+  box.innerHTML='<div class="invite-row"><button type="button" data-fb-share>📣 SHARE</button>'
+   +'<a data-fb-text href="#">💬 TEXT LINK</a><button type="button" data-fb-copy>🔗 COPY LINK</button></div>'
+   +'<p class="status" data-fb-status role="status" aria-live="polite"></p>';
+  var st=box.querySelector("[data-fb-status]");
+  box.querySelector("[data-fb-text]").href="sms:?&body="+encodeURIComponent(TEXT+" "+JOIN);
+  async function copyIt(){try{await navigator.clipboard.writeText(TEXT+" "+JOIN);return true;}catch(e){
+   var t=document.createElement("textarea");t.value=TEXT+" "+JOIN;t.setAttribute("readonly","");
+   t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();
+   var ok=false;try{ok=document.execCommand("copy");}catch(x){}t.remove();return ok;}}
+  box.querySelector("[data-fb-copy]").onclick=async function(){st.textContent=(await copyIt())?"Join link copied.":"Copy this link: "+JOIN;};
+  box.querySelector("[data-fb-share]").onclick=async function(){st.textContent="Opening your share choices…";
+   if(navigator.share){try{await navigator.share({title:"Join DD Trade Network",text:TEXT,url:JOIN});st.textContent="Thank you for passing it on.";}
+    catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent.":((await copyIt())?"Join link copied.":"Copy this link: "+JOIN);}}
+   else st.textContent=(await copyIt())?"Join link copied.":"Copy this link: "+JOIN;};
+ });},4000);
 setTimeout(function(){if(window.__ddAuthReady)return;
  document.body.dataset.auth="out";
  var x=document.getElementById("authStatus");if(!x)return;
@@ -2158,7 +2196,9 @@ function workerCard(p){
  +'<span class="worker-respect">'+(c?'🔥 '+esc(c.super)+' \u00b7 👍 '+esc(c.like)+' respect':'🔥 Respect could not load')
  +(f?' \u00b7 👥 '+esc(f.followers)+' follower'+(Number(f.followers)===1?"":"s"):"")+'</span></span>'
  +'<span class="worker-open">THEIR<br>PAGE ›</span></button>'
- +followBtn(p,false)+'</div>';}
+ +followBtn(p,false)
+ +'<button type="button" data-send-dir="'+esc(p.profile_id)+'" data-send-name="'+esc(p.display_name)+'">📤 SEND THIS PROFILE</button>'
+ +'<p class="status" data-share-status role="status" aria-live="polite"></p></div>';}
 
 /* Coatings field filters: only words already returned for public
    profiles (trade, skills, certifications, looking, travel, place).
@@ -2196,7 +2236,22 @@ function setCoat(k,quiet){
  b.onclick=function(){setCoat(b.dataset.coat);};});
 (function(){var k=new URLSearchParams(location.search).get("field")||"";
  if(COAT_LABELS[k]){ddFieldLink=true;setCoat(k,true);}})();
-el("dirList").addEventListener("click",function(e){
+el("dirList").addEventListener("click",async function(e){
+ var sb=e.target.closest?e.target.closest("[data-send-dir]"):null;
+ if(sb){var card=sb.closest(".worker-card"),note=card?card.querySelector("[data-share-status]"):null;
+  var url="https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(sb.dataset.sendDir);
+  var words=sb.dataset.sendName+" is on DD Trade Network by Dismukes Recruiting. Workers free, workers never pay. Contact stays private \u2014 Destin makes the intro. No job is guaranteed.";
+  async function copyIt(){try{await navigator.clipboard.writeText(words+" "+url);return true;}catch(x){
+    var t=document.createElement("textarea");t.value=words+" "+url;t.setAttribute("readonly","");
+    t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();
+    var ok=false;try{ok=document.execCommand("copy");}catch(y){}t.remove();return ok;}}
+  if(note)note.textContent="Opening your share choices\u2026";
+  if(navigator.share){try{await navigator.share({title:sb.dataset.sendName+" \u2014 DD Trade Network",text:words,url:url});
+    if(note)note.textContent="Thank you for passing it on.";}
+   catch(x){if(note)note.textContent=x&&x.name==="AbortError"?"Share closed. Nothing was sent."
+    :((await copyIt())?"Profile link copied.":"Copy this link: "+url);}}
+  else if(note)note.textContent=(await copyIt())?"Profile link copied.":"Copy this link: "+url;
+  return;}
  var b=e.target.closest?e.target.closest("[data-coat-go]"):null;if(!b)return;
  if(b.dataset.coatGo==="ready"){showTab("feed");menuGo("todayCard");}
  else showTab("me");});
@@ -2240,6 +2295,8 @@ var goStraight=false;
    profile yet), carry the person straight to the name/trade/town
    form, label it, and put the cursor in the name box. If a profile
    already exists the name box is filled and this does nothing. */
+function ddSuccess(){var s=el("signupSuccess");if(!s)return;s.hidden=false;
+ setTimeout(function(){try{s.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}},350);}
 function ddStep2(){setTimeout(function(){try{
  var f=el("profileForm");if(!f||f.hidden)return;
  if(v("name"))return;
@@ -2279,9 +2336,11 @@ async function ddCreate(){ if(authProblem(true))return;
    if(/already registered|already exists/i.test(ddPlainError(r.error)))alreadyIn();
    else authSay(authError(ddPlainError(r.error)),true);return;}
   if(r.data&&r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length){goStraight=false;alreadyIn();return;}
-  if(r.data&&r.data.session){el("authPassword").value="";authSay("\u2705 Account made. You are in. Now step 2 \u2014 your name, trade, and town. One minute.");applySession(r.data.session);ddStep2();return;}
+  if(r.data&&r.data.session){el("authPassword").value="";authSay("\u2705 Account made. You are in. Now step 2 \u2014 your name, trade, and town. One minute.");applySession(r.data.session);ddStep2();ddSuccess();return;}
   goStraight=false;
   authSay("Account made, one step left: check that email on this phone and tap the confirm link. Check spam too. Then come back and tap LOG IN.");
+  el("signupSuccessText").textContent="Your account is made \u2014 one step left: check that email on this phone and tap the confirm link (check spam too). While you wait, send the join door to the hands you trust. Free. Workers never pay. No job is guaranteed.";
+  ddSuccess();
  }catch(err){authBusy(false);goStraight=false;authSay(authError(err&&err.message),true);}}
 async function ddLogin(){ if(authProblem(true))return;
  authSay("Signing you in\u2026"); goStraight=true; authBusy(true,"signInBtn");
@@ -2636,7 +2695,8 @@ function postCards(posts,empty){
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
   +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
   +'<button type="button" data-superlike="'+esc(x.post_id)+'" aria-pressed="'+!!(superLikes[x.post_id]&&superLikes[x.post_id].mine)+'">🔥 Super Like ('+esc(superLikes[x.post_id]?superLikes[x.post_id].count:0)+')</button>'
-  +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button></div>'
+  +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button>'
+  +'<button type="button" data-send-post="'+esc(x.profile_id)+'" data-send-name="'+esc(x.display_name)+'">📤 SEND</button></div>'
   +'<button class="comments-btn" type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comments ('+esc(commentCounts[x.post_id]||0)+')</button>'
   +saveBtn("post",x.post_id)
   +'<div class="comment-thread" data-comment-thread hidden></div>'
@@ -2773,6 +2833,20 @@ function bindPosts(root){
    var r=await db.rpc("network_toggle_share",{p_post:b.dataset.sharePost});
    if(r.error){b.disabled=false;if(note)note.textContent="That Share did not go through: "+ddPlainError(r.error);}
    else{el("galleryViewer").hidden=true;await loadFeed();}};});
+ [].forEach.call(root.querySelectorAll("[data-send-post]"),function(b){b.onclick=async function(){
+   var card=b.closest("[data-post-card]"),note=card?card.querySelector("[data-share-status]"):null;
+   var url="https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(b.dataset.sendPost);
+   var words=b.dataset.sendName+" is on DD Trade Network by Dismukes Recruiting. Workers free, workers never pay. Contact stays private — Destin makes the intro. No job is guaranteed.";
+   async function copyIt(){try{await navigator.clipboard.writeText(words+" "+url);return true;}catch(e){
+     var t=document.createElement("textarea");t.value=words+" "+url;t.setAttribute("readonly","");
+     t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();
+     var ok=false;try{ok=document.execCommand("copy");}catch(x){}t.remove();return ok;}}
+   if(note)note.textContent="Opening your share choices…";
+   if(navigator.share){try{await navigator.share({title:b.dataset.sendName+" — DD Trade Network",text:words,url:url});
+     if(note)note.textContent="Thank you for passing it on.";}
+    catch(e){if(note)note.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
+     :((await copyIt())?"Profile link copied.":"Copy this link: "+url);}}
+   else if(note)note.textContent=(await copyIt())?"Profile link copied.":"Copy this link: "+url;};});
  [].forEach.call(root.querySelectorAll("[data-delpost]"),function(b){b.onclick=async function(){
    if(!confirm("Delete your post for good?"))return;
    var post=feedPosts.filter(function(x){return x.item_kind==="post"&&x.post_id===b.dataset.delpost;})[0];
@@ -5368,11 +5442,26 @@ function paintStory(){
  +'<p><strong>'+(storyView.i+1)+' of '+g.list.length+'</strong> from '+esc(s.display_name)
  +' · person '+(storyView.g+1)+' of '+storyView.groups.length+' · Gone 24 hours after it was posted.</p>'
  +'<div class="story-nav"><button type="button" id="storyBack">‹ BACK</button><button type="button" id="storyNext">NEXT ›</button></div>'
+ +'<button class="comments-btn" type="button" id="storyShare">📤 SEND — SHARE THIS PERSON</button>'
  +'<button class="comments-btn" type="button" id="storyPause">⏸ PAUSE</button>'
  +'<p class="status" id="storyViewStatus" role="status" aria-live="polite"></p>'
  +'<p class="post-small">'+(s.mine?'<button type="button" id="storyDelete">Delete my story</button> · ':"")
  +'<a href="'+report+'">Report</a></p>';
  var video=el("storyVideo"),img=el("storyImg"),pauseBtn=el("storyPause");
+ var shareBtn=el("storyShare");
+ if(shareBtn)shareBtn.onclick=async function(){
+  var url="https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(s.profile_id);
+  var words=s.display_name+" posts Stories on DD Trade Network by Dismukes Recruiting — this one is gone 24 hours after it was posted. Join free: workers never pay, contact stays private, no job is guaranteed.";
+  async function copyIt(){try{await navigator.clipboard.writeText(words+" "+url);return true;}catch(e){
+    var t=document.createElement("textarea");t.value=words+" "+url;t.setAttribute("readonly","");
+    t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();
+    var ok=false;try{ok=document.execCommand("copy");}catch(x){}t.remove();return ok;}}
+  el("storyViewStatus").textContent="Opening your share choices…";
+  if(navigator.share){try{await navigator.share({title:s.display_name+" — DD Trade Network",text:words,url:url});
+    el("storyViewStatus").textContent="Thank you for passing it on.";}
+   catch(e){el("storyViewStatus").textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
+    :((await copyIt())?"Profile link copied.":"Copy this link: "+url);}}
+  else el("storyViewStatus").textContent=(await copyIt())?"Profile link copied.":"Copy this link: "+url;};
  function paintPause(){pauseBtn.textContent=storyPaused?"▶ PLAY":"⏸ PAUSE";}
  if(img){img.addEventListener("load",function(){storyStarted=true;});
   img.addEventListener("error",function(){storyStarted=true;});}
@@ -6023,6 +6112,8 @@ function showFirstPostInvite(){if(!user)return;
  box.hidden=false;box.scrollIntoView({behavior:"smooth",block:"center"});}
 el("firstPostInviteClose").onclick=function(){el("firstPostInvite").hidden=true;};
 el("bringHandsTools").innerHTML=ddInviteHtml();bindInvite(el("bringHandsTools"));
+el("meInviteTools").innerHTML=ddInviteHtml();bindInvite(el("meInviteTools"));
+el("successInviteTools").innerHTML=ddInviteHtml();bindInvite(el("successInviteTools"));
 
 /* Message Destin: in-network only, no email door anywhere.
    Members message Destin, Destin reads and replies right here,

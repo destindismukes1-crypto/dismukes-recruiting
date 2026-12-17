@@ -233,9 +233,12 @@
     bell.addEventListener("pointerenter", function () { warm(bell.href); }, { passive: true });
     bell.addEventListener("touchstart", function () { warm(bell.href); }, { passive: true });
 
+    var slot = document.querySelector("#ddTopShell .dd-top-left");
     var back = document.getElementById("ddBackBar");
     var header = document.querySelector(".topbar-in");
-    if (back) {
+    if (slot) {
+      slot.appendChild(bell);
+    } else if (back) {
       back.classList.add("dd-back-with-bell");
       back.insertBefore(bell, back.firstChild);
     } else if (header) {
@@ -247,13 +250,26 @@
     loadBellCount();
   }
 
+  /* ---- one top bar everywhere: bell slot left, wordmark, MENU ---- */
+  function mountTopShell() {
+    if (document.getElementById("ddTopShell") || document.getElementById("ddTopBar")) return null;
+    if (!document.body) return null;
+    var shell = document.createElement("div");
+    shell.id = "ddTopShell";
+    shell.innerHTML =
+      '<div class="dd-top-left"></div>' +
+      '<a class="dd-wordmark" href="/network/" aria-label="DD Trade Network">' +
+      '<span aria-hidden="true">🕸️</span><strong>DD <em>TRADE NETWORK</em></strong></a>' +
+      '<a class="dd-top-menu" href="/network/?tab=doors">☰ MENU</a>';
+    document.body.insertBefore(shell, document.body.firstChild);
+    return shell;
+  }
+
   function mount() {
     if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
     mountBar();
-    if (document.getElementById("ddBackBar") || document.querySelector(".topbar-in")) mountBell();
-    else if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", mountBell, { once: true });
-    }
+    mountTopShell();
+    mountBell();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
