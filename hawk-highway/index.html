@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hawk Highway — DD Games | Dismukes Recruiting</title>
+<meta name="description" content="Hawk Highway: DD's endless highway run. Dodge, jump, slide — near misses pay bonus. Levels and unlockable runners, saved on your phone. A free DD game from Dismukes Recruiting.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background:#07130a; color:#eaffea; font-family: Arial, Helvetica, sans-serif; text-align:center; padding:10px 8px 26px; }
+  a.back { color:#39FF14; font-weight:800; text-decoration:none; display:inline-block; margin:4px 0 2px; font-size:17px; }
+  h1 { color:#39FF14; font-size:32px; letter-spacing:1px; margin:2px 0; }
+  .brand { color:#ffe9a8; font-weight:700; margin-bottom:6px; }
+  .howto { color:#bff5bf; font-size:15px; margin:0 auto 8px; max-width:430px; line-height:1.35; }
+  #hud { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:6px auto; max-width:430px; }
+  #hud span { background:#0e2413; border:2px solid #1f7a2e; border-radius:10px; padding:5px 9px; font-weight:800; font-size:15px; }
+  #wrap { position:relative; width:min(420px,96vw); margin:0 auto; }
+  #cv { display:block; width:100%; height:auto; background:#0b1f2a; border:3px solid #39FF14; border-radius:16px; touch-action:none; }
+  .overlay { position:absolute; inset:0; background:rgba(3,12,5,.93); border-radius:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:16px; z-index:5; }
+  .overlay h2 { color:#39FF14; font-size:27px; line-height:1.1; }
+  .overlay p { color:#eaffea; font-size:15px; line-height:1.4; max-width:330px; }
+  .overlay .big { font-size:19px; color:#ffe9a8; font-weight:800; }
+  button { font-family:inherit; cursor:pointer; border:none; border-radius:12px; font-weight:900; }
+  .go { background:#39FF14; color:#04140a; font-size:21px; padding:14px 30px; box-shadow:0 4px 0 #1f7a2e; }
+  .go:active { transform:translateY(3px); box-shadow:none; }
+  .skins { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+  .skin { background:#0e2413; color:#eaffea; border:2px solid #1f7a2e; padding:9px 11px; font-size:14px; }
+  .skin.sel { border-color:#ffd94a; color:#ffd94a; }
+  .skin.locked { opacity:.45; }
+  #ctl { display:flex; gap:8px; justify-content:center; margin-top:10px; }
+  #ctl button { background:#123d1c; color:#eaffea; border:2px solid #39FF14; font-size:22px; padding:13px 0; flex:1; max-width:102px; min-height:56px; }
+  #ctl button:active { background:#1f7a2e; }
+  .keys { color:#8fd98f; font-size:13px; margin-top:8px; }
+  #pauseBtn { background:#123d1c; color:#eaffea; border:2px solid #39FF14; padding:10px 18px; font-size:16px; margin-top:8px; }
+</style>
+</head>
+<body>
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script>
+<a class="back" href="../games.html">&larr; All DD games</a>
+<h1>HAWK HIGHWAY</h1>
+<div class="brand">DD's endless run &mdash; by Dismukes Recruiting</div>
+<p class="howto">Run the highway with DD. <b>&#9664; &#9654;</b> switch lanes, <b>&#9650;</b> jumps barriers, <b>&#9660;</b> slides under signs. Skim past danger for <b>NEAR-MISS +25</b>. Every 500m the road levels up &mdash; faster, meaner. Unlock new runners as your best level climbs.</p>
+<div id="hud">
+  <span id="hScore">SCORE 0</span>
+  <span id="hDist">0m</span>
+  <span id="hLevel">LEVEL 1</span>
+  <span id="hBest">BEST 0</span>
+</div>
+<div id="wrap">
+  <canvas id="cv" width="420" height="620"></canvas>
+  <div class="overlay" id="startOv">
+    <h2>HAWK HIGHWAY</h2>
+    <p>One more run. That's all it ever takes.<br>How far can DD fly down this highway?</p>
+    <p class="big" id="startInfo">BEST 0</p>
+    <div class="skins" id="skinRow"></div>
+    <button class="go" id="startBtn">START RUN</button>
+    <p>Buttons, arrow keys, or swipe on the road.</p>
+  </div>
+  <div class="overlay" id="endOv" style="display:none">
+    <h2 id="endTitle">WRECKED!</h2>
+    <p class="big" id="endStats">SCORE 0</p>
+    <p id="endMsg">The highway always offers one more run.</p>
+    <button class="go" id="againBtn">RUN AGAIN</button>
+  </div>
+  <div class="overlay" id="pauseOv" style="display:none">
+    <h2>PAUSED</h2>
+    <p class="big" id="pauseStats">SCORE 0</p>
+    <button class="go" id="resumeBtn">KEEP RUNNING</button>
+    <button class="go" id="restartBtn" style="background:#ffe9a8">RESTART</button>
+  </div>
+</div>
+<div id="ctl">
+  <button id="bLeft" aria-label="Move left">&#9664;</button>
+  <button id="bJump" aria-label="Jump">&#9650;</button>
+  <button id="bSlide" aria-label="Slide">&#9660;</button>
+  <button id="bRight" aria-label="Move right">&#9654;</button>
+</div>
+<button id="pauseBtn">PAUSE</button>
+<p class="keys">Keys: &#8592; &#8594; lanes &middot; &#8593;/W jump &middot; &#8595;/S slide &middot; P pause &middot; Sound on the speaker below</p>
+
+<script src="../assets/dd-immersive.js"></script>
+<script>
+(function(){
+'use strict';
+var W=420,H=620;
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var SKINS=[
+ {id:'dd',name:'DD',unlock:0,body:'#39FF14',hat:'#0a0a0a',label:'DD'},
+ {id:'cowboy',name:'COWBOY DD',unlock:3,body:'#39FF14',hat:'#7a4a12',label:'COWBOY'},
+ {id:'gold',name:'GOLD BOOTS',unlock:5,body:'#ffd94a',hat:'#0a0a0a',label:'GOLD'},
+ {id:'crown',name:'THE CROWN',unlock:8,body:'#ffe9a8',hat:'#ffd94a',label:'CROWN'}
+];
+var save={};
+try{save=JSON.parse(localStorage.getItem('ddHawkHighway')||'{}');}catch(e){save={};}
+if(typeof save.best!=='number')save.best=0;
+if(typeof save.bestLevel!=='number')save.bestLevel=1;
+if(!save.skin)save.skin='dd';
+function store(){try{localStorage.setItem('ddHawkHighway',JSON.stringify(save));}catch(e){}}
+function skin(){for(var i=0;i<SKINS.length;i++)if(SKINS[i].id===save.skin)return SKINS[i];return SKINS[0];}
+
+var run=false,paused=false,over=false;
+var score=0,dist=0,level=1,speed=0,lane=1,laneX=0,jumpY=0,jumpV=0,sliding=0,frame=0,last=0,raf=0;
+var obs=[],roadOff=0,flash='',flashT=0;
+var LANES=[92,210,328];
+function hud(){
+  document.getElementById('hScore').textContent='SCORE '+Math.floor(score);
+  document.getElementById('hDist').textContent=Math.floor(dist)+'m';
+  document.getElementById('hLevel').textContent='LEVEL '+level;
+  document.getElementById('hBest').textContent='BEST '+save.best;
+}
+function renderSkins(){
+  var row=document.getElementById('skinRow');row.innerHTML='';
+  SKINS.forEach(function(s){
+    var locked=save.bestLevel<s.unlock;
+    var b=document.createElement('button');
+    b.className='skin'+(save.skin===s.id?' sel':'')+(locked?' locked':'');
+    b.textContent=locked?('\u{1F512} '+s.name+' · L'+s.unlock):s.name;
+    b.onclick=function(){if(locked)return;save.skin=s.id;store();renderSkins();draw();};
+    row.appendChild(b);
+  });
+  document.getElementById('startInfo').textContent='BEST '+save.best+' · BEST LEVEL '+save.bestLevel;
+}
+function spawn(){
+  var kind=Math.random();
+  var type=kind<0.45?'barrier':(kind<0.75?'sign':'cone');
+  var l=Math.floor(Math.random()*3);
+  obs.push({lane:l,type:type,y:-70,passed:false,near:false});
+}
+function reset(){
+  score=0;dist=0;level=1;speed=5.2;lane=1;laneX=LANES[1];jumpY=0;jumpV=0;sliding=0;obs=[];frame=0;flash='';flashT=0;roadOff=0;
+}
+function startGame(){
+  reset();run=true;paused=false;over=false;
+  document.getElementById('startOv').style.display='none';
+  document.getElementById('endOv').style.display='none';
+  document.getElementById('pauseOv').style.display='none';
+  hud();last=performance.now();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+}
+function endGame(){
+  run=false;over=true;
+  var sc=Math.floor(score);
+  if(sc>save.best)save.best=sc;
+  if(level>save.bestLevel)save.bestLevel=level;
+  store();hud();renderSkins();
+  document.getElementById('endStats').textContent='SCORE '+sc+' · '+Math.floor(dist)+'m · LEVEL '+level;
+  document.getElementById('endMsg').textContent=sc>=save.best&&sc>0?'NEW BEST. The highway remembers. One more run?':'Best '+save.best+'. The highway always offers one more run.';
+  document.getElementById('endOv').style.display='flex';
+}
+function setPaused(p){
+  if(!run||over)return;
+  paused=p;
+  document.getElementById('pauseOv').style.display=p?'flex':'none';
+  if(p)document.getElementById('pauseStats').textContent='SCORE '+Math.floor(score)+' · '+Math.floor(dist)+'m';
+  if(!p){last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+}
+function moveLane(d){if(!run||paused)return;lane=Math.max(0,Math.min(2,lane+d));}
+function jump(){if(!run||paused)return;if(jumpY===0){jumpV=-15.5;sliding=0;}}
+function slide(){if(!run||paused)return;if(jumpY<0){jumpV=14;}sliding=26;}
+function step(dt){
+  frame++;
+  dist+=speed*dt*0.055;
+  score+=speed*dt*0.11;
+  var nl=1+Math.floor(dist/500);
+  if(nl>level){level=nl;speed=Math.min(13,5.2+(level-1)*0.85);flash='LEVEL '+level+' — FASTER!';flashT=80;if(level>save.bestLevel){save.bestLevel=level;store();}}
+  laneX+=(LANES[lane]-laneX)*0.3;
+  if(jumpV!==0||jumpY<0){jumpY+=jumpV;jumpV+=0.95;if(jumpY>=0){jumpY=0;jumpV=0;}}
+  if(sliding>0)sliding--;
+  roadOff=(roadOff+speed)%64;
+  if(frame%Math.max(26,52-level*2)===0&&Math.random()<0.9)spawn();
+  var py=H-120+jumpY;
+  for(var i=obs.length-1;i>=0;i--){
+    var o=obs[i];o.y+=speed*dt*0.98;
+    if(!o.passed&&o.y>H-105){
+      o.passed=true;
+      var sameLane=o.lane===lane;
+      var hit=false;
+      if(sameLane){
+        if(o.type==='barrier'&&jumpY>-52)hit=true;
+        if(o.type==='sign'&&sliding<=0)hit=true;
+        if(o.type==='cone')hit=true;
+      }
+      if(hit){endGame();return;}
+      if(!sameLane&&Math.abs(o.lane-lane)===1){score+=25;flash='NEAR MISS +25';flashT=45;}
+      else score+=5;
+    }
+    if(o.y>H+90)obs.splice(i,1);
+  }
+  if(flashT>0)flashT--;
+  hud();
+}
+function draw(){
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0d2f45');g.addColorStop(1,'#071a10');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#123524';ctx.fillRect(0,0,58,H);ctx.fillRect(W-58,0,58,H);
+  ctx.fillStyle='#1d5c33';for(var y=-64+roadOff;y<H;y+=64){ctx.fillRect(6,y,14,34);ctx.fillRect(W-20,y,14,34);}
+  ctx.fillStyle='#22404f';ctx.fillRect(58,0,W-116,H);
+  ctx.strokeStyle='#ffe9a8';ctx.lineWidth=4;ctx.setLineDash([26,38]);ctx.lineDashOffset=roadOff;
+  [151,269].forEach(function(x){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();});
+  ctx.setLineDash([]);
+  ctx.fillStyle='#39FF14';ctx.font='900 15px Arial';ctx.textAlign='center';
+  ctx.fillText('DISMUKES RECRUITING · HAWK HIGHWAY',W/2,24);
+  obs.forEach(function(o){
+    var x=LANES[o.lane];
+    if(o.type==='barrier'){ctx.fillStyle='#ff5340';ctx.fillRect(x-44,o.y,88,26);ctx.fillStyle='#fff';ctx.fillRect(x-44,o.y+9,88,8);ctx.fillStyle='#7a0f04';ctx.fillRect(x-40,o.y+26,10,12);ctx.fillRect(x+30,o.y+26,10,12);}
+    else if(o.type==='sign'){ctx.fillStyle='#5b6b76';ctx.fillRect(x-4,o.y-64,8,64);ctx.fillStyle='#ffd94a';ctx.fillRect(x-52,o.y-96,104,36);ctx.fillStyle='#04140a';ctx.font='900 15px Arial';ctx.fillText('LOW SIGN',x,o.y-72);}
+    else{ctx.fillStyle='#ff8c1a';ctx.beginPath();ctx.moveTo(x,o.y-30);ctx.lineTo(x+17,o.y+12);ctx.lineTo(x-17,o.y+12);ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(x-11,o.y-6,22,6);}
+  });
+  // DD runner
+  var sk=skin(),px=laneX,py=H-120+jumpY,duck=sliding>0;
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(px,H-58,30,8,0,0,7);ctx.fill();
+  ctx.fillStyle=sk.body;
+  if(duck){ctx.fillRect(px-20,py+22,40,20);}
+  else{ctx.fillRect(px-16,py+6,32,34);}
+  ctx.fillStyle='#f2c184';ctx.beginPath();ctx.arc(px,(duck?py+16:py-6),13,0,7);ctx.fill();
+  ctx.fillStyle=sk.hat;
+  if(sk.id==='crown'){ctx.fillRect(px-13,(duck?py-2:py-24),26,8);ctx.fillRect(px-13,(duck?py-9:py-31),6,8);ctx.fillRect(px-3,(duck?py-11:py-33),6,10);ctx.fillRect(px+7,(duck?py-9:py-31),6,8);}
+  else if(sk.id==='cowboy'){ctx.fillRect(px-19,(duck?py+1:py-21),38,6);ctx.fillRect(px-10,(duck?py-8:py-28),20,9);}
+  else{ctx.fillRect(px-13,(duck?py+1:py-21),26,7);}
+  ctx.fillStyle='#04140a';ctx.font='900 11px Arial';ctx.fillText(sk.label,px,(duck?py+36:py+26));
+  if(!duck){var sw=Math.sin(frame*0.35)*9;ctx.strokeStyle='#0a3d16';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(px-8,py+40);ctx.lineTo(px-8+sw,py+58);ctx.moveTo(px+8,py+40);ctx.lineTo(px+8-sw,py+58);ctx.stroke();}
+  if(flashT>0){ctx.fillStyle='#ffd94a';ctx.font='900 24px Arial';ctx.fillText(flash,W/2,84);}
+  if(paused){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);}
+}
+function loop(now){
+  if(!run||paused)return;
+  var dt=Math.min(3,(now-last)/16.7);last=now;
+  step(dt);draw();
+  if(run)raf=requestAnimationFrame(loop);
+}
+document.getElementById('startBtn').onclick=startGame;
+document.getElementById('againBtn').onclick=startGame;
+document.getElementById('restartBtn').onclick=startGame;
+document.getElementById('resumeBtn').onclick=function(){setPaused(false);};
+document.getElementById('pauseBtn').onclick=function(){if(run&&!over)setPaused(!paused);};
+document.getElementById('bLeft').onclick=function(){moveLane(-1);};
+document.getElementById('bRight').onclick=function(){moveLane(1);};
+document.getElementById('bJump').onclick=jump;
+document.getElementById('bSlide').onclick=slide;
+var tx=0,ty=0;
+cv.addEventListener('touchstart',function(e){tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+cv.addEventListener('touchend',function(e){
+  if(!run)return;
+  var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)<14&&Math.abs(dy)<14){jump();return;}
+  if(Math.abs(dx)>Math.abs(dy))moveLane(dx>0?1:-1);else if(dy<0)jump();else slide();
+},{passive:true});
+cv.addEventListener('pointerdown',function(){if(run&&document.getElementById('startOv').style.display==='none'){} });
+document.addEventListener('keydown',function(e){
+  if(e.key==='ArrowLeft')moveLane(-1);
+  else if(e.key==='ArrowRight')moveLane(1);
+  else if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'){jump();e.preventDefault();}
+  else if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')slide();
+  else if(e.key===' '){jump();e.preventDefault();}
+  else if(e.key==='p'||e.key==='P'){if(run)setPaused(!paused);}
+});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&run)setPaused(true);});
+window.DDGame={state:function(){return{run:run,paused:paused,over:over,score:Math.floor(score),dist:Math.floor(dist),level:level,lane:lane,best:save.best,bestLevel:save.bestLevel,skin:save.skin,obs:obs.length};}};
+reset();renderSkins();hud();draw();
+})();
+</script>
+</body>
+</html>

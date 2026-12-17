@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>DD Crew Tycoon — DD Games | Dismukes Recruiting</title>
+<meta name="description" content="DD Crew Tycoon: tap to put hands to work, buy hands, tools, trucks and a yard. Numbers keep climbing, even while you're away. Crew levels unlock the whole tree. A free DD game from Dismukes Recruiting.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background:#07130a; color:#eaffea; font-family: Arial, Helvetica, sans-serif; text-align:center; padding:10px 8px 30px; }
+  a.back { color:#39FF14; font-weight:800; text-decoration:none; display:inline-block; margin:4px 0 2px; font-size:17px; }
+  h1 { color:#39FF14; font-size:32px; letter-spacing:1px; margin:2px 0; }
+  .brand { color:#ffe9a8; font-weight:700; margin-bottom:6px; }
+  .howto { color:#bff5bf; font-size:15px; margin:0 auto 8px; max-width:430px; line-height:1.4; }
+  #bank { background:#0e2413; border:3px solid #39FF14; border-radius:16px; max-width:430px; margin:0 auto 8px; padding:12px 10px; }
+  #money { color:#ffd94a; font-size:34px; font-weight:900; line-height:1.05; }
+  #rates { color:#bff5bf; font-weight:800; font-size:15px; margin-top:3px; }
+  #lvlWrap { max-width:430px; margin:0 auto 8px; }
+  #lvlTxt { font-weight:900; color:#ffe9a8; font-size:16px; margin-bottom:4px; }
+  #lvlBar { background:#0e2413; border:2px solid #1f7a2e; border-radius:99px; height:18px; overflow:hidden; }
+  #lvlFill { background:#39FF14; height:100%; width:0%; transition:width .3s; }
+  #tapBtn { background:#39FF14; color:#04140a; border:none; border-radius:18px; font-family:inherit; font-weight:900; font-size:24px; width:min(430px,96vw); padding:24px 10px; box-shadow:0 6px 0 #1f7a2e; cursor:pointer; touch-action:manipulation; }
+  #tapBtn:active { transform:translateY(4px); box-shadow:0 2px 0 #1f7a2e; }
+  #tapBtn small { display:block; font-size:15px; font-weight:800; margin-top:3px; }
+  h3 { color:#39FF14; margin:16px 0 6px; font-size:20px; letter-spacing:.5px; }
+  .shop { max-width:430px; margin:0 auto; display:flex; flex-direction:column; gap:8px; }
+  .item { background:#0e2413; border:2px solid #1f7a2e; border-radius:14px; padding:10px; display:flex; align-items:center; gap:10px; text-align:left; }
+  .item .ic { font-size:29px; }
+  .item .tx { flex:1; }
+  .item .nm { font-weight:900; font-size:17px; }
+  .item .ds { color:#bff5bf; font-size:13px; line-height:1.3; }
+  .item .own { color:#ffe9a8; font-weight:800; font-size:13px; }
+  .buy { background:#39FF14; color:#04140a; border:none; border-radius:10px; font-family:inherit; font-weight:900; font-size:16px; padding:12px 13px; cursor:pointer; min-width:96px; }
+  .buy:disabled { background:#2a3d2e; color:#7d9a84; cursor:default; }
+  .item.locked { opacity:.55; }
+  #msg { min-height:22px; color:#ffd94a; font-weight:900; font-size:16px; margin-top:10px; }
+  #resetBtn { background:#123d1c; color:#eaffea; border:2px solid #39FF14; border-radius:10px; font-family:inherit; padding:9px 16px; font-weight:800; font-size:14px; margin-top:12px; cursor:pointer; }
+  .keys { color:#8fd98f; font-size:13px; margin-top:8px; }
+</style>
+</head>
+<body>
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script>
+<a class="back" href="../games.html">&larr; All DD games</a>
+<h1>DD CREW TYCOON</h1>
+<div class="brand">Tap. Hire. Build the crew. &mdash; by Dismukes Recruiting</div>
+<p class="howto">Every tap puts a hand to work and the money lands. Spend it on <b>hands, tools, trucks and a yard</b> &mdash; they keep earning on their own, <b>even while you're away</b> (up to 2 hours). Lifetime earnings raise your <b>Crew Level</b> and unlock the next row of the tree. The numbers never have to stop.</p>
+
+<div id="bank">
+  <div id="money">$0</div>
+  <div id="rates">+$1 per tap &middot; +$0/sec</div>
+</div>
+<div id="lvlWrap">
+  <div id="lvlTxt">CREW LEVEL 1</div>
+  <div id="lvlBar"><div id="lvlFill"></div></div>
+</div>
+<button id="tapBtn">PUT A HAND TO WORK<small id="tapSub">+$1 per tap</small></button>
+
+<h3>THE CREW TREE</h3>
+<div class="shop" id="shop"></div>
+<div id="msg" role="status"></div>
+<button id="resetBtn">Start over (wipes the crew)</button>
+<p class="keys">Your crew, money and level are saved on this phone. Nobody pays real money here &mdash; it's a game.</p>
+
+<script src="../assets/dd-immersive.js"></script>
+<script>
+(function(){
+'use strict';
+var ITEMS=[
+ {id:'gloves',ic:'\u{1F9E4}',name:'Work Gloves',desc:'+$1 per tap. Every hand starts somewhere.',base:15,kind:'tap',power:1,unlock:1},
+ {id:'hand',ic:'\u{1F590}',name:'Extra Hand',desc:'A worker who earns $1/sec on his own.',base:40,kind:'auto',power:1,unlock:1},
+ {id:'belt',ic:'\u{1F9F0}',name:'Tool Belt',desc:'+$3 per tap. Loaded and ready.',base:160,kind:'tap',power:3,unlock:2},
+ {id:'blaster',ic:'\u{1F4A8}',name:'Blast Rig',desc:'Earns $6/sec. Loud money.',base:420,kind:'auto',power:6,unlock:2},
+ {id:'foreman',ic:'\u{1F9D1}\u200D\u{1F3ED}',name:'Foreman',desc:'+$10 per tap — he makes every tap count double-time.',base:1500,kind:'tap',power:10,unlock:3},
+ {id:'crew',ic:'\u{1F465}',name:'Second Crew',desc:'A whole second crew earning $30/sec.',base:5200,kind:'auto',power:30,unlock:4},
+ {id:'truck',ic:'\u{1F69A}',name:'Yard Truck',desc:'+$40 per tap. The truck shows up, the money shows up.',base:21000,kind:'tap',power:40,unlock:5},
+ {id:'yard',ic:'\u{1F3ED}',name:'The Yard & Office',desc:'Earns $160/sec. Now it\'s a real operation.',base:85000,kind:'auto',power:160,unlock:6},
+ {id:'hawk',ic:'\u{1F985}',name:'Watch Hawk Crew Watch',desc:'Every crew watched, every dollar counted: $700/sec.',base:400000,kind:'auto',power:700,unlock:8}
+];
+var LVL_NEED=[0,100,400,1200,3200,8000,20000,50000,120000,300000,800000,2000000];
+var save={};
+try{save=JSON.parse(localStorage.getItem('ddCrewTycoon')||'{}');}catch(e){save={};}
+if(typeof save.money!=='number')save.money=0;
+if(typeof save.lifetime!=='number')save.lifetime=save.money;
+if(!save.own)save.own={};
+if(typeof save.last!=='number')save.last=Date.now();
+function store(){save.last=Date.now();try{localStorage.setItem('ddCrewTycoon',JSON.stringify(save));}catch(e){}}
+function level(){
+  var l=1;
+  for(var i=0;i<LVL_NEED.length;i++)if(save.lifetime>=LVL_NEED[i])l=i+1;
+  return l;
+}
+function perTap(){var v=1;ITEMS.forEach(function(it){if(it.kind==='tap')v+=it.power*(save.own[it.id]||0);});return v;}
+function perSec(){var v=0;ITEMS.forEach(function(it){if(it.kind==='auto')v+=it.power*(save.own[it.id]||0);});return v;}
+function cost(it){return Math.floor(it.base*Math.pow(1.55,save.own[it.id]||0));}
+function fmt(n){
+  n=Math.floor(n);
+  if(n<1000)return '$'+n;
+  if(n<1000000)return '$'+(n/1000).toFixed(n<10000?2:1).replace(/\.0+$/,'').replace(/(\.\d)0$/,'$1')+'K';
+  if(n<1000000000)return '$'+(n/1000000).toFixed(2).replace(/\.0+$/,'').replace(/(\.\d)0$/,'$1')+'M';
+  return '$'+(n/1000000000).toFixed(2)+'B';
+}
+var msgEl=document.getElementById('msg'),msgT=0;
+function say(t){msgEl.textContent=t;msgT=90;}
+function render(){
+  document.getElementById('money').textContent=fmt(save.money);
+  document.getElementById('rates').textContent='+$'+perTap()+' per tap · +$'+perSec()+'/sec';
+  document.getElementById('tapSub').textContent='+$'+perTap()+' per tap';
+  var l=level();
+  document.getElementById('lvlTxt').textContent='CREW LEVEL '+l+(l<LVL_NEED.length?' · next at $'+LVL_NEED[l].toLocaleString()+' lifetime':' · TOP CREW');
+  var cur=LVL_NEED[l-1]||0,next=LVL_NEED[l];
+  document.getElementById('lvlFill').style.width=next?Math.min(100,((save.lifetime-cur)/(next-cur))*100)+'%':'100%';
+  var shop=document.getElementById('shop');shop.innerHTML='';
+  ITEMS.forEach(function(it){
+    var locked=level()<it.unlock,own=save.own[it.id]||0,c=cost(it);
+    var div=document.createElement('div');div.className='item'+(locked?' locked':'');
+    div.innerHTML='<div class="ic">'+it.ic+'</div><div class="tx"><div class="nm">'+it.name+'</div><div class="ds">'+(locked?('\u{1F512} Unlocks at Crew Level '+it.unlock):it.desc)+'</div><div class="own">OWNED: '+own+'</div></div>';
+    var b=document.createElement('button');b.className='buy';b.id='buy-'+it.id;
+    b.textContent=locked?'LEVEL '+it.unlock:('BUY '+fmt(c));
+    b.disabled=locked||save.money<c;
+    b.onclick=function(){buy(it.id);};
+    div.appendChild(b);shop.appendChild(div);
+  });
+}
+function buy(id){
+  var it=null;ITEMS.forEach(function(x){if(x.id===id)it=x;});
+  if(!it||level()<it.unlock)return;
+  var c=cost(it);
+  if(save.money<c){say('Not enough yet — keep tapping.');return;}
+  save.money-=c;save.own[id]=(save.own[id]||0)+1;store();
+  say(it.name+' on the crew! '+(it.kind==='tap'?('Tap now pays +$'+perTap()):('Crew now earns +$'+perSec()+'/sec')));
+  render();
+}
+document.getElementById('tapBtn').onclick=function(){
+  var before=level();
+  save.money+=perTap();save.lifetime+=perTap();store();
+  if(level()>before)say('CREW LEVEL '+level()+'! New gear unlocked in the tree.');
+  render();
+};
+document.getElementById('resetBtn').onclick=function(){
+  if(!confirm('Wipe the crew and start over at $0?'))return;
+  save={money:0,lifetime:0,own:{},last:Date.now()};store();say('Fresh start. One hand, big plans.');render();
+};
+// offline earnings: up to 2 hours at the crew's rate
+(function(){
+  var away=Math.floor((Date.now()-save.last)/1000);
+  var ps=perSec();
+  if(away>20&&ps>0){
+    var earned=Math.min(away,7200)*ps;
+    save.money+=earned;save.lifetime+=earned;store();
+    say('Your crew kept working while you were gone: +$'+earned.toLocaleString()+'.');
+  }
+})();
+render();
+setInterval(function(){
+  var ps=perSec();
+  if(ps>0){save.money+=ps;save.lifetime+=ps;store();render();}
+  if(msgT>0){msgT--;if(msgT===0)msgEl.textContent='';}
+  frame++;
+},1000);
+var frame=0;
+window.addEventListener('pagehide',store);
+document.addEventListener('visibilitychange',function(){if(document.hidden)store();});
+window.DDGame={state:function(){return{money:Math.floor(save.money),lifetime:Math.floor(save.lifetime),level:level(),perTap:perTap(),perSec:perSec(),own:save.own};}};
+})();
+</script>
+</body>
+</html>

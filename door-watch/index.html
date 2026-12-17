@@ -18,7 +18,7 @@
       .hud { display:flex; gap:18px; flex-wrap:wrap; font-size:1.05rem; margin:0 0 10px; }
       .hud strong { font-size:1.3rem; color:var(--green); }
       .stage { position:relative; border:2px solid var(--line); border-radius:14px; overflow:hidden; background:#0d141b; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
-      canvas { display:block; width:100%; height:auto; }
+      #cv { display:block; width:100%; height:auto; }
       .overlay { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:rgba(0,0,0,.85); padding:20px; }
       .overlay[hidden] { display:none; }
       .overlay h2 { margin:0 0 8px; font-size:1.7rem; text-transform:uppercase; }
@@ -47,6 +47,7 @@
         <div class="overlay" id="startOver">
           <h2>Door Watch</h2>
           <p>Doors open for a heartbeat. Tap a door with a crew member (hard hat) to let them in — miss one and it costs a life. Trouble in red? Let it close on its own. Tapping trouble costs a life too. 45 seconds on the watch.</p>
+          <p id="goldLine" style="color:#ffd94a;font-weight:800"></p>
           <button class="big-btn" id="startBtn" type="button">START</button>
         </div>
         <div class="overlay" id="endOver" hidden>
@@ -96,8 +97,8 @@
         var g = ctx.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, '#101c26'); g.addColorStop(1, '#1d1a12');
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        // hawk perched top center, watching
-        ctx.fillStyle = 'rgba(57,255,20,.9)';
+        // hawk perched top center, watching — GOLDEN once a 100+ shift is banked
+        ctx.fillStyle = (load('best') || 0) >= 100 ? '#ffd94a' : 'rgba(57,255,20,.9)';
         ctx.beginPath(); ctx.ellipse(168, 42, 17, 7, -0.35, 0, 7); ctx.fill();
         ctx.beginPath(); ctx.ellipse(194, 36, 13, 5, 0.5, 0, 7); ctx.fill();
         ctx.fillStyle = '#0d141b'; ctx.beginPath(); ctx.arc(161, 39, 2.4, 0, 7); ctx.fill();
@@ -252,6 +253,7 @@ DDG.crewIn=()=>{streak++;const sh=render();
  P.best=Math.max(P.best,score);P.bestShift=Math.max(P.bestShift,sh);DDG.save(KEY,P);
  DDG.score(score,'Crew in');DDG.state({shift:sh,lives:lives,time:timeLeft})};
 DDG.ended=()=>{P.best=Math.max(P.best,score);DDG.save(KEY,P);render();DDG.score(score,'Crew in')};
+document.getElementById('goldLine').textContent=P.best>=100?'🏆 GOLDEN HAWK on watch — unlocked by your best shift.':'🏆 Bank a 100+ shift to put the GOLDEN HAWK on watch.';
 render();DDG.score(0,'Crew in');
 })();
 </script>

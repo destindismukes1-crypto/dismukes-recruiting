@@ -23,7 +23,9 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const css=document.createElement('style');
 css.textContent=`
 #ddImmersive{position:fixed;inset:0;z-index:99980;pointer-events:none;overflow:hidden}
-#ddImmersive canvas{position:absolute;inset:0;width:100%;height:100%}
+#ddImmersive canvas{position:absolute;inset:0;width:100%;height:100%;
+ background:transparent!important;border:0!important;border-radius:0!important;
+ box-shadow:none!important;margin:0!important;padding:0!important;max-width:none!important}
 #ddImmersive .vig{position:absolute;inset:0;background:
  radial-gradient(ellipse at 50% 42%,transparent 52%,rgba(0,0,0,.42) 100%),
  linear-gradient(rgba(0,0,0,.20),transparent 14%,transparent 86%,rgba(0,0,0,.26))}
@@ -57,6 +59,12 @@ if(d.splash!=='0'){
  const h=document.createElement('h1');h.textContent=title.toUpperCase();
  const p=document.createElement('p');p.textContent=d.sub||'DISMUKES RECRUITING · REAL PLAYERS';
  s.append(e,h,p);document.body.append(s);setTimeout(()=>s.remove(),2300);
+ /* If a WebView throttles timers/animations (in-app browsers do), the
+    splash must still never sit on the game: first tap anywhere, or the
+    page becoming visible again, dismisses it at once. */
+ const kill=()=>{const el=document.getElementById('ddSplash');if(el)el.remove()};
+ addEventListener('pointerdown',kill,{once:true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)kill()});
 }
 /* living particles in this game's own weather */
 const cv=root.querySelector('canvas'),g=cv.getContext('2d');

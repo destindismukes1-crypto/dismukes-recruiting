@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hawk Egg Trail — DD Games | Dismukes Recruiting</title>
+<meta name="description" content="Hawk Egg Trail: guide DD's hawk, eat the golden eggs, grow the trail. Crown eggs pay big. Levels and unlockable trails, saved on your phone. A free DD game from Dismukes Recruiting.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background:#07130a; color:#eaffea; font-family: Arial, Helvetica, sans-serif; text-align:center; padding:10px 8px 26px; }
+  a.back { color:#39FF14; font-weight:800; text-decoration:none; display:inline-block; margin:4px 0 2px; font-size:17px; }
+  h1 { color:#39FF14; font-size:32px; letter-spacing:1px; margin:2px 0; }
+  .brand { color:#ffe9a8; font-weight:700; margin-bottom:6px; }
+  .howto { color:#bff5bf; font-size:15px; margin:0 auto 8px; max-width:430px; line-height:1.35; }
+  #hud { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:6px auto; max-width:430px; }
+  #hud span { background:#0e2413; border:2px solid #1f7a2e; border-radius:10px; padding:5px 9px; font-weight:800; font-size:15px; }
+  #wrap { position:relative; width:min(420px,96vw); margin:0 auto; }
+  #cv { display:block; width:100%; height:auto; background:#0a2013; border:3px solid #39FF14; border-radius:16px; touch-action:none; }
+  .overlay { position:absolute; inset:0; background:rgba(3,12,5,.93); border-radius:16px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; padding:16px; z-index:5; }
+  .overlay h2 { color:#39FF14; font-size:27px; line-height:1.1; }
+  .overlay p { color:#eaffea; font-size:15px; line-height:1.4; max-width:330px; }
+  .overlay .big { font-size:19px; color:#ffe9a8; font-weight:800; }
+  button { font-family:inherit; cursor:pointer; border:none; border-radius:12px; font-weight:900; }
+  .go { background:#39FF14; color:#04140a; font-size:21px; padding:14px 30px; box-shadow:0 4px 0 #1f7a2e; }
+  .go:active { transform:translateY(3px); box-shadow:none; }
+  .skins { display:flex; gap:6px; flex-wrap:wrap; justify-content:center; }
+  .skin { background:#0e2413; color:#eaffea; border:2px solid #1f7a2e; padding:9px 11px; font-size:14px; }
+  .skin.sel { border-color:#ffd94a; color:#ffd94a; }
+  .skin.locked { opacity:.45; }
+  #pad { display:grid; grid-template-columns:64px 64px 64px; gap:8px; justify-content:center; margin-top:10px; }
+  #pad button { background:#123d1c; color:#eaffea; border:2px solid #39FF14; font-size:22px; padding:12px 0; min-height:56px; }
+  #pad button:active { background:#1f7a2e; }
+  #pad .sp { visibility:hidden; }
+  .keys { color:#8fd98f; font-size:13px; margin-top:8px; }
+  #pauseBtn { background:#123d1c; color:#eaffea; border:2px solid #39FF14; padding:10px 18px; font-size:16px; margin-top:8px; }
+</style>
+</head>
+<body>
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script>
+<a class="back" href="../games.html">&larr; All DD games</a>
+<h1>HAWK EGG TRAIL</h1>
+<div class="brand">Eat. Grow. Don't bite your own trail. &mdash; by Dismukes Recruiting</div>
+<p class="howto">Steer DD's hawk with the <b>pad, arrow keys, or a swipe</b>. Every <b>golden egg</b> grows your trail and pays 10. A <b>crown egg</b> pays 50. Walls and your own trail end the run. Every 8 eggs is a new level &mdash; faster, and the yard grows thorn blocks. Unlock new trail colors as your best level climbs.</p>
+<div id="hud">
+  <span id="hScore">SCORE 0</span>
+  <span id="hEggs">EGGS 0</span>
+  <span id="hLevel">LEVEL 1</span>
+  <span id="hBest">BEST 0</span>
+</div>
+<div id="wrap">
+  <canvas id="cv" width="420" height="520"></canvas>
+  <div class="overlay" id="startOv">
+    <h2>HAWK EGG TRAIL</h2>
+    <p>The trail always looks manageable.<br>Right up until it doesn't. One more egg?</p>
+    <p class="big" id="startInfo">BEST 0</p>
+    <div class="skins" id="skinRow"></div>
+    <button class="go" id="startBtn">START EATING</button>
+    <p>Pad, arrow keys, or swipe the yard.</p>
+  </div>
+  <div class="overlay" id="endOv" style="display:none">
+    <h2 id="endTitle">TRAIL TANGLED!</h2>
+    <p class="big" id="endStats">SCORE 0</p>
+    <p id="endMsg">One more egg. That's how it always starts.</p>
+    <button class="go" id="againBtn">EAT AGAIN</button>
+  </div>
+  <div class="overlay" id="pauseOv" style="display:none">
+    <h2>PAUSED</h2>
+    <p class="big" id="pauseStats">SCORE 0</p>
+    <button class="go" id="resumeBtn">KEEP EATING</button>
+    <button class="go" id="restartBtn" style="background:#ffe9a8">RESTART</button>
+  </div>
+</div>
+<div id="pad">
+  <span class="sp"></span><button id="pUp" aria-label="Up">&#9650;</button><span class="sp"></span>
+  <button id="pLeft" aria-label="Left">&#9664;</button><button id="pDown" aria-label="Down">&#9660;</button><button id="pRight" aria-label="Right">&#9654;</button>
+</div>
+<button id="pauseBtn">PAUSE</button>
+<p class="keys">Keys: arrows / WASD steer &middot; P pause &middot; Sound on the speaker below</p>
+
+<script src="../assets/dd-immersive.js"></script>
+<script>
+(function(){
+'use strict';
+var COLS=21,ROWS=26,CELL=20,W=420,H=520;
+var cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+var TRAILS=[
+ {id:'green',name:'GREEN TRAIL',unlock:0,c:'#39FF14'},
+ {id:'gold',name:'GOLD TRAIL',unlock:3,c:'#ffd94a'},
+ {id:'sky',name:'SKY TRAIL',unlock:5,c:'#4fc3ff'},
+ {id:'crown',name:'CROWN TRAIL',unlock:8,c:'#fff3c4'}
+];
+var save={};
+try{save=JSON.parse(localStorage.getItem('ddHawkEggTrail')||'{}');}catch(e){save={};}
+if(typeof save.best!=='number')save.best=0;
+if(typeof save.bestLevel!=='number')save.bestLevel=1;
+if(!save.skin)save.skin='green';
+function store(){try{localStorage.setItem('ddHawkEggTrail',JSON.stringify(save));}catch(e){}}
+function trail(){for(var i=0;i<TRAILS.length;i++)if(TRAILS[i].id===save.skin)return TRAILS[i];return TRAILS[0];}
+
+var run=false,paused=false,over=false;
+var snake=[],dir={x:1,y:0},nextDir={x:1,y:0},egg=null,crown=null,crownT=0,blocks=[];
+var score=0,eggs=0,tickMs=150,timer=0,last=0,raf=0,flash='',flashT=0;
+function level(){return 1+Math.floor(eggs/8);}
+function hud(){
+  document.getElementById('hScore').textContent='SCORE '+score;
+  document.getElementById('hEggs').textContent='EGGS '+eggs;
+  document.getElementById('hLevel').textContent='LEVEL '+level();
+  document.getElementById('hBest').textContent='BEST '+save.best;
+}
+function renderSkins(){
+  var row=document.getElementById('skinRow');row.innerHTML='';
+  TRAILS.forEach(function(s){
+    var locked=save.bestLevel<s.unlock;
+    var b=document.createElement('button');
+    b.className='skin'+(save.skin===s.id?' sel':'')+(locked?' locked':'');
+    b.textContent=locked?('\u{1F512} '+s.name+' · L'+s.unlock):s.name;
+    b.onclick=function(){if(locked)return;save.skin=s.id;store();renderSkins();draw();};
+    row.appendChild(b);
+  });
+  document.getElementById('startInfo').textContent='BEST '+save.best+' · BEST LEVEL '+save.bestLevel;
+}
+function freeCell(){
+  for(var tries=0;tries<200;tries++){
+    var c={x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)};
+    var bad=false;
+    for(var i=0;i<snake.length;i++)if(snake[i].x===c.x&&snake[i].y===c.y)bad=true;
+    for(var j=0;j<blocks.length;j++)if(blocks[j].x===c.x&&blocks[j].y===c.y)bad=true;
+    if(egg&&egg.x===c.x&&egg.y===c.y)bad=true;
+    if(crown&&crown.x===c.x&&crown.y===c.y)bad=true;
+    if(!bad)return c;
+  }
+  return {x:1,y:1};
+}
+function placeBlocks(){
+  blocks=[];
+  var n=Math.min(10,(level()-1)*2);
+  for(var i=0;i<n;i++)blocks.push(freeCell());
+}
+function reset(){
+  snake=[{x:10,y:13},{x:9,y:13},{x:8,y:13},{x:7,y:13}];
+  dir={x:1,y:0};nextDir={x:1,y:0};
+  score=0;eggs=0;tickMs=150;crown=null;crownT=0;flash='';flashT=0;
+  blocks=[];egg=freeCell();
+}
+function startGame(){
+  reset();run=true;paused=false;over=false;
+  document.getElementById('startOv').style.display='none';
+  document.getElementById('endOv').style.display='none';
+  document.getElementById('pauseOv').style.display='none';
+  hud();last=performance.now();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
+}
+function endGame(){
+  run=false;over=true;
+  if(score>save.best)save.best=score;
+  if(level()>save.bestLevel)save.bestLevel=level();
+  store();hud();renderSkins();
+  document.getElementById('endStats').textContent='SCORE '+score+' · '+eggs+' EGGS · LEVEL '+level();
+  document.getElementById('endMsg').textContent='Best '+save.best+'. One more egg. That\'s how it always starts.';
+  document.getElementById('endOv').style.display='flex';
+}
+function setPaused(p){
+  if(!run||over)return;
+  paused=p;
+  document.getElementById('pauseOv').style.display=p?'flex':'none';
+  if(p)document.getElementById('pauseStats').textContent='SCORE '+score+' · '+eggs+' EGGS';
+  if(!p){last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
+}
+function steer(x,y){
+  if(dir.x===-x&&dir.y===-y)return;
+  if(dir.x===x&&dir.y===y)return;
+  nextDir={x:x,y:y};
+}
+function tick(){
+  dir=nextDir;
+  var head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  if(head.x<0||head.y<0||head.x>=COLS||head.y>=ROWS){endGame();return;}
+  for(var i=0;i<blocks.length;i++)if(blocks[i].x===head.x&&blocks[i].y===head.y){endGame();return;}
+  for(var j=0;j<snake.length-1;j++)if(snake[j].x===head.x&&snake[j].y===head.y){endGame();return;}
+  snake.unshift(head);
+  var ate=false;
+  if(egg&&head.x===egg.x&&head.y===egg.y){score+=10;eggs++;ate=true;egg=freeCell();if(eggs%8===0){tickMs=Math.max(78,tickMs-11);placeBlocks();flash='LEVEL '+level()+' — FASTER!';flashT=60;if(level()>save.bestLevel){save.bestLevel=level();store();}}if(eggs%5===0&&!crown){crown=freeCell();crownT=26;}}
+  if(crown&&head.x===crown.x&&head.y===crown.y){score+=50;eggs++;ate=true;crown=null;flash='CROWN EGG +50';flashT=60;}
+  if(!ate)snake.pop();
+  if(crown){crownT--;if(crownT<=0)crown=null;}
+  if(flashT>0)flashT--;
+  hud();
+}
+function draw(){
+  var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0c2b16');g.addColorStop(1,'#07130a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(57,255,20,.07)';ctx.lineWidth=1;
+  for(var x=1;x<COLS;x++){ctx.beginPath();ctx.moveTo(x*CELL,0);ctx.lineTo(x*CELL,H);ctx.stroke();}
+  for(var y=1;y<ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*CELL);ctx.lineTo(W,y*CELL);ctx.stroke();}
+  ctx.fillStyle='#39FF14';ctx.font='900 13px Arial';ctx.textAlign='center';
+  ctx.fillText('HAWK EGG TRAIL · DISMUKES RECRUITING',W/2,15);
+  blocks.forEach(function(b){ctx.fillStyle='#7a4a12';ctx.fillRect(b.x*CELL+1,b.y*CELL+1,CELL-2,CELL-2);ctx.fillStyle='#3d2406';ctx.fillRect(b.x*CELL+5,b.y*CELL+5,CELL-10,CELL-10);});
+  if(egg){ctx.fillStyle='#ffd94a';ctx.beginPath();ctx.ellipse(egg.x*CELL+10,egg.y*CELL+10,7,8.5,0,0,7);ctx.fill();ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.ellipse(egg.x*CELL+7,egg.y*CELL+7,2.6,3.4,0,0,7);ctx.fill();}
+  if(crown){ctx.fillStyle='#ffd94a';ctx.beginPath();ctx.ellipse(crown.x*CELL+10,crown.y*CELL+10,8,9.5,0,0,7);ctx.fill();ctx.fillStyle='#ff5340';ctx.fillRect(crown.x*CELL+4,crown.y*CELL-4,12,5);}
+  var tc=trail().c;
+  for(var i=snake.length-1;i>=0;i--){
+    var s=snake[i];
+    ctx.fillStyle=i===0?'#ffe9a8':tc;
+    ctx.globalAlpha=i===0?1:Math.max(.35,1-i/snake.length*0.6);
+    ctx.fillRect(s.x*CELL+1.5,s.y*CELL+1.5,CELL-3,CELL-3);
+  }
+  ctx.globalAlpha=1;
+  var hd=snake[0];
+  ctx.fillStyle='#04140a';
+  ctx.beginPath();ctx.arc(hd.x*CELL+7,hd.y*CELL+8,1.8,0,7);ctx.arc(hd.x*CELL+13,hd.y*CELL+8,1.8,0,7);ctx.fill();
+  ctx.fillStyle='#ff8c1a';ctx.beginPath();
+  var bx=hd.x*CELL+10+dir.x*8,by=hd.y*CELL+10+dir.y*8;
+  ctx.moveTo(bx+ (dir.y!==0?4:dir.x*5),by+(dir.x!==0?4:dir.y*5));
+  ctx.lineTo(bx-(dir.y!==0?4:dir.x*5),by-(dir.x!==0?4:dir.y*5));
+  ctx.lineTo(bx+dir.x*7,by+dir.y*7);ctx.closePath();ctx.fill();
+  if(flashT>0){ctx.fillStyle='#ffd94a';ctx.font='900 22px Arial';ctx.fillText(flash,W/2,44);}
+  if(paused){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);}
+}
+function loop(now){
+  if(!run||paused)return;
+  var dt=now-last;last=now;timer+=dt;
+  while(timer>=tickMs&&run){timer-=tickMs;tick();}
+  draw();
+  if(run)raf=requestAnimationFrame(loop);
+}
+document.getElementById('startBtn').onclick=startGame;
+document.getElementById('againBtn').onclick=startGame;
+document.getElementById('restartBtn').onclick=startGame;
+document.getElementById('resumeBtn').onclick=function(){setPaused(false);};
+document.getElementById('pauseBtn').onclick=function(){if(run&&!over)setPaused(!paused);};
+document.getElementById('pUp').onclick=function(){steer(0,-1);};
+document.getElementById('pDown').onclick=function(){steer(0,1);};
+document.getElementById('pLeft').onclick=function(){steer(-1,0);};
+document.getElementById('pRight').onclick=function(){steer(1,0);};
+var tx=0,ty=0;
+cv.addEventListener('touchstart',function(e){tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+cv.addEventListener('touchend',function(e){
+  var dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;
+  if(Math.abs(dx)<12&&Math.abs(dy)<12)return;
+  if(Math.abs(dx)>Math.abs(dy))steer(dx>0?1:-1,0);else steer(0,dy>0?1:-1);
+},{passive:true});
+document.addEventListener('keydown',function(e){
+  if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'){steer(0,-1);e.preventDefault();}
+  else if(e.key==='ArrowDown'||e.key==='s'||e.key==='S'){steer(0,1);e.preventDefault();}
+  else if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A'){steer(-1,0);e.preventDefault();}
+  else if(e.key==='ArrowRight'||e.key==='d'||e.key==='D'){steer(1,0);e.preventDefault();}
+  else if(e.key==='p'||e.key==='P'){if(run)setPaused(!paused);}
+});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&run)setPaused(true);});
+window.DDGame={state:function(){return{run:run,paused:paused,over:over,score:score,eggs:eggs,level:level(),len:snake.length,best:save.best,bestLevel:save.bestLevel,skin:save.skin,head:snake[0],egg:egg,dir:dir};}};
+reset();renderSkins();hud();draw();
+})();
+</script>
+</body>
+</html>
