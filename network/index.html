@@ -764,7 +764,14 @@ body[data-auth="in"] #ddTopBar{gap:8px}
 #bellBtn #noticeBadge{top:1px;right:1px}
 body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color:#000!important}
 @media(max-width:380px){#bellBtn{flex-basis:54px;width:54px}.dd-wordmark>span{display:none}}
+/* Public profile share: member's own choice, no contact. */
+.dd-privacy-line{border:3px solid #39FF14;background:#071207;border-radius:18px;padding:18px;font-size:23px;font-weight:900;text-align:center}
+#mySharePanel{border:3px solid #FF6A00;border-radius:18px;padding:18px;margin:16px 0;background:#070707}
+#mySharePanel canvas{display:block;max-width:100%;height:auto;margin:14px auto;border-radius:18px}
+#myShareQr{width:min(340px,88vw);background:#fff}
 </style>
+<script src="../assets/site/qrcode-generator.js"></script>
+<script src="../assets/site/dd-profile-card.js"></script>
 </head>
 <body class="easy-board" data-auth="checking" data-tab="feed">
 <main class="wrap">
@@ -1089,13 +1096,13 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 <h2 id="accountHeading">Make your free account</h2>
 <div class="card" id="frontDoor">
 <h3>🕸️ Workers and companies. Free.</h3>
-<p>Post your work. Find crews and jobs. <strong>Contact stays private through Dismukes Recruiting. No job is promised.</strong></p>
+<p>Post your work. Find crews and jobs.</p><p class="dd-privacy-line">Companies find you. Your number stays private. Destin makes the intro.</p><p><strong>Workers free. Workers never pay. No job is guaranteed.</strong></p>
 <p class="small">Trade doors: <a href="../join/painters-blasters/">Painters &amp; Blasters</a> · <a href="../join/welders/">Welders</a> · <a href="../join/electricians/">Electricians</a> · <a href="../join/traveling-crews/">Traveling Crews</a></p>
 </div>
 <div class="card" id="authCard">
 <form id="authForm" autocomplete="on" novalidate>
 <div class="auth-pick" role="group" aria-label="New here or already have an account"><button type="button" id="authNew" aria-pressed="true">NEW HERE</button><button type="button" id="authHave" aria-pressed="false">I HAVE AN ACCOUNT</button></div>
-<p style="margin-top:0"><strong>Free. Email + a password you make. That is all.</strong><br><span class="small">Contact stays private through Dismukes Recruiting. No job is promised. Workers never pay.</span></p><label for="authEmail">Your email</label><input id="authEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="name@gmail.com">
+<p style="margin-top:0"><strong>Free. Email + a password you make. That is all.</strong><br><span class="small"><strong>Companies find you. Your number stays private. Destin makes the intro.</strong> Workers never pay. No job is guaranteed.</span></p><label for="authEmail">Your email</label><input id="authEmail" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="name@gmail.com">
 <label for="authPassword">Your password</label><input id="authPassword" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" minlength="6" required placeholder="At least 6 characters">
 <p class="auth-rule">Password: at least 6 characters. You make it up — nobody here can see it.</p>
 <button class="clear" id="showPasswordBtn" type="button" aria-pressed="false">👁️ SHOW PASSWORD</button>
@@ -1390,6 +1397,14 @@ function readAuthCallback(hash,search){
 var authCallback=readAuthCallback(location.hash,location.search);
 var cameFromLink=authCallback.present;
 var wantedPost=new URLSearchParams(location.search).get("post")||"";
+/* A public-profile intro tap carries only that public profile id.
+   Keep it on this phone through free account, login and publishing;
+   opening the link creates no lead and sends nothing. */
+var ddIntroId=window.DDProfileShare?DDProfileShare.cleanId(new URLSearchParams(location.search).get("intro")):"";
+try{
+ if(ddIntroId)localStorage.setItem("dd-intro-profile",ddIntroId);
+ else if(window.DDProfileShare)ddIntroId=DDProfileShare.cleanId(localStorage.getItem("dd-intro-profile"));
+}catch(e){}
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 if(!window.supabase){document.body.dataset.auth="out";
  var _s=document.getElementById("authStatus");
@@ -1903,7 +1918,7 @@ document.addEventListener("click",async function(e){
   await loadEndorsements();renderCurrentProfile();return;}
  var cp=e.target.closest?e.target.closest("[data-copy-card]"):null;
  if(cp){e.preventDefault();
-  var door="https://dismukesrecruiting.com/network/#profile/"+cp.dataset.copyCard;
+  var door=window.DDProfileShare?DDProfileShare.profileUrl(cp.dataset.copyCard):"https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(cp.dataset.copyCard);
   var note=cp.parentElement.querySelector("[data-card-status]");
   try{
    if(!navigator.clipboard||!navigator.clipboard.writeText)throw new Error("no clipboard");
@@ -2049,6 +2064,8 @@ function renderMine(p){
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
    +profileTop(p,true)
    +'<button class="bigbtn" type="button" id="changeProfileBtn">✏️ CHANGE MY PROFILE</button>'
+   +'<button class="bigbtn" type="button" id="shareMyProfileBtn" aria-expanded="false" style="background:#FF6A00">🎟️ SHARE MY PROFILE</button>'
+   +'<div id="mySharePanel" hidden></div>'
    +'<p class="status" id="photoStatus" role="status" aria-live="polite"></p>'
    +'<div class="photo-preview" id="photoPreview" hidden><p><strong id="photoPreviewText"></strong></p><img id="photoPreviewImg" alt="Picture preview">'
    +'<button class="bigbtn" type="button" id="savePhotoBtn">✅ SAVE THIS PICTURE</button>'
@@ -2067,7 +2084,7 @@ function renderMine(p){
    +(p.is_public?'<button class="bigbtn" type="button" data-go-profile="'+esc(p.profile_id)+'">👀 SEE MY PAGE</button>':"")
    +'<a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
- if(p)bindPhotoControls(p);
+ if(p){bindPhotoControls(p);bindMyProfileShare(p);}
  el("profileFormHead").textContent=p?"✏️ Change my profile":"✏️ Make my profile";
  el("editShortcuts").hidden=!p; el("publishBtn").hidden=!(p&&!p.is_public);
  var er=el("editReadyBtn"); if(er)er.hidden=!(p&&(p.kind==="worker"||p.kind==="owner"));
@@ -2190,6 +2207,7 @@ async function saveProfile(makePublic){if(!user)return;
  await refreshMine();await loadDir();await loadFeed();await loadStories();if(myProfile)renderMine(myProfile);
  el("formStatus").className="status";
  el("formStatus").textContent=makePublic?"✅ Saved. Your new name and words are up everywhere.":"✅ Saved private. Only you can see it.";
+ if(makePublic&&ddHandleIntro())return;
  el("formStatus").scrollIntoView({behavior:"smooth",block:"center"});}
 el("profileForm").addEventListener("submit",function(e){e.preventDefault();saveProfile(myProfile?!!myProfile.is_public:true);});
 el("savePrivateBtn").onclick=function(){saveProfile(false);};
@@ -5540,6 +5558,127 @@ document.addEventListener("click",function(e){
  var a=e.target.closest?e.target.closest('a[href^="#"]'):null; if(!a||!user)return;
  var map={"#work-feed":"feed","#directory":"people","#post-tab":"post","#all-our-doors":"doors","#put-dd-on-my-phone":"doors","#my-profile-first":"me","#make-my-profile":"me"};
  if(map[a.getAttribute("href")]){e.preventDefault();showTab(map[a.getAttribute("href")]);}});
+
+/* Share my public profile: explicit member choice only. This does
+   not change post Share, which stays inside the network. The card
+   and QR are drawn on this phone from already-public words, with no
+   phone, email, auth id or private contact, and nothing sends by
+   itself. */
+function bindMyProfileShare(p){
+ var btn=el("shareMyProfileBtn"),panel=el("mySharePanel");
+ if(!btn||!panel)return;
+ btn.onclick=async function(){
+  if(!panel.hidden){panel.hidden=true;btn.setAttribute("aria-expanded","false");
+   btn.textContent="🎟️ SHARE MY PROFILE";return;}
+  panel.hidden=false;btn.setAttribute("aria-expanded","true");
+  btn.textContent="✕ CLOSE SHARE MY PROFILE";
+  if(!p.is_public){
+   panel.innerHTML='<h3>🎟️ Share my profile</h3>'
+    +'<p><strong>Your profile is private, so there is no public link to share.</strong> Publish it first. Your phone number and email still never show.</p>'
+    +'<button class="bigbtn" type="button" id="shareGoPublish">GO TO PUBLISH</button>';
+   el("shareGoPublish").onclick=function(){
+    el("profileForm").scrollIntoView({behavior:"smooth",block:"start"});};
+   panel.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(!window.DDProfileShare){
+   panel.innerHTML='<p><strong>The share card did not load on this phone.</strong> Refresh and tap SHARE MY PROFILE again. Nothing was sent.</p>';
+   return;}
+  panel.innerHTML='<h3>🎟️ Your public job ticket</h3><p>Drawing your card and QR on this phone…</p>';
+  var row=profiles.filter(function(x){return x.profile_id===p.profile_id;})[0]||p;
+  var ready=!!(readyIds[p.profile_id]||p.ready_to_work);
+  var today=(readyToday||[]).some(function(x){return x.profile_id===p.profile_id;});
+  var pub=DDProfileShare.normalize(row,ready,today);
+  var url=DDProfileShare.profileUrl(p.profile_id),avatar=null;
+  if(row.avatar_path){
+   var signed=await privateImage(row.avatar_path);
+   if(signed&&signed.url)avatar=await DDProfileShare.loadImage(signed.url);}
+  if(panel.hidden||!myProfile||myProfile.profile_id!==p.profile_id)return;
+  panel.innerHTML='<h3>🎟️ Your public job ticket</h3>'
+   +'<p class="dd-privacy-line">'+esc(DDProfileShare.PRIVACY)+'</p>'
+   +'<p><strong>See it before you share it.</strong> Public words only — no phone number, email or direct contact. Workers never pay. No job guaranteed.</p>'
+   +'<canvas id="myShareCanvas" width="1080" height="1500" aria-label="My public profile job-ticket share card"></canvas>'
+   +'<button class="bigbtn" type="button" id="myShareSend">📣 SHARE MY PROFILE</button>'
+   +'<button class="btn orange" type="button" id="myShareCopy">🔗 COPY PROFILE LINK</button>'
+   +'<button class="btn orange" type="button" id="myShareSaveCard">⬇️ SAVE CARD PICTURE</button>'
+   +'<h3>▦ My profile QR code</h3>'
+   +'<p>The QR holds your public profile link only.</p>'
+   +'<canvas id="myShareQr" width="760" height="760" aria-label="QR code for my public profile"></canvas>'
+   +'<button class="btn orange" type="button" id="myShareSaveQr">⬇️ SAVE QR PICTURE</button>'
+   +'<a class="btn orange" href="'+esc(url)+'">👀 OPEN MY PUBLIC PROFILE</a>'
+   +'<p class="status" id="myShareStatus" role="status" aria-live="polite"></p>'
+   +'<p class="small">Nothing sends by itself. You pick who gets it. Post Share still stays inside DD Trade Network.</p>';
+  try{
+   DDProfileShare.drawCard(el("myShareCanvas"),pub,url,avatar);
+   DDProfileShare.drawQr(el("myShareQr"),url);
+  }catch(e){
+   el("myShareStatus").className="status error";
+   el("myShareStatus").textContent="The card or QR could not draw on this phone. Your public link is still "+url;}
+  var words=pub.name+(pub.trade?" · "+pub.trade:"")+" on DD Trade Network. "+
+   DDProfileShare.PRIVACY+" Workers never pay. No job guaranteed.";
+  el("myShareSend").onclick=async function(){
+   var st=el("myShareStatus");st.className="status";st.textContent="Opening your share choices…";
+   if(navigator.share){
+    try{await navigator.share({title:pub.name+" — DD Trade Network",text:words,url:url});
+     st.textContent="Thank you for passing it on.";}
+    catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent.":
+      (await DDProfileShare.copyText(url)?"Profile link copied.":"Copy this link: "+url);}}
+   else st.textContent=await DDProfileShare.copyText(url)?"Profile link copied.":"Copy this link: "+url;};
+  el("myShareCopy").onclick=async function(){
+   el("myShareStatus").textContent=await DDProfileShare.copyText(url)?
+    "✅ Profile link copied. It carries no contact.":"Copy this link: "+url;};
+  el("myShareSaveCard").onclick=async function(){
+   el("myShareStatus").textContent=await DDProfileShare.download(el("myShareCanvas"),"dd-trade-network-profile-card.png")?
+    "✅ Card picture saved.":"This phone would not save the picture. The card and link above still work.";};
+  el("myShareSaveQr").onclick=async function(){
+   el("myShareStatus").textContent=await DDProfileShare.download(el("myShareQr"),"dd-trade-network-profile-qr.png")?
+    "✅ QR picture saved.":"This phone would not save the QR picture.";};
+  panel.scrollIntoView({behavior:"smooth",block:"start"});};}
+function ddClearIntro(){ddIntroId="";
+ try{localStorage.removeItem("dd-intro-profile");}catch(e){}}
+function ddHandleIntro(){
+ if(!ddIntroId)return false;
+ if(!user){
+  var a=el("authStatus");
+  if(a){a.className="status";
+   a.textContent="Sign in or make your free account first. Your intro request will be waiting here — opening the profile created no lead.";}
+  el("authCard").scrollIntoView({behavior:"smooth",block:"start"});
+  return true;}
+ if(directoryBad){
+  el("linkStatus").className="status error";
+  el("linkStatus").textContent="Profiles could not load, so that intro request is still waiting on this phone. Refresh and it will try again. No lead was created.";
+  return true;}
+ var target=profiles.filter(function(x){return x.profile_id===ddIntroId;})[0];
+ if(!target){
+  ddClearIntro();
+  el("linkStatus").className="status error";
+  el("linkStatus").textContent="That profile is not showing now. It may be private, hidden, or gone. No lead was created.";
+  return true;}
+ if(!myProfile||!myProfile.is_public){
+  showTab("me",true);
+  el("formStatus").className="status";
+  el("formStatus").textContent=(myProfile?"Publish your public profile first.":"Make and publish your free profile first.")+
+   " Your intro request is waiting on this phone — no lead has been created yet.";
+  return true;}
+ if(target.profile_id===myProfile.profile_id){
+  ddClearIntro();showTab("me",true);
+  el("formStatus").textContent="That is your own public profile. No lead was created.";
+  return true;}
+ hidden=hidden.filter(function(x){return x!==target.profile_id;});
+ try{localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));}catch(e){}
+ var eligible=(myProfile.kind==="company"&&target.kind==="worker")||
+  (myProfile.kind!=="company"&&target.kind==="company");
+ if(eligible){
+  var targetId=target.profile_id;ddClearIntro();
+  handshakeDraft={profileId:myProfile.profile_id,target:targetId,note:""};
+  menuDoor("handshake");return true;}
+ if(myProfile.kind==="owner"){ddClearIntro();goProfile(target.profile_id);return true;}
+ /* Same honest fallback as CONNECT THROUGH DISMUKES on a profile:
+    a private word to Destin only, never the named person. */
+ ddClearIntro();showTab("feed",true);openMessageDestin();
+ el("messageDestinText").value="Destin, I want to connect through Dismukes Recruiting with "+
+  target.display_name+" — "+target.trade+". What I need: ";
+ menuGo("messageDestinCard");
+ el("messageDestinText").focus();
+ return true;}
 var shownId=undefined;
 async function applySession(session){
  var id=session&&session.user?session.user.id:null;
@@ -5554,6 +5693,7 @@ async function applySession(session){
   showTab(!mine||cameFromLink||goStraight?"me":"feed",true);cameFromLink=false;goStraight=false;}
  else renderMine(null);
  await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();
+ if(ddHandleIntro())return;
  if(user&&profileHashId())goProfile(profileHashId(),true);else openWantedPost();}
 function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
