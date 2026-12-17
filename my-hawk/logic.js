@@ -56,7 +56,7 @@ export function backupEmailCheck(value, doors = []) {
 /**
  * Same locks for the second alert person: a real-looking address, never a
  * watched door, and an empty box clears it. Saving an address never proves
- * the mailbox exists, and email only goes out once email alerts are connected.
+ * the mailbox exists, and alert email delivery is still being tested.
  */
 export function secondAlertEmailCheck(value, doors = []) {
   return alertEmailCheck(value, doors, "second alert person");
@@ -245,8 +245,8 @@ export const WATCH_HAWK_PAYMENT_LINK =
  * Destin's existing $15 a month payment link, tied to the signed-in account.
  * The checkout may say "Dismukes Recruiting Subscription" — that is the same
  * link. This only builds the address; it does not prove payment. Paid
- * features turn on automatically after Stripe confirms payment, which may
- * take a moment.
+ * unlock is connected to Stripe, but a real customer payment has not
+ * tested it yet.
  */
 export function checkoutUrl(user) {
   const id = String(user?.id ?? "").trim();
@@ -372,13 +372,13 @@ export function plainError(error, context = "") {
   // Door first: the database message starts "Watch Hawk plan limit:",
   // so a hawk check first would misread a door limit.
   if (raw.includes("door") && (raw.includes("limit") || raw.includes("maximum") || raw.includes("only"))) {
-    return "You have reached the door limit for your plan. Free is 1 door. Remove a door first, or use the $15 link below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh after checkout.";
+    return "You have reached the door limit for your plan. Free is 1 door. Remove a door first, or use the $15 link below. The paid unlock is connected to Stripe but a real customer payment has not tested it yet — if it does not turn on, call (423) 523-9361 and do not pay twice.";
   }
   if (raw.includes("hawk") && (raw.includes("limit") || raw.includes("maximum") || raw.includes("only"))) {
-    return "You have reached the hawk limit for your plan. Free is 1 hawk. Remove a hawk first, or use the $15 link below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh after checkout.";
+    return "You have reached the hawk limit for your plan. Free is 1 hawk. Remove a hawk first, or use the $15 link below. The paid unlock is connected to Stripe but a real customer payment has not tested it yet — if it does not turn on, call (423) 523-9361 and do not pay twice.";
   }
   if (raw.includes("limit") || raw.includes("plan")) {
-    return "That goes past the limit for your plan. Free is 1 hawk and 1 door. The $15 link is below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh after checkout.";
+    return "That goes past the limit for your plan. Free is 1 hawk and 1 door. The $15 link is below. The paid unlock is connected to Stripe but a real customer payment has not tested it yet — if it does not turn on, call (423) 523-9361 and do not pay twice.";
   }
   if (code === "23505" || raw.includes("duplicate") || raw.includes("unique")) {
     return context === "door"

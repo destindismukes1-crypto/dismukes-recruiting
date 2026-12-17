@@ -49,7 +49,8 @@ function limitsBox() {
     <p>DNS looking fine does <strong>not</strong> prove a mailbox is alive. Mail being accepted, or not bouncing, does not prove it either.</p>
     <p><strong>Green</strong> only means outside checks passed <em>and</em> a real confirmation for that door is on record in the window.</p>
     <p><strong>Yellow</strong> means can't tell. <strong>Red</strong> means a confirmed problem, re-checked first.</p>
-    <p class="small">No promise that every problem gets caught, or caught the minute it starts.</p>
+    <p><strong>We only turn green on a real answer — silence is never called working.</strong></p>
+    <p class="small">Scheduled checks are set to run about every 30 minutes, free doors included. That is not constant watching: a problem can start between checks, and outside DNS cannot see a locked mailbox or read your mail. No promise that every problem gets caught, or caught the minute it starts.</p>
   </section>`;
 }
 
@@ -59,16 +60,25 @@ function paidShapeBox() {
   return `
   <section class="card">
     <h2>Free, or $15 a month</h2>
-    <p><strong>Free:</strong> 1 hawk and 1 door, the checks, and a weekly proof note once email alerts are connected.</p>
-    <p><strong>$15 a month:</strong> the paid record is set for up to 3 hawks and 3 doors, plus check now, a second alert person, and an outage clock on each door.</p>
-    <p class="small">Check now, the second alert person box, and the outage clock are built here for active paid and founder records. Alert emails and texts still depend on those services being connected — the dashboard says exactly where that stands.</p>
-    <p><strong>Straight truth:</strong> the $15 checkout is real, and paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh this page after checkout.</p>
+    <p><strong>Free first:</strong> 1 hawk and 1 door, name your hawk and pick his color, the scheduled outside checks about every 30 minutes, and the weekly proof note built in. No card.</p>
+    <p><strong>$15 a month, if you want more:</strong> the paid record is set for up to 3 hawks and 3 doors, plus check now (once per 10 minutes), a second alert person, and an outage clock on each door. Paid doors are on the same scheduled rounds as free doors — check now is the extra look.</p>
+    <p class="small">Alert emails (red, and no longer red) and the weekly proof note are built in and go to your backup email, never the watched door. First real customer delivery is still being tested, so this dashboard — the light, the check time, and the proof-note record — is the record to trust. Texts are not on yet.</p>
+    <p><strong>Straight truth:</strong> the $15 checkout is real and the paid unlock is connected to Stripe, but a real customer payment has not tested it yet. If you pay and it does not turn on, call (423) 523-9361 — do not pay twice.</p>
     <p class="small">The checkout may say <strong>Dismukes Recruiting Subscription</strong>. That is Destin's same $15 a month link.</p>
     ${alreadyPaid
       ? "<p><strong>Your account already has the paid or founder record, so there is no payment button here.</strong></p>"
       : url
         ? `<p><a href="${escapeHtml(url)}"><strong>Get $15 a month</strong></a></p>`
         : "<p><strong>Sign in first</strong> so the $15 link is tied to your own Watch Hawk account.</p>"}
+  </section>`;
+}
+
+function crewBox() {
+  return `
+  <section class="card">
+    <h2>Need hands too?</h2>
+    <p>Watch Hawk is by Dismukes Recruiting. If the job needs painters, blasters, welders, or other hands, request a crew and Destin gets it direct. Pay is up front, and no job or crew is promised until it is real.</p>
+    <p><a href="https://dismukesrecruiting.com/need-a-crew.html"><strong>Request Crew</strong></a></p>
   </section>`;
 }
 
@@ -100,8 +110,9 @@ function renderSignedOut() {
   root.innerHTML = `
     ${noticeHtml()}
     <section class="card">
-      <h2>Get your own Watch Hawk</h2>
-      <p>Put in your email. We send you a sign-in link. No password to make up, and we never ask for your mailbox password.</p>
+      <h2>Start free — get your own Watch Hawk</h2>
+      <p>Put in your email. We send you a sign-in link. No password to make up, no card, and we never ask for your mailbox password.</p>
+      <p class="small">Then, in order: name your hawk, add the business email door you control, and save a different backup email for alerts. Your door starts yellow until a real check runs.</p>
       <form id="sign-in">
         <label for="login-email">Your email</label>
         <input id="login-email" type="email" autocomplete="email" required value="${escapeHtml(loginEmail)}">
@@ -109,6 +120,7 @@ function renderSignedOut() {
       </form>
     </section>
     ${paidShapeBox()}
+    ${crewBox()}
     ${limitsBox()}`;
 
   document.querySelector("#sign-in").addEventListener("submit", async (event) => {
@@ -121,7 +133,7 @@ function renderSignedOut() {
     }
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.href.split("#")[0] },
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
     });
     notice = error
       ? { kind: "error", text: signInError(error) }
@@ -183,6 +195,7 @@ function doorHtml(door) {
         <p class="muted">${escapeHtml(wording.detail)}</p>
         ${check?.summary ? `<p>${escapeHtml(check.summary)}</p>` : ""}
         <p class="small">Last checked: ${escapeHtml(check ? formatTime(check.checked_at) : "Not checked yet")}</p>
+        ${cleanStreakHtml(door, check)}
         <p class="small">Hawk: ${escapeHtml(hawk?.name || "not found")}
           ${door.paused ? '<span class="pill">Paused</span>' : ""}
           ${door.verification_status === "verified"
@@ -199,6 +212,17 @@ function doorHtml(door) {
     </div>
     <p class="small">Tap “I got mail at this door” only when real mail reached you there. It records your confirmation for the next check. It does not turn the light green by itself.</p>
   </div>`;
+}
+
+// Real habit layer only: consecutive stored green checks, never invented days.
+function cleanStreakHtml(door, latest) {
+  if (!latest || latest.light !== "green") return "";
+  const checks = checksByDoor.get(door.id) || [];
+  if (!checks.length || checks[0].checked_at !== latest.checked_at) return "";
+  let n = 0;
+  for (const c of checks) { if (c.light !== "green") break; n += 1; }
+  if (!n) return "";
+  return `<p class="small"><strong>Clean checks in a row:</strong> ${n} real stored check${n === 1 ? "" : "s"}${n === checks.length ? " in the history loaded" : ""}.</p>`;
 }
 
 function alertHtml(alert) {
@@ -222,7 +246,7 @@ function formatDay(value) {
 }
 
 function paidUpsell(feature) {
-  return `<p class="small"><strong>${escapeHtml(feature)}</strong> is part of $15 a month. The $15 link is below. Paid features turn on automatically after Stripe confirms payment. It may take a moment — refresh this page after checkout.</p>`;
+  return `<p class="small"><strong>${escapeHtml(feature)}</strong> is part of $15 a month. The $15 link is below. The paid unlock is connected to Stripe but has not been through a real customer payment yet — if it does not turn on after checkout, call (423) 523-9361 and do not pay twice.</p>`;
 }
 
 function outageHtml(door) {
@@ -245,7 +269,9 @@ function outageHtml(door) {
 }
 
 function checkNowHtml() {
-  if (!hasPaidAccess(entitlement)) return paidUpsell("Check now");
+  if (!hasPaidAccess(entitlement)) {
+    return '<p class="small">Your free door is in the scheduled checks about every 30 minutes.</p>' + paidUpsell("Check now");
+  }
   if (!doors.length) return '<p class="small"><strong>Check now:</strong> add a door first, then this can check it.</p>';
   return `
     <button type="button" id="check-now">Check now</button>
@@ -263,7 +289,7 @@ function weeklyProofHtml() {
   if (proof.state === "recorded") {
     return `<p class="small"><strong>Weekly proof note:</strong> the week of ${escapeHtml(formatDay(proof.week_start))} is on record as ${escapeHtml(proof.status)}. It is not marked sent.</p>`;
   }
-  return '<p class="small"><strong>Weekly proof note:</strong> none on record yet. The weekly proof note goes to your backup email once email alerts are connected.</p>';
+  return '<p class="small"><strong>Weekly proof note:</strong> none on record yet. The weekly proof note is built in for an account with a door and a backup email; first real customer delivery is still being tested, and a note is only called sent when the record here says sent.</p>';
 }
 
 function secondAlertHtml() {
@@ -272,7 +298,7 @@ function secondAlertHtml() {
     <section class="card">
       <h2>Second alert person</h2>
       <p>One more person who gets the alert if a door goes red, so it does not rest on one inbox.</p>
-      <p class="small">Never a watched door itself. ${saved ? `Saved now: ${escapeHtml(saved)}` : "Nobody saved yet."} Email alerts only go out once email alerts are connected, so saving a person here is not proof an email was sent.</p>
+      <p class="small">Never a watched door itself. ${saved ? `Saved now: ${escapeHtml(saved)}` : "Nobody saved yet."} Alert email is built in, but first real customer delivery is still being tested, so saving a person here is not proof an email was sent.</p>
       ${hasPaidAccess(entitlement) ? `
       <form id="second-alert-email">
         <label for="second-alert-input">Second alert person email</label>
@@ -325,7 +351,7 @@ function renderDashboard() {
 
     <section class="card">
       <h2>Backup email for alerts</h2>
-      <p>When email alerts are connected, they go to this backup email — <strong>never to the watched door itself</strong>. If a door goes down, an alert sent to that door would never reach you.</p>
+      <p>Alert emails and the weekly proof note are built to go to this backup email — <strong>never to the watched door itself</strong>. If a door goes down, an alert sent to that door would never reach you. First real customer delivery is still being tested.</p>
       <p class="small">Use a different email you can still open. ${profile?.backup_email ? `Saved now: ${escapeHtml(profile.backup_email)}` : "No backup email saved yet, so no alert email can be sent."}</p>
       <form id="backup-email">
         <label for="backup-email-input">Backup email</label>
@@ -381,6 +407,7 @@ function renderDashboard() {
     </section>
 
     ${paidShapeBox()}
+    ${crewBox()}
     ${limitsBox()}`;
 
   bindDashboard();
@@ -407,11 +434,11 @@ function bindDashboard() {
     const { error } = await supabase.from("profiles")
       .upsert({ id: user.id, backup_email: check.email }, { onConflict: "id" });
     await refresh(error
-      ? { kind: "error", text: signInError(error) }
+      ? { kind: "error", text: plainError(error) }
       : {
           kind: "notice",
           text: check.email
-            ? "Backup email saved. When email alerts are connected, they go there, never to the watched door."
+            ? "Backup email saved. Alerts are built to go there, never to the watched door. Delivery is still being tested."
             : "Backup email cleared. No alert email can be sent until you save one.",
         });
   });
@@ -420,11 +447,11 @@ function bindDashboard() {
     const { error } = await supabase.from("profiles")
       .upsert({ id: user.id, second_alert_email: email }, { onConflict: "id" });
     await refresh(error
-      ? { kind: "error", text: signInError(error) }
+      ? { kind: "error", text: plainError(error) }
       : {
           kind: "notice",
           text: email
-            ? "Second alert person saved. Email alerts only go out once email alerts are connected."
+            ? "Second alert person saved. Alert email delivery is still being tested, so this is not proof an email was sent."
             : "Second alert person cleared.",
         });
   }
@@ -445,7 +472,7 @@ function bindDashboard() {
         { onConflict: "id" },
       );
     await refresh(error
-      ? { kind: "error", text: signInError(error) }
+      ? { kind: "error", text: plainError(error) }
       : {
           kind: "notice",
           text: phone
@@ -547,6 +574,10 @@ function bindDashboard() {
     if (!isValidEmail(email)) {
       return showDoorError("That email does not look complete. Check it and tap Add this door again.");
     }
+    if ([profile?.backup_email, profile?.second_alert_email]
+        .some((saved) => saved && normalizeEmail(saved) === email)) {
+      return showDoorError("That address is saved for your alerts, and alerts can never go to the watched door itself. Save a different backup email above first, then add this door.");
+    }
     if (!document.querySelector("#door-consent").checked) {
       return showDoorError("Tick the box that says this door is yours or you control it for your business, then tap Add this door again.");
     }
@@ -577,7 +608,7 @@ function bindDashboard() {
         kind: "owner",
       });
       await refresh(error
-        ? { kind: "error", text: signInError(error) }
+        ? { kind: "error", text: plainError(error) }
         : { kind: "notice", text: "Confirmation recorded. The next check can use it. This alone does not turn the light green." });
     });
   });
@@ -586,7 +617,7 @@ function bindDashboard() {
     button.addEventListener("click", async () => {
       const { error } = await supabase.rpc("acknowledge_alert", { alert_id: button.dataset.id });
       await refresh(error
-        ? { kind: "error", text: signInError(error) }
+        ? { kind: "error", text: plainError(error) }
         : { kind: "notice", text: "Marked as seen." });
     });
   });
@@ -618,7 +649,7 @@ function bindDashboard() {
 }
 
 async function loadData() {
-  const [planResult, profileResult, hawkResult, doorResult, alertResult, checkResult, weeklyResult] =
+  const [planResult, profileResult, hawkResult, doorResult, alertResult, checkResult, weeklyResult, latestResult] =
     await Promise.all([
       supabase.from("entitlements")
         .select("plan,status,current_period_end")
@@ -641,6 +672,10 @@ async function loadData() {
       supabase.from("weekly_proof_notes")
         .select("week_start,status,sent_at")
         .order("week_start", { ascending: false }).limit(12),
+      // True latest check per door: the 200-row history alone can drop a
+      // paused or quiet door and falsely call it not checked yet.
+      supabase.from("door_latest_check")
+        .select("door_id,checked_at,light,summary"),
     ]);
 
   const firstError = [planResult, profileResult, hawkResult, doorResult, alertResult, checkResult]
@@ -660,6 +695,9 @@ async function loadData() {
     if (!checksByDoor.has(check.door_id)) checksByDoor.set(check.door_id, []);
     checksByDoor.get(check.door_id).push(check);
     if (!latestByDoor.has(check.door_id)) latestByDoor.set(check.door_id, check);
+  }
+  if (!latestResult.error) {
+    for (const check of latestResult.data || []) latestByDoor.set(check.door_id, check);
   }
 }
 
