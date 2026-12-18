@@ -788,6 +788,22 @@ body.dd-bigwords main .post-date,body.dd-bigwords main .post-small{font-size:17p
 .talk-row textarea{flex:1;min-width:0;width:auto}
 .mic-btn{flex:0 0 68px;min-height:68px;margin:0!important;padding:0;border:3px solid #39FF14;border-radius:14px;background:#071207;color:#fff;font-size:34px;line-height:1;cursor:pointer;font-family:inherit}
 .mic-btn:active{filter:brightness(1.5)}
+/* Dec 18: Light Signals — the light fills the WHOLE screen.
+   A man who can't read a paragraph can read a light. */
+#lightOverlay{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px 20px calc(26px + env(safe-area-inset-bottom));color:#06130a}
+#lightOverlay[hidden]{display:none}
+#lightOverlay.ls-green{background:#12c95e}
+#lightOverlay.ls-red{background:#e33224;color:#fff}
+#lightOverlay.ls-gold{background:#f7b500}
+#lightOverlay .ls-dot{font-size:110px;line-height:1}
+#lightOverlay .ls-mean{font-size:clamp(30px,8.5vw,52px);font-weight:900;line-height:1.15;margin:14px 0 6px;text-transform:uppercase}
+#lightOverlay .ls-words{font-size:clamp(22px,6vw,34px);font-weight:700;line-height:1.3;margin:8px 0 4px}
+#lightOverlay .ls-note{font-size:16px;font-weight:600;opacity:.85;max-width:520px;margin:10px 0 18px}
+#lightOverlay .ls-btn{display:block;width:100%;max-width:520px;margin:7px 0;padding:17px 14px;border:4px solid currentColor;border-radius:16px;background:rgba(255,255,255,.92);color:#06130a;font-size:21px;font-weight:900;cursor:pointer;font-family:inherit}
+.light-send-row{display:flex;gap:9px;margin:10px 0}
+.light-send{flex:1;padding:16px 6px;border-radius:14px;border:3px solid #222;font-size:19px;font-weight:900;cursor:pointer;font-family:inherit;color:#06130a}
+.light-send.ls-green{background:#12c95e}.light-send.ls-red{background:#e33224;color:#fff}.light-send.ls-gold{background:#f7b500}
+.light-send:active{filter:brightness(1.25)}
 button.btn{width:100%;font-family:inherit;font-size:17px;cursor:pointer}
 body.dd-bigwords main .mic-btn{font-size:34px!important}
 body.dd-glove main .mic-btn{flex-basis:88px;font-size:38px!important}
@@ -904,6 +920,22 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 
 <section id="my-profile-first" hidden>
 <div id="ownerCommand"></div>
+<div class="card orange" id="lightSignalCard" hidden>
+<p class="explore-section">🚦 LIGHT SIGNALS — DESTIN ONLY</p>
+<p class="small">Something with light, to reach everyone in time. Tap a color and every member who opens the network sees that light fill their whole screen, with your few words under it. A light lives 24 hours. Keep it rare — a light has to mean something.</p>
+<p class="small">🟢 <b>GREEN</b> — a door is open / work is real / go &nbsp;·&nbsp; 🔴 <b>RED</b> — trouble, check now &nbsp;·&nbsp; 🟡 <b>GOLD</b> — a hand near you needs help</p>
+<label for="lightWords">Your words under the light — a few, big and plain</label>
+<div class="talk-row"><input id="lightWords" maxlength="140" placeholder="Example: Crew needed in Mobile Monday"><button class="mic-btn" type="button" id="lightWordsTalk" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button></div>
+<p class="status" id="lightWordsTalkStatus" role="status" aria-live="polite"></p>
+<div class="light-send-row">
+<button type="button" class="light-send ls-green" data-light-send="green">🟢 SEND GREEN</button>
+<button type="button" class="light-send ls-red" data-light-send="red">🔴 SEND RED</button>
+<button type="button" class="light-send ls-gold" data-light-send="gold">🟡 SEND GOLD</button>
+</div>
+<p class="status" id="lightStatus" role="status" aria-live="polite"></p>
+<p class="small">Honest note: the light shows when a member opens the network. A closed app cannot buzz anybody unless that phone has notifications allowed and a real subscription saved — no buzz is promised here.</p>
+<div id="lightRecent"></div>
+</div>
 <button class="bigbtn" type="button" id="messageDestinOpen" aria-expanded="false">✉️ MESSAGE DESTIN</button>
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
@@ -6004,7 +6036,7 @@ async function loadNotices(){
   var nrb=el("noticeRetryBtn");if(nrb){nrb.hidden=false;nrb.disabled=false;nrb.textContent="🔄 TRY AGAIN";
    nrb.onclick=function(){nrb.disabled=true;nrb.textContent="⏳ TRYING AGAIN…";loadNotices();};}return;}
  notices=r.data||[];el("noticeStatus").textContent="";var nrb2=el("noticeRetryBtn");if(nrb2)nrb2.hidden=true;
- if(myProfile&&myProfile.kind==="owner"&&!mdThreadOpen)await mdLoadInbox();paintNotices();}
+ if(myProfile&&myProfile.kind==="owner"&&!mdThreadOpen)await mdLoadInbox();paintNotices();ddLightCheck();}
 el("markAllRead").onclick=async function(){
  var r=await db.rpc("network_mark_notifications_read",{p_event_key:null});
  if(r.error){el("noticeStatus").className="status error";
@@ -6249,6 +6281,92 @@ ddTalk("lookingTalk","looking","lookingTalkStatus","Done — check your words. N
 ddTalk("skillsTalk","skills","skillsTalkStatus","Done — check your words. Nothing saves until you tap SAVE.");
 ddTalk("certsTalk","certs","certsTalkStatus","Done — check your words. Only list cards you really hold.");
 ddTalk("crewDetailsTalk","crewDetails","crewTalkStatus","Done — check your words. Nothing sends until you tap the crew button.");
+ddTalk("lightWordsTalk","lightWords","lightWordsTalkStatus","Done — check your words. Nothing sends until you tap a color.");
+
+/* Dec 18: LIGHT SIGNALS — whole-screen color lights (migration
+   047, pending apply). GREEN = a door is open / work is real / go.
+   RED = trouble, check now. GOLD = a hand near you needs help.
+   Destin alone sends; members get unseen lights when the network
+   loads (alongside notifications), the newest fills the screen,
+   and one tap marks it seen and puts the member back exactly
+   where he was — the page never moved under the light. If the
+   database door is not switched on yet, no light is faked: the
+   check just finds nothing and the owner card says so. */
+var ddLightBusy=false,ddLightWired=false;
+var DD_LIGHT_MEAN={green:"A door is open. Real work — go.",red:"Trouble. Check now.",gold:"A hand near you needs help."};
+var DD_LIGHT_DOT={green:"🟢",red:"🔴",gold:"🟡"};
+function ddLightOverlay(){
+ var ov=el("lightOverlay");
+ if(ov)return ov;
+ ov=document.createElement("div");ov.id="lightOverlay";ov.hidden=true;
+ ov.setAttribute("role","alertdialog");ov.setAttribute("aria-modal","true");
+ ov.innerHTML='<div class="ls-dot" id="lsDot">🟢</div>'
+  +'<div class="ls-mean" id="lsMean"></div>'
+  +'<div class="ls-words" id="lsWords"></div>'
+  +'<p class="ls-note">The light shows when the network is open on your phone. A closed app can only buzz you if phone notifications are on and allowed.</p>'
+  +'<button type="button" class="ls-btn" id="lsRead">🔊 READ IT TO ME</button>'
+  +'<button type="button" class="ls-btn" id="lsBack">✔ I SEE IT — TAKE ME BACK</button>';
+ document.body.appendChild(ov);
+ el("lsBack").onclick=function(){ddLightDismiss();};
+ el("lsRead").onclick=function(){
+  var st=el("lsMean");
+  if(!window.speechSynthesis){st.textContent=DD_LIGHT_MEAN[ov.dataset.color||"green"]+" — this phone browser cannot read out loud.";return;}
+  var voice=ddManVoice();
+  if(!voice){el("lsWords").textContent="No man's voice found on this phone yet, so I will not use the wrong voice. The light says: "+DD_LIGHT_MEAN[ov.dataset.color||"green"];return;}
+  var u=new SpeechSynthesisUtterance((DD_LIGHT_MEAN[ov.dataset.color||"green"]+" "+(ov.dataset.words||"")).trim());
+  u.voice=voice;u.lang=voice.lang;u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u);};
+ return ov;}
+var ddLightCurrent=null;
+function ddLightShow(sig){
+ var ov=ddLightOverlay();ddLightCurrent=sig;
+ ov.className="ls-"+sig.color;ov.dataset.color=sig.color;ov.dataset.words=sig.words||"";
+ el("lsDot").textContent=DD_LIGHT_DOT[sig.color]||"🟢";
+ el("lsMean").textContent=DD_LIGHT_MEAN[sig.color]||"";
+ el("lsWords").textContent=sig.words||"";
+ el("lsWords").style.display=sig.words?"":"none";
+ ov.hidden=false;
+ document.body.style.overflow="hidden";
+ var b=el("lsBack");if(b)b.focus();}
+async function ddLightDismiss(){
+ var ov=el("lightOverlay");if(!ov)return;
+ ov.hidden=true;document.body.style.overflow="";
+ if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}
+ var sig=ddLightCurrent;ddLightCurrent=null;ddLightBusy=false;
+ if(sig&&user){try{await db.rpc("light_signal_mark_seen",{p_signal:sig.signal_id});}catch(e){}}
+ ddLightCheck();}
+async function ddLightCheck(){
+ if(!user||ddLightBusy)return;
+ var card=el("lightSignalCard");
+ if(card&&myProfile&&myProfile.kind==="owner"){
+  card.hidden=false;
+  if(!ddLightWired){ddLightWired=true;
+   [].forEach.call(card.querySelectorAll("[data-light-send]"),function(b){
+    b.onclick=async function(){
+     var color=b.getAttribute("data-light-send"),st=el("lightStatus");
+     var words=el("lightWords").value.trim();
+     b.disabled=true;st.textContent="Sending the "+color+" light…";
+     var r=await db.rpc("light_signal_send",{p_color:color,p_words:words});
+     b.disabled=false;
+     if(r.error){st.textContent="The light could not send: "+ddPlainError(r.error)
+       +(/could not find|does not exist|schema cache/i.test(r.error.message||"")?" The Light Signals door is not switched on yet.":"");
+      return;}
+     el("lightWords").value="";st.textContent="✅ "+color.toUpperCase()+" light sent. Members see it fill the screen when they open the network, for 24 hours.";
+     ddLightRecent();};});}
+  ddLightRecent();}
+ if(myProfile&&myProfile.kind==="owner")return;
+ ddLightBusy=true;
+ var r=await db.rpc("light_signals_unseen");
+ if(r.error){ddLightBusy=false;return;}
+ var rows=r.data||[];
+ if(!rows.length){ddLightBusy=false;return;}
+ ddLightShow(rows[rows.length-1]);}
+async function ddLightRecent(){
+ var box=el("lightRecent");if(!box)return;
+ var r=await db.rpc("light_signals_for_owner");
+ if(r.error){box.innerHTML="";return;}
+ var rows=r.data||[];
+ box.innerHTML=rows.length?'<p class="small"><b>Your recent lights:</b><br>'+rows.map(function(x){
+  return (DD_LIGHT_DOT[x.color]||"")+" "+(x.words?esc(x.words):DD_LIGHT_MEAN[x.color])+" — seen by "+x.seen_by+" member"+(x.seen_by==1?"":"s");}).join("<br>")+"</p>":"";}
 function ddBigWords(on){document.body.classList.toggle("dd-bigwords",!!on);
  el("bigWordsBtn").setAttribute("aria-pressed",on?"true":"false");
  el("bigWordsBtn").innerHTML="<span>🔠</span>"+(on?"Big Words — ON, tap for normal":"Big Words");
