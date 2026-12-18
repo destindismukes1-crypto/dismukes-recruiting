@@ -25,10 +25,105 @@
   .joinbtn { display:block; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:21px; padding:16px 20px; border-radius:12px; text-decoration:none; margin:26px 0 8px; }
   .note { text-align:center; color:#bbb; font-size:16px; }
   a { color:#39FF14; }
+  label { display:block; font-weight:bold; font-size:18px; margin:16px 0 6px; text-align:left; }
+  input[type="text"], textarea { width:100%; padding:13px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:18px; font-family:inherit; }
+  textarea { min-height:130px; }
+  input[type="text"]:focus, textarea:focus { outline:3px solid #FF6A00; }
+  .chkbtn { display:block; width:100%; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:20px; padding:15px 18px; border:none; border-radius:12px; cursor:pointer; margin:16px 0 6px; font-family:inherit; }
+  .chkbtn:disabled { opacity:.55; }
+  .chkstatus { min-height:24px; color:#39FF14; font-weight:bold; font-size:16px; }
+  .chkstatus.bad { color:#ff7b6b; }
+  .talk-row { display:flex; gap:8px; align-items:flex-start; }
+  .talk-row textarea { flex:1; }
+  .mic-btn { flex:0 0 auto; font-size:22px; background:#111; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:9px 13px; cursor:pointer; }
+  .mic-btn.dd-listening { background:#FF6A00; }
+  .verdict { border-radius:12px; padding:16px 18px; margin:14px 0; font-size:19px; border:2px solid #333; }
+  .verdict.v-flags { border-color:#e33224; background:#1c0505; }
+  .verdict.v-cant { border-color:#FFD21F; background:#161200; }
+  .verdict.v-clear { border-color:#39FF14; background:#031303; }
+  .verdict .vbig { font-size:24px; font-weight:bold; }
   .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
 </style>
 <link rel="canonical" href="https://dismukesrecruiting.com/texthawk/">
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<script src="/assets/site/dd-talk.js?v=20261218"></script>
+<script>
+(function () {
+  var KEY = "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+  var SB = "https://wwqorezsjerwpizvindp.supabase.co/rest/v1/rpc/texthawk_submit_check";
+  var FS = "https://formspree.io/f/xaeolnra";
+  var STRONG = [
+    ["asks for a gift card", /gift\s?card/i],
+    ["asks for crypto or a wire", /bitcoin|crypto|wire (transfer|money|us)/i],
+    ["asks for a deposit to start or unlock work", /deposit[^.]{0,60}(start|unlock|begin|release)|pay[^.]{0,40}(deposit|fee)[^.]{0,40}(start|unlock|begin)/i],
+    ["asks for an equipment, training, or processing fee", /(equipment|training|processing|onboarding|starter kit)[^.]{0,30}(fee|cost|\$\s?\d)/i],
+    ["asks for your Social, bank, or password by text", /(social security|ssn|bank account|routing number|password)[^.]{0,50}(send|text|reply|provide|enter)/i],
+    ["fake-check pattern — deposit a check and send money back", /(deposit|cash)[^.]{0,50}check[^.]{0,80}(send|wire|buy|forward)|check[^.]{0,50}(send|wire)[^.]{0,30}(back|portion|rest)/i],
+    ["asks you to buy something and get reimbursed", /buy[^.]{0,60}(reimburs|we will pay you back)/i]
+  ];
+  var WEAK = [
+    ["moves you to WhatsApp or Telegram", /whatsapp|telegram/i],
+    ["rushes you", /reply (now|asap|immediately)|urgent|act fast|today only|immediately/i],
+    ["shortened or strange link", /bit\.ly|tinyurl|t\.co\/|rb\.gy|cutt\.ly/i],
+    ["pay that sounds too good with no interview", /no interview[^.]{0,80}\$|\$\s?\d{2,3}\s?\/?\s?(hr|hour)[^.]{0,60}no experience/i],
+    ["asks you to reply with personal information", /reply[^.]{0,40}(your )?(full name|date of birth|address|id)/i]
+  ];
+  var last = null;
+  var status = document.getElementById("thStatus"), vBox = document.getElementById("thVerdict"), sendBtn = document.getElementById("thSend");
+  function say(t, bad) { status.textContent = t; status.className = "chkstatus" + (bad ? " bad" : ""); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  document.getElementById("thCheck").addEventListener("click", function () {
+    var text = document.getElementById("thText").value.trim();
+    if (text.length < 10) { say("Paste the whole text first — word for word — then tap CHECK IT.", true); document.getElementById("thText").focus(); return; }
+    var strong = STRONG.filter(function (f) { return f[1].test(text); }).map(function (f) { return f[0]; });
+    var weak = WEAK.filter(function (f) { return f[1].test(text); }).map(function (f) { return f[0]; });
+    var verdict, cls, big, plain;
+    if (strong.length) { verdict = "flags"; cls = "v-flags"; big = "🔴 RED FLAGS FOUND";
+      plain = "This text carries the pattern of a job scam. Do not send money, do not send your Social, bank, or papers, and do not cash any check from it. Send it to Destin below so a man looks at it too."; }
+    else if (weak.length >= 2) { verdict = "cant_tell"; cls = "v-cant"; big = "🟡 CAN'T TELL — SOME FLAGS";
+      plain = "Some scam patterns are here, but not the hard ones. Don't send money or papers until a man checks it. Send it to Destin below — that's what the queue is for."; }
+    else { verdict = "clear"; cls = "v-clear"; big = "🟢 NO FLAGS FOUND";
+      plain = "None of the known scam patterns showed up in this text. That is a pattern check, not a promise — a real-looking text can still be wrong. Never pay to start a job, and never send papers by text, whoever asks."; }
+    var found = strong.concat(weak);
+    last = { verdict: verdict, flags: found.join("; ") };
+    vBox.hidden = false; vBox.className = "verdict " + cls;
+    vBox.innerHTML = "<span class='vbig'>" + big + "</span><br>" + esc(plain) +
+      (found.length ? "<br><b>What the Hawk saw:</b> " + esc(found.join(" · ")) : "");
+    sendBtn.disabled = false;
+    say("Check done. The verdict is private — only you see it unless you send it to Destin.");
+  });
+  document.getElementById("thForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!last) { say("Run the check first, then send it.", true); return; }
+    var text = document.getElementById("thText").value.trim();
+    var name = document.getElementById("thName").value.trim();
+    sendBtn.disabled = true; say("Sending your check to Destin…");
+    var inDb = false;
+    fetch(SB, { method: "POST", headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_text: text, p_flags: last.flags || null, p_verdict: last.verdict, p_name: name || null }) })
+      .then(function (r) {
+        if (r.ok) { inDb = true; return null; }
+        if (r.status !== 404) return r.json().then(function (j) { if (j && j.message && !/could not find|does not exist|schema cache/i.test(j.message)) { say(j.message, true); sendBtn.disabled = false; throw new Error("done"); } });
+        return null;
+      })
+      .then(function () {
+        if (inDb) return null;
+        return fetch(FS, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ _subject: "Text Hawk check for review — " + last.verdict, text_word_for_word: text, flags_found: last.flags, verdict_shown: last.verdict, reporter_name: name }) })
+          .then(function (f) { if (!f.ok) throw new Error("inbox"); });
+      })
+      .then(function () {
+        say("✅ Sent. Your check is in Destin's review queue — private, word for word. No company is named in public from it, ever.");
+        sendBtn.disabled = true;
+      })
+      .catch(function (err) {
+        if (err && err.message === "done") return;
+        sendBtn.disabled = false;
+        say("Your check could not send just now — the text is still in the box. Try again in a minute, or call Destin at (423) 523-9361.", true);
+      });
+  });
+})();
+</script>
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
 </head>
 <body>
@@ -49,6 +144,24 @@
   <div class="step"><p><b>2. Then the watch clears it.</b> The scam text comes off your phone, so it can't trick you or anybody you love in a weak moment.</p></div>
 
   <div class="step"><p><b>3. The number stays blocked.</b> That number goes on the block list and stays there. It does not knock twice.</p></div>
+
+  <h2>🔎 Got a job text? Check it before you answer it</h2>
+  <p>Paste the whole text below — <strong>word for word</strong>, the way it came in — and tap CHECK IT. Text Hawk reads the <em>pattern</em>: the money asks, the paper asks, the rush, the run-around that real scammers use.</p>
+  <p><strong>What the verdict is, and what it is not:</strong> it is a pattern check in plain words — 🔴 flags found, 🟡 can't tell, 🟢 no flags found. It does <strong>not</strong> call any company a scam, and a 🟢 does <strong>not</strong> promise a text is real. Your check is <strong>private</strong> — only you and Destin ever see it, and no company is ever named in public from this page. When you send it for review, it lands in Destin's queue, word for word, with the flags that were found.</p>
+  <form id="thForm" novalidate>
+    <label for="thText">The text, word for word — paste it, or talk it</label>
+    <div class="talk-row">
+      <textarea id="thText" maxlength="4000" placeholder="Paste the whole message here, exactly as it came in."></textarea>
+      <button type="button" class="mic-btn" data-talk="thText" data-talk-status="thStatus" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button>
+    </div>
+    <button type="button" class="chkbtn" id="thCheck">🔎 CHECK IT</button>
+    <div class="verdict" id="thVerdict" hidden></div>
+    <label for="thName">Your name (only if you want Destin to know it)</label>
+    <input type="text" id="thName" maxlength="80" autocomplete="name" placeholder="leave blank to stay unnamed">
+    <button type="submit" class="chkbtn" id="thSend" disabled>🦅 SEND IT TO DESTIN FOR REVIEW</button>
+    <p class="chkstatus" id="thStatus" role="status" aria-live="polite"></p>
+  </form>
+  <div class="step"><p style="margin:0;"><b>The three questions that catch most of it:</b> Did it ask for money to start? Did it ask for your Social, bank, or a photo of your papers by text? Did it rush you and move you to another app? A real crew call can survive all three questions. A scam usually can't survive one.</p></div>
 
   <h2>Where Text Hawk stands right now</h2>
   <p>Plain truth: Text Hawk is being built now. The hawk is real, the plan is set, and the first list is open. Get on the list and you are first in line when the watch opens — the founding flock, the same way Watch Hawk started.</p>
