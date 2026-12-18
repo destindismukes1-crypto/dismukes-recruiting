@@ -30,6 +30,16 @@
   label { display:block; font-weight:bold; font-size:18px; margin:16px 0 6px; }
   select { width:100%; padding:13px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:18px; font-family:inherit; }
   select:focus { outline:3px solid #FF6A00; }
+  input[type="text"] { width:100%; padding:13px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:18px; font-family:inherit; }
+  input[type="text"]:focus { outline:3px solid #FF6A00; }
+  .taprow { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 4px; }
+  .tapbtn { flex:1; min-width:200px; background:#111; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:13px 12px; font-size:18px; font-weight:bold; cursor:pointer; font-family:inherit; }
+  .tapbtn.picked { background:#39FF14; color:#000; }
+  .tapbtn.picked.no { background:#FF6A00; border-color:#FF6A00; }
+  .talk-row { display:flex; gap:8px; align-items:flex-start; }
+  .talk-row input { flex:1; }
+  .mic-btn { flex:0 0 auto; font-size:22px; background:#111; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:9px 13px; cursor:pointer; }
+  .mic-btn.dd-listening { background:#FF6A00; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="canonical" href="https://dismukesrecruiting.com/per-diem-stays/">
@@ -88,6 +98,42 @@
   <p class="note">The email asks for the hotel, town/state, contact, rooms, a rate only if you choose, parking and laundry details, the nearest job area, permission to check and publish approved details, and includes the posting plan you picked above. Do not send a Social Security number, bank or card numbers, ID numbers, or passwords.</p>
 
 
+  <h2>🛏️ Stay Hawk — the Verified Stay</h2>
+  <p>Anybody can print a room rate. Stay Hawk is how a stay on this board <strong>earns</strong> trust, in plain sight. Every listing carries one of three standings:</p>
+  <div class="step"><p style="margin:0;">⚪ <b>UNVERIFIED</b> — the room is up, but no hand has reported a real stay yet.</p></div>
+  <div class="step"><p style="margin:0;">🧑‍🏭 <b>WORKER-VERIFIED</b> — a worker who actually stayed there told Destin the rate was real and the room was real.</p></div>
+  <div class="step"><p style="margin:0;">🟢 <b>OWNER-VERIFIED</b> — Destin checked the stay himself.</p></div>
+  <p><strong>Plain truth today: 0 rooms are up, so 0 stays are verified.</strong> The standings are ready and waiting for the first real room — nothing is marked verified that has not earned it.</p>
+
+  <div class="step" id="stay-report">
+  <p><b>Stayed somewhere for work? File a one-tap stay report.</b> It goes to Destin only — never public, and the place gets no message from this form. Your report is how a stay earns WORKER-VERIFIED.</p>
+  <form id="stayForm" novalidate>
+    <label for="stayPlace">Place you stayed *</label>
+    <input type="text" id="stayPlace" maxlength="160" autocomplete="off" placeholder="hotel, motel, or room name">
+    <label for="stayTown">Town and state</label>
+    <input type="text" id="stayTown" maxlength="120" autocomplete="off" placeholder="Example: Ketchikan, AK">
+    <label>Was the rate real? *</label>
+    <div class="taprow" role="group" aria-label="Was the rate real">
+      <button type="button" class="tapbtn" id="rateYes">✔ YES — rate was real</button>
+      <button type="button" class="tapbtn" id="rateNo">✘ NO — rate was not real</button>
+    </div>
+    <label>Was the room real? *</label>
+    <div class="taprow" role="group" aria-label="Was the room real">
+      <button type="button" class="tapbtn" id="roomYes">✔ YES — room was real</button>
+      <button type="button" class="tapbtn" id="roomNo">✘ NO — room was not real</button>
+    </div>
+    <label for="stayNote">Anything else — talk or type</label>
+    <div class="talk-row">
+      <input type="text" id="stayNote" maxlength="1000" autocomplete="off" placeholder="Example: clean, quiet, truck parking out back">
+      <button type="button" class="mic-btn" data-talk="stayNote" data-talk-status="stayStatus" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button>
+    </div>
+    <label for="stayName">Your name (only if you want Destin to know it)</label>
+    <input type="text" id="stayName" maxlength="80" autocomplete="name" placeholder="leave blank to stay unnamed">
+    <button type="submit" class="joinbtn" id="stayGo" style="border:none;cursor:pointer;width:100%;font-family:inherit;">🛏️ SEND MY STAY REPORT TO DESTIN</button>
+    <p class="door-status" id="stayStatus" role="status" aria-live="polite"></p>
+  </form>
+  </div>
+
   <h2>Where Per Diem Stays stands right now</h2>
   <p>Plain truth: the board is being built now. The first list is open, and no hotels or rooms are up yet. We are not going to make any up. A real lawful room has to be checked and paid for before it can go on the board.</p>
   <p>Workers and room owners, hotels, and motels deal direct with each other. Dismukes Recruiting is not a booking agent or a party to any stay, and does not hold rent or deposits. The posting fee does not promise a booking, income, traffic, a badge, or a ranking.</p>
@@ -122,6 +168,65 @@
     door.el.addEventListener("click", function () {
       door.status.textContent = "Opening your email to both Dismukes Recruiting inboxes, with " + plan.value + ". You choose whether to send it.";
     });
+  });
+})();
+</script>
+<script src="/assets/site/dd-talk.js?v=20261218"></script>
+<script>
+(function () {
+  var form = document.getElementById("stayForm"); if (!form) return;
+  var status = document.getElementById("stayStatus"), go = document.getElementById("stayGo");
+  var KEY = "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+  var SB = "https://wwqorezsjerwpizvindp.supabase.co/rest/v1/rpc/stayhawk_submit_report";
+  var FS = "https://formspree.io/f/xaeolnra";
+  var rate = "", room = "";
+  function pick(which, btnYes, btnNo, value) {
+    if (which === "rate") rate = value; else room = value;
+    btnYes.classList.toggle("picked", value === "yes");
+    btnNo.classList.toggle("picked", value === "no");
+    btnNo.classList.toggle("no", value === "no");
+    status.textContent = (which === "rate" ? "Rate" : "Room") + ": " + (value === "yes" ? "real ✔" : "not real ✘") + " — saved in the form. Nothing sends until you tap the big button.";
+  }
+  var rY = document.getElementById("rateYes"), rN = document.getElementById("rateNo"),
+      mY = document.getElementById("roomYes"), mN = document.getElementById("roomNo");
+  rY.addEventListener("click", function () { pick("rate", rY, rN, "yes"); });
+  rN.addEventListener("click", function () { pick("rate", rY, rN, "no"); });
+  mY.addEventListener("click", function () { pick("room", mY, mN, "yes"); });
+  mN.addEventListener("click", function () { pick("room", mY, mN, "no"); });
+  function say(t) { status.textContent = t; }
+  function val(id) { return document.getElementById(id).value.trim(); }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var place = val("stayPlace");
+    if (!place) { say("Name the place you stayed first."); document.getElementById("stayPlace").focus(); return; }
+    if (!rate) { say("Tap one: was the rate real — yes or no."); return; }
+    if (!room) { say("Tap one: was the room real — yes or no."); return; }
+    var body = { p_place: place, p_town: val("stayTown") || null, p_rate: rate, p_room: room, p_note: val("stayNote") || null, p_name: val("stayName") || null };
+    go.disabled = true; say("Sending your stay report to Destin…");
+    var inDb = false;
+    fetch(SB, { method: "POST", headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) {
+        if (r.ok) { inDb = true; return null; }
+        if (r.status !== 404) return r.json().then(function (j) { if (j && j.message && !/could not find|does not exist|schema cache/i.test(j.message)) { say(j.message); go.disabled = false; throw new Error("done"); } });
+        return null;
+      })
+      .then(function () {
+        if (inDb) return null;
+        return fetch(FS, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify({ _subject: "Stay Hawk report — " + place, place_name: place, town: val("stayTown"), rate_real: rate, room_real: room, note: val("stayNote"), reporter_name: val("stayName") }) })
+          .then(function (f) { if (!f.ok) throw new Error("inbox"); });
+      })
+      .then(function () {
+        form.reset(); rate = ""; room = "";
+        [rY, rN, mY, mN].forEach(function (b) { b.classList.remove("picked", "no"); });
+        go.disabled = false;
+        say("✅ Stay report sent. It went straight to Destin — private. If the rate and the room were both real, that is how this stay earns WORKER-VERIFIED.");
+      })
+      .catch(function (err) {
+        if (err && err.message === "done") return;
+        go.disabled = false;
+        say("Your report could not send just now — nothing was lost, your answers are still here. Try again in a minute, or call Destin at (423) 523-9361.");
+      });
   });
 })();
 </script>
