@@ -63,6 +63,10 @@
       say("🎙️ Listening… talk now. Tap ⏹ to stop.");
     });
   }
+  /* Pages that build boxes while a man works (the JSA Builder's
+     steps) wire their new mic buttons through this same code —
+     one listener, one behavior, no copies. */
+  window.ddTalkWire = wire;
   function init() {
     var btns = document.querySelectorAll("button[data-talk]");
     for (var i = 0; i < btns.length; i++) wire(btns[i]);

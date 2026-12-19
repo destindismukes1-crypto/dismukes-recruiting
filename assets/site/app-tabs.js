@@ -35,7 +35,7 @@
     if (/^\/(bid|bid-barn|all-boards-pass)(\/|$)/.test(p)) return "bid";
     if (/^\/per-diem-stays(\/|$)/.test(p)) return "rooms";
     if (/^\/marketplace(\/|$)/.test(p)) return "market";
-    if (/^\/(my-hawk|watchhawk|texthawk|cert-hawk|pay-hawk|failure-log|second-chance-seal|form-hawk|name-hawk|listing-hawk|watch-hawk-outbound|quiet-quote)(\/|$)/.test(p)) return "hawk";
+    if (/^\/(my-hawk|watchhawk|texthawk|cert-hawk|pay-hawk|failure-log|second-chance-seal|form-hawk|name-hawk|listing-hawk|watch-hawk-outbound|quiet-quote|jsa-builder)(\/|$)/.test(p)) return "hawk";
     if (/^\/boards(\/|$)/.test(p)) return "doors";
     if (/^\/profile(\/|$)/.test(p)) return "people";
     return "";
