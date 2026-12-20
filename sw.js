@@ -7,8 +7,13 @@ self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim(
 self.addEventListener("fetch", function (e) {
   var r = e.request;
   if (r.method !== "GET" || r.mode !== "navigate") return;
+  /* cache:"reload" matters: the host answers pages with
+     Cache-Control: max-age=600, so without this the browser may
+     reuse its own copy of a page for up to 10 minutes and a pushed
+     fix would not show. "reload" makes the browser skip its copy
+     and ask the network, so the newest page is the one served. */
   e.respondWith(
-    fetch(r).catch(function () {
+    fetch(new Request(r.url, { cache: "reload" })).catch(function () {
       return new Response(
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +

@@ -1170,6 +1170,7 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 <h2>➕ Post</h2>
 <div class="card">
 <form id="postForm" hidden novalidate>
+<p class="small" id="postIdentity" hidden></p>
 <p><strong>Pick one.</strong></p>
 <div class="post-choices">
 <button type="button" id="chooseWords"><span>✍️</span>WORDS</button>
@@ -1645,7 +1646,7 @@ body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
 (function(){try{var em=document.getElementById("authEmail"),saved=localStorage.getItem("dd-network-email");
  if(em&&saved&&!em.value)em.value=saved;
  if(em)em.addEventListener("input",function(){try{localStorage.setItem("dd-network-email",em.value.trim());}catch(e){}});}catch(e){}
- if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").then(function(reg){if(reg)reg.update();}).catch(function(){});
  /* Install must answer every tap even if the sign-in service never loads;
     the main script overwrites these handlers when it does load. */
  function ddInstallFallback(){var st=document.getElementById("installStatus"),st2=document.getElementById("installStatusTop");
@@ -1857,7 +1858,7 @@ if(!window.supabase){document.body.dataset.auth="out";
  if(_s){_s.className="status error";_s.textContent="⚠️ The sign-in service did not load on this phone. Check your signal, then close this page and open dismukesrecruiting.com/network/ again. Your account is not lost.";}
  return;}
 var db=window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co","sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null,notices=[];
+var profiles=[],user=null,kind="worker",feedPosts=[],crewRequests=[],readyIds={},myProfile=null,openProfilePosts={},pendingPhoto=null,pendingPostMedia=null,notices=[],mineLoaded=false;
 var stories=[],pendingStory=null,profileRespect=null,fridayPost=null,fridayBad=false,storyView={groups:[],g:0,i:0},postTags={},storyTags={};
 var followCounts=null,feedWho="everybody",currentProfileId=null,profilePageTab="posts",profileReturnTab="feed",profilePushed=false;
 var mySaves=null,activeRoom=null,endorsementCounts=null;
@@ -2626,8 +2627,8 @@ function publicProblem(){
  for(var i=0;i<fields.length;i++) if(bad.test(v(fields[i][0]))) return fields[i][1];
  return null;}
 async function loadMine(){var r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();
- if(r.error){myProfile=null;el("formStatus").className="status error";el("formStatus").textContent="Your profile could not load: "+ddPlainError(r.error);return null;}
- if(!r.data){myProfile=null;return null;} var p=r.data; myProfile=p; pick(p.kind);
+ if(r.error){myProfile=null;el("formStatus").className="status error";el("formStatus").textContent="Your profile could not load: "+ddPlainError(r.error);mineLoaded=true;return null;}
+ if(!r.data){myProfile=null;mineLoaded=true;return null;} var p=r.data; myProfile=p; mineLoaded=true; pick(p.kind);
  el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place==="Not listed"?"":p.place||"";
  el("travel").value=p.travel||"";el("years").value=p.years==null?"":p.years;el("certs").value=p.certs||"";
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
@@ -2875,7 +2876,7 @@ function paintCompanyNext(){var box=el("companyNext");if(!box)return;
  if(b)b.onclick=function(){ddGoCrewOrder();};
  var pb=box.querySelector("[data-company-publish]");
  if(pb)pb.onclick=function(){saveProfile(true);};}
-function renderMine(p){
+function renderMine(p){renderPostIdentity();
  el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); renderJobDoors(); renderHoursLog(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
@@ -5688,6 +5689,21 @@ function openWantedPost(){
  if(card){card.classList.add("post-highlight");card.scrollIntoView({behavior:"smooth",block:"center"});}
  else el("feedStatus").textContent="That post is not showing. It may be hidden or deleted.";}
 function postSay(msg,bad){var x=el("postStatus");x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
+/* Dec 20, 2026: the composer says who you are posting as, in plain
+   words, once your profile loads — and says so plainly while it has
+   not. Before this, a signed-in owner whose profile had not loaded
+   yet (or failed to load) hit the contact-details error on a post
+   with his own site's link, because postContactBad can only grant
+   the owner's exemption when myProfile is there. The error was
+   lying about the cause; this line and the submit guard below tell
+   the truth instead. The contact rule itself is unchanged. */
+function renderPostIdentity(){var x=el("postIdentity");if(!x)return;
+ if(!user){x.hidden=true;x.textContent="";return;}
+ x.hidden=false;
+ if(myProfile){var k=myProfile.kind==="owner"?"Owner":myProfile.kind==="company"?"Company":"Worker";
+  x.textContent="Posting as "+(myProfile.display_name||"you")+" — "+k+".";}
+ else if(mineLoaded)x.textContent="You do not have a profile yet — tap Me below and make yours, then you can post.";
+ else x.textContent="Your profile has not loaded yet — wait a moment or reload this page.";}
 function clearPostMedia(){if(pendingPostMedia)URL.revokeObjectURL(pendingPostMedia.url);pendingPostMedia=null;
  el("postMediaPreview").hidden=true;el("postPreviewImg").hidden=true;el("postPreviewVideo").hidden=true;
  el("postPreviewVideo").removeAttribute("src");el("postBodyLabel").textContent="What work are you doing?";el("postBody").placeholder="Example: Finished a tank coating job in Tennessee. Ready to travel for the next one.";}
@@ -5725,6 +5741,7 @@ el("postVideoFile").onchange=async function(){var file=this.files&&this.files[0]
 el("postForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
  var words=v("postBody");
  if(!pendingPostMedia&&words.length<2){postSay("Write a little first, or pick a picture or video.",true);return;}
+ if(!myProfile){postSay(mineLoaded?"Make your profile first — tap Me below — then you can post here.":"Your profile has not loaded yet — wait a moment or reload this page, then tap POST again.",true);return;}
  if(words&&postContactBad(words)){postSay("Take the phone number, email, link, or social handle out of that post. Contact is never public \u2014 connections go through Dismukes.",true);return;}
  var firstPost=!!(myProfile&&!profileOriginals(myProfile.profile_id).length&&!stories.some(function(x){return x.profile_id===myProfile.profile_id;}));
  el("postSubmit").disabled=true;postSay(pendingPostMedia?"Sending your "+pendingPostMedia.kind+"\u2026":"Posting\u2026");
@@ -5994,7 +6011,7 @@ function renderFriday(){
  box.innerHTML='<p class="small">Picked by Destin · '+esc(new Date(fridayPost.picked_at).toLocaleDateString())+'</p>'
   +postCards([fridayPost],"");
  bindPosts(box);hydrateImages(box);}
-if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(function(){});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").then(function(reg){if(reg)reg.update();}).catch(function(){});
 function standaloneNow(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
 function installedAlready(){
  if(document.documentElement.dataset.ddInstalled==="true"||standaloneNow())return true;
@@ -7244,7 +7261,7 @@ async function applySession(session){
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
  if(user){el("authStatus").textContent="✅ Signed in and saved on this phone. Your profile is at the top.";
-  var mine=await refreshMine();
+  mineLoaded=false;var mine=await refreshMine();
   /* A bottom-bar or bell link lands on its own screen first,
      instead of flashing Feed while everything loads. */
   showTab(ddWantedTab||(!mine||cameFromLink||goStraight?"me":"feed"),true);cameFromLink=false;goStraight=false;}
