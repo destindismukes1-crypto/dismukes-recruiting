@@ -84,6 +84,12 @@
   <p class="status" id="thReadStatus" role="status" aria-live="polite"></p>
   <button type="button" class="clearbtn" id="thRefresh">🔄 CHECK AGAIN NOW</button>
 
+  <h2>🌎 Traffic Hawk is growing — live in more states</h2>
+  <p>Tennessee was the start. The hawk now watches more states the same honest way: each state's board below reads <strong>that state's own official live feed</strong>, in plain words, with the same light. Mississippi, Indiana, and Florida feeds carry <strong>work zones and closures</strong>; Georgia, North Carolina, and Illinois carry wrecks and incidents too. A state only gets a board here when its own feed truly opens to this page — no borrowed numbers, no fake coverage.</p>
+  <p class="status" id="thStatesStatus" role="status" aria-live="polite">Checking the other states…</p>
+  <div id="thStates"></div>
+  <p class="note"><strong>Live now:</strong> Tennessee · Georgia · North Carolina · Illinois · Mississippi · Indiana · Florida. <strong>Still adding:</strong> Kentucky and Arkansas — their feeds answer, but each needs one more piece first (Kentucky's board mixes traffic with speed and weather gear that has to be sorted before it can be shown plain, and Arkansas asks third-party pages to get its road department's written OK first) — plus Alabama, Missouri, Ohio, Virginia, West Virginia, South Carolina, Texas, Pennsylvania, and New York, whose public boards sit behind sign-up keys or don't open to a plain web page yet. When a state's feed opens to us, its board goes up here. Until then it stays on this line, not dressed up as covered.</p>
+
   <h2>📣 Sitting in it? Report it</h2>
   <p>The official feed is good, and crews on the road see things first. Parked or passenger only — tell the board what you are looking at, and the report rides to Destin's inbox. A crew report is a heads-up from a man on the road, not an official word — it sits labeled as a crew report.</p>
   <label for="thRoad">Which road</label>
@@ -117,7 +123,7 @@
   <p class="status" id="thFormStatus" role="status" aria-live="polite"></p>
 
   <h2>The honest line</h2>
-  <p class="note">Traffic Hawk shows TDOT's official live events and crew reports to help you plan a run. <strong>Dismukes Recruiting does not control traffic, does not clear wrecks, and cannot guarantee what any road looks like when you get there</strong> — conditions change by the minute. Check before you roll, and if this board and the road disagree, believe the road. Live events: TDOT SmartWay, the Tennessee Department of Transportation's official feed — the same events at <a href="https://smartway.tn.gov/traffic/" target="_blank" rel="noopener">smartway.tn.gov</a>.</p>
+  <p class="note">Traffic Hawk shows TDOT's official live events and crew reports to help you plan a run. <strong>Dismukes Recruiting does not control traffic, does not clear wrecks, and cannot guarantee what any road looks like when you get there</strong> — conditions change by the minute. Check before you roll, and if this board and the road disagree, believe the road. Live events: TDOT SmartWay, the Tennessee Department of Transportation's official feed — the same events at <a href="https://smartway.tn.gov/traffic/" target="_blank" rel="noopener">smartway.tn.gov</a>. Each other state's board names its own official source on the board itself.</p>
 
   <p class="foot">© 2026 Destin Alexander Dismukes — All Rights Reserved<br>
   Dismukes Recruiting · (423) 523-9361 · destindismukes1@gmail.com</p>
@@ -309,5 +315,92 @@
 })();
 </script>
 <footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
+<script>
+/* ---------- Traffic Hawk nationwide boards (each state's OWN official feed) ---------- */
+(function () {
+  var box = document.getElementById("thStates"), statusEl = document.getElementById("thStatesStatus");
+  if (!box) return;
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  var LIGHT_WORD = { green: "🟢 MOVING", gold: "🟡 SLOWDOWN REPORTED", red: "🔴 STOPPED / WRECK" };
+  var ARC = "?where=1%3D1&outFields=*&returnGeometry=false&f=json&resultRecordCount=120";
+
+  var STATES = [
+    { key: "ga", name: "GEORGIA", source: "Georgia 511 events — the state's own event board, mirrored by the Georgia Emergency Management Agency.",
+      url: "https://services1.arcgis.com/2iUE8l8JKrP2tygQ/arcgis/rest/services/GDOT_511_Events_Public_View/FeatureServer/0/query" + ARC + "&orderByFields=LastUpdated%20DESC",
+      norm: function (a) { var d = a.Description || ""; return { what: (a.RoadwayName || "Georgia road") + (a.DirectionOfTravel ? " " + a.DirectionOfTravel : ""), detail: d, sev: /closed|all lanes|road closed/i.test(d) ? "red" : "gold", when: a.LastUpdated || 0 }; } },
+    { key: "nc", name: "NORTH CAROLINA", source: "NCDOT DriveNC — the state's TIMS incident board.",
+      url: "https://services.arcgis.com/NuWFvHYDMVmmxMeM/ArcGIS/rest/services/NCDOT_TIMS_Incidents/FeatureServer/0/query" + ARC,
+      norm: function (a) { var t = (a.Condition || "") + " " + (a.Reason || ""); return { what: (a.Road || "North Carolina road") + " — " + (a.Reason || a.EventName || "Incident"), detail: ((a.Condition || "") + (a.Detour ? " Detour: " + a.Detour : "")).trim(), sev: /closed|closure/i.test(t) ? "red" : "gold", when: 0 }; } },
+    { key: "il", name: "ILLINOIS", source: "Illinois DOT — Getting Around Illinois roadway incidents.",
+      url: "https://services2.arcgis.com/aIrBD8yn1TDTEXoz/arcgis/rest/services/Illinois_Roadway_Incidents/FeatureServer/0/query" + ARC + "&orderByFields=START_TIME%20DESC",
+      norm: function (a) { var d = a.DESCRIPTION || ""; return { what: (a.TRAFFIC_ITEM_TYPE_DESC || "Event") + (d ? " — " + d : ""), detail: "", sev: (/true|yes/i.test(String(a.ROAD_CLOSED || "")) || /road closed/i.test(d)) ? "red" : "gold", when: a.START_TIME || 0 }; } },
+    { key: "ms", name: "MISSISSIPPI — WORK ZONES & CLOSURES", source: "Mississippi DOT work-zone feed (MDOTtraffic) — work zones and closures.", wzdx: true,
+      url: "https://api.mdottraffic.com/prod/v3/data/wzdx" },
+    { key: "in", name: "INDIANA — WORK ZONES & CLOSURES", source: "Indiana DOT work-zone feed — work zones and closures.", wzdx: true,
+      url: "https://in.carsprogram.org/carsapi_v1/api/wzdx" },
+    { key: "fl", name: "FLORIDA — WORK ZONES & CLOSURES", source: "Florida DOT work-zone feed — work zones and closures.", wzdx: true,
+      url: "https://api.depot.fdot.gov/wzdx-latest" }
+  ];
+
+  function wzNorm(f) {
+    var p = f.properties || {}, c = p.core_details || {};
+    return { what: c.name || (c.road_names || ["Work zone"])[0], detail: c.description || "",
+      sev: p.vehicle_impact === "all-lanes-closed" ? "red" : "gold",
+      when: c.update_date ? Date.parse(c.update_date) : 0,
+      start: p.start_date ? Date.parse(p.start_date) : 0 };
+  }
+  function stateOf(events) {
+    if (!events.length) return "green";
+    return events.some(function (e) { return e.sev === "red"; }) ? "red" : "gold";
+  }
+  function renderState(st, events, err) {
+    var d = document.createElement("div");
+    if (err) {
+      d.className = "corridor red";
+      d.innerHTML = "<div class='corridor-head'><h3>" + st.name + "</h3><span class='corridor-badge red'>CAN'T TELL YET</span></div>" +
+        "<p class='note'>" + esc(st.source) + "</p><p>This state's official feed did not answer just now. A silent feed is not a clear road — check again in a few minutes.</p>";
+      return d;
+    }
+    var s = stateOf(events);
+    d.className = "corridor" + (s === "green" ? "" : " " + s);
+    var html = "<div class='corridor-head'><h3>" + st.name + "</h3><span class='corridor-badge " + s + "'>" + LIGHT_WORD[s] + "</span></div>" +
+      "<p class='note'>" + esc(st.source) + "</p>";
+    if (!events.length) html += "<p>Nothing on this state's board right now. Moving — still check before you roll.</p>";
+    events.slice(0, 10).forEach(function (e) {
+      html += "<div class='event" + (e.sev === "red" ? " red" : "") + "'><div class='what'>" + (e.sev === "red" ? "🔴 " : "🟡 ") + esc(e.what) + "</div>" +
+        (e.detail ? "<div class='official'>" + esc(e.detail) + "</div>" : "") + "</div>";
+    });
+    if (events.length > 10) html += "<p class='note'>Showing the 10 newest of " + events.length + " events on this board.</p>";
+    d.innerHTML = html;
+    return d;
+  }
+
+  var answered = 0, total = STATES.length;
+  STATES.forEach(function (st) {
+    var holder = document.createElement("div");
+    holder.innerHTML = "<div class='corridor'><div class='corridor-head'><h3>" + st.name + "</h3></div><p>Checking this state's board…</p></div>";
+    box.appendChild(holder);
+    fetch(st.url).then(function (r) { if (!r.ok) throw new Error("feed " + r.status); return r.json(); })
+      .then(function (data) {
+        var events;
+        if (st.wzdx) {
+          var now = Date.now();
+          events = (data.features || []).map(wzNorm).filter(function (e) { return !e.start || e.start <= now; })
+            .sort(function (x, y) { return y.when - x.when; });
+        } else {
+          events = (data.features || []).map(function (f) { return st.norm(f.attributes || {}); });
+        }
+        holder.replaceChild(renderState(st, events, false), holder.firstChild);
+      })
+      .catch(function () { holder.replaceChild(renderState(st, null, true), holder.firstChild); })
+      .then(function () {
+        answered++;
+        statusEl.textContent = answered === total
+          ? "✅ Every live state board has checked in — " + total + " states below, each from its own official feed."
+          : "Checking the other states… " + answered + " of " + total + " boards in.";
+      });
+  });
+})();
+</script>
 </body>
 </html>
