@@ -49,7 +49,9 @@
   <p>A customer fills out the form on a business's website. The page says <em>"Thank you, your message has been sent."</em> And the message never arrives — not the inbox, not spam, nowhere. It can stay broken for weeks, and the customer doesn't complain. He just thinks the business ignored him, and calls somebody else.</p>
   <p><strong>Form Hawk watches that door.</strong> It sends a test through the form <strong>like a customer would</strong>, carrying a code. The test only counts as landed when that code is confirmed in the business's <strong>real inbox</strong> — the <a href="/watchhawk/">Watch Hawk</a> rule: <strong>silence is never called working.</strong> A test that was sent but not confirmed is 🟡 <em>can't tell</em>, never green. If a test doesn't land, the owner hears it from the Hawk the same day — not from the customer who gave up.</p>
 
-  <div class="step"><p style="margin:0;"><b>First watched form:</b> Dismukes Recruiting's own site form — the application form on this very site. The Hawk eats its own cooking first. The automatic scheduled testing is being hooked up; until it runs on its own, tests are sent and logged by hand and landings confirmed by hand — and this page says exactly that, never more.</p></div>
+  <div class="step"><p style="margin:0;"><b>First watched form:</b> Dismukes Recruiting's own site form — the application form on this very site. The Hawk eats its own cooking first. <b>The automatic scheduled testing now runs on its own:</b> every morning, Form Hawk sends one marked test through this form by itself, then looks for the test's code in the real inbox — this form's mail lands in the claims Gmail, and that is the inbox the Hawk reads. The test stands as LANDED only when the code is found there; sent-but-not-found stands at CAN'T TELL, never green, and if a test ever doesn't land, Destin hears it the same day. The latest automatic test is shown right below. Registering more forms on the watch board further down still waits on the board's own database door, which is not switched on yet — and this page says exactly that, never more.</p></div>
+
+  <div class="step"><p style="margin:0;" id="fhAuto"><b>Latest automatic test:</b> reading it now…</p></div>
 
   <h2>🤠 Destin's watch board</h2>
   <p class="status" id="fhStatus" role="status" aria-live="polite">Checking your sign-in…</p>
@@ -166,6 +168,31 @@
     });
   });
   init();
+})();
+</script>
+<script>
+(function () {
+  /* Latest automatic scheduled test, published by the Form Hawk runner. */
+  var el = document.getElementById("fhAuto");
+  if (!el) return;
+  fetch("status.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("status"); return r.json(); })
+    .then(function (s) {
+      var when = String(s.checked_at_local || "").slice(0, 10);
+      if (s.verdict === "landed") {
+        el.innerHTML = "<b>Latest automatic test:</b> <span class='st-green'>🟢 LANDED</span> — test " +
+          s.code + " confirmed in the real inbox · " + when + ".";
+      } else if (s.verdict === "unreachable") {
+        el.innerHTML = "<b>Latest automatic test:</b> <span class='st-yellow'>🔴 THE FORM DIDN'T ANSWER</span> — test " +
+          s.code + " · " + when + ". Destin was told the same day.";
+      } else {
+        el.innerHTML = "<b>Latest automatic test:</b> <span class='st-yellow'>🟡 CAN'T TELL</span> — test " +
+          s.code + " was sent " + when + ", and its code had not been found in the inbox when the Hawk finished looking. Sent is not landed — it does not stand green.";
+      }
+    })
+    .catch(function () {
+      el.innerHTML = "<b>Latest automatic test:</b> the result could not be read just now — that is a can't-tell, not a pass.";
+    });
 })();
 </script>
 <footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>

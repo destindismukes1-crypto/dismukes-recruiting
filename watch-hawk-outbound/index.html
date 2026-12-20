@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Watch Hawk Outbound — Dismukes Recruiting</title>
-<meta name="description" content="Watch Hawk's second eye, pointed outbound: your quote left your outbox — did it land in their inbox, or in the spam folder? The authentication half is checkable from outside today; seed-inbox placement testing is pending and this page says so plainly. By Dismukes Recruiting.">
+<meta name="description" content="Watch Hawk's second eye, pointed outbound: your quote left your outbox — did it land in their inbox, or in the spam folder? The authentication half is checked live from public records; a one-seed placement check runs daily against Destin's own second mailbox, and the full seed panel is still pending — this page says so plainly. By Dismukes Recruiting.">
 <meta property="og:title" content="Watch Hawk Outbound — Dismukes Recruiting">
 <meta property="og:description" content="The outbound door fails silently too. We check what can honestly be checked from outside — and we say plainly what can't yet.">
 <meta property="og:url" content="https://dismukesrecruiting.com/watch-hawk-outbound/">
@@ -45,10 +45,13 @@
   <div id="obChecks"><p class="note">Reading the public records now…</p></div>
   <p class="note">Plain limits, stated up front: a DKIM key can only be found under the selector names we know to look under — "not found" below means <em>not found under the common selectors</em>, not proof none exists. And authentication passing does <strong>not</strong> prove any one quote landed in an inbox. It proves the door is built right. The landing itself is the next section.</p>
 
-  <h2>What we can't check yet — the placement engine is PENDING</h2>
+  <h2>Did it land? — the placement check, one seed live, the full panel PENDING</h2>
+  <div class="step"><p style="margin:0 0 8px;"><b>🟢 ONE SEED IS RUNNING — Destin's own second mailbox.</b></p>
+  <p style="margin:0;" id="obSeed">Reading the latest seed result now…</p>
+  <p style="margin:8px 0 0;">Every morning, the Outbound Hawk sends one marked seed test from Destin's main Gmail to his own second Gmail, then reads back where it landed — inbox, spam, or not arrived. That is <strong>one seed at one provider</strong>: it proves the seed machinery works and shows how Gmail treats mail from his main account. It does <strong>not</strong> prove how any customer's provider will treat a quote, and it is never described as more than it is.</p></div>
   <div class="pendbox">
-    <p style="margin:0 0 8px;"><b>⏳ PENDING — not running, and we won't pretend it is.</b></p>
-    <p style="margin:0;">The full outbound check — <em>did this quote actually land in an inbox, or in spam?</em> — needs <strong>seed inboxes</strong>: real test mailboxes at the big providers that receive a marked copy of an outbound message and report where it landed. Standing those up honestly takes real accounts, kept warm and checked with care, so the test doesn't trip the very filters it measures. That engine is <strong>not built yet</strong>. When it is, this section will show real placement results with dates. Until then, no placement result will ever be shown on this page — a check that isn't running doesn't get a green light here.</p>
+    <p style="margin:0 0 8px;"><b>⏳ THE FULL SEED PANEL — PENDING, not running, and we won't pretend it is.</b></p>
+    <p style="margin:0;">The full outbound check — <em>did this quote actually land in an inbox, or in spam, at the big providers?</em> — needs a <strong>panel of seed inboxes</strong>: real test mailboxes at each big provider that receive a marked copy of an outbound message and report where it landed. Standing those up honestly takes real accounts at each provider, kept warm and checked with care (or a paid placement service and its key) — Destin has not stood that up, so the panel is <strong>not built</strong>, and no panel result is shown on this page. A check that isn't running doesn't get a green light here.</p>
   </div>
   <div class="step"><p style="margin:0;"><b>What to do meanwhile, free:</b> send quotes from the same address customers already reply to; keep the subject plain (the job and the town beat "URGENT QUOTE!!!" every time); if a customer says a quote never came, believe them the first time and resend it a different way — a call or a text with the number in it beats a third email into the same spam folder.</p></div>
 
@@ -94,6 +97,30 @@
     if (found.length) row("DKIM — your mail's signature", "ok", "🟢 FOUND", "A signing key is published under: " + found.join(", ") + ".");
     else row("DKIM — your mail's signature", "warn", "🟡 NOT FOUND UNDER COMMON SELECTORS", "No key showed under google, default, selector1, selector2, s1, or k1. Your sender may sign under another name — this is 'can't tell', not 'broken'.");
   });
+})();
+</script>
+<script>
+(function () {
+  /* Latest one-seed placement result, published by the Outbound seed check. */
+  var el = document.getElementById("obSeed");
+  if (!el) return;
+  fetch("status.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("status"); return r.json(); })
+    .then(function (s) {
+      var when = String(s.checked_at_local || "").slice(0, 10);
+      if (s.placement === "inbox") {
+        el.innerHTML = "<b>Latest seed test (" + when + "):</b> 🟢 LANDED IN THE INBOX — seed " + s.code + " arrived in the inbox of Destin's second Gmail, not spam.";
+      } else if (s.placement === "spam") {
+        el.innerHTML = "<b>Latest seed test (" + when + "):</b> 🔴 LANDED IN SPAM — seed " + s.code + " arrived in the spam folder of Destin's second Gmail. Destin was told the same day.";
+      } else if (s.placement === "send_failed") {
+        el.innerHTML = "<b>Latest seed test (" + when + "):</b> 🔴 THE SEED COULD NOT BE SENT — the sending road itself failed. Destin was told the same day.";
+      } else {
+        el.innerHTML = "<b>Latest seed test (" + when + "):</b> 🟡 CAN'T TELL — seed " + s.code + " had not arrived when the Hawk finished looking. Not arrived is never called landed.";
+      }
+    })
+    .catch(function () {
+      el.innerHTML = "<b>Latest seed test:</b> the result could not be read just now — a can't-tell, not a pass.";
+    });
 })();
 </script>
 <footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>

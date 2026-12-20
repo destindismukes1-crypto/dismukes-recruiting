@@ -51,7 +51,8 @@
   <h2>First watched name: dismukesrecruiting.com</h2>
   <div class="step">
     <p style="margin:0;" id="nhLive"><b>Reading the public registry now…</b></p>
-    <p class="note" style="margin:8px 0 0;">Read live from the registry (RDAP) every time this page opens. The automatic ahead-of-time warning watch is being hooked up to the same checker rounds as Watch Hawk; until it runs on its own, this page is the check — and it says so, never more.</p>
+    <p class="note" style="margin:8px 0 0;">Read live from the registry (RDAP) every time this page opens — and the automatic warning watch now runs on its own, too: every morning the Name Hawk checker reads the registry by itself and posts its result below. If a watched name ever comes within 90 days of running out, the warning reaches Destin through his separate Gmail and the network — never through an address on the watched name itself.</p>
+    <p class="note" style="margin:8px 0 0;" id="nhAuto">Last automatic check: reading it now…</p>
   </div>
 
   <h2>🤠 Destin's watch list</h2>
@@ -143,6 +144,32 @@
     });
   });
   init();
+})();
+</script>
+<script>
+(function () {
+  /* Last automatic check, published by the Name Hawk checker. */
+  var el = document.getElementById("nhAuto");
+  if (!el) return;
+  fetch("status.json", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("status"); return r.json(); })
+    .then(function (s) {
+      var n = (s.names || [])[0];
+      if (!n) { el.textContent = "Last automatic check: no result posted yet."; return; }
+      var when = String(s.checked_at_local || "").slice(0, 10);
+      if (n.verdict === "good") {
+        el.innerHTML = "Last automatic check (" + when + "): <b>" + n.domain + "</b> — 🟢 GOOD, " + n.days_left + " days left.";
+      } else if (n.verdict === "soon") {
+        el.innerHTML = "Last automatic check (" + when + "): <b>" + n.domain + "</b> — 🟠 RENEW SOON, " + n.days_left + " days left. The warning has gone to Destin.";
+      } else if (n.verdict === "expired") {
+        el.innerHTML = "Last automatic check (" + when + "): <b>" + n.domain + "</b> — 🔴 PAST ITS DATE. The warning has gone to Destin.";
+      } else {
+        el.innerHTML = "Last automatic check (" + when + "): the registry didn't answer — 🟡 CAN'T TELL, never called good.";
+      }
+    })
+    .catch(function () {
+      el.textContent = "Last automatic check: the result could not be read just now — a can't-tell, not a pass.";
+    });
 })();
 </script>
 <footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
