@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Traffic Hawk — Dismukes Recruiting</title>
+<meta name="description" content="Traffic Hawk: plain-words, whole-screen corridor watch for Tennessee's hardest roads — I-24, I-40, I-65, and the I-40/I-75 Knoxville merge. Live official TDOT SmartWay events in words a man can act on: wreck ahead, work zone ahead, corridor locked up. Green, gold, red. By Dismukes Recruiting.">
+<meta property="og:title" content="Traffic Hawk — Dismukes Recruiting">
+<meta property="og:description" content="Wreck ahead. Work zone ahead. Corridor locked up. Live TDOT SmartWay events for I-24, I-40, I-65 and the Knoxville merge — in plain words, with the light.">
+<meta property="og:url" content="https://dismukesrecruiting.com/traffichawk/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="canonical" href="https://dismukesrecruiting.com/traffichawk/">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { text-align:center; font-size: 40px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
+  h2 { color:#39FF14; font-size: 26px; margin: 32px 0 8px; }
+  p { font-size: 18px; margin: 10px 0; }
+  label { display:block; font-weight:bold; font-size:18px; margin:16px 0 6px; }
+  input, textarea, select { width:100%; padding:13px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:18px; font-family:inherit; }
+  textarea { resize: vertical; min-height: 58px; }
+  input:focus, textarea:focus, select:focus { outline:3px solid #FF6A00; }
+  .bigbtn { display:block; width:100%; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:20px; padding:15px 18px; border:none; border-radius:12px; cursor:pointer; margin:18px 0 6px; font-family:inherit; }
+  .bigbtn:disabled { opacity:.55; }
+  .clearbtn { background:#000; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:9px 12px; font-size:15px; cursor:pointer; font-family:inherit; margin:4px 4px 0 0; }
+  .status { min-height:24px; color:#39FF14; font-weight:bold; font-size:16px; }
+  .status.bad { color:#ff7b6b; }
+  .talk-row { display:flex; gap:8px; align-items:flex-start; }
+  .talk-row input, .talk-row textarea { flex:1; }
+  .mic-btn { flex:0 0 auto; font-size:22px; background:#111; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:9px 13px; cursor:pointer; }
+  .mic-btn.dd-listening { background:#FF6A00; }
+  .note { color:#bbb; font-size:16px; }
+  a { color:#39FF14; }
+  .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+  .corridor { border:2px solid #39FF14; background:#061a00; border-radius:12px; padding:6px 16px 16px; margin:16px 0; }
+  .corridor.gold { border-color:#FFD21F; background:#161200; }
+  .corridor.red { border-color:#ff4444; background:#1c0505; }
+  .corridor-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; }
+  .corridor-head h3 { margin:6px 0; font-size:24px; color:#fff; }
+  .corridor-badge { font-weight:bold; font-size:17px; white-space:nowrap; }
+  .corridor-badge.green { color:#39FF14; } .corridor-badge.gold { color:#FFD21F; } .corridor-badge.red { color:#ff7b6b; }
+  .event { background:#0d0d0d; border:1px solid #333; border-left:6px solid #FFD21F; border-radius:10px; padding:12px 16px; margin:10px 0; font-size:17px; }
+  .event.red { border-left-color:#ff4444; }
+  .event .what { font-weight:bold; font-size:19px; }
+  .event .official { color:#bbb; font-size:15px; margin-top:6px; }
+  .safety { border:2px solid #FF6A00; background:#1a0d00; border-radius:12px; padding:14px 18px; font-size:19px; font-weight:bold; color:#ffd9b3; margin:18px 0; }
+  /* whole-screen alert view */
+  #alertView { position:fixed; inset:0; z-index:9999; display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; cursor:pointer; }
+  #alertView.show { display:flex; }
+  #alertView.green { background:#0a2e00; }
+  #alertView.gold { background:#3a2e00; }
+  #alertView.red { background:#3d0000; }
+  #alertView .big-light { font-size:34px; font-weight:bold; letter-spacing:1px; }
+  #alertView .big-what { font-size:44px; font-weight:bold; line-height:1.2; margin:14px 0; }
+  #alertView .big-sub { font-size:22px; }
+  #alertView .tap-out { margin-top:30px; font-size:17px; color:#ddd; }
+</style>
+<link rel="stylesheet" href="../assets/site/easy-boards.css">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="easy-board">
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script><script src="/assets/site/app-tabs.js?v=20261217-fluent3"></script>
+<div class="wrap">
+  <h1>🚦 TRAFFIC HAWK</h1>
+  <p class="byline">Corridor Watch · by Dismukes Recruiting</p>
+
+  <p>Tennessee's hardest roads, watched in plain words. <strong>Wreck ahead. Work zone ahead. Corridor locked up.</strong> Traffic Hawk reads the Tennessee Department of Transportation's own live event feed — TDOT SmartWay — and says what is happening on <strong>I-24, I-40, I-65, and the I-40/I-75 Knoxville merge</strong> in words a man can act on, with the light: <strong style="color:#39FF14">GREEN — moving</strong>, <strong style="color:#FFD21F">GOLD — slowdown reported</strong>, <strong style="color:#ff7b6b">RED — stopped or wreck</strong>.</p>
+  <p class="note"><strong>Why these roads:</strong> a University of Tennessee study handed to the state on December 17, 2026 put the cost of Tennessee traffic jams at <strong>$11.6 billion for 2025</strong> — lost time, fuel, and wear, paid by the people sitting in them. The I-40/I-75 merge alone carries <strong>205,000+ vehicles a day</strong>. Most of that cost comes from wrecks, breakdowns, and work zones — the things a warning can beat. That is the hawk's whole job: get the warning to you <em>in time</em>.</p>
+
+  <div class="safety">⚠️ NEVER READ THIS ROLLING. A passenger reads it, or you read it parked. Eyes on the road beat any screen, every time.</div>
+
+  <p class="status" id="thStatus" role="status" aria-live="polite">Checking the corridors…</p>
+  <p class="note" id="thChecked"></p>
+
+  <div id="thCorridors"></div>
+
+  <button type="button" class="bigbtn" id="thAlertBtn" style="background:#FF6A00;">🚨 WHOLE-SCREEN ALERT VIEW</button>
+  <button type="button" class="bigbtn" id="thRead">🔊 READ IT TO ME</button>
+  <button type="button" class="clearbtn" id="thReadStop" hidden>⏹ STOP READING</button>
+  <p class="status" id="thReadStatus" role="status" aria-live="polite"></p>
+  <button type="button" class="clearbtn" id="thRefresh">🔄 CHECK AGAIN NOW</button>
+
+  <h2>📣 Sitting in it? Report it</h2>
+  <p>The official feed is good, and crews on the road see things first. Parked or passenger only — tell the board what you are looking at, and the report rides to Destin's inbox. A crew report is a heads-up from a man on the road, not an official word — it sits labeled as a crew report.</p>
+  <label for="thRoad">Which road</label>
+  <select id="thRoad">
+    <option>I-24 — Nashville</option>
+    <option>I-40</option>
+    <option>I-65 — Nashville</option>
+    <option>I-40 / I-75 — Knoxville merge</option>
+    <option>Another Tennessee road</option>
+  </select>
+  <label for="thWhat">What is happening</label>
+  <select id="thWhat">
+    <option>Wreck</option>
+    <option>Stopped — jam, not moving</option>
+    <option>Slowdown</option>
+    <option>Work zone</option>
+    <option>Broken-down vehicle</option>
+    <option>Road clear again</option>
+  </select>
+  <label for="thWhere">Where — mile marker, exit, or town</label>
+  <div class="talk-row">
+    <input type="text" id="thWhere" maxlength="120" autocomplete="off" placeholder="near mile marker 50, or the Watt Road exit">
+    <button type="button" class="mic-btn" data-talk="thWhere" data-talk-status="thFormStatus" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button>
+  </div>
+  <label for="thDetail">Anything else a driver needs</label>
+  <div class="talk-row">
+    <textarea id="thDetail" maxlength="500" rows="2" placeholder="right lane blocked, traffic backed up to the bridge…"></textarea>
+    <button type="button" class="mic-btn" data-talk="thDetail" data-talk-status="thFormStatus" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button>
+  </div>
+  <button type="button" class="bigbtn" id="thSend" style="background:#FF6A00;">📨 SEND THE REPORT TO DESTIN</button>
+  <p class="status" id="thFormStatus" role="status" aria-live="polite"></p>
+
+  <h2>The honest line</h2>
+  <p class="note">Traffic Hawk shows TDOT's official live events and crew reports to help you plan a run. <strong>Dismukes Recruiting does not control traffic, does not clear wrecks, and cannot guarantee what any road looks like when you get there</strong> — conditions change by the minute. Check before you roll, and if this board and the road disagree, believe the road. Live events: TDOT SmartWay, the Tennessee Department of Transportation's official feed — the same events at <a href="https://smartway.tn.gov/traffic/" target="_blank" rel="noopener">smartway.tn.gov</a>.</p>
+
+  <p class="foot">© 2026 Destin Alexander Dismukes — All Rights Reserved<br>
+  Dismukes Recruiting · (423) 523-9361 · destindismukes1@gmail.com</p>
+</div>
+
+<div id="alertView" role="alertdialog" aria-label="Whole-screen corridor alert">
+  <div class="big-light" id="avLight"></div>
+  <div class="big-what" id="avWhat"></div>
+  <div class="big-sub" id="avSub"></div>
+  <div class="tap-out">Tap anywhere to go back. Never read this rolling — passenger or parked only.</div>
+</div>
+
+<script src="/assets/site/dd-talk.js?v=20261218"></script>
+<script>
+(function () {
+  var FEED = "https://spatial.tdot.tn.gov/ArcGIS/rest/services/Smartway/Smartway_Events/FeatureServer/0/query" +
+    "?where=1%3D1&outFields=EVENT_TYPE,EVENT_SUBTYPE,CD_DIRECTION,VEHICLE_IMPACT,DESCRIPTION,COUNTY_NAME,START_DATE,HAS_CLOSURE" +
+    "&returnGeometry=false&f=json&resultRecordCount=200&orderByFields=START_DATE%20DESC";
+  var FS = "https://formspree.io/f/xaeolnra";
+  var statusEl = document.getElementById("thStatus"), checkedEl = document.getElementById("thChecked");
+  var box = document.getElementById("thCorridors"), formStatus = document.getElementById("thFormStatus");
+  var lastGood = null, lastEvents = null, lastCheckOk = false;
+
+  var CORRIDORS = [
+    { key: "i24", name: "I-24 — NASHVILLE", sub: "Davidson County — the costliest jam in the state, about $525 million a year eastbound alone.", test: function (e) { return e.road === "24"; } },
+    { key: "i40", name: "I-40 — ACROSS TENNESSEE", sub: "Memphis to Knoxville, the state's long spine.", test: function (e) { return e.road === "40"; } },
+    { key: "i65", name: "I-65 — NASHVILLE", sub: "North and south through Nashville — top-five costliest corridor in Tennessee.", test: function (e) { return e.road === "65"; } },
+    { key: "merge", name: "I-40 / I-75 — KNOXVILLE MERGE", sub: "17 joined miles, 205,000+ vehicles a day — one of the most congested stretches in Tennessee.", test: function (e) { return (e.road === "40" || e.road === "75") && /knox|loudon/i.test(e.county || ""); } }
+  ];
+
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function roadOf(desc) {
+    var m = /Interstate\s+(24|40|65|75|55|81|26|275|440|640|840)\b/.exec(desc || "") || /\bI-(24|40|65|75|55|81|26|275|440|640|840)\b/.exec(desc || "");
+    return m ? m[1] : null;
+  }
+  function mileOf(desc) { var m = /MILE MARKER\s+([\d.]+)/i.exec(desc || ""); return m ? m[1] : null; }
+  function severity(a) {
+    var txt = ((a.EVENT_SUBTYPE || "") + " " + (a.VEHICLE_IMPACT || "") + " " + (a.DESCRIPTION || "")).toLowerCase();
+    if (/multi-vehicle crash|bridge closed|fatal/.test(txt)) return "red";
+    if (a.HAS_CLOSURE === 1 && /all lanes|road closed|both directions|full closure|detour/.test(txt)) return "red";
+    return "gold";
+  }
+  function plainWhat(a) {
+    var sub = (a.EVENT_SUBTYPE || "Event").trim();
+    var map = { "Disabled Vehicle": "Broken-down vehicle", "Scheduled Road Work": "Road work", "Off Ramp Backup": "Ramp backed up", "Congestion": "Jam — traffic stacked up" };
+    return map[sub] || sub;
+  }
+  function headline(e) {
+    var parts = [];
+    parts.push(e.road ? "I-" + e.road : "Tennessee road");
+    if (e.a.CD_DIRECTION) parts.push(String(e.a.CD_DIRECTION).toLowerCase());
+    var h = parts.join(" ") + " — " + plainWhat(e.a);
+    if (e.a.COUNTY_NAME) h += " — " + e.a.COUNTY_NAME + " County";
+    if (e.mile) h += ", near mile marker " + e.mile;
+    return h;
+  }
+  function normalize(f) {
+    var a = f.attributes || {};
+    return { a: a, road: roadOf(a.DESCRIPTION), mile: mileOf(a.DESCRIPTION), sev: severity(a), start: a.START_DATE || 0 };
+  }
+  function corridorState(events) {
+    if (!events.length) return "green";
+    if (events.some(function (e) { return e.sev === "red"; })) return "red";
+    return "gold";
+  }
+  var LIGHT_WORD = { green: "🟢 MOVING", gold: "🟡 SLOWDOWN REPORTED", red: "🔴 STOPPED / WRECK" };
+
+  function render(events) {
+    lastEvents = events;
+    box.innerHTML = "";
+    CORRIDORS.forEach(function (c) {
+      var mine = events.filter(c.test).sort(function (x, y) { return (x.sev === y.sev ? y.start - x.start : x.sev === "red" ? -1 : 1); });
+      var st = corridorState(mine);
+      var d = document.createElement("div");
+      d.className = "corridor" + (st === "green" ? "" : " " + st);
+      var html = "<div class='corridor-head'><h3>" + c.name + "</h3><span class='corridor-badge " + st + "'>" + LIGHT_WORD[st] + "</span></div>" +
+        "<p class='note'>" + c.sub + "</p>";
+      if (!mine.length) html += "<p>Nothing on this corridor on TDOT's board right now. Moving — still check before you roll.</p>";
+      mine.forEach(function (e) {
+        html += "<div class='event" + (e.sev === "red" ? " red" : "") + "'><div class='what'>" + (e.sev === "red" ? "🔴 " : "🟡 ") + esc(headline(e)) + "</div>" +
+          (e.a.VEHICLE_IMPACT ? "<div>" + esc(e.a.VEHICLE_IMPACT) + "</div>" : "") +
+          "<div class='official'>TDOT's own words: " + esc(e.a.DESCRIPTION || "") + "</div></div>";
+      });
+      d.innerHTML = html;
+      box.appendChild(d);
+    });
+  }
+  function worstState() {
+    if (!lastEvents) return null;
+    var worst = "green";
+    CORRIDORS.forEach(function (c) {
+      var st = corridorState(lastEvents.filter(c.test));
+      if (st === "red") worst = "red"; else if (st === "gold" && worst === "green") worst = "gold";
+    });
+    return worst;
+  }
+  function summaryText() {
+    if (!lastEvents) return "Traffic Hawk has not reached the TDOT board yet. Tap check again now.";
+    var out = ["Traffic Hawk corridor check."];
+    CORRIDORS.forEach(function (c) {
+      var mine = lastEvents.filter(c.test);
+      var st = corridorState(mine);
+      out.push(c.name + ": " + (st === "green" ? "moving, nothing reported." : st === "red" ? "stopped or wreck reported." : "slowdown reported."));
+      mine.slice(0, 3).forEach(function (e) { out.push(headline(e) + ". " + (e.a.VEHICLE_IMPACT || "")); });
+    });
+    out.push("Conditions change by the minute. Dismukes does not control traffic. Never listen rolling — passenger or parked only.");
+    return out.join(" ");
+  }
+
+  function check() {
+    statusEl.textContent = "Checking the corridors…"; statusEl.className = "status";
+    fetch(FEED).then(function (r) { if (!r.ok) throw new Error("feed " + r.status); return r.json(); })
+      .then(function (data) {
+        var events = (data.features || []).map(normalize);
+        lastGood = new Date(); lastCheckOk = true;
+        render(events);
+        var total = CORRIDORS.reduce(function (n, c) { return n + events.filter(c.test).length; }, 0);
+        statusEl.textContent = "✅ TDOT's live board answered — " + total + " event(s) on the four watched corridors, " + events.length + " statewide.";
+        checkedEl.textContent = "Last checked: " + lastGood.toLocaleString() + " — checks itself again every 5 minutes while this page is open.";
+      })
+      .catch(function () {
+        lastCheckOk = false;
+        statusEl.textContent = "⚠️ The official TDOT feed did not answer just now" + (lastGood ? " — showing the last good check from " + lastGood.toLocaleString() : "") + ". The crew report below still works.";
+        statusEl.className = "status bad";
+        if (!lastEvents) { box.innerHTML = "<div class='corridor red'><div class='corridor-head'><h3>CAN'T TELL YET</h3><span class='corridor-badge red'>FEED SILENT</span></div><p>No live word right now — that is a silent feed, not a clear road. Check <a href='https://smartway.tn.gov/traffic/' target='_blank' rel='noopener'>TDOT SmartWay</a> or call 511 before you roll.</p></div>"; }
+      });
+  }
+  document.getElementById("thRefresh").addEventListener("click", check);
+  setInterval(check, 5 * 60 * 1000);
+  check();
+
+  /* ---------- whole-screen alert view ---------- */
+  var av = document.getElementById("alertView");
+  document.getElementById("thAlertBtn").addEventListener("click", function () {
+    var st = worstState();
+    if (!st) { statusEl.textContent = "The board has not answered yet — tap CHECK AGAIN NOW first."; statusEl.className = "status bad"; return; }
+    av.className = "show " + st;
+    document.getElementById("avLight").textContent = st === "green" ? "🟢 GREEN" : st === "gold" ? "🟡 GOLD" : "🔴 RED";
+    document.getElementById("avWhat").textContent = st === "green" ? "ALL FOUR CORRIDORS MOVING" : st === "gold" ? "SLOWDOWN ON THE BOARD" : "STOPPED / WRECK ON THE BOARD";
+    var lines = [];
+    CORRIDORS.forEach(function (c) {
+      var mine = lastEvents.filter(c.test);
+      var cs = corridorState(mine);
+      lines.push(c.name + " — " + LIGHT_WORD[cs] + (mine.length ? " (" + mine.length + ")" : ""));
+    });
+    document.getElementById("avSub").innerHTML = lines.map(esc).join("<br>");
+    if (av.requestFullscreen) av.requestFullscreen().catch(function () {});
+  });
+  av.addEventListener("click", function () { av.className = ""; if (document.exitFullscreen) document.exitFullscreen().catch(function () {}); });
+
+  /* ---------- read it to me (man's voice only, same rule as the network) ---------- */
+  function manVoice() {
+    if (!window.speechSynthesis) return null;
+    var vs = speechSynthesis.getVoices() || [];
+    var male = /\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
+    var en = vs.filter(function (x) { return /^en/i.test(x.lang || ""); });
+    return en.filter(function (x) { return male.test(x.name || ""); })[0] || null;
+  }
+  var readStatus = document.getElementById("thReadStatus"), readStop = document.getElementById("thReadStop");
+  readStop.addEventListener("click", function () { if (window.speechSynthesis) speechSynthesis.cancel(); readStatus.textContent = "Stopped."; readStop.hidden = true; });
+  document.getElementById("thRead").addEventListener("click", function () {
+    if (!window.speechSynthesis) { readStatus.textContent = "This phone browser cannot read out loud."; return; }
+    var voice = manVoice();
+    if (!voice) { readStatus.textContent = "No man's voice found on this phone yet, so I will not use the wrong voice. Add a man's English voice in your phone speech settings, then tap again."; return; }
+    var u = new SpeechSynthesisUtterance(summaryText());
+    u.voice = voice; u.lang = voice.lang; u.rate = 1;
+    u.onend = function () { readStatus.textContent = "Done reading."; readStop.hidden = true; };
+    u.onerror = function () { readStatus.textContent = "The reading stopped. Tap READ IT TO ME again."; readStop.hidden = true; };
+    speechSynthesis.cancel(); readStop.hidden = false;
+    readStatus.textContent = "Reading in " + voice.name + " — tap STOP READING any time.";
+    speechSynthesis.speak(u);
+  });
+  if (window.speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = function () {};
+
+  /* ---------- crew report (Formspree road, same as the JSA Builder) ---------- */
+  function say(t, bad) { formStatus.textContent = t; formStatus.className = "status" + (bad ? " bad" : ""); }
+  document.getElementById("thSend").addEventListener("click", function () {
+    var btn = this;
+    var road = document.getElementById("thRoad").value, what = document.getElementById("thWhat").value;
+    var where = document.getElementById("thWhere").value.trim(), detail = document.getElementById("thDetail").value.trim();
+    if (!where) { say("Say where — a mile marker, an exit, or a town — so the report lands somewhere real.", true); document.getElementById("thWhere").focus(); return; }
+    btn.disabled = true; say("Sending the report to Destin…");
+    fetch(FS, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({ _subject: "Traffic Hawk — crew report: " + what + " on " + road,
+        message: "TRAFFIC HAWK CREW REPORT\nRoad: " + road + "\nWhat: " + what + "\nWhere: " + where + "\nDetail: " + (detail || "(none)") + "\n\nA crew report is a heads-up from a man on the road, not an official word." }) })
+      .then(function (r) { btn.disabled = false; say(r.ok ? "✅ Sent — the report is on its way to Destin's inbox. Thank you for watching the road for the next man." : "That send didn't go through. Try again in a minute.", !r.ok); })
+      .catch(function () { btn.disabled = false; say("That send didn't go through. Try again in a minute.", true); });
+  });
+})();
+</script>
+<footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
+</body>
+</html>
