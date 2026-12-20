@@ -2606,6 +2606,20 @@ el("emailLinkBtn").onclick=async function(){ if(authProblem(false))return;
 window.__ddAuthReady=true;
 el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reload();};
 var CONTACT_BAD=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|@[A-Z0-9._]{2,}|https?:\/\/|www\.|\b[A-Z0-9-]+\.(?:com|net|org|io|co|me|us|biz|info)\b|(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b|\b\d{3}[-.]\d{4}\b/i;
+/* Dec 20, 2026 — Destin's order: the OWNER's own feed posts may carry
+   links to pages on his own site, dismukesrecruiting.com. Used ONLY by
+   the feed-post submit below. For the owner, his own site's links are
+   taken out of a copy of the words and the full CONTACT_BAD check runs
+   on what is left — so phone numbers, emails, social handles, and every
+   outside link still block the owner too. Members get no exemption.
+   The server holds the same line (network_guard_post, migration 056). */
+function postContactBad(words){
+ if(!CONTACT_BAD.test(words))return false;
+ if(!(myProfile&&myProfile.kind==="owner"))return true;
+ var clean=words
+  .replace(/(^|[\s("])https?:\/\/(?:www\.)?dismukesrecruiting\.com(?:\/[^\s]*)?(?=[\s.,;:!?)\]"]|$)/gi,"$1 ")
+  .replace(/(^|[\s("])(?:www\.)?dismukesrecruiting\.com(?:\/[^\s]*)?(?=[\s.,;:!?)\]"]|$)/gi,"$1 ");
+ return CONTACT_BAD.test(clean);}
 function publicProblem(){
  var fields=[["name","name"],["trade","trade"],["place","city and state"],["travel","travel"],["certs","certifications"],["skills","skills"],["looking","what you are looking for"]];
  var bad=CONTACT_BAD;
@@ -5711,7 +5725,7 @@ el("postVideoFile").onchange=async function(){var file=this.files&&this.files[0]
 el("postForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
  var words=v("postBody");
  if(!pendingPostMedia&&words.length<2){postSay("Write a little first, or pick a picture or video.",true);return;}
- if(words&&CONTACT_BAD.test(words)){postSay("Take the phone number, email, link, or social handle out of that post. Contact is never public \u2014 connections go through Dismukes.",true);return;}
+ if(words&&postContactBad(words)){postSay("Take the phone number, email, link, or social handle out of that post. Contact is never public \u2014 connections go through Dismukes.",true);return;}
  var firstPost=!!(myProfile&&!profileOriginals(myProfile.profile_id).length&&!stories.some(function(x){return x.profile_id===myProfile.profile_id;}));
  el("postSubmit").disabled=true;postSay(pendingPostMedia?"Sending your "+pendingPostMedia.kind+"\u2026":"Posting\u2026");
  var r;
