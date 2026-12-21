@@ -287,7 +287,7 @@ nav.bottombar button.on{color:var(--green-bright);}
 #callUI.onvideo .callname,#callUI.onvideo .callstatus,#callUI.onvideo .callnote,#callUI.onvideo .calltimer{
   position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.85);}
 #callUI.onvideo .callrow,#callUI.onvideo .callfoot{position:relative;z-index:2;}
-#callCam,#callFlip,#callQuality,#callFilter,#callShowMe,#callDontShow{background:var(--card2);}
+#callCam,#callFlip,#callQuality,#callFilter,#callView,#callShowMe,#callDontShow{background:var(--card2);}
 #callShowMe{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
 .callrow2{display:flex;gap:12px;width:100%;max-width:520px;margin-top:12px;}
 .callrow2 button{flex:1;padding:19px 10px;font-size:20px;font-weight:800;border-radius:16px;}
@@ -295,6 +295,16 @@ nav.bottombar button.on{color:var(--green-bright);}
    else sees a single frame */
 #callVideoLocal.bigpreview{position:absolute;right:auto;left:50%;transform:translateX(-50%);
   top:calc(56px + env(safe-area-inset-top));bottom:auto;width:min(92vw,430px);height:52vh;z-index:4;}
+/* v3.5.5: TRUE VIEW — your own tile, un-flipped, so you
+   see yourself the way they see you. A display flip on
+   YOUR tile only: the track that leaves this phone or
+   browser is never touched, so they always see you the
+   right way around, whichever view you pick. Mirror view
+   (the default) is no flip at all — the picture as it
+   has always been. The big show-me preview keeps its
+   centering and adds the same flip on top. */
+#callVideoLocal.trueview{transform:scaleX(-1);}
+#callVideoLocal.bigpreview.trueview{transform:translateX(-50%) scaleX(-1);}
 select.field{appearance:none;-webkit-appearance:none;}
 /* ---------- Make it yours: backgrounds + layouts ---------- */
 #bgLayer{position:fixed;inset:0;z-index:0;background:var(--dark);}
@@ -430,7 +440,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       One tap downloads it straight from this page. No store.</p>
     </div>
     <a class="btn green" style="text-decoration:none" href="ddchat.apk" download>⬇ DOWNLOAD THE DD CHAT APP (ANDROID)</a>
-    <p class="foot">Version 3.5.4 — the newest build.<br>
+    <p class="foot">Version 3.5.5 — the newest build.<br>
     When it lands, tap the file and tap Install. If your phone asks,
     allow installs from your browser just this once. Already have DD Chat?
     This goes right over it — your name, your code and your chats stay put.</p>
@@ -678,6 +688,17 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <button data-layout="roomy">Roomy — bigger</button>
       <button data-layout="compact">Compact — tighter</button>
     </div>
+    <div class="howtext"><h3>MY VIDEO CALL PICTURE</h3>
+    <p>How you see <b>yourself</b> on a video call. <b>Mirror view</b> is
+    like looking in a mirror. <b>True view</b> shows you the way
+    everybody else sees you. Pick either one — the picture they get
+    never changes. They always see you the right way around; this
+    only turns your own little picture.</p></div>
+    <div class="bgswatch" id="viewSwatch">
+      <button data-view="mirror">Mirror view</button>
+      <button data-view="true">True view</button>
+    </div>
+    <div class="msgline" id="viewMsg"></div>
     </div>
     <p class="sub center">YOUR SHARE CODE</p>
     <div class="sharecode" id="profCode">DD-______</div>
@@ -761,6 +782,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   <div class="callrow2" id="callExtraRow">
     <button id="callQuality" class="hidden">QUALITY: CLEAR</button>
     <button id="callFilter" class="hidden">FILTER: NONE</button>
+    <button id="callView" class="hidden">VIEW: MIRROR</button>
   </div>
   <p class="callfoot" id="callFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
@@ -2149,7 +2171,25 @@ $("avatarInput").addEventListener("change", function(){
    the voice itself rides WebRTC. */
 var callUi = { call: null, muted: false, camOff: false, speakerOn: false, type: "voice", inCall: false, talkStart: 0, timer: null,
                quality: LS.get("quality") === "lean" ? "lean" : "clear",
+               previewView: LS.get("preview_view") === "true" ? "true" : "mirror",
                previewStream: null, previewFor: null };
+/* v3.5.5: MIRROR VIEW / TRUE VIEW — one setting
+   (ddchat_preview_view) shared by this call screen, the
+   app call page, and Profile on both doors. It only
+   ever flips your own tile on this screen; the sent
+   picture is never flipped. Mirror view is the
+   default — the picture as it has always been. */
+function paintCallView(){
+  $("callVideoLocal").classList.toggle("trueview", callUi.previewView === "true");
+  $("callView").textContent = callUi.previewView === "true" ? "VIEW: TRUE" : "VIEW: MIRROR";
+  document.querySelectorAll("#viewSwatch button").forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-view") === callUi.previewView); });
+}
+function setPreviewView(v){
+  callUi.previewView = v === "true" ? "true" : "mirror";
+  LS.set("preview_view", callUi.previewView);
+  paintCallView();
+}
 function callFmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
 function callShowBtn(id, on){ $(id).classList.toggle("hidden", !on); callPaintRows(); }
 /* v3.5.4: a bar row with nothing showing steps out of
@@ -2190,6 +2230,7 @@ function callOpenUi(name, peerId, type){
   $("callUI").classList.remove("incall");
   if (window.DDCall) DDCall.setDefaultQuality(callUi.quality);
   $("callQuality").textContent = "QUALITY: " + callUi.quality.toUpperCase();
+  paintCallView();
   callPaintFoot();
   $("callUI").classList.add("show");
   callPaintRows();
@@ -2203,6 +2244,7 @@ function callPaintVideoBtns(){
      the call itself — voice or video, from connecting on */
   callShowBtn("callSpeaker", callUi.inCall);
   callShowBtn("callQuality", v && (callUi.inCall || !!callUi.previewFor));
+  callShowBtn("callView", v && (callUi.inCall || !!callUi.previewFor));
   callShowBtn("callFilter", v && callUi.inCall && !callUi.camOff);
   if (window.requestAnimationFrame) requestAnimationFrame(fitCallBar);
 }
@@ -2315,7 +2357,7 @@ function callOnState(st, info){
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", false); callShowBtn("callMute", false);
     callShowBtn("callCam", false); callShowBtn("callFlip", false); callShowBtn("callSpeaker", false);
-    callShowBtn("callQuality", false); callShowBtn("callFilter", false);
+    callShowBtn("callQuality", false); callShowBtn("callFilter", false); callShowBtn("callView", false);
     $("callUI").classList.remove("onvideo");
     $("callVideoRemote").style.display = "none";
     $("callVideoLocal").style.display = "none";
@@ -2360,6 +2402,7 @@ function callOnLocal(stream){
     var lv = $("callVideoLocal");
     lv.srcObject = stream;
     lv.style.display = "block";
+    paintCallView();
   }
 }
 if (window.DDCall) {
@@ -2468,6 +2511,16 @@ $("callQuality").addEventListener("click", function(){
   if (callUi.call) callUi.call.setQuality(q);
 });
 $("callFilter").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.cycleFilter(); });
+/* v3.5.5: the VIEW button — Mirror view or True view for
+   your own tile. Flips the tile on the spot and remembers
+   the pick; the picture they get never changes. */
+$("callView").addEventListener("click", function(){
+  buzz();
+  setPreviewView(callUi.previewView === "true" ? "mirror" : "true");
+  $("callNote").textContent = callUi.previewView === "true"
+    ? "True view: your tile now shows you the way they see you. Only your tile changed — they always see you the right way."
+    : "Mirror view: your tile is like a mirror again. Only your tile changed — they always see you the right way.";
+});
 $("callShowMe").addEventListener("click", function(){ buzz(); callJoinFromPreview(true); });
 $("callDontShow").addEventListener("click", function(){ buzz(); callJoinFromPreview(false); });
 $("callAnswer").addEventListener("click", function(){
@@ -2944,6 +2997,21 @@ document.querySelectorAll("#layoutSwatch button").forEach(function(b){
     applyPersonal();
   });
 });
+/* v3.5.5: Profile's half of the Mirror / True choice —
+   the same ddchat_preview_view setting the call screens
+   read, so a pick here and a pick mid-call never fight. */
+document.querySelectorAll("#viewSwatch button").forEach(function(b){
+  b.addEventListener("click", function(){
+    buzz();
+    setPreviewView(b.getAttribute("data-view"));
+    var msg = $("viewMsg");
+    msg.textContent = callUi.previewView === "true"
+      ? "True view saved. On a video call your tile shows you the way they see you."
+      : "Mirror view saved. On a video call your tile is like a mirror.";
+    msg.className = "msgline good";
+  });
+});
+paintCallView();
 
 /* ---------- surprises: sound stickers, sent like voice notes ---------- */
 function sendSound(file, prefix, label){

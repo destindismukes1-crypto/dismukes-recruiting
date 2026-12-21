@@ -45,6 +45,14 @@ button.hidden{display:none;}
 #localVideo{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));width:104px;height:140px;
   object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:#000;
   display:none;z-index:3;}
+/* v3.5.5: TRUE VIEW — your own tile, un-flipped, so you
+   see yourself the way they see you. A display flip on
+   YOUR tile only: the track that leaves this phone is
+   never touched, so they always see you the right way
+   around, whichever view you pick. Mirror view (the
+   default) is no flip at all — the picture as it has
+   always been. */
+#localVideo.trueview{transform:scaleX(-1);}
 body.onvideo .mark,body.onvideo .avatar{display:none;}
 body.onvideo .pname,body.onvideo .ptype,body.onvideo .pstatus,body.onvideo .pnote,body.onvideo .ptimer{
   position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.8);}
@@ -141,6 +149,7 @@ body.videocall.incall .ptimer{top:calc(108px + env(safe-area-inset-top));font-si
   <div class="btnrow extras" id="extraRow">
     <button class="hidden" id="qualityBtn">QUALITY: CLEAR</button>
     <button class="hidden" id="filterBtn">FILTER: NONE</button>
+    <button class="hidden" id="viewBtn">VIEW: MIRROR</button>
   </div>
   <p class="foot" id="pFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
@@ -201,6 +210,34 @@ $("pAvatar").textContent = (peerName || "?").charAt(0).toUpperCase();
 
 var quality = lsGet("quality") === "lean" ? "lean" : "clear";
 DDCall.setDefaultQuality(quality);
+/* v3.5.5: MIRROR VIEW / TRUE VIEW — how you see YOURSELF
+   on a video call. One setting, shared three ways: this
+   call screen's VIEW button, the web door's call screen
+   and Profile, and (in the app) Profile — the app hands
+   its saved pick across the bridge at open and takes
+   back every change, so the pick is the same everywhere
+   and it stays put between calls. It only ever flips
+   your own tile on this screen; the sent picture is
+   never flipped. Mirror view is the default — the
+   picture exactly as it has always been. */
+var previewView = lsGet("preview_view") === "true" ? "true" : "mirror";
+(function(){
+  var b = bridgeIdentity();
+  if (b && (b.previewView === "true" || b.previewView === "mirror")) {
+    previewView = b.previewView;
+    lsSet("preview_view", previewView);
+  }
+})();
+function paintPreviewView(){
+  $("localVideo").classList.toggle("trueview", previewView === "true");
+  $("viewBtn").textContent = previewView === "true" ? "VIEW: TRUE" : "VIEW: MIRROR";
+}
+function setPreviewView(v){
+  previewView = v === "true" ? "true" : "mirror";
+  lsSet("preview_view", previewView);
+  if (bridge) { try { bridge.setPreviewView(previewView); } catch(e){} }
+  paintPreviewView();
+}
 function paintFoot(){
   if (callType !== "video") return;
   $("pFoot").innerHTML = (quality === "clear"
@@ -220,6 +257,7 @@ function paintType(){
   paintFoot();
 }
 paintType();
+paintPreviewView();
 
 /* Ringtone: on the plain web this page plays the person's
    chosen tone while a call rings. Inside the Android app the
@@ -299,6 +337,7 @@ function setCamBtn(){
 function paintCallBtns(){
   var inCall = !!call && (call.state === "connecting" || call.state === "talking" || call.state === "reconnecting");
   $("qualityBtn").classList.toggle("hidden", !(callType === "video" && (inCall || previewFor)));
+  $("viewBtn").classList.toggle("hidden", !(callType === "video" && (inCall || previewFor)));
   var showFilter = callType === "video" && inCall && !camOff;
   $("filterBtn").classList.toggle("hidden", !showFilter);
   /* v3.5.4: the speaker round button rides along with
@@ -395,7 +434,7 @@ function onState(st, info){
     stopTimer();
     document.body.classList.remove("incall");
     endPreview();
-    ["answerBtn","noBtn","showMeBtn","dontShowBtn","endBtn","muteBtn","camBtn","flipBtn","speakerBtn","qualityBtn","filterBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
+    ["answerBtn","noBtn","showMeBtn","dontShowBtn","endBtn","muteBtn","camBtn","flipBtn","speakerBtn","qualityBtn","filterBtn","viewBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
     showVideoChrome(false);
     $("localVideo").style.display = "none";
     $("localVideo").style.filter = "";
@@ -526,6 +565,15 @@ $("qualityBtn").addEventListener("click", function(){
   if (call) call.setQuality(q); else paintType();
 });
 $("filterBtn").addEventListener("click", function(){ if (call) call.cycleFilter(); });
+/* v3.5.5: the VIEW button — Mirror view or True view for
+   your own tile. Flips the tile on the spot and remembers
+   the pick; the picture they get never changes. */
+$("viewBtn").addEventListener("click", function(){
+  setPreviewView(previewView === "true" ? "mirror" : "true");
+  $("pNote").textContent = previewView === "true"
+    ? "True view: your tile now shows you the way they see you. Only your tile changed — they always see you the right way."
+    : "Mirror view: your tile is like a mirror again. Only your tile changed — they always see you the right way.";
+});
 
 /* Quiet extra (round 4, kept quiet): hold a finger on the
    call picture a moment and the cowboy hat tips over your
