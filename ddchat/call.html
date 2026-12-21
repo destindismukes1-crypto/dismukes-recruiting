@@ -48,6 +48,13 @@ body.onvideo .mark,body.onvideo .avatar{display:none;}
 body.onvideo .pname,body.onvideo .ptype,body.onvideo .pstatus,body.onvideo .pnote,body.onvideo .ptimer{
   position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.8);}
 body.onvideo .btnrow,body.onvideo .foot{position:relative;z-index:2;}
+/* show-me choice: your own camera, big, before anybody
+   else sees a single frame */
+body.previewing #localVideo{inset:0;top:0;width:100%;height:100%;border:none;border-radius:0;z-index:1;}
+body.previewing .pname,body.previewing .ptype,body.previewing .pstatus,body.previewing .pnote,body.previewing .ptimer{
+  position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.85);}
+body.previewing .btnrow,body.previewing .foot{position:relative;z-index:2;}
+.btnrow + .btnrow{margin-top:12px;}
 </style>
 </head>
 <body>
@@ -66,10 +73,16 @@ body.onvideo .btnrow,body.onvideo .foot{position:relative;z-index:2;}
   <div class="btnrow">
     <button class="green hidden" id="answerBtn">📞 ANSWER</button>
     <button class="red hidden" id="noBtn">NO</button>
+    <button class="green hidden" id="showMeBtn">SHOW ME</button>
+    <button class="hidden" id="dontShowBtn">DON'T SHOW ME</button>
     <button class="hidden" id="muteBtn">🎙️ MUTE</button>
     <button class="hidden" id="camBtn">📷 CAMERA OFF</button>
     <button class="hidden" id="flipBtn">🔄 FLIP</button>
     <button class="red hidden" id="endBtn">END CALL</button>
+  </div>
+  <div class="btnrow">
+    <button class="hidden" id="qualityBtn">QUALITY: CLEAR</button>
+    <button class="hidden" id="filterBtn">FILTER: NONE</button>
   </div>
   <p class="foot" id="pFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
@@ -85,8 +98,12 @@ body.onvideo .btnrow,body.onvideo .foot{position:relative;z-index:2;}
    run standing on the browser's own DD Chat session.
    Either way the calling itself is ddcall.js — the exact
    same engine the web DD Chat page uses.
-   v3.1: video calls ride the same engine. Video is LEAN:
-   240p class, 15 frames, ~250 kbps cap — it sips data. */
+   v3.1: video calls ride the same engine.
+   v3.2: video opens CLEAR (720p class), with a QUALITY
+   switch to LEAN (the v3.1 settings), a FILTER button for
+   the outgoing picture, and a show-me choice — your own
+   camera first, SHOW ME or DON'T SHOW ME — before a video
+   call joins. */
 function $(id){ return document.getElementById(id); }
 function lsGet(k){ try { return localStorage.getItem("ddchat_" + k); } catch(e){ return null; } }
 function lsSet(k,v){ try { localStorage.setItem("ddchat_" + k, v); } catch(e){} }
@@ -123,12 +140,21 @@ var callType = params.type === "video" ? "video" : "voice";
 $("pName").textContent = peerName;
 $("pAvatar").textContent = (peerName || "?").charAt(0).toUpperCase();
 
+var quality = lsGet("quality") === "lean" ? "lean" : "clear";
+DDCall.setDefaultQuality(quality);
+function paintFoot(){
+  if (callType !== "video") return;
+  $("pFoot").innerHTML = (quality === "clear"
+    ? "Clear video — the sharpest picture. Clear uses more data."
+    : "Lean video — a smaller picture, made to save data. Lean saves data.") +
+    "<br>DD Chat calling rides the internet — Wi-Fi or data has to be there. Same Wi-Fi works best.";
+}
 function paintType(){
   var isV = callType === "video";
   $("pType").textContent = isV ? "📹 VIDEO CALL" : "📞 VOICE CALL";
-  $("answerBtn").textContent = isV ? "📹 ANSWER — CAMERA ON" : "📞 ANSWER";
-  if (isV) $("pFoot").innerHTML = "Low-data video — the picture is kept small on purpose to save your data.<br>" +
-    "DD Chat calling rides the internet — Wi-Fi or data has to be there. Same Wi-Fi works best.";
+  $("answerBtn").textContent = isV ? "📹 ANSWER" : "📞 ANSWER";
+  $("qualityBtn").textContent = "QUALITY: " + quality.toUpperCase();
+  paintFoot();
 }
 paintType();
 
@@ -157,6 +183,8 @@ function ringStop(){
 }
 
 var call = null, muted = false, camOff = false, talkStart = 0, timerIv = null;
+var previewStream = null, previewFor = null;   /* "out" | "in" while choosing */
+var filterLabel = "None";
 function fmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
 function startTimer(){
   talkStart = Date.now();
@@ -175,6 +203,12 @@ function showVideoChrome(on){
   document.body.classList.toggle("onvideo", !!on);
   $("remoteVideo").style.display = on ? "block" : "none";
 }
+function paintCallBtns(){
+  var inCall = !!call && (call.state === "connecting" || call.state === "talking");
+  $("qualityBtn").classList.toggle("hidden", !(callType === "video" && (inCall || previewFor)));
+  var showFilter = callType === "video" && inCall && !camOff;
+  $("filterBtn").classList.toggle("hidden", !showFilter);
+}
 function onState(st, info){
   var s = $("pStatus");
   if (info && info.type) { callType = info.type; paintType(); }
@@ -182,6 +216,41 @@ function onState(st, info){
     /* the camera said no — the call goes on with voice alone */
     $("pNote").textContent = "Camera is off — this call is voice only.";
     callType = "voice"; paintType();
+    paintCallBtns();
+    return;
+  }
+  if (st === "camera-off-choice") {
+    /* "Don't show me": dark on purpose, flippable any time */
+    camOff = true;
+    $("camBtn").textContent = "📷 CAMERA ON";
+    $("localVideo").style.display = "none";
+    $("pNote").textContent = "Your camera is off — they hear you, they do not see you. Tap CAMERA ON to show yourself.";
+    paintCallBtns();
+    return;
+  }
+  if (st === "quality") {
+    quality = info.quality || quality;
+    lsSet("quality", quality);
+    paintType();
+    if (call && (call.state === "connecting" || call.state === "talking"))
+      $("pNote").textContent = info.resLive
+        ? (quality === "clear" ? "Clear is on — the sharpest picture. Clear uses more data."
+                               : "Lean is on — a smaller picture. Lean saves data.")
+        : "The data caps changed now. The full picture change lands on your next call.";
+    return;
+  }
+  if (st === "filter") {
+    var f = DDCall.filterById(info.filter);
+    filterLabel = f.label;
+    $("filterBtn").textContent = "FILTER: " + f.label.toUpperCase();
+    if (info.filter === "none") { $("localVideo").style.filter = ""; $("pNote").textContent = ""; }
+    else if (info.sent) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — that is the picture they see."; }
+    else {
+      /* honest label: this phone shows the look on its
+         own preview only; the sent picture is plain */
+      $("localVideo").style.filter = f.css;
+      $("pNote").textContent = "Filter " + f.label + " shows on your preview only on this phone — the picture they get is plain.";
+    }
     return;
   }
   if (st === "outgoing") { s.textContent = "Calling " + peerName + "…"; $("endBtn").classList.remove("hidden"); }
@@ -200,20 +269,24 @@ function onState(st, info){
     $("answerBtn").classList.add("hidden"); $("noBtn").classList.add("hidden");
     $("endBtn").classList.remove("hidden"); $("muteBtn").classList.remove("hidden");
     if (callType === "video") { $("camBtn").classList.remove("hidden"); $("flipBtn").classList.remove("hidden"); }
+    paintCallBtns();
   }
   else if (st === "talking") {
     ringStop();
     s.textContent = "You are talking";
     $("endBtn").classList.remove("hidden"); $("muteBtn").classList.remove("hidden");
     if (callType === "video") { $("camBtn").classList.remove("hidden"); $("flipBtn").classList.remove("hidden"); }
+    paintCallBtns();
     startTimer();
   }
   else if (st === "ended") {
     ringStop();
     stopTimer();
-    ["answerBtn","noBtn","endBtn","muteBtn","camBtn","flipBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
+    endPreview();
+    ["answerBtn","noBtn","showMeBtn","dontShowBtn","endBtn","muteBtn","camBtn","flipBtn","qualityBtn","filterBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
     showVideoChrome(false);
     $("localVideo").style.display = "none";
+    $("localVideo").style.filter = "";
     var r = (info && info.reason) || "ended";
     if (r === "declined") s.textContent = "Call declined.";
     else if (r === "missed") s.textContent = "Missed call.";
@@ -232,6 +305,15 @@ function onStream(stream){
     rv.srcObject = stream;
     showVideoChrome(true);
     $("remoteAudio").srcObject = null;
+    /* their camera dark (their "don't show me", or CAMERA
+       OFF): the track goes quiet — drop the black screen
+       and let their picture stand in its place */
+    var vt = stream.getVideoTracks()[0];
+    if (vt) {
+      var apply = function(){ showVideoChrome(!vt.muted); };
+      vt.onmute = apply; vt.onunmute = apply;
+      setTimeout(apply, 1500);
+    }
   } else {
     $("remoteAudio").srcObject = stream;
   }
@@ -245,16 +327,88 @@ function onLocal(stream){
 }
 var cbs = { onState: onState, onRemoteStream: onStream, onLocalStream: onLocal };
 
+/* ---------- the show-me choice (video calls only) ----------
+   Your own camera opens first. Nothing is sent anywhere —
+   no mic, no picture — until you tap SHOW ME or DON'T
+   SHOW ME. Voice calls never see this screen. */
+function startPreview(dir){
+  previewFor = dir;
+  document.body.classList.add("previewing");
+  $("pStatus").textContent = "This is you. Show yourself?";
+  $("pNote").textContent = "Nothing is sent until you choose.";
+  $("answerBtn").classList.add("hidden"); $("noBtn").classList.add("hidden");
+  $("showMeBtn").classList.remove("hidden"); $("dontShowBtn").classList.remove("hidden");
+  $("endBtn").classList.remove("hidden");
+  paintCallBtns();
+  DDCall.getPreviewStream(quality).then(function(stream){
+    if (!previewFor) { DDCall.stopStream(stream); return; }
+    previewStream = stream;
+    onLocal(stream);
+  }).catch(function(){
+    /* no camera to preview: join dark, voice carries */
+    if (!previewFor) return;
+    $("pNote").textContent = "Camera is off — this call is voice only.";
+    joinFromPreview(false);
+  });
+}
+function endPreview(){
+  if (previewStream) { DDCall.stopStream(previewStream); previewStream = null; }
+  previewFor = null;
+  document.body.classList.remove("previewing");
+  $("showMeBtn").classList.add("hidden"); $("dontShowBtn").classList.add("hidden");
+}
+function joinFromPreview(show){
+  var dir = previewFor, ps = show ? previewStream : null;
+  if (!show && previewStream) DDCall.stopStream(previewStream);
+  previewStream = null; previewFor = null;
+  document.body.classList.remove("previewing");
+  $("showMeBtn").classList.add("hidden"); $("dontShowBtn").classList.add("hidden");
+  if (!show) { camOff = true; $("camBtn").textContent = "📷 CAMERA ON"; $("localVideo").style.display = "none"; }
+  if (dir === "in") {
+    if (call) call.accept({ showVideo: show, previewStream: ps, quality: quality });
+  } else {
+    call = DDCall.startOutgoing(peerId, peerName, cbs, "video",
+      { showVideo: show, previewStream: ps, quality: quality });
+  }
+}
+
 if (!peerId || !getSession().uid) {
   $("pStatus").textContent = "This call screen lost its way in. Go back and tap CALL again.";
 } else if (mode === "in" && callId) {
   call = DDCall.adoptIncoming(callId, peerId, peerName, cbs);
+} else if (callType === "video") {
+  startPreview("out");
 } else {
   call = DDCall.startOutgoing(peerId, peerName, cbs, callType);
 }
-$("answerBtn").addEventListener("click", function(){ ringStop(); if (call) call.accept(); });
+$("answerBtn").addEventListener("click", function(){
+  ringStop();
+  if (!call) return;
+  if (callType === "video") startPreview("in");
+  else call.accept();
+});
+$("showMeBtn").addEventListener("click", function(){ joinFromPreview(true); });
+$("dontShowBtn").addEventListener("click", function(){ joinFromPreview(false); });
 $("noBtn").addEventListener("click", function(){ ringStop(); if (call) call.decline(); });
-$("endBtn").addEventListener("click", function(){ ringStop(); if (call) call.hangup(); });
+$("endBtn").addEventListener("click", function(){
+  ringStop();
+  if (previewFor) {
+    var dir = previewFor;
+    endPreview();
+    if (dir === "in" && call) call.decline();
+    else { $("pStatus").textContent = "Call ended."; closeSoon(); }
+    return;
+  }
+  if (call) call.hangup();
+});
+$("qualityBtn").addEventListener("click", function(){
+  var q = quality === "clear" ? "lean" : "clear";
+  quality = q;
+  lsSet("quality", q);
+  DDCall.setDefaultQuality(q);
+  if (call) call.setQuality(q); else paintType();
+});
+$("filterBtn").addEventListener("click", function(){ if (call) call.cycleFilter(); });
 $("muteBtn").addEventListener("click", function(){
   muted = !muted;
   if (call) call.setMuted(muted);
@@ -266,6 +420,7 @@ $("camBtn").addEventListener("click", function(){
   this.textContent = camOff ? "📷 CAMERA ON" : "📷 CAMERA OFF";
   $("localVideo").style.display = camOff ? "none" : "block";
   $("pNote").textContent = camOff ? "Your camera is off — they hear you, they do not see you." : "";
+  paintCallBtns();
 });
 $("flipBtn").addEventListener("click", function(){ if (call) call.flipCamera(); });
 window.DDCallPage = { hangup: function(){ if (call) call.hangup(); } };

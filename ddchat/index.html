@@ -205,7 +205,14 @@ nav.bottombar button.on{color:var(--green-bright);}
 #callUI.onvideo .callname,#callUI.onvideo .callstatus,#callUI.onvideo .callnote,#callUI.onvideo .calltimer{
   position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.85);}
 #callUI.onvideo .callrow,#callUI.onvideo .callfoot{position:relative;z-index:2;}
-#callCam,#callFlip{background:var(--card2);}
+#callCam,#callFlip,#callQuality,#callFilter,#callShowMe,#callDontShow{background:var(--card2);}
+#callShowMe{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
+.callrow2{display:flex;gap:12px;width:100%;max-width:520px;margin-top:12px;}
+.callrow2 button{flex:1;padding:19px 10px;font-size:20px;font-weight:800;border-radius:16px;}
+/* show-me choice: your own camera, big, before anybody
+   else sees a single frame */
+#callVideoLocal.bigpreview{position:absolute;right:auto;left:50%;transform:translateX(-50%);
+  top:calc(56px + env(safe-area-inset-top));width:min(92vw,430px);height:52vh;z-index:4;}
 select.field{appearance:none;-webkit-appearance:none;}
 /* ---------- Make it yours: backgrounds + layouts ---------- */
 #bgLayer{position:fixed;inset:0;z-index:0;background:var(--dark);}
@@ -233,6 +240,15 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 .bgswatch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px;}
 .avatar.hat::after{content:"";position:absolute;top:-13%;left:50%;transform:translateX(-50%) rotate(-6deg);
   width:80%;height:48%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'%3E%3Cellipse cx='50' cy='46' rx='48' ry='10' fill='%236B4423'/%3E%3Cpath d='M28 46 C28 22 38 12 50 12 C62 12 72 22 72 46 C60 40 40 40 28 46 Z' fill='%237D4E27'/%3E%3Cpath d='M28 43 C40 37 60 37 72 43 L72 49 C60 44 40 44 28 49 Z' fill='%2354341A'/%3E%3C/svg%3E") center/contain no-repeat;z-index:3;pointer-events:none;}
+.greet{font-size:20px;font-weight:800;color:#fff;margin:2px 0 0;}
+.crewflash{position:fixed;inset:0;z-index:95;background:rgba(8,12,9,.55);display:flex;
+  align-items:center;justify-content:center;flex-direction:column;animation:cfin .18s ease-out;}
+.crewflash.out{opacity:0;transition:opacity .35s;}
+.crewflash .cfhat{width:110px;height:66px;transform-origin:50% 85%;animation:cftip .8s ease-in-out;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'%3E%3Cellipse cx='50' cy='46' rx='48' ry='10' fill='%236B4423'/%3E%3Cpath d='M28 46 C28 22 38 12 50 12 C62 12 72 22 72 46 C60 40 40 40 28 46 Z' fill='%237D4E27'/%3E%3Cpath d='M28 43 C40 37 60 37 72 43 L72 49 C60 44 40 44 28 49 Z' fill='%2354341A'/%3E%3C/svg%3E") center/contain no-repeat;}
+.crewflash .cfword{color:#fff;font-size:22px;font-weight:800;margin-top:10px;}
+@keyframes cftip{0%{transform:rotate(0)}40%{transform:rotate(-24deg) translateY(8px)}100%{transform:rotate(0)}}
+@keyframes cfin{from{opacity:0}to{opacity:1}}
 #codeBig{position:fixed;inset:0;z-index:90;background:rgba(8,12,9,.96);display:none;
   align-items:center;justify-content:center;flex-direction:column;cursor:pointer;padding:20px;}
 #codeBig.show{display:flex;}
@@ -300,6 +316,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 
   <!-- ============ HOME / PEOPLE ============ -->
   <section class="screen" id="scr-home">
+    <div class="greet" id="greetLine"></div>
     <h1 class="big">Your People</h1>
     <p class="sub">Tap a person to talk. Every talk is just between you and them.</p>
 
@@ -364,6 +381,8 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <div class="crow">
         <button class="iconbtn" id="photoBtn" title="Send a photo">📷</button>
         <button class="iconbtn" id="hawkBtn" title="Send a hawk cry">🦅</button>
+        <button class="iconbtn" id="whistleBtn" title="Send a whistle">🎵</button>
+        <button class="iconbtn" id="knockBtn" title="Send a knock">🚪</button>
         <button class="iconbtn" id="hereBtn" title="Send where you are">📍</button>
         <textarea id="chatInput" rows="1" placeholder="Type a message" enterkeyhint="send"></textarea>
         <button class="sendbtn" id="sendBtn">SEND</button>
@@ -534,10 +553,16 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   <div class="callrow">
     <button id="callAnswer" class="hidden">📞 ANSWER</button>
     <button id="callNo" class="hidden">NO</button>
+    <button id="callShowMe" class="hidden">SHOW ME</button>
+    <button id="callDontShow" class="hidden">DON'T SHOW ME</button>
     <button id="callMute" class="hidden">🎙️ MUTE</button>
     <button id="callCam" class="hidden">📷 CAMERA OFF</button>
     <button id="callFlip" class="hidden">🔄 FLIP</button>
     <button id="callEnd" class="hidden">END CALL</button>
+  </div>
+  <div class="callrow2">
+    <button id="callQuality" class="hidden">QUALITY: CLEAR</button>
+    <button id="callFilter" class="hidden">FILTER: NONE</button>
   </div>
   <p class="callfoot" id="callFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
@@ -714,6 +739,21 @@ function storageDownload(path){
 }
 function isVoice(body){ return typeof body === "string" && body.indexOf("VOICE|") === 0; }
 function isHawk(body){ return typeof body === "string" && body.indexOf("HAWK|") === 0; }
+/* v3.2 surprises: two more sound stickers ride the same
+   road as the hawk cry — WHISTLE| and KNOCK| bodies. */
+function isWhistle(body){ return typeof body === "string" && body.indexOf("WHISTLE|") === 0; }
+function isKnock(body){ return typeof body === "string" && body.indexOf("KNOCK|") === 0; }
+function isSound(body){ return isHawk(body) || isWhistle(body) || isKnock(body); }
+function soundLabel(body){
+  if (isHawk(body)) return "🦅 Hawk cry";
+  if (isWhistle(body)) return "🎵 Whistle";
+  if (isKnock(body)) return "🚪 Knock";
+  return "🎙️ Voice message"; }
+function soundSpoken(body){
+  if (isHawk(body)) return "Hawk cry";
+  if (isWhistle(body)) return "Whistle";
+  if (isKnock(body)) return "Knock";
+  return ""; }
 function isPhoto(body){ return typeof body === "string" && body.indexOf("PHOTO|") === 0; }
 function isLoc(body){ return typeof body === "string" && body.indexOf("LOCATION|") === 0; }
 function isSOS(body){ return typeof body === "string" && body.indexOf("SOS — I NEED HELP") === 0; }
@@ -838,7 +878,7 @@ function speak(text, then){
 function stopSpeak(){ speakGen++; if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
 function speakMessage(m, nameOf){
   if (isCallB(m.body)) return; /* call machinery is never read aloud */
-  if (isHawk(m.body)) speak("Hawk cry from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
+  if (isSound(m.body)) speak(soundSpoken(m.body) + " from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
   else if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
   else if (isPhoto(m.body)) speak("A photo from " + nameOf(m.sender_id) + ".");
   else if (isLoc(m.body)) speak(nameOf(m.sender_id) + " shared where they are.");
@@ -1012,13 +1052,22 @@ function previewText(m){
   if (!m) return "Tap to talk";
   if (isCallB(m.body)) return "📞 Call";
   if (isVoice(m.body)) return "🎙️ Voice message";
-  if (isHawk(m.body)) return "🦅 Hawk cry";
+  if (isSound(m.body)) return soundLabel(m.body);
   if (isPhoto(m.body)) return "📷 Photo";
   if (isLoc(m.body)) return "📍 Where I am";
   if (isSOS(m.body)) return "🆘 SOS — I NEED HELP";
   return m.body;
 }
+/* v3.2 surprise: a quiet time-of-day hello, in your own
+   name, at the top of your people screen. */
+function paintGreeting(){
+  var el = $("greetLine"); if (!el) return;
+  var h = new Date().getHours();
+  var t = h < 12 ? "Good morning" : (h < 18 ? "Good afternoon" : "Good evening");
+  el.textContent = t + ", " + (myName() || "friend");
+}
 function renderPeople(){
+  paintGreeting();
   var wrap = $("peopleList"); wrap.innerHTML = "";
   $("peopleEmpty").classList.toggle("hidden", state.contacts.length > 0);
   state.contacts.forEach(function(p){
@@ -1212,9 +1261,9 @@ function bubbleFor(m){
     return d;
   }
   d.className = "bubble " + (mine ? "mine" : "theirs");
-  if (isVoice(m.body) || isHawk(m.body)) {
+  if (isVoice(m.body) || isSound(m.body)) {
     var path = mediaPath(m.body);
-    var label = isHawk(m.body) ? "🦅 Hawk cry" : "🎙️ Voice message";
+    var label = isSound(m.body) ? soundLabel(m.body) : "🎙️ Voice message";
     d.innerHTML = '<div class="playrow"><button class="playbtn">▶</button><div>' + label + '<div class="btime">' + fmtTime(m.created_at) + '</div></div></div>';
     var btn = d.querySelector(".playbtn");
     btn.addEventListener("click", function(){ buzz(); playVoice(path, btn); });
@@ -1312,7 +1361,7 @@ $("readAllBtn").addEventListener("click", function(){
     var who = m.sender_id === uid() ? "You said" : nameOf(m.sender_id) + " said";
     var text;
     if (isVoice(m.body)) text = who + ": a voice message.";
-    else if (isHawk(m.body)) text = who + ": sent a hawk cry.";
+    else if (isSound(m.body)) text = who + ": sent a " + soundSpoken(m.body).toLowerCase() + ".";
     else if (isPhoto(m.body)) text = who + ": a photo.";
     else if (isLoc(m.body)) text = who + ": shared where they are.";
     else text = who + ": " + m.body;
@@ -1550,6 +1599,17 @@ $("findNameBtn").addEventListener("click", function(){
 });
 
 /* ================= crew call ================= */
+/* v3.2 surprise: when a crew call goes out, a cowboy hat
+   tips on your own screen over the words "Crew Call
+   sent." — a breath of a celebration, then it is gone. */
+function crewFlourish(){
+  var ov = document.createElement("div");
+  ov.className = "crewflash";
+  ov.innerHTML = '<div class="cfhat"></div><div class="cfword">Crew Call sent.</div>';
+  document.body.appendChild(ov);
+  setTimeout(function(){ ov.classList.add("out"); }, 1250);
+  setTimeout(function(){ if (ov.parentNode) ov.parentNode.removeChild(ov); }, 1700);
+}
 $("crewSendBtn").addEventListener("click", function(){
   buzz();
   var v = $("crewInput").value.trim();
@@ -1559,7 +1619,7 @@ $("crewSendBtn").addEventListener("click", function(){
     var ids = state.contacts.map(function(c){ return c.id; });
     if (!ids.length) { $("crewMsg").textContent = "You have no people yet. Find somebody first, then crew call."; return; }
     return fanOutOrQueue("crew", ids, "CREW CALL — " + v).then(function(r){
-      if (r === "sent") { $("crewMsg").textContent = "Sent to all " + ids.length + " of your people."; $("crewMsg").className = "msgline good"; $("crewInput").value = ""; }
+      if (r === "sent") { $("crewMsg").textContent = "Sent to all " + ids.length + " of your people."; $("crewMsg").className = "msgline good"; $("crewInput").value = ""; crewFlourish(); }
       else { $("crewMsg").textContent = "No internet — your crew call is waiting in line and will send itself."; $("crewMsg").className = "msgline"; }
     });
   }).catch(function(){ $("crewMsg").textContent = "That did not go. Check the internet and try again."; $("crewMsg").className = "msgline"; });
@@ -1672,24 +1732,36 @@ $("avatarInput").addEventListener("change", function(){
    app's call screen runs this very code, so the two doors
    can call each other. Signals ride the ordinary messages;
    the voice itself rides WebRTC. */
-var callUi = { call: null, muted: false, camOff: false, type: "voice", inCall: false, talkStart: 0, timer: null };
+var callUi = { call: null, muted: false, camOff: false, type: "voice", inCall: false, talkStart: 0, timer: null,
+               quality: LS.get("quality") === "lean" ? "lean" : "clear",
+               previewStream: null, previewFor: null };
 function callFmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
 function callShowBtn(id, on){ $(id).classList.toggle("hidden", !on); }
+function callPaintFoot(){
+  $("callFoot").innerHTML = callUi.type === "video"
+    ? (callUi.quality === "clear"
+        ? "Clear video — the sharpest picture. Clear uses more data."
+        : "Lean video — a smaller picture, made to save data. Lean saves data.") +
+      "<br>DD Chat calling rides the internet — Wi-Fi or data has to be there. Same Wi-Fi works best."
+    : "DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>On some networks a call will not connect. Same Wi-Fi works best.";
+}
 function callOpenUi(name, peerId, type){
   $("callName").textContent = name || "Call";
   applyAvatar($("callAvatar"), peerId, name);
   $("callTimer").textContent = "";
   $("callNote").textContent = "";
   callUi.type = type === "video" ? "video" : "voice";
-  $("callFoot").innerHTML = callUi.type === "video"
-    ? "Low-data video — the picture is kept small on purpose to save your data.<br>DD Chat calling rides the internet — Wi-Fi or data has to be there. Same Wi-Fi works best."
-    : "DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>On some networks a call will not connect. Same Wi-Fi works best.";
+  if (window.DDCall) DDCall.setDefaultQuality(callUi.quality);
+  $("callQuality").textContent = "QUALITY: " + callUi.quality.toUpperCase();
+  callPaintFoot();
   $("callUI").classList.add("show");
 }
 function callPaintVideoBtns(){
   var v = callUi.type === "video";
   callShowBtn("callCam", v && callUi.inCall);
   callShowBtn("callFlip", v && callUi.inCall);
+  callShowBtn("callQuality", v && (callUi.inCall || !!callUi.previewFor));
+  callShowBtn("callFilter", v && callUi.inCall && !callUi.camOff);
 }
 function callCloseUiSoon(){
   setTimeout(function(){ $("callUI").classList.remove("show"); callUi.call = null; }, 1900);
@@ -1703,13 +1775,45 @@ function callOnState(st, info){
     callUi.type = "voice"; callPaintVideoBtns();
     return;
   }
+  if (st === "camera-off-choice") {
+    /* "Don't show me": dark on purpose, flippable any time */
+    callUi.camOff = true;
+    $("callCam").textContent = "📷 CAMERA ON";
+    $("callVideoLocal").style.display = "none";
+    $("callNote").textContent = "Your camera is off — they hear you, they do not see you. Tap CAMERA ON to show yourself.";
+    callPaintVideoBtns();
+    return;
+  }
+  if (st === "quality") {
+    callUi.quality = info.quality || callUi.quality;
+    LS.set("quality", callUi.quality);
+    $("callQuality").textContent = "QUALITY: " + callUi.quality.toUpperCase();
+    callPaintFoot();
+    if (callUi.inCall)
+      $("callNote").textContent = info.resLive
+        ? (callUi.quality === "clear" ? "Clear is on — the sharpest picture. Clear uses more data."
+                                      : "Lean is on — a smaller picture. Lean saves data.")
+        : "The data caps changed now. The full picture change lands on your next call.";
+    return;
+  }
+  if (st === "filter") {
+    var f = DDCall.filterById(info.filter);
+    $("callFilter").textContent = "FILTER: " + f.label.toUpperCase();
+    if (info.filter === "none") { $("callVideoLocal").style.filter = ""; $("callNote").textContent = ""; }
+    else if (info.sent) { $("callVideoLocal").style.filter = ""; $("callNote").textContent = "Filter on: " + f.label + " — that is the picture they see."; }
+    else {
+      $("callVideoLocal").style.filter = f.css;
+      $("callNote").textContent = "Filter " + f.label + " shows on your preview only on this phone — the picture they get is plain.";
+    }
+    return;
+  }
   if (st === "outgoing") { s.textContent = "Calling…"; callShowBtn("callEnd", true); }
   else if (st === "ringing-out") { s.textContent = "Ringing…"; }
   else if (st === "incoming") {
     if (c) callOpenUi(c.peerName, c.peerId, c.type);
     s.textContent = (callUi.type === "video" ? "📹 VIDEO CALL — " : "📞 ") +
       (c ? c.peerName : "Somebody") + " is calling you";
-    $("callAnswer").textContent = callUi.type === "video" ? "📹 ANSWER — CAMERA ON" : "📞 ANSWER";
+    $("callAnswer").textContent = callUi.type === "video" ? "📹 ANSWER" : "📞 ANSWER";
     callShowBtn("callAnswer", true); callShowBtn("callNo", true);
     ringPlay();
     buzz([300, 120, 300]);
@@ -1738,12 +1842,15 @@ function callOnState(st, info){
     ringStop();
     callUi.inCall = false;
     clearInterval(callUi.timer);
+    callEndPreview();
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", false); callShowBtn("callMute", false);
     callShowBtn("callCam", false); callShowBtn("callFlip", false);
+    callShowBtn("callQuality", false); callShowBtn("callFilter", false);
     $("callUI").classList.remove("onvideo");
     $("callVideoRemote").style.display = "none";
     $("callVideoLocal").style.display = "none";
+    $("callVideoLocal").style.filter = "";
     var r = (info && info.reason) || "ended";
     if (r === "declined") s.textContent = "Call declined.";
     else if (r === "missed") s.textContent = "Missed call.";
@@ -1762,6 +1869,18 @@ function callOnStream(stream){
     rv.style.display = "block";
     $("callUI").classList.add("onvideo");
     $("callAudio").srcObject = null;
+    /* their camera dark (their "don't show me", or CAMERA
+       OFF): the track goes quiet — drop the black screen
+       and let their profile picture stand in its place */
+    var vt = stream.getVideoTracks()[0];
+    if (vt) {
+      var apply = function(){
+        rv.style.display = vt.muted ? "none" : "block";
+        $("callUI").classList.toggle("onvideo", !vt.muted);
+      };
+      vt.onmute = apply; vt.onunmute = apply;
+      setTimeout(apply, 1500);
+    }
   } else {
     $("callAudio").srcObject = stream;
   }
@@ -1802,9 +1921,59 @@ function startCall(type){
   if (!window.DDCall) { chatNote("Calling is not loaded on this page yet. Close it and open it again."); return; }
   if (DDCall.busy()) { chatNote("You are already on a call."); return; }
   callOpenUi(state.chatWith.display_name, state.chatWith.id, type);
+  if (type === "video") { callStartPreview("out"); return; }
   $("callStatus").textContent = "Calling…";
   callUi.call = DDCall.startOutgoing(state.chatWith.id, state.chatWith.display_name, {
     onState: callOnState, onRemoteStream: callOnStream, onLocalStream: callOnLocal }, type);
+}
+/* ---------- the show-me choice (video calls only) ----------
+   Your own camera opens first. Nothing is sent anywhere —
+   no mic, no picture — until you tap SHOW ME or DON'T
+   SHOW ME. Voice calls never see this screen. */
+function callStartPreview(dir){
+  callUi.previewFor = dir;
+  $("callStatus").textContent = "This is you. Show yourself?";
+  $("callNote").textContent = "Nothing is sent until you choose.";
+  callShowBtn("callAnswer", false); callShowBtn("callNo", false);
+  callShowBtn("callShowMe", true); callShowBtn("callDontShow", true);
+  callShowBtn("callEnd", true);
+  $("callVideoLocal").classList.add("bigpreview");
+  callPaintVideoBtns();
+  DDCall.getPreviewStream(callUi.quality).then(function(stream){
+    if (!callUi.previewFor) { DDCall.stopStream(stream); return; }
+    callUi.previewStream = stream;
+    callOnLocal(stream);
+  }).catch(function(){
+    if (!callUi.previewFor) return;
+    $("callNote").textContent = "Camera is off — this call is voice only.";
+    callJoinFromPreview(false);
+  });
+}
+function callEndPreview(){
+  if (callUi.previewStream) { DDCall.stopStream(callUi.previewStream); callUi.previewStream = null; }
+  callUi.previewFor = null;
+  $("callVideoLocal").classList.remove("bigpreview");
+  callShowBtn("callShowMe", false); callShowBtn("callDontShow", false);
+}
+function callJoinFromPreview(show){
+  var dir = callUi.previewFor, ps = show ? callUi.previewStream : null;
+  if (!show && callUi.previewStream) DDCall.stopStream(callUi.previewStream);
+  callUi.previewStream = null; callUi.previewFor = null;
+  $("callVideoLocal").classList.remove("bigpreview");
+  callShowBtn("callShowMe", false); callShowBtn("callDontShow", false);
+  if (!show) {
+    callUi.camOff = true;
+    $("callCam").textContent = "📷 CAMERA ON";
+    $("callVideoLocal").style.display = "none";
+  }
+  if (dir === "in") {
+    if (callUi.call) callUi.call.accept({ showVideo: show, previewStream: ps, quality: callUi.quality });
+  } else if (state.chatWith) {
+    $("callStatus").textContent = "Calling…";
+    callUi.call = DDCall.startOutgoing(state.chatWith.id, state.chatWith.display_name, {
+      onState: callOnState, onRemoteStream: callOnStream, onLocalStream: callOnLocal }, "video",
+      { showVideo: show, previewStream: ps, quality: callUi.quality });
+  }
 }
 $("callBtn").addEventListener("click", function(){ startCall("voice"); });
 $("videoBtn").addEventListener("click", function(){ startCall("video"); });
@@ -1815,11 +1984,40 @@ $("callCam").addEventListener("click", function(){
   this.textContent = callUi.camOff ? "📷 CAMERA ON" : "📷 CAMERA OFF";
   $("callVideoLocal").style.display = callUi.camOff ? "none" : "block";
   $("callNote").textContent = callUi.camOff ? "Your camera is off — they hear you, they do not see you." : "";
+  callPaintVideoBtns();
 });
 $("callFlip").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.flipCamera(); });
-$("callAnswer").addEventListener("click", function(){ buzz(); ringStop(); if (callUi.call) callUi.call.accept(); });
+$("callQuality").addEventListener("click", function(){
+  buzz();
+  var q = callUi.quality === "clear" ? "lean" : "clear";
+  callUi.quality = q;
+  LS.set("quality", q);
+  if (window.DDCall) DDCall.setDefaultQuality(q);
+  this.textContent = "QUALITY: " + q.toUpperCase();
+  callPaintFoot();
+  if (callUi.call) callUi.call.setQuality(q);
+});
+$("callFilter").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.cycleFilter(); });
+$("callShowMe").addEventListener("click", function(){ buzz(); callJoinFromPreview(true); });
+$("callDontShow").addEventListener("click", function(){ buzz(); callJoinFromPreview(false); });
+$("callAnswer").addEventListener("click", function(){
+  buzz(); ringStop();
+  if (!callUi.call) return;
+  if (callUi.type === "video") callStartPreview("in");
+  else callUi.call.accept();
+});
 $("callNo").addEventListener("click", function(){ buzz(); ringStop(); if (callUi.call) callUi.call.decline(); });
-$("callEnd").addEventListener("click", function(){ buzz(); ringStop(); if (callUi.call) callUi.call.hangup(); });
+$("callEnd").addEventListener("click", function(){
+  buzz(); ringStop();
+  if (callUi.previewFor) {
+    var dir = callUi.previewFor;
+    callEndPreview();
+    if (dir === "in" && callUi.call) callUi.call.decline();
+    else { $("callStatus").textContent = "Call ended."; callCloseUiSoon(); }
+    return;
+  }
+  if (callUi.call) callUi.call.hangup();
+});
 $("callMute").addEventListener("click", function(){
   buzz();
   callUi.muted = !callUi.muted;
@@ -2129,20 +2327,23 @@ document.querySelectorAll("#layoutSwatch button").forEach(function(b){
   });
 });
 
-/* ---------- surprise: hawk cry, sent like a voice note ---------- */
-$("hawkBtn").addEventListener("click", function(){
+/* ---------- surprises: sound stickers, sent like voice notes ---------- */
+function sendSound(file, prefix, label){
   buzz();
   if (!state.chatWith) return;
   if (state.voiceReady === false) { chatNote("Sounds are being switched on."); return; }
-  chatNote("Sending a hawk cry…");
-  fetch("tones/hawk.mp3").then(function(r){ return r.blob(); }).then(function(blob){
+  chatNote("Sending a " + label.toLowerCase() + "…");
+  fetch(file).then(function(r){ return r.blob(); }).then(function(blob){
     var path = uid() + "/" + Date.now() + ".mp3";
     return storageUpload(path, blob, "audio/mpeg").then(function(){
-      return apiSendMessage(state.chatWith.id, "HAWK|" + path);
+      return apiSendMessage(state.chatWith.id, prefix + "|" + path);
     });
-  }).then(function(){ chatNote("Hawk cry sent.", true); loadChatMsgs(); })
-    .catch(function(){ chatNote("That hawk cry did not go. Check the internet and try again."); });
-});
+  }).then(function(){ chatNote(label + " sent.", true); loadChatMsgs(); })
+    .catch(function(){ chatNote("That " + label.toLowerCase() + " did not go. Check the internet and try again."); });
+}
+$("hawkBtn").addEventListener("click", function(){ sendSound("tones/hawk.mp3", "HAWK", "Hawk cry"); });
+$("whistleBtn").addEventListener("click", function(){ sendSound("tones/whistle.mp3", "WHISTLE", "Whistle"); });
+$("knockBtn").addEventListener("click", function(){ sendSound("tones/knock.mp3", "KNOCK", "Knock"); });
 
 /* ---------- surprise: my code, big ---------- */
 function showMyCodeBig(){

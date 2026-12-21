@@ -25,15 +25,30 @@
    VIDEO (v3.1): a call is voice or video. The type rides at
    the head of the offer papers: a video offer's text starts
    with "DDV1" on its own line; no mark means voice (that is
-   what v3 sent, so old and new still talk). Video is kept
-   LEAN on purpose — Destin's word: compress it as much as
-   it can. The camera is asked for 320x240 (never over
-   640x360) at 15 frames a second, and the sender is capped
-   at 250 kbps / 15 fps, so a video minute costs roughly
-   2 megabytes. On a weak connection WebRTC steps the
-   picture down on its own before anything gives up; if the
-   camera is refused or missing, the call carries on with
-   voice alone and the screen says so plainly.
+   what v3 sent, so old and new still talk). On a weak
+   connection WebRTC steps the picture down on its own
+   before anything gives up; if the camera is refused or
+   missing, the call carries on with voice alone and the
+   screen says so plainly.
+
+   VIDEO (v3.2, Destin's word Dec 21 after his first live
+   video call with Morgan): the picture opens CLEAR —
+   720p class, sender capped at 2.5 Mbps / 30 fps — and a
+   QUALITY switch on the call screen flips to LEAN (the
+   v3.1 settings: 320x240, 250 kbps / 15 fps, roughly
+   2 megabytes a minute) and back, live where the engine
+   can. A FILTER button runs the outgoing picture through
+   a small canvas (Warm / Cool / Black & White / Vivid);
+   the filtered stream is capped at 640x360 / 20 fps so a
+   small phone does not cook, and a phone that cannot send
+   a filtered stream gets the filter on its own preview
+   only, labeled as such. Before a video call joins, the
+   person sees their own camera and chooses SHOW ME or
+   DON'T SHOW ME; "don't show me" still negotiates video
+   but with the camera track dark from the first frame, so
+   the CAMERA button can open it mid-call with no new
+   handshake, and the other side sees the profile picture
+   while the track is dark.
 
    ICE servers: Google's free STUN, plus the free Open Relay
    TURN (openrelayproject). Honest limit: a free TURN is a
@@ -160,10 +175,38 @@ var seenMsgIds = {};            /* message ids already routed */
 var onIncomingCb = null;        /* host callback for a fresh incoming call */
 var pendingOffers = {};         /* callId -> assembling incoming call */
 
+/* ---------- picture quality + filters (v3.2) ---------- */
+var QUALITY = {
+  clear: { wIdeal: 1280, wMax: 1920, hIdeal: 720, hMax: 1080,
+           fpsIdeal: 30, fpsMax: 30, bitrate: 2500000, framerate: 30,
+           degradation: "maintain-resolution" },
+  lean:  { wIdeal: 320, wMax: 640, hIdeal: 240, hMax: 360,
+           fpsIdeal: 15, fpsMax: 15, bitrate: 250000, framerate: 15,
+           degradation: "maintain-framerate" }
+};
+var qualityDefault = "clear";   /* Destin's word: spotless first */
+var FILTERS = [
+  { id: "none",  label: "None",          css: "" },
+  { id: "warm",  label: "Warm",          css: "sepia(0.35) saturate(1.3) hue-rotate(-12deg) brightness(1.03)" },
+  { id: "cool",  label: "Cool",          css: "saturate(0.8) brightness(1.08) contrast(1.03)" },
+  { id: "bw",    label: "Black & White", css: "grayscale(1) contrast(1.05)" },
+  { id: "vivid", label: "Vivid",         css: "saturate(1.7) contrast(1.12)" }
+];
+function filterById(id){
+  for (var i = 0; i < FILTERS.length; i++) if (FILTERS[i].id === id) return FILTERS[i];
+  return FILTERS[0];
+}
+
 function Call(opts){
   this.peerId = opts.peerId; this.peerName = opts.peerName || "A friend";
   this.type = opts.type === "video" ? "video" : "voice";
   this.facing = "user";
+  this.quality = (opts.quality === "lean" || opts.quality === "clear") ? opts.quality : qualityDefault;
+  this.showVideo = opts.showVideo !== false;
+  this.previewStream = opts.previewStream || null;
+  this.filterId = "none"; this.filterMode = "none";
+  this.filterCanvas = null; this.filterCtx = null; this.filterVideo = null;
+  this.filterStream = null; this.filterTrack = null; this.pumpTimer = null;
   this.cameraOff = false; this.videoDenied = false;
   this.onLocalStream = opts.onLocalStream || function(){};
   this.callId = opts.callId || newCallId();
@@ -181,7 +224,8 @@ function Call(opts){
 Call.prototype.setState = function(st, info){
   info = info || {};
   if (!info.type) info.type = this.type;
-  if (st !== "video-off") this.state = st;
+  if (st !== "video-off" && st !== "camera-off-choice" &&
+      st !== "quality" && st !== "filter") this.state = st;
   this.onState(st, info);
 };
 Call.prototype.startPolling = function(){
@@ -207,9 +251,9 @@ Call.prototype.sendBodies = function(bodies){
   return chain;
 };
 Call.prototype.videoConstraints = function(){
-  /* LEAN video — 240p class, 360p ceiling, ~15 fps. */
-  return { width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 360 },
-           frameRate: { ideal: 15, max: 15 }, facingMode: this.facing || "user" };
+  var q = QUALITY[this.quality] || QUALITY.clear;
+  return { width: { ideal: q.wIdeal, max: q.wMax }, height: { ideal: q.hIdeal, max: q.hMax },
+           frameRate: { ideal: q.fpsIdeal, max: q.fpsMax }, facingMode: this.facing || "user" };
 };
 Call.prototype.getMedia = function(){
   var self = this;
@@ -217,7 +261,29 @@ Call.prototype.getMedia = function(){
     return Promise.reject(new Error("nomic"));
   if (self.type !== "video")
     return navigator.mediaDevices.getUserMedia({ audio: true });
+  /* "Don't show me": the camera track is negotiated (so the
+     CAMERA button can open it mid-call with no new
+     handshake) but dark from the first frame. */
+  var useStream = function(stream){
+    if (self.showVideo === false && stream.getVideoTracks().length) {
+      stream.getVideoTracks().forEach(function(t){ t.enabled = false; });
+      self.cameraOff = true;
+      self.setState("camera-off-choice", {});
+    }
+    return stream;
+  };
+  /* a preview stream the host already opened for the
+     show-me choice: borrow its camera, add the mic */
+  if (self.previewStream && self.previewStream.getVideoTracks &&
+      self.previewStream.getVideoTracks().length) {
+    var ps = self.previewStream;
+    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function(as){
+      as.getAudioTracks().forEach(function(t){ try { ps.addTrack(t); } catch(e){} });
+      return useStream(ps);
+    });
+  }
   return navigator.mediaDevices.getUserMedia({ audio: true, video: self.videoConstraints() })
+    .then(useStream)
     .catch(function(err){
       /* The camera said no, or there is no camera: the call
          still goes on with voice alone, and the screen is
@@ -230,24 +296,151 @@ Call.prototype.getMedia = function(){
 };
 Call.prototype.tuneVideoSender = function(){
   if (!this.pc) return;
+  var q = QUALITY[this.quality] || QUALITY.clear;
   this.pc.getSenders().forEach(function(sn){
     if (sn.track && sn.track.kind === "video") {
       try {
         var p = sn.getParameters() || {};
-        /* step the picture down first when the road gets
-           thin — data stays lean, the call stays up */
-        p.degradationPreference = "maintain-framerate";
+        /* CLEAR holds the picture sharp and lets the frame
+           rate breathe; LEAN steps the picture down first
+           when the road gets thin, so data stays lean */
+        p.degradationPreference = q.degradation;
         if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-        p.encodings[0].maxBitrate = 250000;   /* ~250 kbps ceiling */
-        p.encodings[0].maxFramerate = 15;
+        p.encodings[0].maxBitrate = q.bitrate;
+        p.encodings[0].maxFramerate = q.framerate;
         sn.setParameters(p).catch(function(){});
       } catch(e){}
     }
   });
 };
+/* Flip CLEAR <-> LEAN. The sender caps change on the live
+   call at once; the camera resolution is re-asked on the
+   live track too — where the phone allows that, the whole
+   change is live, and the state event says which happened
+   (resLive) so the screen can speak plainly. */
+Call.prototype.setQuality = function(q){
+  if (q !== "clear" && q !== "lean") return;
+  this.quality = q;
+  qualityDefault = q;
+  this.tuneVideoSender();
+  var self = this;
+  var vt = (this.stream && this.stream.getVideoTracks) ? this.stream.getVideoTracks()[0] : null;
+  if (vt && typeof vt.applyConstraints === "function" && this.filterMode !== "sent") {
+    vt.applyConstraints(this.videoConstraints())
+      .then(function(){ self.setState("quality", { quality: q, resLive: true }); })
+      .catch(function(){ self.setState("quality", { quality: q, resLive: false }); });
+  } else {
+    this.setState("quality", { quality: q, resLive: false });
+  }
+};
 Call.prototype.setVideoEnabled = function(on){
   this.cameraOff = !on;
   if (this.stream) this.stream.getVideoTracks().forEach(function(t){ t.enabled = on; });
+  if (this.filterTrack) { try { this.filterTrack.enabled = on; } catch(e){} }
+};
+/* ---------- outgoing-video filters (v3.2) ----------
+   The person's own camera runs through a small canvas
+   with a look laid on it, and the canvas stream is what
+   gets sent. The canvas is capped at 640x360 / 20 fps so
+   a small phone does not cook. A door that cannot do the
+   canvas road gets the look on its own preview only, and
+   the state event says so (sent:false) — no fake claims. */
+Call.prototype.videoSender = function(){
+  if (!this.pc) return null;
+  var found = null;
+  this.pc.getSenders().forEach(function(sn){
+    if (sn.track && sn.track.kind === "video") found = sn; });
+  return found;
+};
+Call.prototype.stopFilterPump = function(restore){
+  var self = this;
+  if (self.pumpTimer) { clearInterval(self.pumpTimer); self.pumpTimer = null; }
+  if (restore && self.filterMode === "sent" && self.pc && self.stream) {
+    var sender = self.videoSender();
+    var raw = self.stream.getVideoTracks()[0];
+    if (sender && raw && sender.track !== raw)
+      sender.replaceTrack(raw).then(function(){ self.tuneVideoSender(); }).catch(function(){});
+  }
+  if (self.filterTrack) { try { self.filterTrack.stop(); } catch(e){} self.filterTrack = null; }
+  if (self.filterVideo) { try { self.filterVideo.srcObject = null; } catch(e){} self.filterVideo = null; }
+  self.filterStream = null; self.filterCanvas = null; self.filterCtx = null;
+  self.filterMode = "none";
+};
+Call.prototype.setFilter = function(id){
+  var self = this;
+  var f = filterById(id);
+  self.filterId = f.id;
+  if (f.id === "none") {
+    var had = self.filterMode;
+    self.stopFilterPump(true);
+    if (had === "sent" && self.stream) self.onLocalStream(self.stream);
+    self.setState("filter", { filter: "none", sent: true });
+    return;
+  }
+  if (self.filterMode === "sent" && self.filterCtx) {
+    /* already pumping: just lay the new look on */
+    try { self.filterCtx.filter = f.css; } catch(e){}
+    self.setState("filter", { filter: f.id, sent: true });
+    return;
+  }
+  var raw = (self.stream && self.stream.getVideoTracks) ? self.stream.getVideoTracks()[0] : null;
+  var sender = self.videoSender();
+  var canSend = !!(raw && sender && typeof document !== "undefined" &&
+                   document.createElement);
+  var canvas = null, ctx = null;
+  if (canSend) {
+    try {
+      canvas = document.createElement("canvas");
+      ctx = canvas.getContext("2d");
+      if (!ctx || typeof canvas.captureStream !== "function") canSend = false;
+      else {
+        ctx.filter = f.css;
+        if (!ctx.filter) canSend = false;   /* the look did not take */
+      }
+    } catch(e){ canSend = false; }
+  }
+  if (!canSend) {
+    /* preview-only: the host paints the look on the
+       person's own preview and says so on screen */
+    self.stopFilterPump(true);
+    self.filterMode = "preview";
+    self.setState("filter", { filter: f.id, sent: false });
+    return;
+  }
+  var st = (typeof raw.getSettings === "function") ? (raw.getSettings() || {}) : {};
+  var w = Math.min(st.width || 320, 640), h = Math.min(st.height || 240, 360);
+  canvas.width = Math.max(2, Math.round(w)); canvas.height = Math.max(2, Math.round(h));
+  var vid = document.createElement("video");
+  vid.muted = true; vid.playsInline = true;
+  vid.srcObject = new MediaStream([raw]);
+  var started = vid.play ? vid.play() : null;
+  if (started && started.catch) started.catch(function(){});
+  self.filterCanvas = canvas; self.filterCtx = ctx; self.filterVideo = vid;
+  self.pumpTimer = setInterval(function(){
+    if (vid.readyState >= 2) { try { ctx.drawImage(vid, 0, 0, canvas.width, canvas.height); } catch(e){} }
+  }, 50);
+  var cs = null;
+  try { cs = canvas.captureStream(20); } catch(e){}
+  var ct = cs ? cs.getVideoTracks()[0] : null;
+  if (!ct) { self.stopFilterPump(false); self.filterMode = "preview";
+    self.setState("filter", { filter: f.id, sent: false }); return; }
+  self.filterStream = cs; self.filterTrack = ct;
+  if (self.cameraOff) { try { ct.enabled = false; } catch(e){} }
+  sender.replaceTrack(ct).then(function(){
+    self.filterMode = "sent";
+    self.tuneVideoSender();
+    self.onLocalStream(new MediaStream([ct]));   /* preview shows the sent look */
+    self.setState("filter", { filter: f.id, sent: true });
+  }).catch(function(){
+    self.stopFilterPump(false);
+    self.filterMode = "preview";
+    self.setState("filter", { filter: f.id, sent: false });
+  });
+};
+Call.prototype.cycleFilter = function(){
+  var i = 0;
+  for (var k = 0; k < FILTERS.length; k++) if (FILTERS[k].id === this.filterId) i = k;
+  this.setFilter(FILTERS[(i + 1) % FILTERS.length].id);
 };
 Call.prototype.flipCamera = function(){
   var self = this;
@@ -262,13 +455,21 @@ Call.prototype.flipCamera = function(){
       self.pc.getSenders().forEach(function(sn){
         if (sn.track && sn.track.kind === "video") sender = sn; });
       if (!sender) { nt.stop(); return false; }
-      return sender.replaceTrack(nt).then(function(){
+      var swap = function(){
         self.stream.removeTrack(old);
         try { old.stop(); } catch(e){}
         self.stream.addTrack(nt);
+        if (self.cameraOff) nt.enabled = false;
         self.onLocalStream(self.stream);
         return true;
-      });
+      };
+      if (self.filterMode === "sent" && self.filterVideo) {
+        /* the canvas track stays the sent track; just
+           feed the pump from the new camera */
+        try { self.filterVideo.srcObject = new MediaStream([nt]); } catch(e){}
+        return swap();
+      }
+      return sender.replaceTrack(nt).then(swap);
     }).catch(function(){ return false; });
 };
 Call.prototype.makePc = function(){
@@ -360,9 +561,14 @@ Call.prototype.feedOfferPart = function(sig){
     }
   }
 };
-Call.prototype.accept = function(){
+Call.prototype.accept = function(opts){
   var self = this;
   if (self.over || !self.offerSdp) return;
+  if (opts) {
+    if (opts.showVideo === false) self.showVideo = false;
+    if (opts.previewStream) self.previewStream = opts.previewStream;
+    if (opts.quality === "lean" || opts.quality === "clear") self.quality = opts.quality;
+  }
   self.answered = true;
   if (self.ringTimer) { clearTimeout(self.ringTimer); self.ringTimer = null; }
   self.setState("connecting", {});
@@ -411,6 +617,11 @@ Call.prototype.hangup = function(){ this.sendEnd("ended"); this.finish("ended");
 Call.prototype.finish = function(reason){
   if (this.over) return;
   this.over = true;
+  this.stopFilterPump(false);
+  if (this.previewStream) {
+    try { this.previewStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+    this.previewStream = null;
+  }
   this.stopPolling();
   if (this.stream) { try { this.stream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){} this.stream = null; }
   if (this.pc) { try { this.pc.close(); } catch(e){} this.pc = null; }
@@ -499,12 +710,31 @@ function adoptIncoming(callId, peerId, peerName, callbacks){
   c.startPolling();
   return c;
 }
-function startOutgoing(peerId, peerName, callbacks, type){
+function startOutgoing(peerId, peerName, callbacks, type, opts){
+  opts = opts || {};
   var c = new Call({ peerId: peerId, peerName: peerName, type: type,
+    quality: opts.quality, showVideo: opts.showVideo, previewStream: opts.previewStream,
     onState: callbacks.onState, onRemoteStream: callbacks.onRemoteStream,
     onLocalStream: callbacks.onLocalStream });
   c.startOutgoing();
   return c;
+}
+/* The show-me choice: a camera-only look at yourself
+   BEFORE any call starts — no mic, nothing sent anywhere.
+   The host shows it, the person chooses, then the stream
+   is either borrowed into the call (Show me) or stopped
+   (Don't show me). */
+function getPreviewStream(quality){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return Promise.reject(new Error("nomic"));
+  var q = QUALITY[(quality === "lean" || quality === "clear") ? quality : qualityDefault] || QUALITY.clear;
+  return navigator.mediaDevices.getUserMedia({ video: {
+    width: { ideal: q.wIdeal, max: q.wMax }, height: { ideal: q.hIdeal, max: q.hMax },
+    frameRate: { ideal: q.fpsIdeal, max: q.fpsMax }, facingMode: "user" } });
+}
+function stopStream(stream){
+  if (stream && stream.getTracks)
+    stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} });
 }
 function setOnIncoming(cb){ onIncomingCb = cb; }
 function busy(){ return !!(activeCall && !activeCall.over); }
@@ -521,6 +751,12 @@ window.DDCall = {
   adoptIncoming: adoptIncoming,
   busy: busy,
   getActive: getActive,
+  getPreviewStream: getPreviewStream,
+  stopStream: stopStream,
+  setDefaultQuality: function(q){ if (q === "clear" || q === "lean") qualityDefault = q; },
+  getDefaultQuality: function(){ return qualityDefault; },
+  FILTERS: FILTERS,
+  filterById: filterById,
   _Call: Call,
   _b64enc: b64enc, _b64dec: b64dec
 };
