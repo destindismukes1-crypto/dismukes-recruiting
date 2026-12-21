@@ -289,6 +289,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 <body>
 
 <div id="bgLayer"></div>
+<div id="hawkFly" aria-hidden="true" style="position:fixed;top:64px;left:-70px;font-size:34px;z-index:60;pointer-events:none;">🦅</div>
 <div id="banner"><div id="bannerTitle">New message</div><div class="bsub" id="bannerSub">Tap to open it</div></div>
 
 <header class="topbar">
@@ -296,7 +297,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="mark" aria-hidden="true">
       <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
     </div>
-    <div><div class="bname">DD CHAT</div><div class="bsub">Destin's own road</div></div>
+    <div><div class="bname">DD CHAT</div><div class="bsub">Destin's own road</div><div class="bsub" id="goodWord"></div></div>
   </div>
   <button class="topbtn" id="topProfileBtn">MY PROFILE</button>
 </header>
@@ -484,8 +485,10 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <div class="togglewrap">
         <button class="toggle" id="notifyToggle" aria-label="Notifications"></button>
         <div><div class="tlabel">🔔 Notifications</div>
-        <div class="tsub">On: a banner, a chime and a buzz when a new message comes in. Off: quiet. These work while this page is open — a closed web page cannot buzz you, and DD Chat will not pretend otherwise.</div></div>
+        <div class="tsub" id="notifySub">On: a banner, a chime and a buzz when a new message comes in. Off: quiet.</div></div>
       </div>
+      <button class="btn green" id="pushAllowBtn" style="display:none">🔔 ALLOW BUZZES — EVEN WHEN DD CHAT IS CLOSED</button>
+      <div class="msgline" id="pushMsg"></div>
     </div>
     <div class="card"><div class="howtext">
       <h3>🔑 MY RECOVERY WORD</h3>
@@ -504,8 +507,9 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="card"><div class="howtext">
       <h3>🔔 MY SOUNDS</h3>
       <p>Pick the sound for calls and for messages. Your picks live on
-      this phone only. Sounds play while this page is open — a closed
-      web page cannot ring, and DD Chat will not pretend otherwise.</p>
+      this phone only, and they play while DD Chat is open. When DD Chat
+      is closed, a buzz still reaches you with the phone's own sound —
+      that is the Notifications switch above.</p>
     </div>
     <label class="flabel" for="ringSel">RINGTONE — WHEN SOMEBODY CALLS</label>
     <select class="field" id="ringSel"></select>
@@ -576,6 +580,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <p>Your share code finds you — you never have to give out a phone number to be reached.</p>
       <h3>PUT DD CHAT ON YOUR HOME SCREEN</h3>
       <p>On an iPhone: tap the Share button (the square with the arrow pointing up), then tap <b>Add to Home Screen</b>, then tap Add. DD Chat sits on your phone like an app.</p>
+      <p>On an iPhone, that home-screen picture is also what lets DD Chat buzz you when a message or a call comes in while DD Chat is closed. Open DD Chat from the picture, then check the Notifications switch in Profile.</p>
       <p>On an Android phone: tap the three dots at the top right, then tap <b>Add to Home screen</b>.</p>
     </div></div>
     <p class="foot">© 2026 Destin Alexander Dismukes</p>
@@ -1264,6 +1269,7 @@ function renderPeople(){
   });
 }
 function loadPeople(){
+  maybeFlyHawk();
   return loadContacts().then(function(){
     return apiRecentMessages().then(function(res){
       if (res.status === 200 && Array.isArray(res.data)) handleMessages(res.data, true);
@@ -2211,6 +2217,117 @@ $("notifyToggle").addEventListener("click", function(){
   LS.set("notify", state.notify ? "1" : "0");
   applyNotify();
   if (state.notify) playTextTone();
+  ddPushSync();
+});
+
+/* ================= web push — buzzes while DD Chat is closed
+   (migration 063) =================
+   Apple's rule, not ours: on an iPhone, web push only exists
+   inside the home-screen app — iOS 16.4 or newer, opened FROM
+   the home-screen picture, notifications allowed in there. In a
+   plain Safari tab there is no closed-app buzz, and this page
+   says so instead of pretending.
+   The subscription is saved on the server against this person's
+   own DD Chat identity (RPC ddchat_save_push_subscription), and
+   the server buzzes it when a message or a call lands. Until
+   migration 063 is switched on, that save answers 404 and the
+   words below say "being switched on" — never a fake "you're set".
+   The notifications switch above rules this too: off means the
+   subscription is deleted and the phone unsubscribed. */
+var DDCHAT_PUSH_PUBLIC_KEY = "BHdyrSRzWDA77x95Z6h0sPMfu7GJVbOhOj3X0VOuQV67iG1fYHihRieemb9Sptd5QqKLZzcaoZBviHKz6Edsfrw";
+var pushState = "boot";   /* boot | on | pending */
+function pushIsIOS(){
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+function pushStandalone(){
+  return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true;
+}
+function pushSupported(){
+  return ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+}
+function pushKeyBytes(k){
+  var pad = "=".repeat((4 - k.length % 4) % 4);
+  var b = atob((k + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  var a = new Uint8Array(b.length);
+  for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return a;
+}
+function paintPush(){
+  var sub = $("notifySub"), btn = $("pushAllowBtn");
+  if (!sub || !btn) return;
+  btn.style.display = "none";
+  var line;
+  if (!state.notify) {
+    line = "Off: quiet. While DD Chat is open you still see your chats; nothing banners, chimes or buzzes.";
+  } else if (!pushSupported()) {
+    line = "On: a banner, a chime and a buzz when a new message comes in, while DD Chat is open. This browser cannot take buzzes while DD Chat is closed.";
+  } else if (pushIsIOS() && !pushStandalone()) {
+    line = "On: a banner, a chime and a buzz while DD Chat is open. Buzzes that reach you while DD Chat is CLOSED need one thing on an iPhone: DD Chat on your home screen (steps at the top of this page). Open it from that picture and this card finishes the job.";
+  } else if (Notification.permission === "denied") {
+    line = "On here — but this phone said no to buzzes. Allow notifications for DD Chat in your phone's settings, then open DD Chat again and this card will finish.";
+  } else if (Notification.permission !== "granted") {
+    line = "On: a banner, a chime and a buzz while DD Chat is open. Tap the button below and say yes, and DD Chat can buzz this phone even when it is closed.";
+    btn.style.display = "";
+  } else if (pushState === "on") {
+    line = "You're set: DD Chat will buzz this phone when a message or a call comes in — even when DD Chat is closed.";
+  } else if (pushState === "pending") {
+    line = "Your phone said yes. One last wire on our side is being switched on — open DD Chat once more after that, and buzzes will reach you even when it is closed. Until then, buzzes work while DD Chat is open.";
+  } else {
+    line = "On: a banner, a chime and a buzz while DD Chat is open — setting up your closed-app buzzes…";
+  }
+  sub.textContent = line;
+}
+function ddPushSync(){
+  if (!pushSupported()) { paintPush(); return; }
+  if (!("serviceWorker" in navigator)) { paintPush(); return; }
+  navigator.serviceWorker.register("sw.js").then(function(reg){
+    return reg.pushManager.getSubscription().then(function(existing){
+      return { reg: reg, sub: existing };
+    });
+  }).then(function(r){
+    if (!state.notify) {
+      if (r.sub) {
+        rpc("ddchat_delete_push_subscription", { p_endpoint: r.sub.endpoint }).catch(function(){});
+        r.sub.unsubscribe().catch(function(){});
+        LS.del("push_ep");
+      }
+      pushState = "boot";
+      paintPush();
+      return;
+    }
+    if (Notification.permission !== "granted") { paintPush(); return; }
+    if (!uid()) { paintPush(); return; }
+    var subP = r.sub ? Promise.resolve(r.sub) : r.reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: pushKeyBytes(DDCHAT_PUSH_PUBLIC_KEY)
+    });
+    return subP.then(function(sub){
+      if (!sub) { paintPush(); return; }
+      if (LS.get("push_ep") === sub.endpoint && pushState === "on") { paintPush(); return; }
+      var j = sub.toJSON();
+      if (!j || !j.endpoint || !j.keys) { paintPush(); return; }
+      return rpc("ddchat_save_push_subscription", {
+        p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth
+      }).then(function(res){
+        if (res.status >= 200 && res.status < 300) {
+          pushState = "on";
+          LS.set("push_ep", sub.endpoint);
+        } else if (rpcMissing(res)) {
+          pushState = "pending";
+        }
+        paintPush();
+      }).catch(function(){ paintPush(); });
+    });
+  }).catch(function(){ paintPush(); });
+}
+$("pushAllowBtn").addEventListener("click", function(){
+  buzz();
+  if (!pushSupported()) { paintPush(); return; }
+  Notification.requestPermission().then(function(){
+    ddPushSync();
+  }).catch(function(){ paintPush(); });
 });
 
 
@@ -2544,6 +2661,46 @@ $("codeBig").addEventListener("click", function(){ this.classList.remove("show")
 })();
 
 
+/* ---------- quiet extras, round 4 (kept quiet) ----------
+   1) A good word under the logo — one a day, plain talk.
+   2) Now and then, a hawk crosses the People screen. */
+var GOOD_WORDS = [
+  "Stand tall. You are still standing.",
+  "One door at a time. Keep knocking.",
+  "Real hands, real work, real talk.",
+  "Nobody hands you the road. You build it.",
+  "Say it plain, mean it true.",
+  "The crew that talks, walks together.",
+  "Head up. Boots on. Let's go.",
+  "Built, not begged."
+];
+(function(){
+  var gw = $("goodWord");
+  if (gw) {
+    var now = new Date();
+    var day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
+    gw.textContent = GOOD_WORDS[day % GOOD_WORDS.length];
+  }
+})();
+var hawkFlownThisOpen = false;
+function maybeFlyHawk(){
+  if (hawkFlownThisOpen) return;
+  var n = parseInt(LS.get("hawk_visits") || "0", 10) + 1;
+  LS.set("hawk_visits", String(n));
+  if (n % 5 !== 3) return;
+  hawkFlownThisOpen = true;
+  setTimeout(function(){
+    var h = $("hawkFly");
+    if (!h) return;
+    h.style.transition = "none";
+    h.style.transform = "translateX(0)";
+    void h.offsetWidth;
+    h.style.transition = "transform 3.6s linear";
+    h.style.transform = "translateX(115vw)";
+    setTimeout(function(){ h.style.transition = "none"; h.style.transform = "translateX(0)"; }, 3900);
+  }, 900);
+}
+
 /* ================= name screen + boot ================= */
 $("nameGo").addEventListener("click", startWithName);
 $("nameInput").addEventListener("keydown", function(e){ if (e.key === "Enter") startWithName(); });
@@ -2567,7 +2724,7 @@ function startWithName(){
     $("nameGo").disabled = false;
     if (r.ok) {
       msg.textContent = "";
-      renderProfile(); show("home"); loadPeople(); flushOutbox();
+      renderProfile(); show("home"); loadPeople(); flushOutbox(); ddPushSync();
     } else msg.textContent = "That did not go. " + (r.why || "Check the internet and try again.");
   }).catch(function(){
     $("nameGo").disabled = false;
@@ -2581,9 +2738,9 @@ $("hatToggle").addEventListener("click", function(){
   applyPersonal(); renderProfile();
 });
 function boot(){
-  buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); refreshRecStatus();
+  buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); refreshRecStatus(); paintPush();
   if (access() && uid() && myName()) {
-    show("home"); loadPeople(); flushOutbox();
+    show("home"); loadPeople(); flushOutbox(); ddPushSync();
     apiMyProfile().then(function(res){
       if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
         LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code); renderProfile();
@@ -2598,7 +2755,7 @@ function boot(){
     apiMyProfile().then(function(res){
       if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
         LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
-        renderProfile(); show("home"); loadPeople(); flushOutbox();
+        renderProfile(); show("home"); loadPeople(); flushOutbox(); ddPushSync();
       } else show("name");
     }).catch(function(){ show("name"); });
     return;
@@ -2608,6 +2765,7 @@ function boot(){
 document.addEventListener("visibilitychange", function(){
   if (!document.hidden && uid() && myName()) {
     if (state.screen === "chat") loadChatMsgs(); else loadPeople();
+    ddPushSync();
   }
 });
 /* ================= v3.3 quiet extras ================= */

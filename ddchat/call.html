@@ -74,11 +74,14 @@ body{padding-bottom:216px;}
 body.onvideo #callbar .foot{display:none;}
 body.onvideo:not(.previewing) #localVideo{top:auto;
   bottom:calc(190px + env(safe-area-inset-bottom));}
+body.onvideo:not(.previewing) #hatTip{top:auto;
+  bottom:calc(322px + env(safe-area-inset-bottom));}
 </style>
 </head>
 <body>
   <video id="remoteVideo" autoplay playsinline></video>
   <video id="localVideo" autoplay playsinline muted></video>
+  <div id="hatTip" aria-hidden="true" style="position:fixed;right:26px;top:calc(2px + env(safe-area-inset-top));font-size:44px;z-index:30;pointer-events:none;opacity:0;transform:rotate(0deg);transition:transform .45s ease,opacity .3s ease;">🤠</div>
   <div class="mark" aria-hidden="true">
     <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
   </div>
@@ -265,7 +268,8 @@ function onState(st, info){
     filterLabel = f.label;
     $("filterBtn").textContent = "FILTER: " + f.label.toUpperCase();
     if (info.filter === "none") { $("localVideo").style.filter = ""; $("pNote").textContent = ""; }
-    else if (info.sent) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — that is the picture they see."; }
+    else if (info.sent && info.stepped) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — same look, running a touch lighter so your phone keeps up. That is the picture they see."; }
+    else if (info.sent) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — full picture, that is the picture they see."; }
     else {
       /* honest label: this phone shows the look on its
          own preview only; the sent picture is plain */
@@ -430,6 +434,33 @@ $("qualityBtn").addEventListener("click", function(){
   if (call) call.setQuality(q); else paintType();
 });
 $("filterBtn").addEventListener("click", function(){ if (call) call.cycleFilter(); });
+
+/* Quiet extra (round 4, kept quiet): hold a finger on the
+   call picture a moment and the cowboy hat tips over your
+   own little picture. Pure decoration — it touches no
+   call control, no track, nothing that carries sound or
+   picture to the other side. */
+(function(){
+  var timer = null, hat = $("hatTip");
+  function tipHat(){
+    if (!hat) return;
+    hat.style.opacity = "1";
+    hat.style.transform = "rotate(-22deg)";
+    setTimeout(function(){ hat.style.transform = "rotate(0deg)"; }, 480);
+    setTimeout(function(){ hat.style.opacity = "0"; }, 1100);
+  }
+  function arm(){ cancel(); timer = setTimeout(tipHat, 650); }
+  function cancel(){ if (timer) { clearTimeout(timer); timer = null; } }
+  ["remoteVideo", "localVideo"].forEach(function(id){
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener("touchstart", arm, { passive: true });
+    el.addEventListener("mousedown", arm);
+    ["touchend", "touchcancel", "touchmove", "mouseup", "mouseleave"].forEach(function(ev){
+      el.addEventListener(ev, cancel, { passive: true });
+    });
+  });
+})();
 $("muteBtn").addEventListener("click", function(){
   muted = !muted;
   if (call) call.setMuted(muted);

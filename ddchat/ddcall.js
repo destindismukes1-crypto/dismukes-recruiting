@@ -38,11 +38,16 @@
    v3.1 settings: 320x240, 250 kbps / 15 fps, roughly
    2 megabytes a minute) and back, live where the engine
    can. A FILTER button runs the outgoing picture through
-   a small canvas (Warm / Cool / Black & White / Vivid);
-   the filtered stream is capped at 640x360 / 20 fps so a
-   small phone does not cook, and a phone that cannot send
-   a filtered stream gets the filter on its own preview
-   only, labeled as such. Before a video call joins, the
+   a canvas with a real look laid on it (Warm / Cool /
+   Black & White / Vivid / Golden Hour / Studio — stacked
+   curves, not a tint wash), and the canvas stream is
+   what gets sent, at the call's own quality: the
+   camera's resolution and the mode's frame rate, no
+   small-picture cap. If a phone cannot hold that, the
+   canvas steps down in size — same look, lighter math —
+   and the call screen says so. A phone that cannot send
+   a filtered stream at all gets the filter on its own
+   preview only, labeled as such. Before a video call joins, the
    person sees their own camera and chooses SHOW ME or
    DON'T SHOW ME; "don't show me" still negotiates video
    but with the camera track dark from the first frame, so
@@ -185,13 +190,24 @@ var QUALITY = {
            degradation: "maintain-framerate" }
 };
 var qualityDefault = "clear";   /* Destin's word: spotless first */
+/* v3.4: REAL filters — stacked curves (contrast, saturation,
+   warmth, brightness working together), not a tint wash.
+   The set stays tight and plainly named. */
 var FILTERS = [
-  { id: "none",  label: "None",          css: "" },
-  { id: "warm",  label: "Warm",          css: "sepia(0.35) saturate(1.3) hue-rotate(-12deg) brightness(1.03)" },
-  { id: "cool",  label: "Cool",          css: "saturate(0.8) brightness(1.08) contrast(1.03)" },
-  { id: "bw",    label: "Black & White", css: "grayscale(1) contrast(1.05)" },
-  { id: "vivid", label: "Vivid",         css: "saturate(1.7) contrast(1.12)" }
+  { id: "none",   label: "None",          css: "" },
+  { id: "warm",   label: "Warm",          css: "sepia(0.38) saturate(1.35) contrast(1.06) brightness(1.04) hue-rotate(-14deg)" },
+  { id: "cool",   label: "Cool",          css: "saturate(0.82) contrast(1.07) brightness(1.07) hue-rotate(8deg)" },
+  { id: "bw",     label: "Black & White", css: "grayscale(1) contrast(1.18) brightness(1.05)" },
+  { id: "vivid",  label: "Vivid",         css: "saturate(1.75) contrast(1.14) brightness(1.02)" },
+  { id: "golden", label: "Golden Hour",   css: "sepia(0.50) saturate(1.45) contrast(1.05) brightness(1.08) hue-rotate(-18deg)" },
+  { id: "studio", label: "Studio",        css: "contrast(1.12) brightness(1.06) saturate(1.08)" }
 ];
+/* Smart step-down rungs for the filter pump (v3.4): if a
+   phone cannot hold the full picture through the filter,
+   the canvas steps down these scales — the SAME look (the
+   same curve), lighter math — and the state event says so
+   (stepped:true) so the screen can speak plainly. */
+var FILTER_SCALES = [1, 0.75, 0.5];
 function filterById(id){
   for (var i = 0; i < FILTERS.length; i++) if (FILTERS[i].id === id) return FILTERS[i];
   return FILTERS[0];
@@ -207,6 +223,8 @@ function Call(opts){
   this.filterId = "none"; this.filterMode = "none";
   this.filterCanvas = null; this.filterCtx = null; this.filterVideo = null;
   this.filterStream = null; this.filterTrack = null; this.pumpTimer = null;
+  this.filterScaleIdx = 0; this.filterW = 0; this.filterH = 0; this.filterFps = 0;
+  this.pumpFrames = 0; this.pumpDrawMs = 0; this.pumpWindowStart = 0;
   this.cameraOff = false; this.videoDenied = false;
   this.onLocalStream = opts.onLocalStream || function(){};
   this.callId = opts.callId || newCallId();
@@ -329,6 +347,16 @@ Call.prototype.setQuality = function(q){
     vt.applyConstraints(this.videoConstraints())
       .then(function(){ self.setState("quality", { quality: q, resLive: true }); })
       .catch(function(){ self.setState("quality", { quality: q, resLive: false }); });
+  } else if (this.filterMode === "sent" && this.filterId !== "none") {
+    /* v3.4: with a filter riding, the sent picture IS the
+       filter canvas — rebuild the pump at the new quality
+       (size + frame rate follow the switch, live), so the
+       filtered picture changes size for real, not just caps */
+    var f = filterById(this.filterId);
+    this.stopFilterPump(false);
+    this.filterScaleIdx = 0;
+    this.startFilterPump(f);
+    this.setState("quality", { quality: q, resLive: true });
   } else {
     this.setState("quality", { quality: q, resLive: false });
   }
@@ -338,19 +366,48 @@ Call.prototype.setVideoEnabled = function(on){
   if (this.stream) this.stream.getVideoTracks().forEach(function(t){ t.enabled = on; });
   if (this.filterTrack) { try { this.filterTrack.enabled = on; } catch(e){} }
 };
-/* ---------- outgoing-video filters (v3.2) ----------
-   The person's own camera runs through a small canvas
-   with a look laid on it, and the canvas stream is what
-   gets sent. The canvas is capped at 640x360 / 20 fps so
-   a small phone does not cook. A door that cannot do the
-   canvas road gets the look on its own preview only, and
-   the state event says so (sent:false) — no fake claims. */
+/* ---------- outgoing-video filters (v3.4) ----------
+   REAL filters at the call's real quality. The person's
+   own camera runs through a canvas with the look laid on
+   it, and the canvas stream is what gets sent — at the
+   camera's own resolution and the quality mode's frame
+   rate (CLEAR: up to 1920x1080 at 30 fps; LEAN: the lean
+   settings). The preview is fed the very track that is
+   sent, so what you see is what they see.
+   Performance honesty: the pump times its own work. If
+   this phone cannot hold the full picture through the
+   filter, the canvas steps down FILTER_SCALES — the same
+   look, lighter math — and the state event carries
+   stepped:true plus the running size/fps, so the screen
+   says exactly that. It never claims a size it is not
+   running. A door that cannot do the canvas road at all
+   gets the look on its own preview only, labeled as such
+   (sent:false) — no fake claims. */
 Call.prototype.videoSender = function(){
   if (!this.pc) return null;
   var found = null;
   this.pc.getSenders().forEach(function(sn){
     if (sn.track && sn.track.kind === "video") found = sn; });
   return found;
+};
+/* The size/fps the filter pump should run at right now:
+   the camera's own picture, capped only by the quality
+   mode, scaled by the current step-down rung. */
+Call.prototype.filterTarget = function(){
+  var q = QUALITY[this.quality] || QUALITY.clear;
+  var raw = (this.stream && this.stream.getVideoTracks) ? this.stream.getVideoTracks()[0] : null;
+  var st = (raw && typeof raw.getSettings === "function") ? (raw.getSettings() || {}) : {};
+  var w = Math.min(st.width || q.wIdeal, q.wMax);
+  var h = Math.min(st.height || q.hIdeal, q.hMax);
+  var s = FILTER_SCALES[this.filterScaleIdx] || 1;
+  return { w: Math.max(2, Math.round(w * s / 2) * 2),
+           h: Math.max(2, Math.round(h * s / 2) * 2),
+           fps: q.framerate };
+};
+Call.prototype.filterStateInfo = function(f){
+  return { filter: f.id, sent: true,
+           w: this.filterW, h: this.filterH, fps: this.filterFps,
+           stepped: (this.filterScaleIdx || 0) > 0 };
 };
 Call.prototype.stopFilterPump = function(restore){
   var self = this;
@@ -365,6 +422,103 @@ Call.prototype.stopFilterPump = function(restore){
   if (self.filterVideo) { try { self.filterVideo.srcObject = null; } catch(e){} self.filterVideo = null; }
   self.filterStream = null; self.filterCanvas = null; self.filterCtx = null;
   self.filterMode = "none";
+  self.filterScaleIdx = 0; self.filterW = 0; self.filterH = 0; self.filterFps = 0;
+  self.pumpFrames = 0; self.pumpDrawMs = 0; self.pumpWindowStart = 0;
+};
+/* (Re)build the pump at the current quality and rung.
+   Used by setFilter and by setQuality (the picture size
+   and frame rate follow the quality switch, live). */
+Call.prototype.startFilterPump = function(f){
+  var self = this;
+  var raw = (self.stream && self.stream.getVideoTracks) ? self.stream.getVideoTracks()[0] : null;
+  var sender = self.videoSender();
+  var canSend = !!(raw && sender && typeof document !== "undefined" &&
+                   document.createElement);
+  var canvas = null, ctx = null, t = null;
+  if (canSend) {
+    try {
+      canvas = document.createElement("canvas");
+      ctx = canvas.getContext("2d");
+      if (!ctx || typeof canvas.captureStream !== "function") canSend = false;
+      else {
+        /* SIZE FIRST, FILTER SECOND — v3.4 found the trap
+           that quietly ate v3.2's filters too: setting a
+           canvas's width or height wipes the whole 2D
+           context state, filter included. Any order that
+           sets the look before the size ships a plain
+           picture wearing a filter's name. So: size the
+           canvas, THEN lay the look on, THEN read it back
+           — if the look is not really on the canvas, this
+           door is preview-only and says so. */
+        t = self.filterTarget();
+        canvas.width = t.w; canvas.height = t.h;
+        ctx.filter = f.css;
+        if (!ctx.filter || ctx.filter === "none") canSend = false;
+      }
+    } catch(e){ canSend = false; }
+  }
+  if (!canSend) {
+    /* preview-only: the host paints the look on the
+       person's own preview and says so on screen */
+    self.stopFilterPump(true);
+    self.filterMode = "preview";
+    self.setState("filter", { filter: f.id, sent: false });
+    return;
+  }
+  self.filterW = t.w; self.filterH = t.h; self.filterFps = t.fps;
+  var vid = document.createElement("video");
+  vid.muted = true; vid.playsInline = true;
+  vid.srcObject = new MediaStream([raw]);
+  var started = vid.play ? vid.play() : null;
+  if (started && started.catch) started.catch(function(){});
+  self.filterCanvas = canvas; self.filterCtx = ctx; self.filterVideo = vid;
+  self.pumpFrames = 0; self.pumpDrawMs = 0; self.pumpWindowStart = Date.now();
+  var frameMs = Math.max(10, Math.round(1000 / t.fps));
+  self.pumpTimer = setInterval(function(){
+    if (vid.readyState < 2) return;
+    var t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    try { ctx.drawImage(vid, 0, 0, canvas.width, canvas.height); } catch(e){ return; }
+    var t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    self.pumpFrames++; self.pumpDrawMs += (t1 - t0);
+    /* every ~1.5 s of pumping, judge the phone honestly:
+       if the drawing is eating the frame budget, step
+       the canvas down a rung — same look, lighter math —
+       and say so through the state event */
+    var now = Date.now();
+    if (now - self.pumpWindowStart >= 1500 && self.pumpFrames > 0) {
+      var avgDraw = self.pumpDrawMs / self.pumpFrames;
+      var budget = 1000 / (self.filterFps || 30);
+      if (avgDraw > budget * 0.55 &&
+          self.filterScaleIdx < FILTER_SCALES.length - 1) {
+        self.filterScaleIdx++;
+        var nt = self.filterTarget();
+        canvas.width = nt.w; canvas.height = nt.h;
+        /* resizing wiped the context state (see above):
+           lay the look straight back on, same curve */
+        try { ctx.filter = f.css; } catch(e){}
+        self.filterW = nt.w; self.filterH = nt.h;
+        self.setState("filter", self.filterStateInfo(f));
+      }
+      self.pumpFrames = 0; self.pumpDrawMs = 0; self.pumpWindowStart = now;
+    }
+  }, frameMs);
+  var cs = null;
+  try { cs = canvas.captureStream(t.fps); } catch(e){}
+  var ct = cs ? cs.getVideoTracks()[0] : null;
+  if (!ct) { self.stopFilterPump(false); self.filterMode = "preview";
+    self.setState("filter", { filter: f.id, sent: false }); return; }
+  self.filterStream = cs; self.filterTrack = ct;
+  if (self.cameraOff) { try { ct.enabled = false; } catch(e){} }
+  sender.replaceTrack(ct).then(function(){
+    self.filterMode = "sent";
+    self.tuneVideoSender();
+    self.onLocalStream(new MediaStream([ct]));   /* preview shows the sent look */
+    self.setState("filter", self.filterStateInfo(f));
+  }).catch(function(){
+    self.stopFilterPump(false);
+    self.filterMode = "preview";
+    self.setState("filter", { filter: f.id, sent: false });
+  });
 };
 Call.prototype.setFilter = function(id){
   var self = this;
@@ -380,62 +534,11 @@ Call.prototype.setFilter = function(id){
   if (self.filterMode === "sent" && self.filterCtx) {
     /* already pumping: just lay the new look on */
     try { self.filterCtx.filter = f.css; } catch(e){}
-    self.setState("filter", { filter: f.id, sent: true });
+    self.setState("filter", self.filterStateInfo(f));
     return;
   }
-  var raw = (self.stream && self.stream.getVideoTracks) ? self.stream.getVideoTracks()[0] : null;
-  var sender = self.videoSender();
-  var canSend = !!(raw && sender && typeof document !== "undefined" &&
-                   document.createElement);
-  var canvas = null, ctx = null;
-  if (canSend) {
-    try {
-      canvas = document.createElement("canvas");
-      ctx = canvas.getContext("2d");
-      if (!ctx || typeof canvas.captureStream !== "function") canSend = false;
-      else {
-        ctx.filter = f.css;
-        if (!ctx.filter) canSend = false;   /* the look did not take */
-      }
-    } catch(e){ canSend = false; }
-  }
-  if (!canSend) {
-    /* preview-only: the host paints the look on the
-       person's own preview and says so on screen */
-    self.stopFilterPump(true);
-    self.filterMode = "preview";
-    self.setState("filter", { filter: f.id, sent: false });
-    return;
-  }
-  var st = (typeof raw.getSettings === "function") ? (raw.getSettings() || {}) : {};
-  var w = Math.min(st.width || 320, 640), h = Math.min(st.height || 240, 360);
-  canvas.width = Math.max(2, Math.round(w)); canvas.height = Math.max(2, Math.round(h));
-  var vid = document.createElement("video");
-  vid.muted = true; vid.playsInline = true;
-  vid.srcObject = new MediaStream([raw]);
-  var started = vid.play ? vid.play() : null;
-  if (started && started.catch) started.catch(function(){});
-  self.filterCanvas = canvas; self.filterCtx = ctx; self.filterVideo = vid;
-  self.pumpTimer = setInterval(function(){
-    if (vid.readyState >= 2) { try { ctx.drawImage(vid, 0, 0, canvas.width, canvas.height); } catch(e){} }
-  }, 50);
-  var cs = null;
-  try { cs = canvas.captureStream(20); } catch(e){}
-  var ct = cs ? cs.getVideoTracks()[0] : null;
-  if (!ct) { self.stopFilterPump(false); self.filterMode = "preview";
-    self.setState("filter", { filter: f.id, sent: false }); return; }
-  self.filterStream = cs; self.filterTrack = ct;
-  if (self.cameraOff) { try { ct.enabled = false; } catch(e){} }
-  sender.replaceTrack(ct).then(function(){
-    self.filterMode = "sent";
-    self.tuneVideoSender();
-    self.onLocalStream(new MediaStream([ct]));   /* preview shows the sent look */
-    self.setState("filter", { filter: f.id, sent: true });
-  }).catch(function(){
-    self.stopFilterPump(false);
-    self.filterMode = "preview";
-    self.setState("filter", { filter: f.id, sent: false });
-  });
+  self.filterScaleIdx = 0;
+  self.startFilterPump(f);
 };
 Call.prototype.cycleFilter = function(){
   var i = 0;
