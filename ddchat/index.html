@@ -146,6 +146,8 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
   font-size:22px;display:flex;align-items:center;justify-content:center;color:#fff;padding:0;}
 .bubble.theirs .playbtn{background:var(--green);color:#fff;}
 .waitchip{align-self:flex-end;font-size:13.5px;color:var(--amber);font-weight:700;margin:-4px 4px 2px;}
+.callchip{align-self:center;background:var(--card2);color:var(--muted);font-size:14.5px;font-weight:700;
+  padding:7px 16px;border-radius:999px;text-align:center;max-width:92%;}
 .phrases{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;-webkit-overflow-scrolling:touch;}
 .phrases button{flex:0 0 auto;background:var(--card2);font-size:16.5px;font-weight:700;padding:11px 15px;border-radius:999px;}
 .composer{position:sticky;bottom:64px;background:var(--dark);padding:8px 0 4px;z-index:20;}
@@ -461,7 +463,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       One tap downloads it straight from this page. No store.</p>
     </div>
     <a class="btn green" style="text-decoration:none" href="ddchat.apk" download>⬇ DOWNLOAD THE DD CHAT APP (ANDROID)</a>
-    <p class="foot">Version 3.5.6 — the newest build.<br>
+    <p class="foot">Version 3.5.7 — the newest build.<br>
     When it lands, tap the file and tap Install. If your phone asks,
     allow installs from your browser just this once. Already have DD Chat?
     This goes right over it — your name, your code and your chats stay put.</p>
@@ -1022,9 +1024,105 @@ function isPhoto(body){ return typeof body === "string" && body.indexOf("PHOTO|"
 function isLoc(body){ return typeof body === "string" && body.indexOf("LOCATION|") === 0; }
 function isSOS(body){ return typeof body === "string" && body.indexOf("SOS — I NEED HELP") === 0; }
 /* CALL| bodies are call machinery (ddcall.js), never talk:
-   they stay out of the thread, the previews, the unread
-   counts and the read-aloud, on both doors. */
+   they stay out of the previews, the unread counts and
+   the spoken text, on both doors. In the thread itself
+   they show as ONE line per call (v3.5.7, below). */
 function isCallB(body){ return typeof body === "string" && body.indexOf("CALL|") === 0; }
+/* v3.5.7 ONE CALL, ONE LINE (Destin's word, Dec 21:
+   "Why is it showing a bunch of different calls in one
+   call session?") — one call writes MANY CALL| rows
+   (offer pieces, answer pieces, network paths, restarts,
+   the end). Those rows ARE the call — the other phone
+   reads them to ring, answer and talk — so how they are
+   written and read does not move an inch. What changes
+   is only how the thread DRAWS them: the rows of one
+   call session fold into ONE line — what kind of call,
+   which way it went, how long it talked, or that it was
+   missed. Old history folds too: the folding runs on
+   whatever rows the thread already holds. Same fold as
+   the Android side (Api.groupThread). */
+function callDurText(ms){
+  if (ms < 0) return "";
+  var sec = Math.floor(ms / 1000);
+  if (sec < 45) return "under a minute";
+  var min = Math.round(sec / 60);
+  if (min < 60) return min + " min";
+  var hr = Math.floor(min / 60), rem = min % 60;
+  return rem > 0 ? hr + " hr " + rem + " min" : hr + " hr";
+}
+function callOfferIsVideo(sig){
+  /* the offer's first piece carries the type mark at the
+     head of the payload (DDV1 = video) — the same read
+     the Android side makes of the same row */
+  try { return DDCall._b64dec(sig.data).indexOf("DDV1") === 0; }
+  catch(e){ return false; }
+}
+function summarizeCallRows(rows){
+  var me = uid();
+  var first = rows[0];
+  var offerSender = null, answerSender = null;
+  var answeredAt = -1, endAt = -1, lastAt = -1, video = false;
+  rows.forEach(function(m){
+    var sig = DDCall.parseSignal(m.body); if (!sig) return;
+    var t = Date.parse(m.created_at); var ok = !isNaN(t);
+    if (ok && t > lastAt) lastAt = t;
+    if (sig.kind === "OFFER") {
+      if (offerSender === null) offerSender = m.sender_id;
+      if (!video && sig.seq === 0 && callOfferIsVideo(sig)) video = true;
+    } else if (sig.kind === "ANSWER") {
+      if (answerSender === null) answerSender = m.sender_id;
+      if (answeredAt < 0 && ok) answeredAt = t;
+    } else if (sig.kind === "END") {
+      if (ok && t > endAt) endAt = t;
+    }
+  });
+  var mine;
+  if (offerSender !== null) mine = offerSender === me;
+  else if (answerSender !== null) mine = answerSender !== me;
+  else mine = first.sender_id === me;
+  var icon = video ? "📹" : "📞";
+  var kindWord = video ? "Video call" : "Voice call";
+  var label;
+  if (answeredAt >= 0) {
+    var endRef = endAt >= 0 ? endAt : lastAt;
+    var dur = endRef >= answeredAt ? endRef - answeredAt : 0;
+    var d = callDurText(dur);
+    label = icon + " " + kindWord + (d ? " · " + d : "");
+  } else if (!mine) label = icon + " Missed call";
+  else label = icon + " " + kindWord;
+  return { callSum: true, label: label, dir: mine ? "You called" : "They called",
+           mine: mine, answered: answeredAt >= 0, created_at: first.created_at };
+}
+/* The thread's DISPLAY list: talk rows pass through; the
+   rows of one call session fold into ONE summary sitting
+   where the session's first row sits. A stray call row
+   with no id keeps its own one-row line. */
+function groupThreadRows(msgs){
+  if (!window.DDCall || !DDCall.parseSignal)
+    return msgs.filter(function(m){ return !isCallB(m.body); });
+  var groups = {}, sums = {}, placed = {}, out = [];
+  msgs.forEach(function(m){
+    if (!isCallB(m.body)) return;
+    var sig = DDCall.parseSignal(m.body);
+    var key = sig && sig.callId ? sig.callId : ("row:" + m.id);
+    if (!groups[key]) groups[key] = [];
+    groups[key].push(m);
+  });
+  Object.keys(groups).forEach(function(k){ sums[k] = summarizeCallRows(groups[k]); });
+  msgs.forEach(function(m){
+    if (!isCallB(m.body)) { out.push(m); return; }
+    var sig = DDCall.parseSignal(m.body);
+    var key = sig && sig.callId ? sig.callId : ("row:" + m.id);
+    if (!placed[key]) { placed[key] = true; out.push(sums[key]); }
+  });
+  return out;
+}
+function callChipFor(sum){
+  var d = document.createElement("div");
+  d.className = "callchip";
+  d.textContent = sum.label + " — " + sum.dir + " · " + fmtTime(sum.created_at);
+  return d;
+}
 function mediaPath(body){ var i = body.indexOf("|"); return i < 0 ? "" : body.substring(i + 1); }
 function mapsLink(lat, lng){ return "https://maps.google.com/?q=" + lat + "," + lng; }
 
@@ -1722,10 +1820,15 @@ function bubbleFor(m){
 }
 function renderChat(){
   var wrap = $("msgs"); wrap.innerHTML = "";
-  var list = state.chatMsgs.filter(function(m){ return !isCallB(m.body); });
+  /* v3.5.7: the display list folds each call session into
+     ONE line (groupThreadRows) — talk rows unchanged */
+  var list = groupThreadRows(state.chatMsgs);
   var pending = outbox().filter(function(e){ return e.kind === "text" && state.chatWith && e.to === state.chatWith.id; });
   $("chatEmpty").classList.toggle("hidden", list.length > 0 || pending.length > 0);
-  list.forEach(function(m){ wrap.appendChild(bubbleFor(m)); });
+  list.forEach(function(m){
+    if (m.callSum) { wrap.appendChild(callChipFor(m)); return; }
+    wrap.appendChild(bubbleFor(m));
+  });
   pending.forEach(function(e){
     var d = document.createElement("div");
     d.className = "bubble mine"; d.textContent = e.body;
@@ -1804,13 +1907,18 @@ $("readAllBtn").addEventListener("click", function(){
   if (speaking) { stopSpeak(); this.textContent = "🔊 READ IT ALL"; return; }
   if (!state.chatMsgs.length) { speak("No messages yet."); return; }
   this.textContent = "⏹ STOP";
-  var msgs = state.chatMsgs.slice();
+  var msgs = groupThreadRows(state.chatMsgs);
   var i = 0, btn = this;
   var step = function(){
     if (i >= msgs.length || !speaking && i > 0 && state.screen !== "chat") { btn.textContent = "🔊 READ IT ALL"; return; }
     if (state.screen !== "chat") { stopSpeak(); btn.textContent = "🔊 READ IT ALL"; return; }
     var m = msgs[i++];
-    if (isCallB(m.body)) { step(); return; } /* call machinery is not read */
+    if (m.callSum) { /* v3.5.7: a call reads as its one line, never as machinery */
+      var said = m.dir + ". " + m.label.replace(/📞|📹/g, "").trim() + ".";
+      speak(said, function(){ setTimeout(step, 250); });
+      if (i >= msgs.length) setTimeout(function(){ btn.textContent = "🔊 READ IT ALL"; }, 800);
+      return;
+    }
     var who = m.sender_id === uid() ? "You said" : nameOf(m.sender_id) + " said";
     var text;
     if (isVoice(m.body)) text = who + ": a voice message.";
