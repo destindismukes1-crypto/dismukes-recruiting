@@ -1419,7 +1419,7 @@ function loadChatMsgs(){
       state.chatMsgs = res.data;
       res.data.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
       saveSeen();
-      renderChat(); markChatSeen();
+      renderChat(); markChatSeen(); crewConfettiCheck(res.data);
     }
   }).catch(function(){ renderChat(); });
 }
@@ -2604,6 +2604,61 @@ document.addEventListener("visibilitychange", function(){
     if (state.screen === "chat") loadChatMsgs(); else loadPeople();
   }
 });
+/* ================= v3.3 quiet extras ================= */
+/* Hold your code down and it copies itself. */
+(function(){
+  var el = $("profCode"); if (!el) return;
+  var timer = null, fired = false;
+  function copyCode(){
+    if (!myCode()) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(myCode()).catch(function(){});
+    var t = document.createElement("div");
+    t.textContent = "🤠 Your code is copied — pass it on.";
+    t.style.cssText = "position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#14532d;color:#fff;padding:12px 18px;border-radius:14px;font-size:17px;z-index:200;box-shadow:0 6px 24px rgba(0,0,0,.4)";
+    document.body.appendChild(t);
+    setTimeout(function(){ t.remove(); }, 2400);
+  }
+  el.addEventListener("touchstart", function(){ fired = false; timer = setTimeout(function(){ fired = true; copyCode(); }, 550); }, { passive: true });
+  el.addEventListener("touchend", function(){ if (timer) clearTimeout(timer); });
+  el.addEventListener("contextmenu", function(e){ e.preventDefault(); copyCode(); });
+})();
+/* Some days the hawk rides gold — same day rule as the app: day-of-year % 7 == 3. */
+(function(){
+  var now = new Date();
+  var doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5);
+  if (doy % 7 === 3) { var h = $("hawkBtn"); if (h) { h.style.background = "#FFC107"; h.style.borderRadius = "14px"; } }
+})();
+/* A Crew Call landing in the open chat gets one paper burst, once per call. */
+function confettiBurst(){
+  try {
+    for (var i = 0; i < 26; i++) {
+      var s = document.createElement("div");
+      var cols = ["#37C978", "#FFC94D", "#FFFFFF", "#7FB2FF", "#FF8A5C"];
+      var sz = 6 + Math.random() * 8;
+      s.style.cssText = "position:fixed;top:-20px;left:" + (Math.random() * 100) + "vw;width:" + sz + "px;height:" + (sz * 0.55) + "px;background:" + cols[i % cols.length] + ";z-index:210;pointer-events:none;border-radius:2px;transition:transform 1.35s ease-in,opacity 1.35s";
+      document.body.appendChild(s);
+      (function(el){
+        requestAnimationFrame(function(){
+          el.style.transform = "translateY(105vh) rotate(" + (Math.random() * 720 - 360) + "deg)";
+          el.style.opacity = "0.15";
+        });
+        setTimeout(function(){ el.remove(); }, 1500);
+      })(s);
+    }
+  } catch(e){}
+}
+function crewConfettiCheck(msgs){
+  try {
+    var newest = 0;
+    msgs.forEach(function(m){
+      if (typeof m.body === "string" && m.body.indexOf("CREW CALL — ") === 0 && m.sender_id !== uid() && m.id > newest) newest = m.id;
+    });
+    if (!newest) return;
+    if (String(newest) === String(LS.get("confetti_crew_seen") || "")) return;
+    LS.set("confetti_crew_seen", String(newest));
+    confettiBurst();
+  } catch(e){}
+}
 boot();
 </script>
 </body>
