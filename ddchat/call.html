@@ -73,20 +73,41 @@ body.previewing .btnrow,body.previewing .foot{position:relative;z-index:2;}
 #callbar .foot{margin:0;}
 body{padding-bottom:216px;}
 body.onvideo #callbar .foot{display:none;}
-/* v3.5: the self-preview's bottom corner is measured off
-   the REAL bar (--barh is set from the bar's own height by
-   the script below), not a guessed 190px — and it takes
-   that corner from the moment the call is ANSWERED
-   (body.incall: connecting / talking / reconnecting),
-   whether or not the other side's picture has arrived or
-   their camera is dark. Before v3.5 the preview sat at the
-   TOP until the remote video landed, and jumped back to
-   the top whenever their camera went dark. */
-body.incall:not(.previewing) #localVideo,
-body.onvideo:not(.previewing) #localVideo{top:auto;
-  bottom:calc(var(--barh, 150px) + 12px);}
-body.onvideo:not(.previewing) #hatTip{top:auto;
-  bottom:calc(var(--barh, 150px) + 152px);}
+/* v3.5.4 "FACETIME" — Destin's direct order: video calls
+   like an iPhone video call. The v3.5 bottom-parking of
+   the self-preview is RETIRED: the preview tile now lives
+   in the TOP-RIGHT corner (FaceTime's corner) from the
+   moment it appears and never moves again — not on
+   answer, not when the remote picture lands, not when
+   their camera goes dark — so there is no layout jump
+   left to make. (--barh/fitBar stay: the bar is still
+   measured, the number just no longer moves the tile.) */
+/* the header line on a live video call: name, type,
+   status, note and clock pin SMALL to the top-left,
+   clear of the tile — nothing else at the top, nothing
+   floating over the middle of the picture */
+body.videocall.incall .mark,body.videocall.incall .avatar{display:none;}
+body.videocall.incall .pname,body.videocall.incall .ptype,body.videocall.incall .pstatus,
+body.videocall.incall .pnote,body.videocall.incall .ptimer{
+  position:fixed;left:16px;right:136px;text-align:left;z-index:4;margin:0;
+  text-shadow:0 1px 6px rgba(0,0,0,.85);}
+body.videocall.incall .pname{top:calc(12px + env(safe-area-inset-top));font-size:21px;}
+body.videocall.incall .ptype{top:calc(40px + env(safe-area-inset-top));font-size:13px;}
+body.videocall.incall .pstatus{top:calc(60px + env(safe-area-inset-top));font-size:15px;color:var(--light);min-height:0;}
+body.videocall.incall .pnote{top:calc(84px + env(safe-area-inset-top));font-size:13.5px;color:var(--light);min-height:0;}
+body.videocall.incall .ptimer{top:calc(108px + env(safe-area-inset-top));font-size:16px;min-height:0;}
+/* the in-call controls: ONE round-button row, FaceTime
+   style — a circle for the hand, a small word under the
+   picture so the label still reads plain */
+#callbar .btnrow.rounds{justify-content:center;gap:16px;flex-wrap:nowrap;}
+#callbar button.round{flex:0 0 auto;width:66px;height:66px;min-height:66px;border-radius:50%;
+  padding:5px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;}
+#callbar button.round .ic{font-size:23px;line-height:1.05;}
+#callbar button.round .lb{font-size:9.5px;font-weight:800;letter-spacing:.02em;line-height:1.1;text-align:center;}
+#callbar button.round.on{background:#F0F5F0;color:#101412;}
+#callbar button.round.off{opacity:.55;}
+#callbar button.round.red{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
+#callbar .btnrow.extras button{min-height:44px;padding:8px 6px;font-size:14.5px;}
 </style>
 </head>
 <body>
@@ -104,17 +125,20 @@ body.onvideo:not(.previewing) #hatTip{top:auto;
   <div class="ptimer" id="pTimer"></div>
   <div class="spacer"></div>
   <div id="callbar">
-  <div class="btnrow">
+  <div class="btnrow staterow" id="stateRow">
     <button class="green hidden" id="answerBtn">📞 ANSWER</button>
     <button class="red hidden" id="noBtn">NO</button>
     <button class="green hidden" id="showMeBtn">SHOW ME</button>
     <button class="hidden" id="dontShowBtn">DON'T SHOW ME</button>
-    <button class="hidden" id="muteBtn">🎙️ MUTE</button>
-    <button class="hidden" id="camBtn">📷 CAMERA OFF</button>
-    <button class="hidden" id="flipBtn">🔄 FLIP</button>
-    <button class="red hidden" id="endBtn">END CALL</button>
   </div>
-  <div class="btnrow">
+  <div class="btnrow rounds" id="roundRow">
+    <button class="round hidden" id="muteBtn"><span class="ic">🎙️</span><span class="lb">MUTE</span></button>
+    <button class="round hidden" id="camBtn"><span class="ic">📷</span><span class="lb">CAMERA OFF</span></button>
+    <button class="round hidden" id="flipBtn"><span class="ic">🔄</span><span class="lb">FLIP</span></button>
+    <button class="round hidden" id="speakerBtn"><span class="ic">🔊</span><span class="lb">SPEAKER</span></button>
+    <button class="round red hidden" id="endBtn"><span class="ic">📞</span><span class="lb">END</span></button>
+  </div>
+  <div class="btnrow extras" id="extraRow">
     <button class="hidden" id="qualityBtn">QUALITY: CLEAR</button>
     <button class="hidden" id="filterBtn">FILTER: NONE</button>
   </div>
@@ -186,6 +210,10 @@ function paintFoot(){
 }
 function paintType(){
   var isV = callType === "video";
+  /* v3.5.4: the FaceTime header/tile layout keys off this
+     class — set from the call type itself, so it is in
+     place before the first state lands and never jumps */
+  document.body.classList.toggle("videocall", isV);
   $("pType").textContent = isV ? "📹 VIDEO CALL" : "📞 VOICE CALL";
   $("answerBtn").textContent = isV ? "📹 ANSWER" : "📞 ANSWER";
   $("qualityBtn").textContent = "QUALITY: " + quality.toUpperCase();
@@ -251,11 +279,32 @@ function showVideoChrome(on){
   document.body.classList.toggle("onvideo", !!on);
   $("remoteVideo").style.display = on ? "block" : "none";
 }
+/* v3.5.4: a bar row with nothing showing steps out of
+   the bar entirely — the bar is exactly as tall as what
+   is in it, in every state, so nothing ever reflows */
+function paintRows(){
+  ["stateRow", "roundRow", "extraRow"].forEach(function(id){
+    var row = $(id); if (!row) return;
+    var any = false;
+    for (var i = 0; i < row.children.length; i++)
+      if (!row.children[i].classList.contains("hidden")) { any = true; break; }
+    row.style.display = any ? "" : "none";
+  });
+}
+function setCamBtn(){
+  var b = $("camBtn"); if (!b) return;
+  b.querySelector(".lb").textContent = camOff ? "CAMERA ON" : "CAMERA OFF";
+  b.classList.toggle("off", camOff);
+}
 function paintCallBtns(){
   var inCall = !!call && (call.state === "connecting" || call.state === "talking" || call.state === "reconnecting");
   $("qualityBtn").classList.toggle("hidden", !(callType === "video" && (inCall || previewFor)));
   var showFilter = callType === "video" && inCall && !camOff;
   $("filterBtn").classList.toggle("hidden", !showFilter);
+  /* v3.5.4: the speaker round button rides along with
+     the call itself — voice or video, from connecting on */
+  $("speakerBtn").classList.toggle("hidden", !inCall);
+  paintRows();
   /* the bar's height follows which buttons are showing */
   if (window.requestAnimationFrame) requestAnimationFrame(fitBar);
 }
@@ -272,7 +321,7 @@ function onState(st, info){
   if (st === "camera-off-choice") {
     /* "Don't show me": dark on purpose, flippable any time */
     camOff = true;
-    $("camBtn").textContent = "📷 CAMERA ON";
+    setCamBtn();
     $("localVideo").style.display = "none";
     $("pNote").textContent = "Your camera is off — they hear you, they do not see you. Tap CAMERA ON to show yourself.";
     paintCallBtns();
@@ -346,7 +395,7 @@ function onState(st, info){
     stopTimer();
     document.body.classList.remove("incall");
     endPreview();
-    ["answerBtn","noBtn","showMeBtn","dontShowBtn","endBtn","muteBtn","camBtn","flipBtn","qualityBtn","filterBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
+    ["answerBtn","noBtn","showMeBtn","dontShowBtn","endBtn","muteBtn","camBtn","flipBtn","speakerBtn","qualityBtn","filterBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
     showVideoChrome(false);
     $("localVideo").style.display = "none";
     $("localVideo").style.filter = "";
@@ -361,6 +410,7 @@ function onState(st, info){
     else s.textContent = "Call ended.";
     closeSoon();
   }
+  paintCallBtns();
 }
 function onStream(stream){
   var hasVideo = stream && stream.getVideoTracks && stream.getVideoTracks().length > 0;
@@ -427,16 +477,18 @@ function joinFromPreview(show){
   previewStream = null; previewFor = null;
   document.body.classList.remove("previewing");
   $("showMeBtn").classList.add("hidden"); $("dontShowBtn").classList.add("hidden");
-  if (!show) { camOff = true; $("camBtn").textContent = "📷 CAMERA ON"; $("localVideo").style.display = "none"; }
+  if (!show) { camOff = true; setCamBtn(); $("localVideo").style.display = "none"; }
   if (dir === "in") {
     if (call) call.accept({ showVideo: show, previewStream: ps, quality: quality });
   } else {
     call = DDCall.startOutgoing(peerId, peerName, cbs, "video",
       { showVideo: show, previewStream: ps, quality: quality });
   }
+  paintCallBtns();
 }
 
 fitBar();
+paintRows();
 if (!peerId || !getSession().uid) {
   $("pStatus").textContent = "This call screen lost its way in. Go back and tap CALL again.";
 } else if (mode === "in" && callId) {
@@ -504,17 +556,50 @@ $("filterBtn").addEventListener("click", function(){ if (call) call.cycleFilter(
 $("muteBtn").addEventListener("click", function(){
   muted = !muted;
   if (call) call.setMuted(muted);
-  this.textContent = muted ? "🔇 UNMUTE" : "🎙️ MUTE";
+  this.querySelector(".ic").textContent = muted ? "🔇" : "🎙️";
+  this.querySelector(".lb").textContent = muted ? "UNMUTE" : "MUTE";
+  this.classList.toggle("on", muted);
 });
 $("camBtn").addEventListener("click", function(){
   camOff = !camOff;
   if (call) call.setVideoEnabled(!camOff);
-  this.textContent = camOff ? "📷 CAMERA ON" : "📷 CAMERA OFF";
+  setCamBtn();
   $("localVideo").style.display = camOff ? "none" : "block";
   $("pNote").textContent = camOff ? "Your camera is off — they hear you, they do not see you." : "";
   paintCallBtns();
 });
 $("flipBtn").addEventListener("click", function(){ if (call) call.flipCamera(); });
+/* v3.5.4: SPEAKER — inside the Android app the page asks
+   the app across the bridge and the app routes the sound
+   for real (AudioManager). On the plain web the page does
+   its best with the browser's own output picker
+   (setSinkId): where the browser offers a speaker it
+   takes it, where it offers nothing the button still
+   flips its face and the sound stays where the browser
+   put it — the note in the build log says this plain. */
+var speakerOn = false;
+function webSpeaker(on){
+  var els = [$("remoteAudio"), $("remoteVideo")];
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  var canPick = els.some(function(el){ return el && typeof el.setSinkId === "function"; });
+  if (!canPick) return;
+  navigator.mediaDevices.enumerateDevices().then(function(ds){
+    var outs = ds.filter(function(d){ return d.kind === "audiooutput"; });
+    var pick = null;
+    outs.forEach(function(d){
+      if (on && /speaker/i.test(d.label || "")) pick = d;
+      if (!on && /earpiece|receiver|phone/i.test(d.label || "")) pick = d;
+    });
+    var target = pick ? pick.deviceId : "";
+    els.forEach(function(el){ if (el && el.setSinkId) el.setSinkId(target).catch(function(){}); });
+  }).catch(function(){});
+}
+$("speakerBtn").addEventListener("click", function(){
+  speakerOn = !speakerOn;
+  this.classList.toggle("on", speakerOn);
+  if (bridge && bridge.setSpeaker) { try { bridge.setSpeaker(speakerOn); } catch(e){} }
+  else webSpeaker(speakerOn);
+});
 window.DDCallPage = { hangup: function(){ if (call) call.hangup(); } };
 </script>
 </body>

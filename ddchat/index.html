@@ -246,11 +246,43 @@ nav.bottombar button.on{color:var(--green-bright);}
 .callfoot{color:var(--muted);font-size:14px;text-align:center;margin-top:16px;}
 .callnote{font-size:15.5px;color:var(--muted);text-align:center;min-height:22px;margin-top:4px;}
 #callVideoRemote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:none;}
-/* v3.5: the self-preview lives in the BOTTOM corner,
-   parked just above the call bar (measured, --barh) —
-   it sat at the top for the whole call before. */
-#callVideoLocal{position:absolute;right:12px;top:auto;bottom:calc(var(--barh) + 12px);width:104px;height:140px;
+/* v3.5.4 "FACETIME" — Destin's direct order: video calls
+   like an iPhone video call. The v3.5 bottom-parking is
+   RETIRED: the self-preview tile lives in the TOP-RIGHT
+   corner (FaceTime's corner) from the moment it appears
+   and never moves again — not on answer, not when the
+   remote picture lands, not when their camera goes
+   dark — so there is no layout jump left to make.
+   (--barh/fitCallBar stay; the number no longer moves
+   the tile.) */
+#callVideoLocal{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:104px;height:140px;
   object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:#000;display:none;z-index:3;}
+/* the header line on a live video call: name, status,
+   note and clock pin SMALL to the top-left, clear of
+   the tile — nothing else at the top, nothing floating
+   over the middle of the picture */
+#callUI.videocall.incall .mark,#callUI.videocall.incall .avatar{display:none;}
+#callUI.videocall.incall .callname,#callUI.videocall.incall .callstatus,
+#callUI.videocall.incall .callnote,#callUI.videocall.incall .calltimer{
+  position:absolute;left:16px;right:136px;text-align:left;z-index:4;margin:0;
+  text-shadow:0 1px 6px rgba(0,0,0,.85);}
+#callUI.videocall.incall .callname{top:calc(12px + env(safe-area-inset-top));font-size:21px;}
+#callUI.videocall.incall .callstatus{top:calc(40px + env(safe-area-inset-top));font-size:15px;color:var(--light);min-height:0;}
+#callUI.videocall.incall .callnote{top:calc(64px + env(safe-area-inset-top));font-size:13.5px;color:var(--light);min-height:0;}
+#callUI.videocall.incall .calltimer{top:calc(88px + env(safe-area-inset-top));font-size:16px;min-height:0;}
+/* the in-call controls: ONE round-button row, FaceTime
+   style — a circle for the hand, a small word under the
+   picture so the label still reads plain */
+.callrow.rounds{justify-content:center;gap:16px;flex-wrap:nowrap;}
+.callrow.rounds button{flex:0 0 auto;width:66px;height:66px;padding:5px 2px;border-radius:50%;
+  background:var(--card2);color:var(--light);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;}
+.callrow.rounds button .ic{font-size:23px;line-height:1.05;}
+.callrow.rounds button .lb{font-size:9.5px;font-weight:800;letter-spacing:.02em;line-height:1.1;text-align:center;}
+.callrow.rounds button.on{background:#F0F5F0;color:#101412;}
+.callrow.rounds button.off{opacity:.55;}
+.callrow.rounds button#callEnd{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
+.callrow2 button{padding:11px 10px;font-size:15px;}
 #callUI.onvideo .mark,#callUI.onvideo .avatar{display:none;}
 #callUI.onvideo .callname,#callUI.onvideo .callstatus,#callUI.onvideo .callnote,#callUI.onvideo .calltimer{
   position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.85);}
@@ -686,17 +718,20 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   <div class="calltimer" id="callTimer"></div>
   <div class="callspacer"></div>
   <div id="callBar">
-  <div class="callrow">
+  <div class="callrow" id="callStateRow">
     <button id="callAnswer" class="hidden">📞 ANSWER</button>
     <button id="callNo" class="hidden">NO</button>
     <button id="callShowMe" class="hidden">SHOW ME</button>
     <button id="callDontShow" class="hidden">DON'T SHOW ME</button>
-    <button id="callMute" class="hidden">🎙️ MUTE</button>
-    <button id="callCam" class="hidden">📷 CAMERA OFF</button>
-    <button id="callFlip" class="hidden">🔄 FLIP</button>
-    <button id="callEnd" class="hidden">END CALL</button>
   </div>
-  <div class="callrow2">
+  <div class="callrow rounds" id="callRoundRow">
+    <button id="callMute" class="round hidden"><span class="ic">🎙️</span><span class="lb">MUTE</span></button>
+    <button id="callCam" class="round hidden"><span class="ic">📷</span><span class="lb">CAMERA OFF</span></button>
+    <button id="callFlip" class="round hidden"><span class="ic">🔄</span><span class="lb">FLIP</span></button>
+    <button id="callSpeaker" class="round hidden"><span class="ic">🔊</span><span class="lb">SPEAKER</span></button>
+    <button id="callEnd" class="round hidden"><span class="ic">📞</span><span class="lb">END</span></button>
+  </div>
+  <div class="callrow2" id="callExtraRow">
     <button id="callQuality" class="hidden">QUALITY: CLEAR</button>
     <button id="callFilter" class="hidden">FILTER: NONE</button>
   </div>
@@ -2085,11 +2120,28 @@ $("avatarInput").addEventListener("change", function(){
    app's call screen runs this very code, so the two doors
    can call each other. Signals ride the ordinary messages;
    the voice itself rides WebRTC. */
-var callUi = { call: null, muted: false, camOff: false, type: "voice", inCall: false, talkStart: 0, timer: null,
+var callUi = { call: null, muted: false, camOff: false, speakerOn: false, type: "voice", inCall: false, talkStart: 0, timer: null,
                quality: LS.get("quality") === "lean" ? "lean" : "clear",
                previewStream: null, previewFor: null };
 function callFmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
-function callShowBtn(id, on){ $(id).classList.toggle("hidden", !on); }
+function callShowBtn(id, on){ $(id).classList.toggle("hidden", !on); callPaintRows(); }
+/* v3.5.4: a bar row with nothing showing steps out of
+   the bar entirely — the bar is exactly as tall as what
+   is in it, in every state, so nothing ever reflows */
+function callPaintRows(){
+  ["callStateRow", "callRoundRow", "callExtraRow"].forEach(function(id){
+    var row = $(id); if (!row) return;
+    var any = false;
+    for (var i = 0; i < row.children.length; i++)
+      if (!row.children[i].classList.contains("hidden")) { any = true; break; }
+    row.style.display = any ? "" : "none";
+  });
+}
+function setCallCamBtn(){
+  var b = $("callCam"); if (!b) return;
+  b.querySelector(".lb").textContent = callUi.camOff ? "CAMERA ON" : "CAMERA OFF";
+  b.classList.toggle("off", callUi.camOff);
+}
 function callPaintFoot(){
   $("callFoot").innerHTML = callUi.type === "video"
     ? (callUi.quality === "clear"
@@ -2104,16 +2156,25 @@ function callOpenUi(name, peerId, type){
   $("callTimer").textContent = "";
   $("callNote").textContent = "";
   callUi.type = type === "video" ? "video" : "voice";
+  /* v3.5.4: the FaceTime header/tile layout keys off
+     these classes — set from the call type itself, so
+     the layout is in place before the first state lands */
+  $("callUI").classList.toggle("videocall", callUi.type === "video");
+  $("callUI").classList.remove("incall");
   if (window.DDCall) DDCall.setDefaultQuality(callUi.quality);
   $("callQuality").textContent = "QUALITY: " + callUi.quality.toUpperCase();
   callPaintFoot();
   $("callUI").classList.add("show");
+  callPaintRows();
   fitCallBar();
 }
 function callPaintVideoBtns(){
   var v = callUi.type === "video";
   callShowBtn("callCam", v && callUi.inCall);
   callShowBtn("callFlip", v && callUi.inCall);
+  /* v3.5.4: the speaker round button rides along with
+     the call itself — voice or video, from connecting on */
+  callShowBtn("callSpeaker", callUi.inCall);
   callShowBtn("callQuality", v && (callUi.inCall || !!callUi.previewFor));
   callShowBtn("callFilter", v && callUi.inCall && !callUi.camOff);
   if (window.requestAnimationFrame) requestAnimationFrame(fitCallBar);
@@ -2132,17 +2193,17 @@ function callCloseUiSoon(){
 }
 function callOnState(st, info){
   var s = $("callStatus"), c = callUi.call;
-  if (info && info.type) callUi.type = info.type;
+  if (info && info.type) { callUi.type = info.type; $("callUI").classList.toggle("videocall", callUi.type === "video"); }
   if (st === "video-off") {
     /* camera refused or missing — voice carries on */
     $("callNote").textContent = "Camera is off — this call is voice only.";
-    callUi.type = "voice"; callPaintVideoBtns();
+    callUi.type = "voice"; $("callUI").classList.remove("videocall"); callPaintVideoBtns();
     return;
   }
   if (st === "camera-off-choice") {
     /* "Don't show me": dark on purpose, flippable any time */
     callUi.camOff = true;
-    $("callCam").textContent = "📷 CAMERA ON";
+    setCallCamBtn();
     $("callVideoLocal").style.display = "none";
     $("callNote").textContent = "Your camera is off — they hear you, they do not see you. Tap CAMERA ON to show yourself.";
     callPaintVideoBtns();
@@ -2185,6 +2246,7 @@ function callOnState(st, info){
   else if (st === "connecting") {
     ringStop();
     callUi.inCall = true;
+    $("callUI").classList.add("incall");
     s.textContent = "Connecting…";
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", true); callShowBtn("callMute", true);
@@ -2193,6 +2255,7 @@ function callOnState(st, info){
   else if (st === "talking") {
     ringStop();
     callUi.inCall = true;
+    $("callUI").classList.add("incall");
     callPaintVideoBtns();
     if ($("callNote").dataset.dip) { $("callNote").textContent = ""; delete $("callNote").dataset.dip; }
     s.textContent = "You are talking";
@@ -2210,6 +2273,7 @@ function callOnState(st, info){
     /* v3.5: a dip is not the end — say so and leave the
        buttons, the timer and the picture where they are */
     callUi.inCall = true;
+    $("callUI").classList.add("incall");
     $("callNote").dataset.dip = "1";
     $("callNote").textContent = "Connection dipped — trying to get it back…";
     callPaintVideoBtns();
@@ -2217,12 +2281,13 @@ function callOnState(st, info){
   else if (st === "ended") {
     ringStop();
     callUi.inCall = false;
+    $("callUI").classList.remove("incall");
     clearInterval(callUi.timer);
     callUi.timer = null;
     callEndPreview();
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", false); callShowBtn("callMute", false);
-    callShowBtn("callCam", false); callShowBtn("callFlip", false);
+    callShowBtn("callCam", false); callShowBtn("callFlip", false); callShowBtn("callSpeaker", false);
     callShowBtn("callQuality", false); callShowBtn("callFilter", false);
     $("callUI").classList.remove("onvideo");
     $("callVideoRemote").style.display = "none";
@@ -2341,7 +2406,7 @@ function callJoinFromPreview(show){
   callShowBtn("callShowMe", false); callShowBtn("callDontShow", false);
   if (!show) {
     callUi.camOff = true;
-    $("callCam").textContent = "📷 CAMERA ON";
+    setCallCamBtn();
     $("callVideoLocal").style.display = "none";
   }
   if (dir === "in") {
@@ -2359,7 +2424,7 @@ $("callCam").addEventListener("click", function(){
   buzz();
   callUi.camOff = !callUi.camOff;
   if (callUi.call) callUi.call.setVideoEnabled(!callUi.camOff);
-  this.textContent = callUi.camOff ? "📷 CAMERA ON" : "📷 CAMERA OFF";
+  setCallCamBtn();
   $("callVideoLocal").style.display = callUi.camOff ? "none" : "block";
   $("callNote").textContent = callUi.camOff ? "Your camera is off — they hear you, they do not see you." : "";
   callPaintVideoBtns();
@@ -2400,7 +2465,36 @@ $("callMute").addEventListener("click", function(){
   buzz();
   callUi.muted = !callUi.muted;
   if (callUi.call) callUi.call.setMuted(callUi.muted);
-  this.textContent = callUi.muted ? "🔇 UNMUTE" : "🎙️ MUTE";
+  this.querySelector(".ic").textContent = callUi.muted ? "🔇" : "🎙️";
+  this.querySelector(".lb").textContent = callUi.muted ? "UNMUTE" : "MUTE";
+  this.classList.toggle("on", callUi.muted);
+});
+/* v3.5.4: SPEAKER — on the plain web the page does its
+   best with the browser's own output picker (setSinkId):
+   where the browser offers a speaker it takes it; where
+   it offers nothing, the button flips its face and the
+   sound stays where the browser put it. (Inside the
+   Android app the same button crosses the bridge and
+   the app routes the sound for real.) */
+$("callSpeaker").addEventListener("click", function(){
+  buzz();
+  callUi.speakerOn = !callUi.speakerOn;
+  this.classList.toggle("on", callUi.speakerOn);
+  var els = [$("callAudio"), $("callVideoRemote")];
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  var canPick = els.some(function(el){ return el && typeof el.setSinkId === "function"; });
+  if (!canPick) return;
+  var on = callUi.speakerOn;
+  navigator.mediaDevices.enumerateDevices().then(function(ds){
+    var outs = ds.filter(function(d){ return d.kind === "audiooutput"; });
+    var pick = null;
+    outs.forEach(function(d){
+      if (on && /speaker/i.test(d.label || "")) pick = d;
+      if (!on && /earpiece|receiver|phone/i.test(d.label || "")) pick = d;
+    });
+    var target = pick ? pick.deviceId : "";
+    els.forEach(function(el){ if (el && el.setSinkId) el.setSinkId(target).catch(function(){}); });
+  }).catch(function(){});
 });
 
 /* ================= notifications switch ================= */
