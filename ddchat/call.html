@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101412">
+<title>DD Chat — Call</title>
+<style>
+:root{
+  --green:#168C3C; --green-bright:#1DB954; --green-deep:#0E5C27;
+  --dark:#101412; --panel:#1E2621; --card:#26302A; --card2:#2E3B32;
+  --light:#F0F5F0; --muted:#A5B2A8; --red:#D93A2B; --red-deep:#9E2418;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--dark);color:var(--light);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+body{font-size:18px;min-height:100vh;display:flex;flex-direction:column;align-items:center;
+  padding:28px 18px calc(20px + env(safe-area-inset-bottom));}
+.mark{width:64px;height:64px;border-radius:50%;background:#fff;display:flex;align-items:center;
+  justify-content:center;box-shadow:inset 0 0 0 3px rgba(22,140,60,.25);margin-bottom:10px;}
+.mark svg{width:46px;height:46px;}
+.avatar{width:112px;height:112px;border-radius:50%;margin:14px auto 10px;
+  background:linear-gradient(135deg,var(--green-bright),var(--green-deep));
+  display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:800;color:#fff;}
+.pname{font-size:28px;font-weight:800;text-align:center;}
+.pstatus{font-size:19px;color:var(--muted);text-align:center;margin-top:8px;min-height:28px;}
+.ptimer{font-size:22px;font-weight:700;text-align:center;margin-top:2px;min-height:30px;}
+.spacer{flex:1;}
+.btnrow{display:flex;gap:12px;width:100%;max-width:520px;}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:16px;color:var(--light);
+  padding:19px 10px;font-size:20px;font-weight:800;flex:1;
+  background:var(--card2);box-shadow:0 3px 10px rgba(0,0,0,.3);}
+button:active{transform:scale(.97);filter:brightness(1.25);}
+button.green{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
+button.red{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
+button.hidden{display:none;}
+.foot{color:var(--muted);font-size:14px;text-align:center;margin-top:16px;}
+</style>
+</head>
+<body>
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
+  </div>
+  <div class="avatar" id="pAvatar">?</div>
+  <div class="pname" id="pName">Call</div>
+  <div class="pstatus" id="pStatus">Getting ready…</div>
+  <div class="ptimer" id="pTimer"></div>
+  <div class="spacer"></div>
+  <div class="btnrow">
+    <button class="green hidden" id="answerBtn">📞 ANSWER</button>
+    <button class="red hidden" id="noBtn">NO</button>
+    <button class="hidden" id="muteBtn">🎙️ MUTE</button>
+    <button class="red hidden" id="endBtn">END CALL</button>
+  </div>
+  <p class="foot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
+  On some networks a call will not connect. Same Wi-Fi works best.</p>
+  <audio id="remoteAudio" autoplay playsinline></audio>
+
+<script src="ddcall.js"></script>
+<script>
+"use strict";
+/* The call screen. In the Android app this page runs inside
+   the app (a WebView) and the app hands it this phone's
+   session through the DDApp bridge. On the web it can also
+   run standing on the browser's own DD Chat session.
+   Either way the calling itself is ddcall.js — the exact
+   same engine the web DD Chat page uses. */
+function $(id){ return document.getElementById(id); }
+function lsGet(k){ try { return localStorage.getItem("ddchat_" + k); } catch(e){ return null; } }
+function lsSet(k,v){ try { localStorage.setItem("ddchat_" + k, v); } catch(e){} }
+
+var bridge = (typeof window.DDApp !== "undefined") ? window.DDApp : null;
+function bridgeIdentity(){
+  if (!bridge) return null;
+  try { return JSON.parse(bridge.getIdentity()); } catch(e){ return null; }
+}
+function getSession(){
+  var b = bridgeIdentity();
+  if (b && b.uid) return { access: b.access || "", refresh: b.refresh || "", uid: b.uid, expires: b.expires || 0 };
+  return { access: lsGet("access") || "", refresh: lsGet("refresh") || "",
+           uid: lsGet("uid") || "", expires: parseInt(lsGet("expires") || "0", 10) };
+}
+function saveSession(o){
+  if (o.access) lsSet("access", o.access);
+  if (o.refresh) lsSet("refresh", o.refresh);
+  if (o.uid) lsSet("uid", o.uid);
+  if (o.expires) lsSet("expires", String(o.expires));
+  if (bridge) { try { bridge.saveSession(JSON.stringify(o)); } catch(e){} }
+}
+DDCall.configure({ getSession: getSession, saveSession: saveSession });
+
+var params = {};
+(location.hash || "").replace(/^#/, "").split("&").forEach(function(kv){
+  var i = kv.indexOf("="); if (i > 0) params[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1));
+});
+var mode = params.mode || "out";
+var peerId = params.peer || "";
+var peerName = params.name || "A friend";
+var callId = params.call || "";
+$("pName").textContent = peerName;
+$("pAvatar").textContent = (peerName || "?").charAt(0).toUpperCase();
+
+var call = null, muted = false, talkStart = 0, timerIv = null;
+function fmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
+function startTimer(){
+  talkStart = Date.now();
+  stopTimer();
+  timerIv = setInterval(function(){ $("pTimer").textContent = fmt(Math.floor((Date.now() - talkStart) / 1000)); }, 500);
+  $("pTimer").textContent = "0:00";
+}
+function stopTimer(){ if (timerIv) { clearInterval(timerIv); timerIv = null; } }
+function closeSoon(){
+  setTimeout(function(){
+    if (bridge) { try { bridge.close(); return; } catch(e){} }
+    $("pStatus").textContent += " You can close this now.";
+  }, 1900);
+}
+function onState(st, info){
+  var s = $("pStatus");
+  if (st === "outgoing") { s.textContent = "Calling " + peerName + "…"; $("endBtn").classList.remove("hidden"); }
+  else if (st === "ringing-out") { s.textContent = "Ringing…"; }
+  else if (st === "incoming-wait") { s.textContent = "Getting the call ready…"; }
+  else if (st === "incoming") {
+    s.textContent = "📞 " + peerName + " is calling you";
+    $("answerBtn").classList.remove("hidden");
+    $("noBtn").classList.remove("hidden");
+    if (navigator.vibrate) { try { navigator.vibrate([300, 120, 300]); } catch(e){} }
+  }
+  else if (st === "connecting") {
+    s.textContent = "Connecting…";
+    $("answerBtn").classList.add("hidden"); $("noBtn").classList.add("hidden");
+    $("endBtn").classList.remove("hidden"); $("muteBtn").classList.remove("hidden");
+  }
+  else if (st === "talking") { s.textContent = "You are talking"; startTimer(); }
+  else if (st === "ended") {
+    stopTimer();
+    $("answerBtn").classList.add("hidden"); $("noBtn").classList.add("hidden");
+    $("endBtn").classList.add("hidden"); $("muteBtn").classList.add("hidden");
+    var r = (info && info.reason) || "ended";
+    if (r === "declined") s.textContent = "Call declined.";
+    else if (r === "missed") s.textContent = "Missed call.";
+    else if (r === "no-answer") s.textContent = "No answer.";
+    else if (r === "busy") s.textContent = "Busy right now.";
+    else if (r === "failed") s.textContent = "Could not connect — the networks would not meet. Same Wi-Fi works best.";
+    else if (r === "mic") s.textContent = "The microphone did not start. Allow the mic and try again.";
+    else s.textContent = "Call ended.";
+    closeSoon();
+  }
+}
+function onStream(stream){ $("remoteAudio").srcObject = stream; }
+
+if (!peerId || !getSession().uid) {
+  $("pStatus").textContent = "This call screen lost its way in. Go back and tap CALL again.";
+} else if (mode === "in" && callId) {
+  call = DDCall.adoptIncoming(callId, peerId, peerName, { onState: onState, onRemoteStream: onStream });
+} else {
+  call = DDCall.startOutgoing(peerId, peerName, { onState: onState, onRemoteStream: onStream });
+}
+$("answerBtn").addEventListener("click", function(){ if (call) call.accept(); });
+$("noBtn").addEventListener("click", function(){ if (call) call.decline(); });
+$("endBtn").addEventListener("click", function(){ if (call) call.hangup(); });
+$("muteBtn").addEventListener("click", function(){
+  muted = !muted;
+  if (call) call.setMuted(muted);
+  this.textContent = muted ? "🔇 UNMUTE" : "🎙️ MUTE";
+});
+window.DDCallPage = { hangup: function(){ if (call) call.hangup(); } };
+</script>
+</body>
+</html>

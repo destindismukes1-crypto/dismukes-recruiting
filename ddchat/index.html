@@ -168,6 +168,24 @@ nav.bottombar button.on{color:var(--green-bright);}
 #photoFull img{max-width:100%;max-height:100%;}
 #photoFull .x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;background:var(--card2);
   color:#fff;font-size:19px;font-weight:800;width:50px;height:50px;border-radius:50%;}
+
+/* ---------- live call ---------- */
+#callUI{position:fixed;inset:0;z-index:80;background:var(--dark);display:none;flex-direction:column;
+  align-items:center;padding:26px 18px calc(20px + env(safe-area-inset-bottom));}
+#callUI.show{display:flex;}
+#callUI .mark{width:64px;height:64px;}
+#callUI .mark svg{width:46px;height:46px;}
+#callUI .avatar{margin:14px auto 10px;}
+.callname{font-size:28px;font-weight:800;text-align:center;}
+.callstatus{font-size:19px;color:var(--muted);text-align:center;margin-top:8px;min-height:28px;}
+.calltimer{font-size:22px;font-weight:700;text-align:center;min-height:30px;margin-top:2px;}
+.callspacer{flex:1;}
+.callrow{display:flex;gap:12px;width:100%;max-width:520px;}
+.callrow button{flex:1;padding:19px 10px;font-size:20px;font-weight:800;border-radius:16px;}
+#callAnswer{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
+#callNo,#callEnd{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
+#callMute{background:var(--card2);}
+.callfoot{color:var(--muted);font-size:14px;text-align:center;margin-top:16px;}
 </style>
 </head>
 <body>
@@ -252,6 +270,7 @@ nav.bottombar button.on{color:var(--green-bright);}
       <button class="backbtn" id="chatBack">← BACK</button>
       <div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
       <div class="cname" id="chatName">Chat</div>
+      <button class="backbtn" id="callBtn">📞 CALL</button>
       <button class="backbtn" id="readAllBtn">🔊 READ IT ALL</button>
     </div>
     <div id="msgs"></div>
@@ -305,6 +324,13 @@ nav.bottombar button.on{color:var(--green-bright);}
     <button class="btn green" id="avatarBtn">📸 PUT MY PICTURE</button>
     <input type="file" id="avatarInput" accept="image/*" class="hidden">
     <div class="msgline center" id="avatarMsg"></div>
+    <div class="card">
+      <div class="togglewrap">
+        <button class="toggle" id="notifyToggle" aria-label="Notifications"></button>
+        <div><div class="tlabel">🔔 Notifications</div>
+        <div class="tsub">On: a banner, a chime and a buzz when a new message comes in. Off: quiet. These work while this page is open — a closed web page cannot buzz you, and DD Chat will not pretend otherwise.</div></div>
+      </div>
+    </div>
     <p class="sub center">YOUR SHARE CODE</p>
     <div class="sharecode" id="profCode">DD-______</div>
     <p class="sub center">Give this code to anybody you want to chat with.<br>They type it into FIND PEOPLE and you are connected.</p>
@@ -337,6 +363,28 @@ nav.bottombar button.on{color:var(--green-bright);}
 
 <div id="photoFull"><button class="x" id="photoFullX">✕</button><img id="photoFullImg" alt="Photo"></div>
 
+<!-- ============ LIVE CALL ============ -->
+<div id="callUI">
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
+  </div>
+  <div class="avatar" id="callAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
+  <div class="callname" id="callName">Call</div>
+  <div class="callstatus" id="callStatus">Getting ready…</div>
+  <div class="calltimer" id="callTimer"></div>
+  <div class="callspacer"></div>
+  <div class="callrow">
+    <button id="callAnswer" class="hidden">📞 ANSWER</button>
+    <button id="callNo" class="hidden">NO</button>
+    <button id="callMute" class="hidden">🎙️ MUTE</button>
+    <button id="callEnd" class="hidden">END CALL</button>
+  </div>
+  <p class="callfoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
+  On some networks a call will not connect. Same Wi-Fi works best.</p>
+  <audio id="callAudio" autoplay playsinline></audio>
+</div>
+
+<script src="ddcall.js"></script>
 <script>
 "use strict";
 
@@ -508,6 +556,10 @@ function isVoice(body){ return typeof body === "string" && body.indexOf("VOICE|"
 function isPhoto(body){ return typeof body === "string" && body.indexOf("PHOTO|") === 0; }
 function isLoc(body){ return typeof body === "string" && body.indexOf("LOCATION|") === 0; }
 function isSOS(body){ return typeof body === "string" && body.indexOf("SOS — I NEED HELP") === 0; }
+/* CALL| bodies are call machinery (ddcall.js), never talk:
+   they stay out of the thread, the previews, the unread
+   counts and the read-aloud, on both doors. */
+function isCallB(body){ return typeof body === "string" && body.indexOf("CALL|") === 0; }
 function mediaPath(body){ var i = body.indexOf("|"); return i < 0 ? "" : body.substring(i + 1); }
 function mapsLink(lat, lng){ return "https://maps.google.com/?q=" + lat + "," + lng; }
 
@@ -623,6 +675,7 @@ function speak(text, then){
 }
 function stopSpeak(){ speakGen++; if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
 function speakMessage(m, nameOf){
+  if (isCallB(m.body)) return; /* call machinery is never read aloud */
   if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
   else if (isPhoto(m.body)) speak("A photo from " + nameOf(m.sender_id) + ".");
   else if (isLoc(m.body)) speak(nameOf(m.sender_id) + " shared where they are.");
@@ -660,6 +713,7 @@ var state = {
   seenBy: JSON.parse(LS.get("seen_by") || "{}"),
   seenMax: parseInt(LS.get("seen_max") || "0", 10),
   driving: LS.get("driving") === "1",
+  notify: LS.get("notify") !== "0",   /* notifications switch, default ON */
   voiceReady: null,        /* null = not probed yet */
   bannerTimer: null,
   pollTimer: null
@@ -788,6 +842,7 @@ function loadContacts(){
 }
 function previewText(m){
   if (!m) return "Tap to talk";
+  if (isCallB(m.body)) return "📞 Call";
   if (isVoice(m.body)) return "🎙️ Voice message";
   if (isPhoto(m.body)) return "📷 Photo";
   if (isLoc(m.body)) return "📍 Where I am";
@@ -802,7 +857,7 @@ function renderPeople(){
     var seen = state.seenBy[p.id] || 0;
     var unread = 0;
     state.allMsgs.forEach(function(m){
-      if (m.sender_id === p.id && m.recipient_id === uid() && m.id > seen) unread++;
+      if (m.sender_id === p.id && m.recipient_id === uid() && m.id > seen && !isCallB(m.body)) unread++;
     });
     var b = document.createElement("button");
     b.className = "tile";
@@ -828,6 +883,9 @@ function loadPeople(){
 function handleMessages(msgs, silent){
   /* msgs come newest-first (recentMessages shape) */
   state.allMsgs = msgs;
+  /* call signals ride these same messages — hand them to the
+     calling engine first; they never count as new talk */
+  if (window.DDCall) DDCall.routeMessages(msgs);
   var newestBy = {};
   msgs.forEach(function(m){
     var other = m.sender_id === uid() ? m.recipient_id : m.sender_id;
@@ -835,7 +893,7 @@ function handleMessages(msgs, silent){
   });
   state.lastByContact = newestBy;
   var fresh = msgs.filter(function(m){
-    return m.recipient_id === uid() && m.id > state.seenMax;
+    return m.recipient_id === uid() && m.id > state.seenMax && !isCallB(m.body);
   });
   if (!state.seenInit) {
     /* first load of the day: learn where the waterline is, say nothing */
@@ -848,7 +906,7 @@ function handleMessages(msgs, silent){
     var first = fresh[0];
     var inThisChat = state.screen === "chat" && state.chatWith && first.sender_id === state.chatWith.id;
     if (!silent || !inThisChat) {
-      if (!inThisChat) {
+      if (!inThisChat && state.notify) {
         showBanner(fresh.length === 1 ? "New message from " + nameOf(first.sender_id)
           : fresh.length + " new messages", previewText(first), first.sender_id);
         chime(); buzz([60, 40, 60]);
@@ -891,15 +949,16 @@ function startPolling(){
     if (state.screen === "chat" && state.chatWith) {
       apiChatMessages(state.chatWith.id).then(function(res){
         if (res.status === 200 && Array.isArray(res.data)) {
+          if (window.DDCall) DDCall.routeMessages(res.data);
           var had = state.chatMsgs.length;
           state.chatMsgs = res.data;
           var newest = res.data.length ? res.data[res.data.length - 1].id : 0;
-          var incoming = res.data.filter(function(m){ return m.recipient_id === uid() && m.id > state.seenMax; });
+          var incoming = res.data.filter(function(m){ return m.recipient_id === uid() && m.id > state.seenMax && !isCallB(m.body); });
           if (incoming.length) {
             incoming.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
             saveSeen();
             if (state.driving) incoming.forEach(function(m){ speakMessage(m, nameOf); });
-            chime();
+            if (state.notify) chime();
           }
           if (res.data.length !== had) renderChat();
           markChatSeen();
@@ -1013,7 +1072,7 @@ function bubbleFor(m){
 }
 function renderChat(){
   var wrap = $("msgs"); wrap.innerHTML = "";
-  var list = state.chatMsgs.slice();
+  var list = state.chatMsgs.filter(function(m){ return !isCallB(m.body); });
   var pending = outbox().filter(function(e){ return e.kind === "text" && state.chatWith && e.to === state.chatWith.id; });
   $("chatEmpty").classList.toggle("hidden", list.length > 0 || pending.length > 0);
   list.forEach(function(m){ wrap.appendChild(bubbleFor(m)); });
@@ -1079,6 +1138,7 @@ $("readAllBtn").addEventListener("click", function(){
     if (i >= msgs.length || !speaking && i > 0 && state.screen !== "chat") { btn.textContent = "🔊 READ IT ALL"; return; }
     if (state.screen !== "chat") { stopSpeak(); btn.textContent = "🔊 READ IT ALL"; return; }
     var m = msgs[i++];
+    if (isCallB(m.body)) { step(); return; } /* call machinery is not read */
     var who = m.sender_id === uid() ? "You said" : nameOf(m.sender_id) + " said";
     var text;
     if (isVoice(m.body)) text = who + ": a voice message.";
@@ -1433,6 +1493,117 @@ $("avatarInput").addEventListener("change", function(){
   });
 });
 
+/* ================= live calling (ddcall.js) =================
+   The calling engine is shared with the Android app — the
+   app's call screen runs this very code, so the two doors
+   can call each other. Signals ride the ordinary messages;
+   the voice itself rides WebRTC. */
+var callUi = { call: null, muted: false, talkStart: 0, timer: null };
+function callFmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
+function callShowBtn(id, on){ $(id).classList.toggle("hidden", !on); }
+function callOpenUi(name, peerId){
+  $("callName").textContent = name || "Call";
+  applyAvatar($("callAvatar"), peerId, name);
+  $("callTimer").textContent = "";
+  $("callUI").classList.add("show");
+}
+function callCloseUiSoon(){
+  setTimeout(function(){ $("callUI").classList.remove("show"); callUi.call = null; }, 1900);
+}
+function callOnState(st, info){
+  var s = $("callStatus"), c = callUi.call;
+  if (st === "outgoing") { s.textContent = "Calling…"; callShowBtn("callEnd", true); }
+  else if (st === "ringing-out") { s.textContent = "Ringing…"; }
+  else if (st === "incoming") {
+    if (c) callOpenUi(c.peerName, c.peerId);
+    s.textContent = "📞 " + (c ? c.peerName : "Somebody") + " is calling you";
+    callShowBtn("callAnswer", true); callShowBtn("callNo", true);
+    buzz([300, 120, 300]);
+  }
+  else if (st === "connecting") {
+    s.textContent = "Connecting…";
+    callShowBtn("callAnswer", false); callShowBtn("callNo", false);
+    callShowBtn("callEnd", true); callShowBtn("callMute", true);
+  }
+  else if (st === "talking") {
+    s.textContent = "You are talking";
+    callUi.talkStart = Date.now();
+    clearInterval(callUi.timer);
+    callUi.timer = setInterval(function(){
+      $("callTimer").textContent = callFmt(Math.floor((Date.now() - callUi.talkStart) / 1000));
+    }, 500);
+    $("callTimer").textContent = "0:00";
+  }
+  else if (st === "ended") {
+    clearInterval(callUi.timer);
+    callShowBtn("callAnswer", false); callShowBtn("callNo", false);
+    callShowBtn("callEnd", false); callShowBtn("callMute", false);
+    var r = (info && info.reason) || "ended";
+    if (r === "declined") s.textContent = "Call declined.";
+    else if (r === "missed") s.textContent = "Missed call.";
+    else if (r === "no-answer") s.textContent = "No answer.";
+    else if (r === "busy") s.textContent = "Busy right now.";
+    else if (r === "failed") s.textContent = "Could not connect — the networks would not meet. Same Wi-Fi works best.";
+    else if (r === "mic") s.textContent = "The microphone did not start. Allow the mic and try again.";
+    else s.textContent = "Call ended.";
+    callCloseUiSoon();
+  }
+}
+function callOnStream(stream){ $("callAudio").srcObject = stream; }
+if (window.DDCall) {
+  DDCall.configure({
+    getSession: function(){
+      return { access: access(), refresh: refreshTok(), uid: uid(), expires: expiresAt() };
+    },
+    saveSession: function(o){
+      if (o.access) LS.set("access", o.access);
+      if (o.refresh) LS.set("refresh", o.refresh);
+      if (o.uid) LS.set("uid", o.uid);
+      if (o.expires) LS.set("expires", String(o.expires));
+    }
+  });
+  DDCall.setOnIncoming({
+    nameOf: function(id){ return nameOf(id); },
+    state: function(call, st, info){
+      if (st === "incoming") callUi.call = call;
+      if (callUi.call === call) callOnState(st, info);
+      else if (st === "incoming") { callUi.call = call; callOnState(st, info); }
+    },
+    stream: function(call, stream){ if (callUi.call === call) callOnStream(stream); }
+  });
+}
+$("callBtn").addEventListener("click", function(){
+  buzz();
+  if (!state.chatWith) return;
+  if (!window.DDCall) { chatNote("Calling is not loaded on this page yet. Close it and open it again."); return; }
+  if (DDCall.busy()) { chatNote("You are already on a call."); return; }
+  callOpenUi(state.chatWith.display_name, state.chatWith.id);
+  $("callStatus").textContent = "Calling…";
+  callUi.call = DDCall.startOutgoing(state.chatWith.id, state.chatWith.display_name, {
+    onState: callOnState, onRemoteStream: callOnStream });
+});
+$("callAnswer").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.accept(); });
+$("callNo").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.decline(); });
+$("callEnd").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.hangup(); });
+$("callMute").addEventListener("click", function(){
+  buzz();
+  callUi.muted = !callUi.muted;
+  if (callUi.call) callUi.call.setMuted(callUi.muted);
+  this.textContent = callUi.muted ? "🔇 UNMUTE" : "🎙️ MUTE";
+});
+
+/* ================= notifications switch ================= */
+function applyNotify(){
+  $("notifyToggle").classList.toggle("on", state.notify);
+}
+$("notifyToggle").addEventListener("click", function(){
+  buzz();
+  state.notify = !state.notify;
+  LS.set("notify", state.notify ? "1" : "0");
+  applyNotify();
+  if (state.notify) chime();
+});
+
 /* ================= name screen + boot ================= */
 $("nameGo").addEventListener("click", startWithName);
 $("nameInput").addEventListener("keydown", function(e){ if (e.key === "Enter") startWithName(); });
@@ -1464,7 +1635,7 @@ function startWithName(){
   });
 }
 function boot(){
-  buildPhrases(); applyDriving(); renderProfile();
+  buildPhrases(); applyDriving(); applyNotify(); renderProfile();
   if (access() && uid() && myName()) {
     show("home"); loadPeople(); flushOutbox();
     apiMyProfile().then(function(res){
