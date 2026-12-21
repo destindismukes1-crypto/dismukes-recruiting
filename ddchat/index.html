@@ -202,6 +202,22 @@ nav.bottombar button.on{color:var(--green-bright);}
 .callstatus{font-size:19px;color:var(--muted);text-align:center;margin-top:8px;min-height:28px;}
 .calltimer{font-size:22px;font-weight:700;text-align:center;min-height:30px;margin-top:2px;}
 .callspacer{flex:1;}
+/* v3.5: EVERY call control lives in ONE bar pinned to the
+   bottom of the call screen — the answer buttons, the
+   show-me choice, the in-call buttons, the foot line — from
+   the ring to the last second of the call. Same bar the
+   app door (call.html) has had since v3.3; the web door's
+   rows used to float in the page flow and the self-preview
+   sat at the TOP for the whole call. --barh is measured
+   from this bar by fitCallBar(). */
+#callBar{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;flex-direction:column;align-items:center;
+  background:rgba(16,20,18,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  border-top:1px solid rgba(255,255,255,.14);padding:14px 18px calc(16px + env(safe-area-inset-bottom));}
+#callUI{--barh:190px;}
+/* while the picture is live the foot line steps out of
+   the bar — same as the app door — so the bar stays a
+   strip at the bottom and the picture keeps the middle */
+#callUI.onvideo .callfoot{display:none;}
 .callrow{display:flex;gap:12px;width:100%;max-width:520px;}
 .callrow button{flex:1;padding:19px 10px;font-size:20px;font-weight:800;border-radius:16px;}
 #callAnswer{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
@@ -210,7 +226,10 @@ nav.bottombar button.on{color:var(--green-bright);}
 .callfoot{color:var(--muted);font-size:14px;text-align:center;margin-top:16px;}
 .callnote{font-size:15.5px;color:var(--muted);text-align:center;min-height:22px;margin-top:4px;}
 #callVideoRemote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:none;}
-#callVideoLocal{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:104px;height:140px;
+/* v3.5: the self-preview lives in the BOTTOM corner,
+   parked just above the call bar (measured, --barh) —
+   it sat at the top for the whole call before. */
+#callVideoLocal{position:absolute;right:12px;top:auto;bottom:calc(var(--barh) + 12px);width:104px;height:140px;
   object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:#000;display:none;z-index:3;}
 #callUI.onvideo .mark,#callUI.onvideo .avatar{display:none;}
 #callUI.onvideo .callname,#callUI.onvideo .callstatus,#callUI.onvideo .callnote,#callUI.onvideo .calltimer{
@@ -223,7 +242,7 @@ nav.bottombar button.on{color:var(--green-bright);}
 /* show-me choice: your own camera, big, before anybody
    else sees a single frame */
 #callVideoLocal.bigpreview{position:absolute;right:auto;left:50%;transform:translateX(-50%);
-  top:calc(56px + env(safe-area-inset-top));width:min(92vw,430px);height:52vh;z-index:4;}
+  top:calc(56px + env(safe-area-inset-top));bottom:auto;width:min(92vw,430px);height:52vh;z-index:4;}
 select.field{appearance:none;-webkit-appearance:none;}
 /* ---------- Make it yours: backgrounds + layouts ---------- */
 #bgLayer{position:fixed;inset:0;z-index:0;background:var(--dark);}
@@ -638,6 +657,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   <div class="callnote" id="callNote"></div>
   <div class="calltimer" id="callTimer"></div>
   <div class="callspacer"></div>
+  <div id="callBar">
   <div class="callrow">
     <button id="callAnswer" class="hidden">📞 ANSWER</button>
     <button id="callNo" class="hidden">NO</button>
@@ -654,6 +674,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   </div>
   <p class="callfoot" id="callFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
+  </div>
   <audio id="callAudio" autoplay playsinline></audio>
 </div>
 
@@ -1155,8 +1176,12 @@ function flushOutbox(){
         return null;
       }
       var sends;
-      if (entry.kind === "crew" || entry.kind === "sos") {
+      if (entry.kind === "sos") {
         sends = entry.to.map(function(id){ return apiSendMessage(id, entry.body); });
+      } else if (entry.kind === "crew") {
+        /* v3.5: a waiting crew call takes the same whole-
+           text road as a plain text, cap fallback included */
+        sends = entry.to.map(function(id){ return apiSendTextParts(id, entry.body); });
       } else {
         sends = [apiSendTextParts(entry.to, entry.body)];
       }
@@ -1172,30 +1197,75 @@ function flushOutbox(){
 }
 window.addEventListener("online", function(){ flushOutbox(); });
 
-/* The server keeps one message to 2000 letters, so a longer talk
-   travels in parts, back to back, in order — the whole thing
-   lands, shows whole, and reads whole. Only plain typed text is
-   ever split; the voice / photo / where-I-am wire bodies are
-   short and never split. */
+/* ONE TEXT, FULL LENGTH (v3.5, Destin's word Dec 21: "send
+   my text and it be my text I send — full length — and it
+   not cut it off"). The server cap on one message used to
+   be 2000 letters (migration 059), so a longer talk had to
+   travel in parts. Migration 064 raises the cap to 10000.
+   This sender works BOTH sides of that change:
+     - a text goes as ONE message, whole, up to 9900
+       letters (9900 not 10000: the browser counts a few
+       letters — emoji — as two where the server counts
+       one, and this count is never SMALLER than the
+       server's, so a text measured here can never slip
+       past the server's cap);
+     - if the server still says no with its size rule
+       (064 not pasted yet), the text falls back to the old
+       1900-letter parts, back to back, in order — and this
+       page remembers, so later texts go straight to parts
+       instead of bouncing first. No text is ever lost to
+       the size rule: worst case it lands in parts, exactly
+       like before;
+     - past 9900 letters it travels in 9900-letter parts.
+   Only plain typed text is ever split; the voice / photo /
+   where-I-am wire bodies are short and never split. */
 var TEXT_PART_MAX = 1900;
-function splitForSending(text){
+var TEXT_WHOLE_MAX = 9900;
+var serverWholeCap = null;   /* null = not proven yet, true = 064 live, false = still 2000 */
+function splitForSending(text, max){
+  max = max || TEXT_PART_MAX;
   var parts = [], rest = String(text);
-  while (rest.length > TEXT_PART_MAX) {
-    var cut = rest.lastIndexOf("\n", TEXT_PART_MAX);
-    if (cut < 400) cut = rest.lastIndexOf(" ", TEXT_PART_MAX);
-    if (cut < 400) cut = TEXT_PART_MAX;
+  while (rest.length > max) {
+    var cut = rest.lastIndexOf("\n", max);
+    if (cut < 400) cut = rest.lastIndexOf(" ", max);
+    if (cut < 400) cut = max;
     parts.push(rest.slice(0, cut));
     rest = rest.slice(cut).replace(/^\s+/, "");
   }
   if (rest) parts.push(rest);
   return parts;
 }
+function isCapError(err){
+  var t = String((err && err.message) || err || "");
+  return /23514|check constraint|body_check|char_length/i.test(t);
+}
+function planTextParts(body){
+  if (body.length <= TEXT_PART_MAX) return [body];
+  if (serverWholeCap === false) return splitForSending(body, TEXT_PART_MAX);
+  return splitForSending(body, TEXT_WHOLE_MAX);
+}
 function apiSendTextParts(otherId, body){
-  var parts = splitForSending(body);
+  var queue = planTextParts(body);
   var chain = Promise.resolve();
-  parts.forEach(function(p){
-    chain = chain.then(function(){ return apiSendMessage(otherId, p); });
-  });
+  var step = function(){
+    if (!queue.length) return Promise.resolve(true);
+    var part = queue.shift();
+    return apiSendMessage(otherId, part).then(function(){
+      if (part.length > TEXT_PART_MAX) serverWholeCap = true;
+      return step();
+    }, function(err){
+      if (isCapError(err) && part.length > TEXT_PART_MAX) {
+        /* the server still caps one message at 2000 —
+           064 has not landed. This text goes in parts
+           instead, and the page remembers the cap. */
+        serverWholeCap = false;
+        queue = splitForSending(part, TEXT_PART_MAX).concat(queue);
+        return step();
+      }
+      throw err;
+    });
+  };
+  chain = step();
   return chain.then(function(){ return true; });
 }
 
@@ -1215,7 +1285,10 @@ function fanOutOrQueue(kind, ids, body){
   var chain = Promise.resolve(), failed = false;
   ids.forEach(function(id){
     chain = chain.then(function(){
-      return apiSendMessage(id, body).catch(function(){ failed = true; });
+      /* v3.5: crew calls ride the whole-text road too (the
+         SOS wire body is short and stays on the plain send) */
+      var send = (kind === "crew") ? apiSendTextParts(id, body) : apiSendMessage(id, body);
+      return send.catch(function(){ failed = true; });
     });
   });
   return chain.then(function(){
@@ -1948,6 +2021,7 @@ function callOpenUi(name, peerId, type){
   $("callQuality").textContent = "QUALITY: " + callUi.quality.toUpperCase();
   callPaintFoot();
   $("callUI").classList.add("show");
+  fitCallBar();
 }
 function callPaintVideoBtns(){
   var v = callUi.type === "video";
@@ -1955,7 +2029,17 @@ function callPaintVideoBtns(){
   callShowBtn("callFlip", v && callUi.inCall);
   callShowBtn("callQuality", v && (callUi.inCall || !!callUi.previewFor));
   callShowBtn("callFilter", v && callUi.inCall && !callUi.camOff);
+  if (window.requestAnimationFrame) requestAnimationFrame(fitCallBar);
 }
+/* v3.5: measure the call bar and tell the CSS where its
+   top edge is, so the self-preview parks exactly above it */
+function fitCallBar(){
+  var bar = $("callBar");
+  if (!bar || !$("callUI").classList.contains("show")) return;
+  var h = bar.offsetHeight;
+  if (h > 0) $("callUI").style.setProperty("--barh", h + "px");
+}
+window.addEventListener("resize", fitCallBar);
 function callCloseUiSoon(){
   setTimeout(function(){ $("callUI").classList.remove("show"); callUi.call = null; }, 1900);
 }
@@ -2023,18 +2107,31 @@ function callOnState(st, info){
     ringStop();
     callUi.inCall = true;
     callPaintVideoBtns();
+    if ($("callNote").dataset.dip) { $("callNote").textContent = ""; delete $("callNote").dataset.dip; }
     s.textContent = "You are talking";
-    callUi.talkStart = Date.now();
-    clearInterval(callUi.timer);
-    callUi.timer = setInterval(function(){
-      $("callTimer").textContent = callFmt(Math.floor((Date.now() - callUi.talkStart) / 1000));
-    }, 500);
-    $("callTimer").textContent = "0:00";
+    /* v3.5: a recovery from a dip lands here again — the
+       clock belongs to the call, never restart it */
+    if (!callUi.timer) {
+      callUi.talkStart = Date.now();
+      callUi.timer = setInterval(function(){
+        $("callTimer").textContent = callFmt(Math.floor((Date.now() - callUi.talkStart) / 1000));
+      }, 500);
+      $("callTimer").textContent = "0:00";
+    }
+  }
+  else if (st === "reconnecting") {
+    /* v3.5: a dip is not the end — say so and leave the
+       buttons, the timer and the picture where they are */
+    callUi.inCall = true;
+    $("callNote").dataset.dip = "1";
+    $("callNote").textContent = "Connection dipped — trying to get it back…";
+    callPaintVideoBtns();
   }
   else if (st === "ended") {
     ringStop();
     callUi.inCall = false;
     clearInterval(callUi.timer);
+    callUi.timer = null;
     callEndPreview();
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", false); callShowBtn("callMute", false);
@@ -2049,6 +2146,7 @@ function callOnState(st, info){
     else if (r === "missed") s.textContent = "Missed call.";
     else if (r === "no-answer") s.textContent = "No answer.";
     else if (r === "busy") s.textContent = "Busy right now.";
+    else if (r === "dropped") s.textContent = "The call dropped — connection lost.";
     else if (r === "failed") s.textContent = "Could not connect — the networks would not meet. Same Wi-Fi works best.";
     else if (r === "mic") s.textContent = "The microphone did not start. Allow the mic and try again.";
     else s.textContent = "Call ended.";

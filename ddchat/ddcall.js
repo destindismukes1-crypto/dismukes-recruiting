@@ -16,6 +16,8 @@
        CALL|<callId>|ANSWER|<part>|<of>|<base64url chunk>
        CALL|<callId>|ICE|<candidate json>
        CALL|<callId>|END|<reason>
+       CALL|<callId>|RESTART|   (v3.5: the answerer asks the
+       offerer for an ICE restart when the road dips)
    The call setup papers can be long, so they travel in
    chunks of 1000 letters (the server keeps one message to
    2000). Both clients hide CALL| bodies from the thread,
@@ -60,6 +62,24 @@
    shared public gift, not a promise — on some networks a
    call will not connect. Two phones on the same Wi-Fi is
    the reliable case.
+
+   STEADY (v3.5, Destin's word Dec 21: "the video call keeps
+   hanging up by itself"): two self-hangups found and killed.
+   (1) The outgoing ring timer (45 s) was never disarmed when
+   the other side ANSWERED — feedAnswerPart and the ICE
+   "talking" path never set answered, and only accept() (the
+   incoming path) cleared the timer — so a connected call
+   hung ITSELF up 45 seconds after it started, both sides,
+   with the caller's screen saying "No answer." Answered now
+   disarms the timer the moment the answer lands or the
+   media connects (markAnswered). (2) ICE "failed" ended the
+   call the instant it was reported — no grace, no restart —
+   so a network hiccup killed live calls. Now a dip earns a
+   grace window and one ICE restart (the offerer re-offers;
+   the answerer asks with a RESTART signal and answers the
+   fresh offer), the screen says the connection dipped, and
+   only a connection that stays dead past the grace ends
+   the call — as "dropped", in plain words on the screen.
    ============================================================ */
 (function(){
 "use strict";
@@ -75,6 +95,10 @@ var ICE_SERVERS = { iceServers: [
 ]};
 var CHUNK = 1000;
 var RING_TIMEOUT_MS = 45000;
+/* v3.5: how long a dipped connection gets to come back
+   (with one ICE restart tried inside the window) before
+   the call is honestly called dropped. */
+var DROP_GRACE_MS = 20000;
 
 /* ---------- tiny REST client (session handed in by the host) ---------- */
 var cfg = null; /* {getSession(), saveSession(obj)} */
@@ -154,12 +178,15 @@ function parseSignal(body){
     out.data = p.slice(3).join("|");
   } else if (p[2] === "END") {
     out.data = p[3] || "";
+  } else if (p[2] === "RESTART") {
+    out.data = "";
   } else return null;
   return out;
 }
 function encodeSignal(callId, kind, payload){
   if (kind === "ICE") return [ "CALL|" + callId + "|ICE|" + payload ];
   if (kind === "END") return [ "CALL|" + callId + "|END|" + (payload || "") ];
+  if (kind === "RESTART") return [ "CALL|" + callId + "|RESTART|" ];
   var b = b64enc(payload);
   var parts = [];
   var total = Math.max(1, Math.ceil(b.length / CHUNK));
@@ -238,6 +265,13 @@ function Call(opts){
   this.pollTimer = null; this.ringTimer = null;
   this.answered = false; this.endSent = false; this.over = false;
   this.startedAt = 0;
+  /* v3.5 steady-call state */
+  this.isOfferer = false;       /* I sent the offer (I can re-offer) */
+  this.everTalked = false;      /* media connected at least once */
+  this.dropTimer = null;        /* grace window on a dipped connection */
+  this.restartAsked = false;    /* answerer: RESTART sent this dip */
+  this.restarting = false;      /* offerer: restart re-offer in flight */
+  this.renegotiating = false;   /* answerer: answering a re-offer */
 }
 Call.prototype.setState = function(st, info){
   info = info || {};
@@ -258,6 +292,17 @@ Call.prototype.startPolling = function(){
 };
 Call.prototype.stopPolling = function(){
   if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+  if (this.ringTimer) { clearTimeout(this.ringTimer); this.ringTimer = null; }
+  if (this.dropTimer) { clearTimeout(this.dropTimer); this.dropTimer = null; }
+};
+/* v3.5: THE disarm. The moment a call is answered — the
+   answer papers applied, the other side accepted, or the
+   media actually connected — the ring/no-answer timer is
+   dead and can never fire. Before v3.5 the outgoing path
+   never called this, and the timer hung up live calls at
+   45 seconds (see the header note). */
+Call.prototype.markAnswered = function(){
+  this.answered = true;
   if (this.ringTimer) { clearTimeout(this.ringTimer); this.ringTimer = null; }
 };
 Call.prototype.sendBodies = function(bodies){
@@ -588,14 +633,83 @@ Call.prototype.makePc = function(){
     if (ev.streams && ev.streams[0]) self.onRemoteStream(ev.streams[0]);
   };
   pc.oniceconnectionstatechange = function(){
-    if (!pc) return;
-    if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
-      if (!self.over) self.setState("talking", {});
-    } else if (pc.iceConnectionState === "failed") {
-      self.finish("failed");
-    }
+    if (!pc || self.over) return;
+    var st = pc.iceConnectionState;
+    if (st === "connected" || st === "completed") self.noteIceBack();
+    else if (st === "disconnected" || st === "failed") self.noteIceTrouble();
+  };
+  pc.onconnectionstatechange = function(){
+    if (!pc || self.over) return;
+    if (pc.connectionState === "failed") self.noteIceTrouble();
+    else if (pc.connectionState === "connected") self.noteIceBack();
   };
   return pc;
+};
+/* The media road is alive: the call is answered (disarm
+   the ring timer — v3.5), any dip is over, back to talking. */
+Call.prototype.noteIceBack = function(){
+  if (this.over) return;
+  this.everTalked = true;
+  this.markAnswered();
+  if (this.dropTimer) { clearTimeout(this.dropTimer); this.dropTimer = null; }
+  this.restartAsked = false;
+  this.restarting = false;
+  this.setState("talking", {});
+};
+/* The media road dipped (ICE disconnected/failed, or the
+   connection state failed). v3.5: this NO LONGER ends the
+   call on the spot. The call gets a grace window and one
+   ICE restart inside it; the screen hears "reconnecting"
+   and says the connection dipped. Only a road that is
+   still dead when the window closes ends the call — as
+   "dropped" if people were talking, "failed" if the call
+   never connected at all. */
+Call.prototype.noteIceTrouble = function(){
+  var self = this;
+  if (self.over || !self.pc) return;
+  self.setState("reconnecting", {});
+  /* one restart attempt per dip */
+  if (self.isOfferer) self.restartIce();
+  else if (!self.restartAsked) {
+    self.restartAsked = true;
+    self.sendBodies(encodeSignal(self.callId, "RESTART", "")).catch(function(){});
+  }
+  if (self.dropTimer) return;
+  self.dropTimer = setTimeout(function(){
+    self.dropTimer = null;
+    if (self.over || !self.pc) return;
+    var ice = self.pc.iceConnectionState, conn = self.pc.connectionState;
+    if (ice === "connected" || ice === "completed" || conn === "connected") {
+      self.noteIceBack();
+      return;
+    }
+    /* A call that was live: if the message road still
+       works when the media road dies, tell the other side
+       the call is over instead of leaving them talking to
+       nobody. If the phone is truly offline the send just
+       fails quietly, as before. */
+    if (self.everTalked) self.sendEnd("ended");
+    self.finish(self.everTalked ? "dropped" : "failed");
+  }, DROP_GRACE_MS);
+};
+/* Offerer-side ICE restart: ask the network for fresh
+   paths and send a fresh offer under the SAME call id.
+   The answerer answers it like the first one (see
+   feedOfferPart's renegotiation branch). */
+Call.prototype.restartIce = function(){
+  var self = this;
+  if (!self.isOfferer || !self.pc || self.over || self.restarting) return;
+  self.restarting = true;
+  try { self.pc.restartIce(); } catch(e){}
+  self.pc.createOffer().then(function(offer){
+    return self.pc.setLocalDescription(offer).then(function(){
+      if (self.over) return null;
+      var hasVideo = !!(self.stream && self.stream.getVideoTracks().length > 0);
+      var payload = (self.type === "video" && hasVideo ? "DDV1\n" : "") + self.pc.localDescription.sdp;
+      return self.sendBodies(encodeSignal(self.callId, "OFFER", payload));
+    });
+  }).then(function(){ /* a fresh answer clears `restarting` in feedAnswerPart */ })
+    .catch(function(){ self.restarting = false; });
 };
 Call.prototype.addIce = function(json){
   var self = this;
@@ -617,6 +731,7 @@ Call.prototype.startOutgoing = function(){
   var self = this;
   if (activeCall && !activeCall.over) { self.setState("ended", { reason: "busy-here" }); return; }
   activeCall = self;
+  self.isOfferer = true;
   self.setState("outgoing", {});
   self.startPolling();
   self.ringTimer = setTimeout(function(){
@@ -648,6 +763,10 @@ Call.prototype.startOutgoing = function(){
 
 /* --- incoming --- */
 Call.prototype.feedOfferPart = function(sig){
+  /* v3.5: a re-offer (ICE restart) starts at part 0 — clear
+     the old papers first, or a shorter new offer would be
+     assembled from a mix of new and stale parts. */
+  if (sig.seq === 0 && this.offerSdp) { this.offerParts = {}; this.offerSdp = null; }
   this.offerParts[sig.seq] = sig.data;
   this.offerTotal = sig.total;
   var have = Object.keys(this.offerParts).length;
@@ -659,10 +778,37 @@ Call.prototype.feedOfferPart = function(sig){
       this.type = "video"; this.offerSdp = this.offerSdp.slice(5);
     }
     if (this.offerSdp && !this.over) {
-      this.setState("incoming", {});
-      this.startPolling();
+      if (this.pc && this.answered) {
+        /* v3.5: a FRESH offer under a live call's id is an
+           ICE-restart re-offer, not a new call — answer it
+           and keep talking. Never ring, never reset. */
+        this.renegotiate();
+      } else {
+        this.setState("incoming", {});
+        this.startPolling();
+      }
     }
   }
+};
+/* Answer a restart re-offer on a call that is already up:
+   lay the new offer on the same connection, answer it,
+   and the fresh network paths take over underneath the
+   conversation. */
+Call.prototype.renegotiate = function(){
+  var self = this;
+  if (self.renegotiating || !self.pc || !self.offerSdp) return;
+  self.renegotiating = true;
+  var sdp = self.offerSdp;
+  self.pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: sdp }))
+    .then(function(){
+      self.flushIce();
+      return self.pc.createAnswer();
+    }).then(function(answer){
+      return self.pc.setLocalDescription(answer).then(function(){
+        return self.sendBodies(encodeSignal(self.callId, "ANSWER", self.pc.localDescription.sdp));
+      });
+    }).then(function(){ self.renegotiating = false; })
+      .catch(function(){ self.renegotiating = false; });
 };
 Call.prototype.accept = function(opts){
   var self = this;
@@ -672,8 +818,7 @@ Call.prototype.accept = function(opts){
     if (opts.previewStream) self.previewStream = opts.previewStream;
     if (opts.quality === "lean" || opts.quality === "clear") self.quality = opts.quality;
   }
-  self.answered = true;
-  if (self.ringTimer) { clearTimeout(self.ringTimer); self.ringTimer = null; }
+  self.markAnswered();
   self.setState("connecting", {});
   self.getMedia().then(function(stream){
     if (self.over) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
@@ -694,18 +839,28 @@ Call.prototype.accept = function(opts){
   }).catch(function(){ self.finish("mic"); });
 };
 Call.prototype.feedAnswerPart = function(sig){
+  /* v3.5: same stale-part guard for a restart answer. */
+  if (sig.seq === 0 && this.remoteSet) this.answerParts = {};
   this.answerParts[sig.seq] = sig.data;
   this.answerTotal = sig.total;
   var have = Object.keys(this.answerParts).length;
-  if (have >= this.answerTotal && this.pc && !this.remoteSet) {
+  /* v3.5: the first answer applies when remoteSet is false;
+     a RESTART answer applies on top of a live call (that is
+     the one with `restarting` set). Both disarm the ring
+     timer — an answered call must never meet it. */
+  if (have >= this.answerTotal && this.pc && (!this.remoteSet || this.restarting)) {
     var joined = "";
     for (var i = 0; i < this.answerTotal; i++) joined += this.answerParts[i] || "";
     var self = this;
     try {
       var sdp = b64dec(joined);
-      this.setState("connecting", {});
+      if (!this.remoteSet) this.setState("connecting", {});
       this.pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: sdp }))
-        .then(function(){ self.flushIce(); })
+        .then(function(){
+          self.restarting = false;
+          self.markAnswered();
+          self.flushIce();
+        })
         .catch(function(){});
     } catch(e){}
   }
@@ -754,6 +909,7 @@ function routeMessages(msgs){
       if (sig.kind === "ANSWER") c.feedAnswerPart(sig);
       else if (sig.kind === "OFFER") c.feedOfferPart(sig);
       else if (sig.kind === "ICE") c.addIce(sig.data);
+      else if (sig.kind === "RESTART") { if (c.isOfferer) c.restartIce(); }
       else if (sig.kind === "END") {
         var reason = c.answered || c.state === "talking" ? "ended" : (sig.data === "declined" ? "declined" : "missed");
         if (c.state === "outgoing" || c.state === "ringing-out")
@@ -856,6 +1012,14 @@ window.DDCall = {
   getActive: getActive,
   getPreviewStream: getPreviewStream,
   stopStream: stopStream,
+  /* v3.5 test hooks: shorten the two clocks so the steady-
+     call regressions can run in seconds, not minutes. The
+     production defaults (45 s ring, 20 s drop grace) are
+     untouched unless a test page sets these. */
+  _test: {
+    setRingTimeoutMs: function(ms){ if (ms > 0) RING_TIMEOUT_MS = ms; },
+    setDropGraceMs: function(ms){ if (ms > 0) DROP_GRACE_MS = ms; }
+  },
   setDefaultQuality: function(q){ if (q === "clear" || q === "lean") qualityDefault = q; },
   getDefaultQuality: function(){ return qualityDefault; },
   FILTERS: FILTERS,
