@@ -97,6 +97,9 @@ p.sub{color:var(--muted);font-size:16.5px;margin:0 0 14px;}
 .tile .tinfo{min-width:0;flex:1;}
 .tile .tname{font-size:22px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tile .tprev{color:var(--muted);font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}
+.tile .tcode{color:var(--green-bright);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
+.tile .twarn{color:var(--amber);font-size:14px;margin-top:2px;}
+.chathead .ccode{font-size:13px;color:var(--muted);font-weight:600;}
 .tile .tgo{font-size:26px;color:var(--muted);}
 .empty{border:2px dashed var(--card2);border-radius:20px;padding:30px 18px;text-align:center;color:var(--muted);}
 .empty .eart{font-size:40px;margin-bottom:8px;}
@@ -447,7 +450,10 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="chathead">
       <button class="backbtn" id="chatBack">← BACK</button>
       <div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
-      <div class="cname" id="chatName">Chat</div>
+      <div style="flex:1;min-width:0">
+        <div class="cname" id="chatName">Chat</div>
+        <div class="ccode" id="chatCode"></div>
+      </div>
       <button id="videoBtn">📹 VIDEO</button>
       <button id="callBtn">📞 CALL</button>
       <button class="backbtn" id="readAllBtn">🔊 READ IT ALL</button>
@@ -812,7 +818,15 @@ function apiRecentMessages(){ return authed("GET", "/rest/v1/ddchat_messages?or=
 function apiChatMessages(otherId){
   var me = uid();
   var or = "or=(and(sender_id.eq." + me + ",recipient_id.eq." + otherId + "),and(sender_id.eq." + otherId + ",recipient_id.eq." + me + "))";
-  return authed("GET", "/rest/v1/ddchat_messages?" + or + "&select=id,sender_id,recipient_id,body,created_at&order=created_at.asc&limit=300", null);
+  /* v3.5.1: fetch the NEWEST 300 rows (desc), NOT the oldest
+     300. The old asc+limit froze any thread past 300 rows —
+     call-signal rows count too — at its first 300: newer
+     messages (including your own just-sent ones) never
+     rendered in the thread, though they sent fine, showed
+     in the people-list preview (a desc fetch) and reached
+     the other person. loadChatMsgs reverses the page back
+     to oldest-first for display. id breaks timestamp ties. */
+  return authed("GET", "/rest/v1/ddchat_messages?" + or + "&select=id,sender_id,recipient_id,body,created_at&order=created_at.desc,id.desc&limit=300", null);
 }
 function apiSendMessage(otherId, body){
   return authed("POST", "/rest/v1/ddchat_messages", { sender_id: uid(), recipient_id: otherId, body: body }, null)
@@ -1315,6 +1329,7 @@ function loadContacts(){
 function previewText(m){
   if (!m) return "Tap to talk";
   if (isCallB(m.body)) return "📞 Call";
+  if (typeof m.body === "string" && m.body.indexOf("CREW CALL — ") === 0) return "📣 Crew Call";
   if (isVoice(m.body)) return "🎙️ Voice message";
   if (isSound(m.body)) return soundLabel(m.body);
   if (isPhoto(m.body)) return "📷 Photo";
@@ -1334,6 +1349,14 @@ function renderPeople(){
   paintGreeting();
   var wrap = $("peopleList"); wrap.innerHTML = "";
   $("peopleEmpty").classList.toggle("hidden", state.contacts.length > 0);
+  /* v3.5.1: count shared names. Two tiles with the same
+     name are two DIFFERENT sign-ups (a fresh sign-in makes
+     a new identity with a new code) — messages sent into
+     the wrong one land where that person never looks. When
+     a name is shared, every tile with that name shows its
+     share code, so the rooms can be told apart. */
+  var nameCount = {};
+  state.contacts.forEach(function(p){ var n = p.display_name || "?"; nameCount[n] = (nameCount[n] || 0) + 1; });
   state.contacts.forEach(function(p){
     var last = state.lastByContact[p.id];
     var seen = state.seenBy[p.id] || 0;
@@ -1346,6 +1369,7 @@ function renderPeople(){
     b.innerHTML = '<div class="avatar"><span class="ainitial">' + esc((p.display_name || "?").charAt(0).toUpperCase()) + '</span><img class="apic" alt="">' +
       (unread ? '<span class="dot">' + unread + '</span>' : "") + '</div>' +
       '<div class="tinfo"><div class="tname">' + esc(p.display_name) + '</div>' +
+      (nameCount[p.display_name || "?"] > 1 ? '<div class="tcode">Code ' + esc(p.share_code || "") + '</div>' : "") +
       '<div class="tprev">' + esc(previewText(last)) + '</div></div><div class="tgo">›</div>';
     b.addEventListener("click", function(){ buzz(); openChat(p); });
     wrap.appendChild(b);
@@ -1488,6 +1512,10 @@ function markChatSeen(){
 function openChat(p){
   state.chatWith = p; state.profiles[p.id] = p;
   $("chatName").textContent = p.display_name;
+  /* v3.5.1: the share code rides under the name — two
+     people can share a name, and the code is how you know
+     WHICH of them this room is with */
+  $("chatCode").textContent = p.share_code ? "Code " + p.share_code : "";
   applyAvatar($("chatAvatar"), p.id, p.display_name);
   chatNote("");
   show("chat");
@@ -1506,7 +1534,10 @@ function loadChatMsgs(){
   if (!state.chatWith) return Promise.resolve();
   return apiChatMessages(state.chatWith.id).then(function(res){
     if (res.status === 200 && Array.isArray(res.data)) {
-      state.chatMsgs = res.data;
+      /* v3.5.1: the fetch is newest-first — turn the page
+         back around so the thread reads oldest at the top,
+         newest at the bottom, as always */
+      state.chatMsgs = res.data.slice().reverse();
       res.data.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
       saveSeen();
       renderChat(); markChatSeen(); crewConfettiCheck(res.data);
@@ -1811,12 +1842,21 @@ if (!SR) {
 function resultTile(p){
   var d = document.createElement("div");
   var already = state.contacts.some(function(c){ return c.id === p.id; });
+  /* v3.5.1: same name as somebody already connected, but a
+     different code = a DIFFERENT sign-up. Say so before the
+     add, so a second room for the same person is only ever
+     made on purpose. */
+  var sameName = state.contacts.filter(function(c){
+    return c.id !== p.id && (c.display_name || "").toLowerCase() === (p.display_name || "").toLowerCase();
+  })[0];
   d.innerHTML = "";
   var b = document.createElement("button");
   b.className = "tile";
   b.innerHTML = '<div class="avatar"><span class="ainitial">' + esc((p.display_name || "?").charAt(0).toUpperCase()) + '</span><img class="apic" alt=""></div>' +
     '<div class="tinfo"><div class="tname">' + esc(p.display_name) + '</div>' +
-    '<div class="tprev">' + esc(p.share_code) + (already ? " — already your people" : "") + '</div></div>' +
+    '<div class="tprev">' + esc(p.share_code) + (already ? " — already your people" : "") + '</div>' +
+    (sameName ? '<div class="twarn">⚠ You already have a ' + esc(p.display_name) + " — code " + esc(sameName.share_code || "") + ". This one is a DIFFERENT sign-up. Messages sent to the wrong one land where they never look." + "</div>" : "") +
+    '</div>' +
     '<div class="tgo">' + (already ? "›" : "＋") + '</div>';
   applyAvatar(b.querySelector(".avatar"), p.id, p.display_name);
   b.addEventListener("click", function(){

@@ -150,9 +150,13 @@ function pollThread(peerId){
   var me = sess().uid;
   var or = "or=(and(sender_id.eq." + me + ",recipient_id.eq." + peerId +
            "),and(sender_id.eq." + peerId + ",recipient_id.eq." + me + "))";
+  /* v3.5.1: fetch the NEWEST 300 rows (desc) and reverse —
+     the old asc+limit returned only a thread's FIRST 300
+     rows, so in a long thread new call signals (answers,
+     ice, ends) past row 300 never reached the engine. */
   return authed("GET", "/rest/v1/ddchat_messages?" + or +
-    "&select=id,sender_id,recipient_id,body,created_at&order=created_at.asc&limit=300", null)
-    .then(function(res){ return (res.status === 200 && Array.isArray(res.data)) ? res.data : []; });
+    "&select=id,sender_id,recipient_id,body,created_at&order=created_at.desc,id.desc&limit=300", null)
+    .then(function(res){ return (res.status === 200 && Array.isArray(res.data)) ? res.data.slice().reverse() : []; });
 }
 
 /* ---------- signal bodies ---------- */
