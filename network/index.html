@@ -880,6 +880,16 @@ body[data-auth="out"][data-tab="doors"] #put-dd-on-my-phone,
 body[data-auth="out"][data-tab="me"] #make-my-profile,
 body[data-auth="out"][data-tab="me"] #put-dd-on-my-phone{display:block}
 body[data-auth="out"]:not([data-tab="me"]) #make-my-profile{display:none}
+/* Dec 21, 2026 — Destin's order: the People list is his eyes only
+   ("No getting outside and nobody else's sight"). The directory and
+   every People button stay hidden unless the signed-in profile is
+   the owner; ddPeopleGate() sets data-people="owner" on the body
+   only after his owner profile loads. Members reach each other
+   only through Destin, so there is no member-facing people list. */
+body:not([data-people="owner"]) #directory{display:none!important}
+body:not([data-people="owner"]) [data-app-tab="people"],
+body:not([data-people="owner"]) [data-menu="people"],
+body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important}
 </style>
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
 <script src="../assets/site/qrcode-generator.js"></script>
@@ -2508,13 +2518,28 @@ function render(){
 async function loadRespectCounts(){var rc=await db.rpc("network_profile_respect_counts");
  profileRespect=rc.error?null:{};
  if(profileRespect)(rc.data||[]).forEach(function(x){profileRespect[x.profile_id]={like:x.like_count,super:x.super_like_count};});}
+/* Dec 21, 2026 — People list is owner-only (Destin's order: "Make
+   the people where I can only see the people in the network unless
+   you know they're friends" + "No getting outside and nobody
+   else's sight"). ddIsOwner is true only when the signed-in profile
+   is the owner profile. Non-owner sessions never ask the server for
+   the people list at all, and the section + People buttons stay
+   hidden by CSS unless data-people="owner" is on the body. */
+function ddIsOwner(){return !!(user&&myProfile&&myProfile.kind==="owner");}
+function ddPeopleGate(){if(ddIsOwner())document.body.dataset.people="owner";else delete document.body.dataset.people;}
 async function loadDir(){await loadRespectCounts();await loadFollows();await loadEndorsements();
+ ddPeopleGate();
+ if(!ddIsOwner()){
+  readyIds={};profiles=[];directoryBad=false;directoryLoaded=true;
+  render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();return;}
  var rr=await db.rpc("network_ready_profiles");
  readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
- var r=await db.rpc("network_directory");
+ var r=await db.rpc("network_people_owner");
+ if(r.error)r=await db.rpc("network_directory");
  directoryBad=!!r.error;directoryLoaded=true;
  if(r.error){paintOwnerCommand();el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML='<p><strong>People could not load.</strong> Nobody was counted or made up.</p><button class="btn" type="button" id="dirRetryBtn">🔄 TRY AGAIN</button>';var drb=el("dirRetryBtn");if(drb)drb.onclick=function(){drb.disabled=true;drb.textContent="⏳ TRYING AGAIN…";loadDir();};renderJobDoors();return;}
- profiles=r.data||[];render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();}
+ profiles=(r.data||[]).filter(function(p){return p.kind==="owner"||p.kind==="worker"||p.kind==="company"||p.is_friend;});
+ render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();}
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});setCoat("");};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
@@ -2876,7 +2901,7 @@ function paintCompanyNext(){var box=el("companyNext");if(!box)return;
  if(b)b.onclick=function(){ddGoCrewOrder();};
  var pb=box.querySelector("[data-company-publish]");
  if(pb)pb.onclick=function(){saveProfile(true);};}
-function renderMine(p){renderPostIdentity();
+function renderMine(p){ddPeopleGate();renderPostIdentity();
  el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); renderJobDoors(); renderHoursLog(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
