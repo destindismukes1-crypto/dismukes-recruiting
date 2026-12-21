@@ -2274,6 +2274,8 @@ function paintPush(){
     line = "You're set: DD Chat will buzz this phone when a message or a call comes in — even when DD Chat is closed.";
   } else if (pushState === "pending") {
     line = "Your phone said yes. One last wire on our side is being switched on — open DD Chat once more after that, and buzzes will reach you even when it is closed. Until then, buzzes work while DD Chat is open.";
+  } else if (pushState === "failed") {
+    line = "Your phone said yes, but the buzz wire would not connect just now. Open DD Chat again in a bit and it will try again — and buzzes work while DD Chat is open, same as always.";
   } else {
     line = "On: a banner, a chime and a buzz while DD Chat is open — setting up your closed-app buzzes…";
   }
@@ -2318,8 +2320,8 @@ function ddPushSync(){
           pushState = "pending";
         }
         paintPush();
-      }).catch(function(){ paintPush(); });
-    });
+      }).catch(function(){ pushState = "failed"; paintPush(); });
+    }).catch(function(){ pushState = "failed"; paintPush(); });
   }).catch(function(){ paintPush(); });
 }
 $("pushAllowBtn").addEventListener("click", function(){
