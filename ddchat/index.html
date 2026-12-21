@@ -137,6 +137,9 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
 .bubble.theirs{align-self:flex-start;background:var(--light);color:#14201A;border-bottom-left-radius:6px;}
 .bubble .bwho{font-size:12.5px;font-weight:700;opacity:.75;margin-bottom:3px;}
 .bubble .btime{font-size:12px;opacity:.65;margin-top:5px;text-align:right;}
+/* v3.5.8 TAP TO LISTEN: the one bubble being read aloud
+   wears a bright green ring — in place, no screen. */
+.bubble.speaking{box-shadow:0 0 0 3px var(--green-bright);}
 .bubble.sosb{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;font-weight:800;
   border:3px solid #FFD9D4;align-self:stretch;max-width:100%;text-align:center;font-size:20px;}
 .bubble.locb{cursor:pointer;}
@@ -198,21 +201,6 @@ nav.bottombar button.on{color:var(--green-bright);}
 #photoFull img{max-width:100%;max-height:100%;}
 #photoFull .x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;background:var(--card2);
   color:#fff;font-size:19px;font-weight:800;width:50px;height:50px;border-radius:50%;}
-/* v3.5.3 FULL SCREEN READER: a tapped text bubble opens the
-   whole message on its own screen — the complete body, big
-   type, its own scroll (no height ceiling), read-aloud
-   button on the page. Same guarantee as the Android reader. */
-#msgReader{position:fixed;inset:0;z-index:75;background:var(--dark);display:none;flex-direction:column;
-  padding:calc(14px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));}
-#msgReader.show{display:flex;}
-#msgReader .mr-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
-#msgReader .mr-title{font-size:21px;font-weight:800;color:#fff;flex:1;}
-#msgReader .x{background:var(--card2);color:#fff;font-size:19px;font-weight:800;width:50px;height:50px;border-radius:50%;flex:none;}
-#msgReaderRead{margin-bottom:12px;}
-#msgReaderBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:22px;line-height:1.5;
-  color:var(--light);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;
-  background:var(--panel);border-radius:16px;padding:18px;}
-
 /* ---------- live call ---------- */
 #callUI{position:fixed;inset:0;z-index:80;background:var(--dark);display:none;flex-direction:column;
   align-items:center;padding:26px 18px calc(20px + env(safe-area-inset-bottom));}
@@ -463,7 +451,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       One tap downloads it straight from this page. No store.</p>
     </div>
     <a class="btn green" style="text-decoration:none" href="ddchat.apk" download>⬇ DOWNLOAD THE DD CHAT APP (ANDROID)</a>
-    <p class="foot">Version 3.5.7 — the newest build.<br>
+    <p class="foot">Version 3.5.8 — the newest build.<br>
     When it lands, tap the file and tap Install. If your phone asks,
     allow installs from your browser just this once. Already have DD Chat?
     This goes right over it — your name, your code and your chats stay put.</p>
@@ -757,7 +745,6 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 <div id="codeBig"><div class="cb-code" id="codeBigText">DD-______</div>
 <div class="cb-sub">Show this code to your person — they type it into FIND PEOPLE.<br>Tap anywhere to close.</div></div>
 <div id="photoFull"><button class="x" id="photoFullX">✕</button><img id="photoFullImg" alt="Photo"></div>
-<div id="msgReader"><div class="mr-head"><div class="mr-title">💬 MESSAGE</div><button class="x" id="msgReaderX">✕</button></div><button class="btn green" id="msgReaderRead">🔊 READ ALOUD</button><div id="msgReaderBody"></div></div>
 
 <!-- ============ START HERE (first run, and from Profile) ============ -->
 <div id="startCard"><div class="sc-in">
@@ -1217,6 +1204,7 @@ function chunkText(text, max){
   return chunks;
 }
 function speak(text, then){
+  clearSpeakingMark(); /* whoever takes the voice, the old ring comes off */
   if (!("speechSynthesis" in window)) { if (then) then(); return; }
   var gen = ++speakGen;
   try {
@@ -1237,8 +1225,31 @@ function speak(text, then){
     stepFn();
   } catch(e){ speaking = false; if (then) then(); }
 }
-function stopSpeak(){ speakGen++; if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
+function stopSpeak(){ speakGen++; if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; clearSpeakingMark(); }
+/* ---------- v3.5.8 TAP TO LISTEN ----------
+   Tap a text bubble: it reads itself out loud RIGHT THERE
+   in the thread — no reader screen, no page change (the
+   v3.5.3 full-screen reader is gone; Destin did not like
+   the screen). Tap the same bubble again: it stops. Tap a
+   different one: that one starts. The only sign is the
+   green ring (.bubble.speaking) on the bubble talking. */
+var speakingEl = null;   /* the bubble element talking now */
+var speakingKey = null;  /* its message id, so the ring
+                            survives a thread re-render */
+function clearSpeakingMark(){
+  if (speakingEl) { try { speakingEl.classList.remove("speaking"); } catch(e){} }
+  speakingEl = null; speakingKey = null;
+}
+function tapTextToListen(el, text, key){
+  if (!("speechSynthesis" in window)) { chatNote("Reading out loud is not on this browser."); return; }
+  if (speaking && (el === speakingEl || (key != null && key === speakingKey))) { stopSpeak(); return; }
+  speak(text, function(){ if (el === speakingEl) clearSpeakingMark(); });
+  clearSpeakingMark();
+  speakingEl = el; speakingKey = (key != null ? key : null);
+  if (el) el.classList.add("speaking");
+}
 function speakMessage(m, nameOf){
+  clearSpeakingMark(); /* the auto-read takes the voice over */
   if (isCallB(m.body)) return; /* call machinery is never read aloud */
   if (isSound(m.body)) speak(soundSpoken(m.body) + " from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
   else if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
@@ -1784,7 +1795,8 @@ function bubbleFor(m){
   if (isSOS(m.body)) {
     d.className = "bubble sosb";
     d.textContent = m.body;
-    d.addEventListener("click", function(){ openReader(m.body); });
+    if (speaking && speakingKey != null && m.id === speakingKey) d.classList.add("speaking");
+    d.addEventListener("click", function(){ tapTextToListen(d, m.body, m.id); });
     return d;
   }
   d.className = "bubble " + (mine ? "mine" : "theirs");
@@ -1812,9 +1824,11 @@ function bubbleFor(m){
   } else {
     var body = document.createElement("div"); body.textContent = m.body; d.appendChild(body);
     var t2 = document.createElement("div"); t2.className = "btime"; t2.textContent = fmtTime(m.created_at); d.appendChild(t2);
-    /* v3.5.3: tap opens the FULL SCREEN READER (read-aloud
-       lives on that page now) — not speak-in-place */
-    d.addEventListener("click", function(){ openReader(m.body); });
+    /* v3.5.8 TAP TO LISTEN: the tap reads the words out
+       loud right here in the thread — tap again to stop.
+       (v3.5.3's full-screen reader is gone.) */
+    if (speaking && speakingKey != null && m.id === speakingKey) d.classList.add("speaking");
+    d.addEventListener("click", function(){ tapTextToListen(d, m.body, m.id); });
   }
   return d;
 }
@@ -1832,7 +1846,7 @@ function renderChat(){
   pending.forEach(function(e){
     var d = document.createElement("div");
     d.className = "bubble mine"; d.textContent = e.body;
-    d.addEventListener("click", function(){ openReader(e.body); });
+    d.addEventListener("click", function(){ tapTextToListen(d, e.body, null); });
     wrap.appendChild(d);
     var chip = document.createElement("div");
     chip.className = "waitchip"; chip.textContent = "⏳ Waiting for internet";
@@ -1858,27 +1872,10 @@ function openPhotoFull(path){
     $("photoFull").style.display = "flex";
   }).catch(function(){ chatNote("That photo would not load. Check the internet and try again."); });
 }
-/* v3.5.3 FULL SCREEN READER: tapping a text bubble opens
-   the whole message here — complete body, big type, its own
-   scroll, read-aloud on the page. Same as the Android
-   reader: the guarantee moved to a screen of its own. */
-var readerText = "";
-function openReader(text){
-  readerText = text || "";
-  $("msgReaderBody").textContent = readerText;
-  $("msgReaderBody").scrollTop = 0;
-  $("msgReaderRead").textContent = "🔊 READ ALOUD";
-  $("msgReader").classList.add("show");
-}
-function closeReader(){ stopSpeak(); $("msgReader").classList.remove("show"); }
-$("msgReaderX").addEventListener("click", function(){ buzz(); closeReader(); });
-$("msgReaderRead").addEventListener("click", function(){
-  buzz();
-  if (speaking) { stopSpeak(); this.textContent = "🔊 READ ALOUD"; return; }
-  this.textContent = "⏹ STOP";
-  var btn = this;
-  speak(readerText, function(){ btn.textContent = "🔊 READ ALOUD"; });
-});
+/* v3.5.8: the v3.5.3 full-screen reader (openReader /
+   #msgReader) is REMOVED — Destin's word: a tapped text
+   reads itself in place and never takes him to a screen.
+   Tap-to-listen lives with the voice-out code above. */
 $("photoFullX").addEventListener("click", function(){ $("photoFull").style.display = "none"; });
 $("photoFull").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
 $("chatBack").addEventListener("click", function(){ buzz(); stopSpeak(); state.chatWith = null; show("home"); loadPeople(); });
