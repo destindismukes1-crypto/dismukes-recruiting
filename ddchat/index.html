@@ -1003,6 +1003,7 @@ function photoToJpeg(file){
 
 /* ================= HOLD TO TALK (walkie-talkie) ================= */
 var recorder = null, recChunks = [], recStart = 0, recStream = null, recMime = "", recog = null, recogText = "";
+var talkRecog = null, talkRecogDone = true;
 function pickMime(){
   if (!window.MediaRecorder) return null;
   var tries = [["audio/mp4", ".m4a", "audio/mp4"], ["audio/aac", ".aac", "audio/aac"],
@@ -1029,13 +1030,15 @@ function startTalk(){
     recorder.start();
     recStart = Date.now();
     /* best-effort: also catch the words, so the note flies with its own transcript */
-    startRecog(function(t){ recogText = t; });
+    talkRecogDone = !SR; recogText = "";
+    if (SR) talkRecog = startRecog(function(t){ recogText = t; talkRecogDone = true; });
     var b = $("talkBtn");
     b.classList.add("rec"); b.textContent = "🔴 TALKING… LET GO TO SEND";
   }).catch(function(){ chatNote("The mic is off for this page. Allow the microphone and try again."); });
 }
 function stopTalk(){
   if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch(e){} }
+  if (talkRecog) { try { talkRecog.stop(); } catch(e){} talkRecog = null; }
   stopRecog();
 }
 function finishTalk(){
@@ -1048,17 +1051,27 @@ function finishTalk(){
   var path = uid() + "/" + Date.now() + recMime[1];
   var to = state.chatWith.id;
   chatNote("Sending your voice…");
-  storageUpload(path, blob, recMime[2]).then(function(){
-    return apiSendMessage(to, "VOICE|" + path);
-  }).then(function(){
-    chatNote("Voice sent.", true);
-    var words = (recogText || "").trim();
-    if (words) {
-      /* the same words, written down under the voice note */
-      return apiSendMessage(to, words).then(function(){ loadChatMsgs(); });
-    }
-    loadChatMsgs();
-  }).catch(function(){ chatNote("That voice note did not go. Check the internet and try again."); });
+  var proceed = function(){
+    storageUpload(path, blob, recMime[2]).then(function(){
+      return apiSendMessage(to, "VOICE|" + path);
+    }).then(function(){
+      chatNote("Voice sent.", true);
+      var words = (recogText || "").trim();
+      if (words) {
+        /* the same words, written down under the voice note */
+        return apiSendMessage(to, words).then(function(){ loadChatMsgs(); });
+      }
+      loadChatMsgs();
+    }).catch(function(){ chatNote("That voice note did not go. Check the internet and try again."); });
+  };
+  if (!talkRecogDone) {
+    /* give the words a breath to land before the note flies */
+    var waited = 0;
+    var iv = setInterval(function(){
+      waited += 150;
+      if (talkRecogDone || waited >= 1500) { clearInterval(iv); proceed(); }
+    }, 150);
+  } else proceed();
 }
 var talkBtn = $("talkBtn");
 talkBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); buzz(20); startTalk(); });
