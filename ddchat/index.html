@@ -196,6 +196,20 @@ nav.bottombar button.on{color:var(--green-bright);}
 #photoFull img{max-width:100%;max-height:100%;}
 #photoFull .x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;background:var(--card2);
   color:#fff;font-size:19px;font-weight:800;width:50px;height:50px;border-radius:50%;}
+/* v3.5.3 FULL SCREEN READER: a tapped text bubble opens the
+   whole message on its own screen — the complete body, big
+   type, its own scroll (no height ceiling), read-aloud
+   button on the page. Same guarantee as the Android reader. */
+#msgReader{position:fixed;inset:0;z-index:75;background:var(--dark);display:none;flex-direction:column;
+  padding:calc(14px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));}
+#msgReader.show{display:flex;}
+#msgReader .mr-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+#msgReader .mr-title{font-size:21px;font-weight:800;color:#fff;flex:1;}
+#msgReader .x{background:var(--card2);color:#fff;font-size:19px;font-weight:800;width:50px;height:50px;border-radius:50%;flex:none;}
+#msgReaderRead{margin-bottom:12px;}
+#msgReaderBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;font-size:22px;line-height:1.5;
+  color:var(--light);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;
+  background:var(--panel);border-radius:16px;padding:18px;}
 
 /* ---------- live call ---------- */
 #callUI{position:fixed;inset:0;z-index:80;background:var(--dark);display:none;flex-direction:column;
@@ -640,6 +654,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 <div id="codeBig"><div class="cb-code" id="codeBigText">DD-______</div>
 <div class="cb-sub">Show this code to your person — they type it into FIND PEOPLE.<br>Tap anywhere to close.</div></div>
 <div id="photoFull"><button class="x" id="photoFullX">✕</button><img id="photoFullImg" alt="Photo"></div>
+<div id="msgReader"><div class="mr-head"><div class="mr-title">💬 MESSAGE</div><button class="x" id="msgReaderX">✕</button></div><button class="btn green" id="msgReaderRead">🔊 READ ALOUD</button><div id="msgReaderBody"></div></div>
 
 <!-- ============ START HERE (first run, and from Profile) ============ -->
 <div id="startCard"><div class="sc-in">
@@ -1561,6 +1576,7 @@ function bubbleFor(m){
   if (isSOS(m.body)) {
     d.className = "bubble sosb";
     d.textContent = m.body;
+    d.addEventListener("click", function(){ openReader(m.body); });
     return d;
   }
   d.className = "bubble " + (mine ? "mine" : "theirs");
@@ -1588,7 +1604,9 @@ function bubbleFor(m){
   } else {
     var body = document.createElement("div"); body.textContent = m.body; d.appendChild(body);
     var t2 = document.createElement("div"); t2.className = "btime"; t2.textContent = fmtTime(m.created_at); d.appendChild(t2);
-    d.addEventListener("click", function(){ speak(m.body); });
+    /* v3.5.3: tap opens the FULL SCREEN READER (read-aloud
+       lives on that page now) — not speak-in-place */
+    d.addEventListener("click", function(){ openReader(m.body); });
   }
   return d;
 }
@@ -1601,6 +1619,7 @@ function renderChat(){
   pending.forEach(function(e){
     var d = document.createElement("div");
     d.className = "bubble mine"; d.textContent = e.body;
+    d.addEventListener("click", function(){ openReader(e.body); });
     wrap.appendChild(d);
     var chip = document.createElement("div");
     chip.className = "waitchip"; chip.textContent = "⏳ Waiting for internet";
@@ -1626,6 +1645,27 @@ function openPhotoFull(path){
     $("photoFull").style.display = "flex";
   }).catch(function(){ chatNote("That photo would not load. Check the internet and try again."); });
 }
+/* v3.5.3 FULL SCREEN READER: tapping a text bubble opens
+   the whole message here — complete body, big type, its own
+   scroll, read-aloud on the page. Same as the Android
+   reader: the guarantee moved to a screen of its own. */
+var readerText = "";
+function openReader(text){
+  readerText = text || "";
+  $("msgReaderBody").textContent = readerText;
+  $("msgReaderBody").scrollTop = 0;
+  $("msgReaderRead").textContent = "🔊 READ ALOUD";
+  $("msgReader").classList.add("show");
+}
+function closeReader(){ stopSpeak(); $("msgReader").classList.remove("show"); }
+$("msgReaderX").addEventListener("click", function(){ buzz(); closeReader(); });
+$("msgReaderRead").addEventListener("click", function(){
+  buzz();
+  if (speaking) { stopSpeak(); this.textContent = "🔊 READ ALOUD"; return; }
+  this.textContent = "⏹ STOP";
+  var btn = this;
+  speak(readerText, function(){ btn.textContent = "🔊 READ ALOUD"; });
+});
 $("photoFullX").addEventListener("click", function(){ $("photoFull").style.display = "none"; });
 $("photoFull").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
 $("chatBack").addEventListener("click", function(){ buzz(); stopSpeak(); state.chatWith = null; show("home"); loadPeople(); });
