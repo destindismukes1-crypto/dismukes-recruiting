@@ -288,6 +288,27 @@ nav.bottombar button.on{color:var(--green-bright);}
   position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.85);}
 #callUI.onvideo .callrow,#callUI.onvideo .callfoot{position:relative;z-index:2;}
 #callCam,#callFlip,#callQuality,#callFilter,#callView,#callShowMe,#callDontShow{background:var(--card2);}
+/* v3.5.6: THE FILTER PICKER — same sheet as the app door:
+   big chips, the look on DD's face, the name under each,
+   None first, the worn one ringed in green, one tap picks */
+#callFilterSheet{position:fixed;left:0;right:0;bottom:0;z-index:90;
+  background:rgba(10,14,11,.97);border-top:2px solid rgba(255,255,255,.16);
+  padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:12px;align-items:center;}
+#callFilterSheet.hidden{display:none;}
+#callFilterSheet .fsTitle{font-size:17px;font-weight:800;letter-spacing:.04em;color:var(--light);}
+#callFilterRow{display:flex;gap:12px;width:100%;max-width:640px;overflow-x:auto;
+  padding:4px 2px 8px;-webkit-overflow-scrolling:touch;}
+#callFilterSheet .fchip{flex:0 0 auto;width:88px;background:var(--card);border:3px solid transparent;
+  border-radius:16px;padding:8px 4px 7px;cursor:pointer;font-family:inherit;color:var(--light);}
+#callFilterSheet .fchip.sel{border-color:var(--green-bright);background:var(--card2);}
+#callFilterSheet .fchip .thumb{position:relative;display:block;width:68px;height:68px;margin:0 auto;border-radius:12px;
+  overflow:hidden;background:#0A0D0B;}
+#callFilterSheet .fchip .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+#callFilterSheet .fchip .thumb svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;}
+#callFilterSheet .fchip .nm{display:block;font-size:13.5px;font-weight:800;text-align:center;margin-top:6px;line-height:1.15;}
+#callFilterDone{width:100%;max-width:640px;min-height:52px;font-size:18px;font-weight:800;border-radius:16px;
+  background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border:none;cursor:pointer;font-family:inherit;}
 #callShowMe{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
 .callrow2{display:flex;gap:12px;width:100%;max-width:520px;margin-top:12px;}
 .callrow2 button{flex:1;padding:19px 10px;font-size:20px;font-weight:800;border-radius:16px;}
@@ -440,7 +461,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       One tap downloads it straight from this page. No store.</p>
     </div>
     <a class="btn green" style="text-decoration:none" href="ddchat.apk" download>⬇ DOWNLOAD THE DD CHAT APP (ANDROID)</a>
-    <p class="foot">Version 3.5.5 — the newest build.<br>
+    <p class="foot">Version 3.5.6 — the newest build.<br>
     When it lands, tap the file and tap Install. If your phone asks,
     allow installs from your browser just this once. Already have DD Chat?
     This goes right over it — your name, your code and your chats stay put.</p>
@@ -786,6 +807,11 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   </div>
   <p class="callfoot" id="callFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
+  </div>
+  <div id="callFilterSheet" class="hidden">
+    <div class="fsTitle">PICK A FILTER</div>
+    <div id="callFilterRow"></div>
+    <button id="callFilterDone">DONE</button>
   </div>
   <audio id="callAudio" autoplay playsinline></audio>
 </div>
@@ -2293,8 +2319,22 @@ function callOnState(st, info){
   if (st === "filter") {
     var f = DDCall.filterById(info.filter);
     $("callFilter").textContent = "FILTER: " + f.label.toUpperCase();
+    callPaintFilterChips();
     if (info.filter === "none") { $("callVideoLocal").style.filter = ""; $("callNote").textContent = ""; }
+    else if (info.sent && f.kind === "overlay") {
+      /* v3.5.6: the hat filters — say whether the tracker
+         is riding his face right now, honestly */
+      $("callVideoLocal").style.filter = "";
+      $("callNote").textContent = info.face
+        ? "Filter on: " + f.label + " — it rides your face as you move. That is the picture they see."
+        : "Filter on: " + f.label + " — looking for your face to set it on… face the camera in good light.";
+    }
+    else if (info.sent && info.stepped) { $("callVideoLocal").style.filter = ""; $("callNote").textContent = "Filter on: " + f.label + " — same look, running a touch lighter so your phone keeps up. That is the picture they see."; }
     else if (info.sent) { $("callVideoLocal").style.filter = ""; $("callNote").textContent = "Filter on: " + f.label + " — that is the picture they see."; }
+    else if (f.kind === "overlay") {
+      $("callVideoLocal").style.filter = "";
+      $("callNote").textContent = f.label + " needs the full picture road, which this phone does not have — your picture stays plain.";
+    }
     else {
       $("callVideoLocal").style.filter = f.css;
       $("callNote").textContent = "Filter " + f.label + " shows on your preview only on this phone — the picture they get is plain.";
@@ -2358,6 +2398,7 @@ function callOnState(st, info){
     callShowBtn("callEnd", false); callShowBtn("callMute", false);
     callShowBtn("callCam", false); callShowBtn("callFlip", false); callShowBtn("callSpeaker", false);
     callShowBtn("callQuality", false); callShowBtn("callFilter", false); callShowBtn("callView", false);
+    callCloseFilterPicker();
     $("callUI").classList.remove("onvideo");
     $("callVideoRemote").style.display = "none";
     $("callVideoLocal").style.display = "none";
@@ -2510,7 +2551,45 @@ $("callQuality").addEventListener("click", function(){
   callPaintFoot();
   if (callUi.call) callUi.call.setQuality(q);
 });
-$("callFilter").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.cycleFilter(); });
+/* v3.5.6: the FILTER button opens the PICKER — big chips,
+   the look on DD's face, the name under each, None first.
+   Built from the engine's own list, same as the app door. */
+var CALL_ART_SVG = {
+  cowboy: '<svg viewBox="0 0 100 84"><g><ellipse cx="50" cy="34" rx="47" ry="9" fill="#A8742C"/><path d="M29 34 C29 14 39 7 50 7 C61 7 71 14 71 34 C59 30 41 30 29 34Z" fill="#96662F"/><rect x="29" y="27" width="42" height="6" fill="#4A2C12"/></g><g fill="#14161A"><rect x="18" y="52" width="27" height="17" rx="6"/><rect x="55" y="52" width="27" height="17" rx="6"/><rect x="43" y="57" width="14" height="5"/></g></svg>',
+  hardhat: '<svg viewBox="0 0 100 84"><path d="M15 36 C15 14 31 5 50 5 C69 5 85 14 85 36 C68 32 32 32 15 36Z" fill="#FFD83D"/><rect x="45" y="1" width="10" height="33" rx="4" fill="#F5C93F"/><ellipse cx="50" cy="38" rx="48" ry="7" fill="#E8A812"/></svg>'
+};
+function callBuildFilterChips(){
+  var row = $("callFilterRow");
+  row.innerHTML = "";
+  DDCall.FILTERS.forEach(function(f){
+    var b = document.createElement("button");
+    b.className = "fchip"; b.dataset.fid = f.id;
+    var art = (f.kind === "overlay" && CALL_ART_SVG[f.art]) ? CALL_ART_SVG[f.art] : "";
+    b.innerHTML = '<span class="thumb"><img src="dd-face.png" alt="" style="filter:' +
+      (f.css || "none") + '">' + art + '</span><span class="nm">' + f.label + "</span>";
+    b.addEventListener("click", function(){
+      buzz();
+      if (callUi.call) callUi.call.setFilter(f.id);
+      callCloseFilterPicker();
+    });
+    row.appendChild(b);
+  });
+  callPaintFilterChips();
+}
+function callPaintFilterChips(){
+  var cur = callUi.call ? callUi.call.filterId : "none";
+  var row = $("callFilterRow");
+  if (!row) return;
+  for (var i = 0; i < row.children.length; i++)
+    row.children[i].classList.toggle("sel", row.children[i].dataset.fid === cur);
+}
+function callOpenFilterPicker(){
+  callBuildFilterChips();
+  $("callFilterSheet").classList.remove("hidden");
+}
+function callCloseFilterPicker(){ $("callFilterSheet").classList.add("hidden"); }
+$("callFilter").addEventListener("click", function(){ buzz(); if (callUi.call) callOpenFilterPicker(); });
+$("callFilterDone").addEventListener("click", function(){ buzz(); callCloseFilterPicker(); });
 /* v3.5.5: the VIEW button — Mirror view or True view for
    your own tile. Flips the tile on the spot and remembers
    the pick; the picture they get never changes. */

@@ -57,6 +57,25 @@
    handshake, and the other side sees the profile picture
    while the track is dark.
 
+   FILTERS (v3.5.6, Destin's word Dec 21: "make it the damn
+   filters better... better better better"): three kinds of
+   filter now. GRADE — the stacked-curve looks, retuned.
+   SMOOTH — Clean Up: the picture drawn twice, the top copy
+   shrunk small and soft, so skin smooths over and poor
+   light lifts a touch. OVERLAY — Cowboy (hat + shades) and
+   Hard Hat: real things drawn on the canvas that RIDE THE
+   FACE, from the face tracker in this file (the phone's own
+   face finder where it has one, a skin-tone tracker where
+   it does not; one smoother over both, so the hat glides
+   instead of jittering, and fades out soft when the face is
+   lost instead of snapping off). The pump no longer runs on
+   a blind timer: it draws on the camera's own frame clock
+   (requestVideoFrameCallback, with fallbacks), so a frame
+   is never drawn twice and never queues up stale. And the
+   FILTER button opens a real PICKER on both doors — big
+   chips, the look on DD's face, the name under each, None
+   first — instead of tapping blind through a cycle.
+
    ICE servers: Google's free STUN, plus the free Open Relay
    TURN (openrelayproject). Honest limit: a free TURN is a
    shared public gift, not a promise — on some networks a
@@ -223,16 +242,33 @@ var QUALITY = {
 var qualityDefault = "clear";   /* Destin's word: spotless first */
 /* v3.4: REAL filters — stacked curves (contrast, saturation,
    warmth, brightness working together), not a tint wash.
-   The set stays tight and plainly named. */
+   v3.5.6: the set grows up. Three kinds, all plainly named,
+   None always first:
+   - grade:   a stacked-curve look over the whole picture.
+   - smooth:  Clean Up — drawn twice in the pump (sharp base,
+              soft top copy), the big apps' skin trick, plus
+              a small lift so poor light reads kinder.
+   - overlay: Cowboy and Hard Hat — things that ride the
+              face, drawn from the face tracker below. Their
+              css is the gentle grade that rides UNDER the
+              art, so the whole picture still has a look. */
 var FILTERS = [
-  { id: "none",   label: "None",          css: "" },
-  { id: "warm",   label: "Warm",          css: "sepia(0.38) saturate(1.35) contrast(1.06) brightness(1.04) hue-rotate(-14deg)" },
-  { id: "cool",   label: "Cool",          css: "saturate(0.82) contrast(1.07) brightness(1.07) hue-rotate(8deg)" },
-  { id: "bw",     label: "Black & White", css: "grayscale(1) contrast(1.18) brightness(1.05)" },
-  { id: "vivid",  label: "Vivid",         css: "saturate(1.75) contrast(1.14) brightness(1.02)" },
-  { id: "golden", label: "Golden Hour",   css: "sepia(0.50) saturate(1.45) contrast(1.05) brightness(1.08) hue-rotate(-18deg)" },
-  { id: "studio", label: "Studio",        css: "contrast(1.12) brightness(1.06) saturate(1.08)" }
+  { id: "none",    label: "None",          kind: "grade",   css: "" },
+  { id: "clean",   label: "Clean Up",      kind: "smooth",  css: "brightness(1.05) contrast(1.03) saturate(1.10)" },
+  { id: "warm",    label: "Warm",          kind: "grade",   css: "sepia(0.34) saturate(1.32) contrast(1.06) brightness(1.04) hue-rotate(-12deg)" },
+  { id: "sunlight",label: "Sunlight",      kind: "grade",   css: "sepia(0.44) saturate(1.42) contrast(1.05) brightness(1.07) hue-rotate(-16deg)" },
+  { id: "cool",    label: "Cool",          kind: "grade",   css: "saturate(0.84) contrast(1.07) brightness(1.06) hue-rotate(8deg)" },
+  { id: "vivid",   label: "Vivid",         kind: "grade",   css: "saturate(1.72) contrast(1.13) brightness(1.02)" },
+  { id: "bw",      label: "Black & White", kind: "grade",   css: "grayscale(1) contrast(1.22) brightness(1.06)" },
+  { id: "cowboy",  label: "Cowboy",        kind: "overlay", art: "cowboy",
+    css: "sepia(0.22) saturate(1.25) contrast(1.05) brightness(1.04) hue-rotate(-10deg)" },
+  { id: "hardhat", label: "Hard Hat",      kind: "overlay", art: "hardhat",
+    css: "contrast(1.06) brightness(1.04) saturate(1.08)" }
 ];
+/* the v3.4 names keep working wherever they were written
+   down: Golden Hour is Sunlight now, Studio folded into
+   Clean Up */
+var FILTER_ALIAS = { golden: "sunlight", studio: "clean" };
 /* Smart step-down rungs for the filter pump (v3.4): if a
    phone cannot hold the full picture through the filter,
    the canvas steps down these scales — the SAME look (the
@@ -240,8 +276,367 @@ var FILTERS = [
    (stepped:true) so the screen can speak plainly. */
 var FILTER_SCALES = [1, 0.75, 0.5];
 function filterById(id){
+  if (FILTER_ALIAS[id]) id = FILTER_ALIAS[id];
   for (var i = 0; i < FILTERS.length; i++) if (FILTERS[i].id === id) return FILTERS[i];
   return FILTERS[0];
+}
+
+/* ---------- face tracking (v3.5.6) ----------
+   The overlay filters (Cowboy, Hard Hat) need the face —
+   where it is, how big, how it tilts — many times a second,
+   and STEADY: a hat that jitters reads broken even when it
+   is right. Two finders, one smoother:
+   - Finder one: the phone's own face finder (the FaceDetector
+     shape-detection door) where this browser/WebView has it.
+     It hands back a box, and on many phones the eyes too —
+     the eyes give the tilt, so the hat leans when he leans.
+   - Finder two: a skin-tone tracker that runs anywhere a
+     canvas does. It reads a small copy of the picture, finds
+     the biggest patch of skin near where the face was last,
+     and calls that the face. The light is measured first and
+     the test is done on the brightened numbers, so a dim
+     room or golden-hour glare does not lose the face.
+   Both finders only LOOK about nine times a second, on a
+   small picture — cheap. What the pump draws from is the
+   SMOOTHER (one-euro: still when he is still, quick when he
+   moves), run at the full frame rate, so the art glides
+   between looks and never snaps. A face not seen for a
+   breath is held, then the art fades out soft; a face found
+   again fades back in. Nothing here ever touches the
+   outgoing track's direction — the picture is never flipped. */
+function oeAlpha(cutoff, dt){
+  var tau = 1 / (2 * Math.PI * cutoff);
+  return 1 / (1 + tau / dt);
+}
+function OneEuro(minCutoff, beta){
+  this.minCutoff = minCutoff; this.beta = beta;
+  this.xPrev = null; this.dxPrev = 0; this.tPrev = 0;
+}
+OneEuro.prototype.reset = function(){ this.xPrev = null; this.dxPrev = 0; this.tPrev = 0; };
+OneEuro.prototype.filter = function(x, t){
+  if (this.xPrev === null) { this.xPrev = x; this.tPrev = t; return x; }
+  var dt = (t - this.tPrev) / 1000;
+  if (!(dt > 0)) dt = 1 / 60;
+  if (dt > 0.25) { this.xPrev = x; this.dxPrev = 0; this.tPrev = t; return x; }
+  this.tPrev = t;
+  var dx = (x - this.xPrev) / dt;
+  var aD = oeAlpha(1.0, dt);
+  var dxHat = aD * dx + (1 - aD) * this.dxPrev;
+  this.dxPrev = dxHat;
+  var a = oeAlpha(this.minCutoff + this.beta * Math.abs(dxHat), dt);
+  var out = a * x + (1 - a) * this.xPrev;
+  this.xPrev = out;
+  return out;
+};
+/* The skin finder: ImageData of a small frame in, a face box
+   {x, y, w, h} in frame fractions out (or null). Pure math —
+   the node checks run this exact function on made-up frames. */
+function skinFaceBox(img, w, h, prevCx, prevCy){
+  var d = img.data, n = w * h, i;
+  /* measure the light; test on brightened numbers so a dim
+     room still finds skin (ratios barely move, floors do) */
+  var lumSum = 0;
+  for (i = 0; i < n; i++) lumSum += (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10;
+  var lum = lumSum / n;
+  var gain = lum > 1 ? Math.min(2.4, Math.max(1, 112 / lum)) : 1;
+  var mask = new Uint8Array(n);
+  for (i = 0; i < n; i++){
+    var r0 = d[i * 4], g0 = d[i * 4 + 1], b0 = d[i * 4 + 2];
+    var sum = r0 + g0 + b0;
+    if (sum < 30) continue;                       /* near-black is not a face */
+    /* the test runs on CHROMA — each colour's share of the
+       pixel — which does not move when the light does, so a
+       dim room and a bright one read the same. (The first
+       cut scaled the colours themselves, which bent the
+       colour math and lost bright faces entirely; the node
+       checks caught it.) The gain is only a floor, so
+       darkness alone cannot fake skin. */
+    var rn = r0 / sum, gn = g0 / sum;
+    var mx = Math.max(r0, g0, b0), mn = Math.min(r0, g0, b0);
+    if (r0 * gain > 55 && rn >= 0.35 && rn <= 0.56 && gn >= 0.27 && gn <= 0.41 &&
+        r0 >= g0 && g0 >= b0 - 6 && (mx - mn) >= 14 && (r0 - g0) >= 8)
+      mask[i] = 1;
+  }
+  /* denoise: a lone speck is not skin — keep a pixel only if
+     at least two of its four neighbours are skin too */
+  var clean = new Uint8Array(n);
+  for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++){
+    var j = y * w + x;
+    if (mask[j] && (mask[j - 1] + mask[j + 1] + mask[j - w] + mask[j + w]) >= 2) clean[j] = 1;
+  }
+  /* largest patch of skin; a patch near the last face wins
+     ties, so a hand or a wood wall does not steal the hat */
+  var seen = new Uint8Array(n), best = null, stack = [];
+  for (i = 0; i < n; i++){
+    if (!clean[i] || seen[i]) continue;
+    var area = 0, minX = w, maxX = 0, minY = h, maxY = 0;
+    stack.length = 0; stack.push(i); seen[i] = 1;
+    while (stack.length){
+      var p = stack.pop(), px = p % w, py = (p / w) | 0;
+      area++;
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      if (px > 0     && clean[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack.push(p - 1); }
+      if (px < w - 1 && clean[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack.push(p + 1); }
+      if (py > 0     && clean[p - w] && !seen[p - w]) { seen[p - w] = 1; stack.push(p - w); }
+      if (py < h - 1 && clean[p + w] && !seen[p + w]) { seen[p + w] = 1; stack.push(p + w); }
+    }
+    if (area < n * 0.02) continue;               /* a speck, not a face */
+    var bw = maxX - minX + 1, bh = maxY - minY + 1;
+    if (bw * bh > n * 0.9) continue;             /* the whole frame is not a face */
+    /* a face on a call never fills the frame edge to edge:
+       a patch hugging three or more edges is the room
+       itself wearing the light's colour, not a face — call
+       it nothing rather than pin the hat on the wall */
+    var edges = (minX <= 0 ? 1 : 0) + (maxX >= w - 1 ? 1 : 0) +
+                (minY <= 0 ? 1 : 0) + (maxY >= h - 1 ? 1 : 0);
+    if (edges >= 3) continue;
+    var ccx = (minX + maxX + 1) / 2 / w, ccy = (minY + maxY + 1) / 2 / h;
+    var score = area;
+    if (prevCx !== null && prevCx !== undefined) {
+      var ddx = ccx - prevCx, ddy = ccy - prevCy;
+      score = area / (1 + 6 * Math.sqrt(ddx * ddx + ddy * ddy));
+    }
+    if (!best || score > best.score)
+      best = { score: score, x: minX / w, y: minY / h, w: bw / w, h: bh / h };
+  }
+  if (!best) return null;
+  /* a skin patch runs long when the neck joins in — a face
+     is never much taller than wide; trim the extra off the
+     bottom, and give the box a breath of width for the hair */
+  if (best.h > best.w * 1.45) best.h = best.w * 1.45;
+  var grow = best.w * 0.05;
+  best.x = Math.max(0, best.x - grow); best.w = Math.min(1 - best.x, best.w + grow * 2);
+  return best;
+}
+function FaceTracker(){
+  this.video = null; this.timer = null; this.onFound = null;
+  this.aCanvas = null; this.aCtx = null;
+  this.detector = null; this.detectorDead = false;
+  this.raw = null; this.rawAt = 0; this.found = false;
+  this.fx = {
+    cx: new OneEuro(1.5, 0.02), cy: new OneEuro(1.5, 0.02),
+    w:  new OneEuro(1.2, 0.01), h:  new OneEuro(1.2, 0.01),
+    ang: new OneEuro(2.0, 0.01)
+  };
+}
+FaceTracker.prototype.start = function(video, onFound){
+  this.stop();
+  this.video = video || null;
+  this.onFound = onFound || null;
+  if (!this.video) return;
+  var self = this;
+  this.timer = setInterval(function(){ self.detect(); }, 110);
+  self.detect();
+};
+FaceTracker.prototype.stop = function(){
+  if (this.timer) { clearInterval(this.timer); this.timer = null; }
+  this.video = null; this.raw = null; this.rawAt = 0;
+  if (this.found) { this.found = false; if (this.onFound) this.onFound(false); }
+  this.onFound = null;
+  for (var k in this.fx) this.fx[k].reset();
+};
+FaceTracker.prototype.noteRaw = function(box, ang){
+  /* box in fractions; ang in radians (0 when unknown) */
+  this.raw = { cx: box.x + box.w / 2, cy: box.y + box.h / 2, w: box.w, h: box.h, ang: ang || 0 };
+  this.rawAt = Date.now();
+  if (!this.found) { this.found = true; if (this.onFound) this.onFound(true); }
+};
+FaceTracker.prototype.detect = function(){
+  var vid = this.video;
+  if (!vid || vid.readyState < 2 || !vid.videoWidth) return;
+  var self = this;
+  if (!this.aCanvas) {
+    try { this.aCanvas = document.createElement("canvas"); this.aCtx = this.aCanvas.getContext("2d", { willReadFrequently: true }); }
+    catch(e){ return; }
+    if (!this.aCtx) return;
+  }
+  var AW = 144, AH = Math.max(2, Math.round(AW * vid.videoHeight / vid.videoWidth));
+  if (this.aCanvas.width !== AW || this.aCanvas.height !== AH) {
+    this.aCanvas.width = AW; this.aCanvas.height = AH;
+  }
+  try { this.aCtx.drawImage(vid, 0, 0, AW, AH); } catch(e){ return; }
+  if (!this.detector && !this.detectorDead && typeof FaceDetector !== "undefined") {
+    try { this.detector = new FaceDetector({ fastMode: false, maxDetectedFaces: 1 }); }
+    catch(e){ this.detectorDead = true; }
+  }
+  if (this.detector) {
+    var prev = this.raw;
+    this.detector.detect(this.aCanvas).then(function(faces){
+      if (!self.video) return;                       /* stopped while looking */
+      if (faces && faces.length) {
+        var f = faces[0], bb = f.boundingBox, ang = 0, le = null, re = null;
+        (f.landmarks || []).forEach(function(lm){
+          if (lm.type === "leftEye" && lm.locations && lm.locations[0]) le = lm.locations[0];
+          if (lm.type === "rightEye" && lm.locations && lm.locations[0]) re = lm.locations[0];
+        });
+        if (le && re) ang = Math.atan2(re.y - le.y, re.x - le.x);
+        self.noteRaw({ x: bb.x / AW, y: bb.y / AH, w: bb.width / AW, h: bb.height / AH }, ang);
+      } else if (prev && Date.now() - self.rawAt > 700) {
+        /* the phone's finder sees nobody — let the skin
+           tracker take a turn before the face is called lost */
+        self.detectSkin();
+      }
+    }).catch(function(){
+      self.detectorDead = true; self.detector = null;
+      self.detectSkin();
+    });
+    return;
+  }
+  this.detectSkin();
+};
+FaceTracker.prototype.detectSkin = function(){
+  var img = null;
+  try { img = this.aCtx.getImageData(0, 0, this.aCanvas.width, this.aCanvas.height); }
+  catch(e){ return; }
+  var prev = this.raw;
+  var box = skinFaceBox(img, this.aCanvas.width, this.aCanvas.height,
+                        prev ? prev.cx : null, prev ? prev.cy : null);
+  if (box) this.noteRaw(box, prev ? prev.ang : 0);
+};
+/* The smoothed face for this frame, or null. Carries an
+   alpha: full while the face is seen, fading over the last
+   breath after it is lost — the art rides the fade. */
+FaceTracker.prototype.sample = function(now){
+  if (!this.raw) return null;
+  var age = now - this.rawAt;
+  if (age > 900) {
+    if (this.found) { this.found = false; if (this.onFound) this.onFound(false); }
+    if (age > 4000) { this.raw = null; return null; }
+  }
+  var r = this.raw;
+  return {
+    cx: this.fx.cx.filter(r.cx, now), cy: this.fx.cy.filter(r.cy, now),
+    w: this.fx.w.filter(r.w, now),    h: this.fx.h.filter(r.h, now),
+    ang: this.fx.ang.filter(r.ang, now),
+    alpha: age <= 250 ? 1 : Math.max(0, 1 - (age - 250) / 400)
+  };
+};
+
+/* ---------- the overlay art (v3.5.6) ----------
+   Drawn fresh every frame from the smoothed face — vector
+   shapes, so the art is sharp at any picture size and costs
+   no downloads. Soft shadow first, so the piece sits ON the
+   head instead of floating over it; edges are the shapes'
+   own curves, nothing is cut out of the picture, so there
+   is no halo to bleed. */
+function rr(ctx, x, y, w, h, r){
+  if (w < 2 * r) r = w / 2; if (h < 2 * r) r = h / 2;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawShades(ctx, fw){
+  var lw = fw * 0.40, lh = fw * 0.27, gap = fw * 0.07;
+  var grad = ctx.createLinearGradient(0, -lh / 2, 0, lh / 2);
+  grad.addColorStop(0, "#2A2E33"); grad.addColorStop(0.45, "#101216"); grad.addColorStop(1, "#1B1E22");
+  ctx.fillStyle = grad;
+  [-1, 1].forEach(function(s){
+    var cx = s * (gap / 2 + lw / 2);
+    rr(ctx, cx - lw / 2, -lh / 2, lw, lh, lh * 0.38); ctx.fill();
+    /* the temple arm, running back toward the ear */
+    ctx.strokeStyle = "#101216"; ctx.lineWidth = fw * 0.035; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(s * (gap / 2 + lw), -lh * 0.22);
+    ctx.lineTo(s * fw * 0.54, -lh * 0.34); ctx.stroke();
+    /* one soft shine streak per lens */
+    ctx.save();
+    rr(ctx, cx - lw / 2, -lh / 2, lw, lh, lh * 0.38); ctx.clip();
+    ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = fw * 0.05;
+    ctx.beginPath(); ctx.moveTo(cx - lw * 0.30, lh * 0.42);
+    ctx.lineTo(cx + lw * 0.05, -lh * 0.46); ctx.stroke();
+    ctx.restore();
+  });
+  /* the bridge */
+  ctx.strokeStyle = "#101216"; ctx.lineWidth = fw * 0.045;
+  ctx.beginPath(); ctx.moveTo(-gap / 2 - fw * 0.01, -lh * 0.18);
+  ctx.quadraticCurveTo(0, -lh * 0.34, gap / 2 + fw * 0.01, -lh * 0.18); ctx.stroke();
+}
+function drawCowboyHat(ctx, fw){
+  /* soft shadow on the head, then the brim, then the crown */
+  ctx.fillStyle = "rgba(0,0,0,0.16)";
+  ctx.beginPath(); ctx.ellipse(0, fw * 0.055, fw * 0.80, fw * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  var brim = ctx.createLinearGradient(0, -fw * 0.10, 0, fw * 0.10);
+  brim.addColorStop(0, "#C08D4E"); brim.addColorStop(1, "#8A5A2B");
+  ctx.fillStyle = brim;
+  ctx.beginPath(); ctx.ellipse(0, 0, fw * 0.84, fw * 0.155, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(70,42,14,0.55)"; ctx.lineWidth = fw * 0.014;
+  ctx.beginPath(); ctx.ellipse(0, 0, fw * 0.84, fw * 0.155, 0, 0, Math.PI * 2); ctx.stroke();
+  var crown = ctx.createLinearGradient(0, -fw * 0.56, 0, fw * 0.02);
+  crown.addColorStop(0, "#B98A4C"); crown.addColorStop(1, "#96662F");
+  ctx.fillStyle = crown;
+  ctx.beginPath();
+  ctx.moveTo(-fw * 0.335, fw * 0.01);
+  ctx.bezierCurveTo(-fw * 0.35, -fw * 0.34, -fw * 0.27, -fw * 0.50, -fw * 0.13, -fw * 0.53);
+  ctx.quadraticCurveTo(0, -fw * 0.575, fw * 0.13, -fw * 0.53);
+  ctx.bezierCurveTo(fw * 0.27, -fw * 0.50, fw * 0.35, -fw * 0.34, fw * 0.335, fw * 0.01);
+  ctx.quadraticCurveTo(0, fw * 0.045, -fw * 0.335, fw * 0.01);
+  ctx.closePath(); ctx.fill();
+  /* the center dent */
+  ctx.strokeStyle = "rgba(70,42,14,0.35)"; ctx.lineWidth = fw * 0.02;
+  ctx.beginPath(); ctx.moveTo(0, -fw * 0.545);
+  ctx.quadraticCurveTo(0, -fw * 0.44, 0, -fw * 0.30); ctx.stroke();
+  /* the band */
+  ctx.fillStyle = "#4A2C12";
+  ctx.beginPath();
+  ctx.moveTo(-fw * 0.338, -fw * 0.055);
+  ctx.quadraticCurveTo(0, -fw * 0.02, fw * 0.338, -fw * 0.055);
+  ctx.lineTo(fw * 0.335, fw * 0.012);
+  ctx.quadraticCurveTo(0, fw * 0.048, -fw * 0.335, fw * 0.012);
+  ctx.closePath(); ctx.fill();
+}
+function drawHardHat(ctx, fw){
+  ctx.fillStyle = "rgba(0,0,0,0.15)";
+  ctx.beginPath(); ctx.ellipse(0, fw * 0.075, fw * 0.66, fw * 0.10, 0, 0, Math.PI * 2); ctx.fill();
+  var dome = ctx.createLinearGradient(0, -fw * 0.52, 0, fw * 0.03);
+  dome.addColorStop(0, "#FFE066"); dome.addColorStop(0.6, "#FFD83D"); dome.addColorStop(1, "#F0B429");
+  ctx.fillStyle = dome;
+  ctx.beginPath();
+  ctx.moveTo(-fw * 0.56, fw * 0.02);
+  ctx.bezierCurveTo(-fw * 0.56, -fw * 0.36, -fw * 0.34, -fw * 0.52, 0, -fw * 0.52);
+  ctx.bezierCurveTo(fw * 0.34, -fw * 0.52, fw * 0.56, -fw * 0.36, fw * 0.56, fw * 0.02);
+  ctx.quadraticCurveTo(0, fw * 0.055, -fw * 0.56, fw * 0.02);
+  ctx.closePath(); ctx.fill();
+  /* the ridge down the middle */
+  ctx.fillStyle = "#F5C93F";
+  rr(ctx, -fw * 0.055, -fw * 0.575, fw * 0.11, fw * 0.56, fw * 0.05); ctx.fill();
+  ctx.strokeStyle = "rgba(146,104,10,0.5)"; ctx.lineWidth = fw * 0.012;
+  rr(ctx, -fw * 0.055, -fw * 0.575, fw * 0.11, fw * 0.56, fw * 0.05); ctx.stroke();
+  /* the brim */
+  var br = ctx.createLinearGradient(0, -fw * 0.03, 0, fw * 0.09);
+  br.addColorStop(0, "#FFD83D"); br.addColorStop(1, "#E8A812");
+  ctx.fillStyle = br;
+  ctx.beginPath(); ctx.ellipse(0, fw * 0.045, fw * 0.70, fw * 0.085, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(146,104,10,0.45)"; ctx.lineWidth = fw * 0.012;
+  ctx.beginPath(); ctx.ellipse(0, fw * 0.045, fw * 0.70, fw * 0.085, 0, 0, Math.PI * 2); ctx.stroke();
+}
+/* Ride the art on the smoothed face. face is in fractions;
+   the box is forehead-to-chin, so the eye line sits about
+   44% down it and the hat sits on its top edge. */
+function drawOverlayArt(ctx, art, face, W, H){
+  var fw = face.w * W, fh = face.h * H;
+  var cx = face.cx * W, top = (face.cy - face.h / 2) * H;
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, face.alpha));
+  if (art === "cowboy") {
+    ctx.save();
+    ctx.translate(cx, top + fh * 0.44); ctx.rotate(face.ang || 0);
+    drawShades(ctx, fw);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, top + fh * 0.10); ctx.rotate((face.ang || 0) * 0.8);
+    drawCowboyHat(ctx, fw);
+    ctx.restore();
+  } else if (art === "hardhat") {
+    ctx.save();
+    ctx.translate(cx, top + fh * 0.13); ctx.rotate((face.ang || 0) * 0.8);
+    drawHardHat(ctx, fw);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function Call(opts){
@@ -256,6 +651,16 @@ function Call(opts){
   this.filterStream = null; this.filterTrack = null; this.pumpTimer = null;
   this.filterScaleIdx = 0; this.filterW = 0; this.filterH = 0; this.filterFps = 0;
   this.pumpFrames = 0; this.pumpDrawMs = 0; this.pumpWindowStart = 0;
+  /* v3.5.6: the filter the pump is wearing right now (the
+     draw loop reads it every frame, so a switch lands on the
+     very next frame — no rebuild, no frozen beat), the small
+     soft copy Clean Up blends from, the face tracker for the
+     overlay filters, and the pump's frame-clock handles */
+  this.activeFilter = FILTERS[0];
+  this.softCanvas = null; this.softCtx = null;
+  this.tracker = null;
+  this.pumpAlive = false; this.pumpHandle = 0; this.pumpDriver = "";
+  this.pumpBusy = false; this.pumpLastDraw = 0;
   this.cameraOff = false; this.videoDenied = false;
   this.onLocalStream = opts.onLocalStream || function(){};
   this.callId = opts.callId || newCallId();
@@ -454,13 +859,40 @@ Call.prototype.filterTarget = function(){
            fps: q.framerate };
 };
 Call.prototype.filterStateInfo = function(f){
-  return { filter: f.id, sent: true,
+  var info = { filter: f.id, sent: true, kind: f.kind || "grade",
            w: this.filterW, h: this.filterH, fps: this.filterFps,
            stepped: (this.filterScaleIdx || 0) > 0 };
+  if (f.kind === "overlay") info.face = !!(this.tracker && this.tracker.found);
+  return info;
+};
+/* the tracker's found/lost word reaches the screen, so the
+   note can say "looking for your face" honestly */
+Call.prototype.syncTracker = function(){
+  var f = this.activeFilter;
+  var self = this;
+  if (f && f.kind === "overlay" && this.filterMode === "sent" && this.filterVideo) {
+    if (!this.tracker) this.tracker = new FaceTracker();
+    if (this.tracker.video !== this.filterVideo) {
+      this.tracker.start(this.filterVideo, function(){
+        if (self.activeFilter === f && self.filterMode === "sent")
+          self.setState("filter", self.filterStateInfo(f));
+      });
+    }
+  } else if (this.tracker) {
+    this.tracker.stop();
+  }
 };
 Call.prototype.stopFilterPump = function(restore){
   var self = this;
-  if (self.pumpTimer) { clearInterval(self.pumpTimer); self.pumpTimer = null; }
+  self.pumpAlive = false;
+  if (self.pumpDriver === "interval" && self.pumpTimer) { clearInterval(self.pumpTimer); self.pumpTimer = null; }
+  if (self.pumpDriver === "raf" && self.pumpHandle && typeof cancelAnimationFrame === "function")
+    try { cancelAnimationFrame(self.pumpHandle); } catch(e){}
+  if (self.pumpDriver === "rvfc" && self.pumpHandle && self.filterVideo &&
+      typeof self.filterVideo.cancelVideoFrameCallback === "function")
+    try { self.filterVideo.cancelVideoFrameCallback(self.pumpHandle); } catch(e){}
+  self.pumpDriver = ""; self.pumpHandle = 0; self.pumpBusy = false;
+  if (self.tracker) { self.tracker.stop(); self.tracker = null; }
   if (restore && self.filterMode === "sent" && self.pc && self.stream) {
     var sender = self.videoSender();
     var raw = self.stream.getVideoTracks()[0];
@@ -470,6 +902,8 @@ Call.prototype.stopFilterPump = function(restore){
   if (self.filterTrack) { try { self.filterTrack.stop(); } catch(e){} self.filterTrack = null; }
   if (self.filterVideo) { try { self.filterVideo.srcObject = null; } catch(e){} self.filterVideo = null; }
   self.filterStream = null; self.filterCanvas = null; self.filterCtx = null;
+  self.softCanvas = null; self.softCtx = null;
+  self.activeFilter = FILTERS[0];
   self.filterMode = "none";
   self.filterScaleIdx = 0; self.filterW = 0; self.filterH = 0; self.filterFps = 0;
   self.pumpFrames = 0; self.pumpDrawMs = 0; self.pumpWindowStart = 0;
@@ -511,7 +945,7 @@ Call.prototype.startFilterPump = function(f){
        person's own preview and says so on screen */
     self.stopFilterPump(true);
     self.filterMode = "preview";
-    self.setState("filter", { filter: f.id, sent: false });
+    self.setState("filter", { filter: f.id, sent: false, kind: f.kind || "grade" });
     return;
   }
   self.filterW = t.w; self.filterH = t.h; self.filterFps = t.fps;
@@ -521,13 +955,62 @@ Call.prototype.startFilterPump = function(f){
   var started = vid.play ? vid.play() : null;
   if (started && started.catch) started.catch(function(){});
   self.filterCanvas = canvas; self.filterCtx = ctx; self.filterVideo = vid;
+  self.activeFilter = f;
   self.pumpFrames = 0; self.pumpDrawMs = 0; self.pumpWindowStart = Date.now();
-  var frameMs = Math.max(10, Math.round(1000 / t.fps));
-  self.pumpTimer = setInterval(function(){
+  /* v3.5.6: ONE draw, called by the frame clock below. It
+     reads the CURRENT filter (self.activeFilter) every time,
+     so a switch — grade to grade, grade to Cowboy, Cowboy
+     to none — lands on the very next frame with no rebuild
+     and no frozen beat. A draw that is still working when
+     the next frame lands is SKIPPED, never queued: a stale
+     frame is worse than a missed one. */
+  var drawFrame = function(){
+    if (!self.pumpAlive || self.pumpBusy) return;
     if (vid.readyState < 2) return;
+    self.pumpBusy = true;
     var t0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-    try { ctx.drawImage(vid, 0, 0, canvas.width, canvas.height); } catch(e){ return; }
+    try {
+      var af = self.activeFilter || f;
+      var W = canvas.width, H = canvas.height;
+      if (af.kind === "smooth") {
+        /* Clean Up: keep a small copy of the picture; draw
+           the sharp frame, then the small copy stretched
+           back over it at a whisper of strength — the
+           stretch is the softness, skin smooths, the eyes
+           and edges stay read from the sharp copy under it */
+        if (!self.softCanvas) {
+          self.softCanvas = document.createElement("canvas");
+          self.softCtx = self.softCanvas.getContext("2d");
+        }
+        var sw = Math.max(2, Math.round(W / 5)), sh = Math.max(2, Math.round(H / 5));
+        if (self.softCanvas.width !== sw || self.softCanvas.height !== sh) {
+          self.softCanvas.width = sw; self.softCanvas.height = sh;
+        }
+        var sctx = self.softCtx;
+        try { sctx.filter = "none"; } catch(e){}
+        sctx.drawImage(vid, 0, 0, sw, sh);
+        try { ctx.filter = af.css; } catch(e){}
+        ctx.globalAlpha = 1;
+        ctx.drawImage(vid, 0, 0, W, H);
+        try { ctx.filter = "saturate(1.05) brightness(1.02)"; } catch(e){}
+        ctx.globalAlpha = 0.38;
+        ctx.drawImage(self.softCanvas, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+        try { ctx.filter = "none"; } catch(e){}
+      } else {
+        try { ctx.filter = af.css; } catch(e){}
+        ctx.globalAlpha = 1;
+        ctx.drawImage(vid, 0, 0, W, H);
+        try { ctx.filter = "none"; } catch(e){}
+      }
+      if (af.kind === "overlay" && self.tracker) {
+        var face = self.tracker.sample(Date.now());
+        if (face && face.alpha > 0.03)
+          drawOverlayArt(ctx, af.art, face, W, H);
+      }
+    } catch(e){ self.pumpBusy = false; return; }
     var t1 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    self.pumpBusy = false;
     self.pumpFrames++; self.pumpDrawMs += (t1 - t0);
     /* every ~1.5 s of pumping, judge the phone honestly:
        if the drawing is eating the frame budget, step
@@ -544,29 +1027,67 @@ Call.prototype.startFilterPump = function(f){
         canvas.width = nt.w; canvas.height = nt.h;
         /* resizing wiped the context state (see above):
            lay the look straight back on, same curve */
-        try { ctx.filter = f.css; } catch(e){}
+        try { ctx.filter = (self.activeFilter || f).css; } catch(e){}
         self.filterW = nt.w; self.filterH = nt.h;
-        self.setState("filter", self.filterStateInfo(f));
+        self.setState("filter", self.filterStateInfo(self.activeFilter || f));
       }
       self.pumpFrames = 0; self.pumpDrawMs = 0; self.pumpWindowStart = now;
     }
-  }, frameMs);
+  };
+  /* The frame clock (v3.5.6): draw when the CAMERA brings a
+     new frame, not when a blind timer guesses — the old
+     timer drew the same frame twice and skipped others,
+     which read on screen as jitter. Best road first:
+     requestVideoFrameCallback on the pump's own video;
+     then the animation clock with a frame-rate gate; the
+     old timer only where neither exists. */
+  self.pumpAlive = true;
+  self.pumpLastDraw = 0;
+  var frameMs = Math.max(10, Math.round(1000 / t.fps));
+  if (typeof vid.requestVideoFrameCallback === "function") {
+    self.pumpDriver = "rvfc";
+    var rvfcTick = function(){
+      if (!self.pumpAlive) return;
+      drawFrame();
+      if (self.pumpAlive) {
+        try { self.pumpHandle = vid.requestVideoFrameCallback(rvfcTick); }
+        catch(e){ self.pumpDriver = ""; }
+      }
+    };
+    try { self.pumpHandle = vid.requestVideoFrameCallback(rvfcTick); }
+    catch(e){ self.pumpDriver = ""; }
+  }
+  if (!self.pumpDriver && typeof requestAnimationFrame === "function") {
+    self.pumpDriver = "raf";
+    var rafTick = function(){
+      if (!self.pumpAlive) return;
+      var n = Date.now();
+      if (n - self.pumpLastDraw >= frameMs * 0.9) { self.pumpLastDraw = n; drawFrame(); }
+      if (self.pumpAlive) self.pumpHandle = requestAnimationFrame(rafTick);
+    };
+    self.pumpHandle = requestAnimationFrame(rafTick);
+  }
+  if (!self.pumpDriver) {
+    self.pumpDriver = "interval";
+    self.pumpTimer = setInterval(drawFrame, frameMs);
+  }
   var cs = null;
   try { cs = canvas.captureStream(t.fps); } catch(e){}
   var ct = cs ? cs.getVideoTracks()[0] : null;
   if (!ct) { self.stopFilterPump(false); self.filterMode = "preview";
-    self.setState("filter", { filter: f.id, sent: false }); return; }
+    self.setState("filter", { filter: f.id, sent: false, kind: f.kind || "grade" }); return; }
   self.filterStream = cs; self.filterTrack = ct;
   if (self.cameraOff) { try { ct.enabled = false; } catch(e){} }
   sender.replaceTrack(ct).then(function(){
     self.filterMode = "sent";
     self.tuneVideoSender();
     self.onLocalStream(new MediaStream([ct]));   /* preview shows the sent look */
+    self.syncTracker();
     self.setState("filter", self.filterStateInfo(f));
   }).catch(function(){
     self.stopFilterPump(false);
     self.filterMode = "preview";
-    self.setState("filter", { filter: f.id, sent: false });
+    self.setState("filter", { filter: f.id, sent: false, kind: f.kind || "grade" });
   });
 };
 Call.prototype.setFilter = function(id){
@@ -577,13 +1098,28 @@ Call.prototype.setFilter = function(id){
     var had = self.filterMode;
     self.stopFilterPump(true);
     if (had === "sent" && self.stream) self.onLocalStream(self.stream);
-    self.setState("filter", { filter: "none", sent: true });
+    self.setState("filter", { filter: "none", sent: true, kind: "grade" });
     return;
   }
   if (self.filterMode === "sent" && self.filterCtx) {
-    /* already pumping: just lay the new look on */
+    /* v3.5.6: already pumping — the draw loop reads the
+       current filter every frame, so the switch is just
+       naming the new one: it lands on the very next frame,
+       grade, Clean Up or Cowboy alike, and the tracker
+       starts or stops to match. No rebuild, no frozen
+       frame, no renegotiation. */
+    self.activeFilter = f;
     try { self.filterCtx.filter = f.css; } catch(e){}
+    self.syncTracker();
     self.setState("filter", self.filterStateInfo(f));
+    return;
+  }
+  if (self.filterMode === "preview") {
+    /* preview-only door: the host paints the css on the
+       person's own preview; overlay kinds ride their base
+       grade there and say so (see the hosts' notes) */
+    self.activeFilter = f;
+    self.setState("filter", { filter: f.id, sent: false, kind: f.kind || "grade" });
     return;
   }
   self.filterScaleIdx = 0;
@@ -1022,7 +1558,12 @@ window.DDCall = {
      untouched unless a test page sets these. */
   _test: {
     setRingTimeoutMs: function(ms){ if (ms > 0) RING_TIMEOUT_MS = ms; },
-    setDropGraceMs: function(ms){ if (ms > 0) DROP_GRACE_MS = ms; }
+    setDropGraceMs: function(ms){ if (ms > 0) DROP_GRACE_MS = ms; },
+    /* v3.5.6: the filter checks drive the real tracker
+       math on made-up frames — same reason as the clocks */
+    skinFaceBox: skinFaceBox,
+    OneEuro: OneEuro,
+    FaceTracker: FaceTracker
   },
   setDefaultQuality: function(q){ if (q === "clear" || q === "lean") qualityDefault = q; },
   getDefaultQuality: function(){ return qualityDefault; },

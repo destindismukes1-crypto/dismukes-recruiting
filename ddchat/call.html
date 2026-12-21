@@ -116,6 +116,29 @@ body.videocall.incall .ptimer{top:calc(108px + env(safe-area-inset-top));font-si
 #callbar button.round.off{opacity:.55;}
 #callbar button.round.red{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
 #callbar .btnrow.extras button{min-height:44px;padding:8px 6px;font-size:14.5px;}
+/* v3.5.6: THE FILTER PICKER — a sheet that slides up over
+   the call bar. Big chips, the look itself on DD's face,
+   the name under each, None first, the one you are wearing
+   ringed in green. One tap picks it and the sheet goes
+   away — the new look is on the very next frame. */
+#filterSheet{position:fixed;left:0;right:0;bottom:0;z-index:50;
+  background:rgba(10,14,11,.97);border-top:2px solid rgba(255,255,255,.16);
+  padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:12px;align-items:center;}
+#filterSheet.hidden{display:none;}
+#filterSheet .fsTitle{font-size:17px;font-weight:800;letter-spacing:.04em;}
+#filterRow{display:flex;gap:12px;width:100%;max-width:640px;overflow-x:auto;
+  padding:4px 2px 8px;-webkit-overflow-scrolling:touch;}
+.fchip{flex:0 0 auto;width:88px;background:var(--card);border:3px solid transparent;
+  border-radius:16px;padding:8px 4px 7px;cursor:pointer;font-family:inherit;color:var(--light);}
+.fchip.sel{border-color:var(--green-bright);background:var(--card2);}
+.fchip .thumb{position:relative;display:block;width:68px;height:68px;margin:0 auto;border-radius:12px;
+  overflow:hidden;background:#0A0D0B;}
+.fchip .nm{display:block;}
+.fchip .thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.fchip .thumb svg{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;}
+.fchip .nm{font-size:13.5px;font-weight:800;text-align:center;margin-top:6px;line-height:1.15;}
+#filterDone{width:100%;max-width:640px;min-height:52px;font-size:18px;}
 </style>
 </head>
 <body>
@@ -153,6 +176,11 @@ body.videocall.incall .ptimer{top:calc(108px + env(safe-area-inset-top));font-si
   </div>
   <p class="foot" id="pFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
+  </div>
+  <div id="filterSheet" class="hidden">
+    <div class="fsTitle">PICK A FILTER</div>
+    <div id="filterRow"></div>
+    <button id="filterDone" class="green">DONE</button>
   </div>
   <audio id="remoteAudio" autoplay playsinline></audio>
   <audio id="ringAudio" loop preload="auto"></audio>
@@ -381,9 +409,24 @@ function onState(st, info){
     var f = DDCall.filterById(info.filter);
     filterLabel = f.label;
     $("filterBtn").textContent = "FILTER: " + f.label.toUpperCase();
+    paintFilterChips();
     if (info.filter === "none") { $("localVideo").style.filter = ""; $("pNote").textContent = ""; }
+    else if (info.sent && f.kind === "overlay") {
+      /* v3.5.6: the hat filters — say whether the tracker
+         is riding his face right now, honestly */
+      $("localVideo").style.filter = "";
+      $("pNote").textContent = info.face
+        ? "Filter on: " + f.label + " — it rides your face as you move. That is the picture they see."
+        : "Filter on: " + f.label + " — looking for your face to set it on… face the camera in good light.";
+    }
     else if (info.sent && info.stepped) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — same look, running a touch lighter so your phone keeps up. That is the picture they see."; }
     else if (info.sent) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — full picture, that is the picture they see."; }
+    else if (f.kind === "overlay") {
+      /* honest label: the hat needs the canvas road; this
+         phone does not have it, so nothing fake is worn */
+      $("localVideo").style.filter = "";
+      $("pNote").textContent = f.label + " needs the full picture road, which this phone does not have — your picture stays plain.";
+    }
     else {
       /* honest label: this phone shows the look on its
          own preview only; the sent picture is plain */
@@ -435,6 +478,7 @@ function onState(st, info){
     document.body.classList.remove("incall");
     endPreview();
     ["answerBtn","noBtn","showMeBtn","dontShowBtn","endBtn","muteBtn","camBtn","flipBtn","speakerBtn","qualityBtn","filterBtn","viewBtn"].forEach(function(id){ $(id).classList.add("hidden"); });
+    closeFilterPicker();
     showVideoChrome(false);
     $("localVideo").style.display = "none";
     $("localVideo").style.filter = "";
@@ -564,7 +608,47 @@ $("qualityBtn").addEventListener("click", function(){
   DDCall.setDefaultQuality(q);
   if (call) call.setQuality(q); else paintType();
 });
-$("filterBtn").addEventListener("click", function(){ if (call) call.cycleFilter(); });
+/* v3.5.6: the FILTER button opens the PICKER — no more
+   tapping blind through a cycle. The chips are built from
+   the engine's own list, so both doors always offer the
+   same filters in the same order, None first. The thumb is
+   DD's face wearing the look (the grade laid on by the
+   browser itself; the Cowboy and Hard Hat art rides on
+   top as a drawing). */
+var ART_SVG = {
+  cowboy: '<svg viewBox="0 0 100 84"><g><ellipse cx="50" cy="34" rx="47" ry="9" fill="#A8742C"/><path d="M29 34 C29 14 39 7 50 7 C61 7 71 14 71 34 C59 30 41 30 29 34Z" fill="#96662F"/><rect x="29" y="27" width="42" height="6" fill="#4A2C12"/></g><g fill="#14161A"><rect x="18" y="52" width="27" height="17" rx="6"/><rect x="55" y="52" width="27" height="17" rx="6"/><rect x="43" y="57" width="14" height="5"/></g></svg>',
+  hardhat: '<svg viewBox="0 0 100 84"><path d="M15 36 C15 14 31 5 50 5 C69 5 85 14 85 36 C68 32 32 32 15 36Z" fill="#FFD83D"/><rect x="45" y="1" width="10" height="33" rx="4" fill="#F5C93F"/><ellipse cx="50" cy="38" rx="48" ry="7" fill="#E8A812"/></svg>'
+};
+function buildFilterChips(){
+  var row = $("filterRow");
+  row.innerHTML = "";
+  DDCall.FILTERS.forEach(function(f){
+    var b = document.createElement("button");
+    b.className = "fchip"; b.dataset.fid = f.id;
+    var art = (f.kind === "overlay" && ART_SVG[f.art]) ? ART_SVG[f.art] : "";
+    b.innerHTML = '<span class="thumb"><img src="dd-face.png" alt="" style="filter:' +
+      (f.css || "none") + '">' + art + '</span><span class="nm">' + f.label + "</span>";
+    b.addEventListener("click", function(){
+      if (call) call.setFilter(f.id);
+      closeFilterPicker();
+    });
+    row.appendChild(b);
+  });
+  paintFilterChips();
+}
+function paintFilterChips(){
+  var cur = call ? call.filterId : "none";
+  var row = $("filterRow");
+  for (var i = 0; i < row.children.length; i++)
+    row.children[i].classList.toggle("sel", row.children[i].dataset.fid === cur);
+}
+function openFilterPicker(){
+  buildFilterChips();
+  $("filterSheet").classList.remove("hidden");
+}
+function closeFilterPicker(){ $("filterSheet").classList.add("hidden"); }
+$("filterBtn").addEventListener("click", function(){ if (call) openFilterPicker(); });
+$("filterDone").addEventListener("click", closeFilterPicker);
 /* v3.5.5: the VIEW button — Mirror view or True view for
    your own tile. Flips the tile on the spot and remembers
    the pick; the picture they get never changes. */
