@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101412">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DD Chat">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>DD Chat — Destin's own road</title>
+<style>
+:root{
+  --green:#168C3C; --green-bright:#1DB954; --green-deep:#0E5C27;
+  --dark:#101412; --panel:#1E2621; --card:#26302A; --card2:#2E3B32;
+  --light:#F0F5F0; --muted:#A5B2A8; --red:#D93A2B; --red-deep:#9E2418;
+  --amber:#E8A33D;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--dark);color:var(--light);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+body{font-size:18px;line-height:1.4;padding-bottom:env(safe-area-inset-bottom);}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:16px;color:var(--light);
+  transition:transform .06s ease, filter .06s ease;}
+button:active{transform:scale(.97);filter:brightness(1.25);}
+input,textarea{font-family:inherit;}
+.hidden{display:none !important;}
+
+/* ---------- header ---------- */
+header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;
+  padding:10px 14px calc(10px + 0px);background:linear-gradient(135deg,var(--green-deep),var(--green));
+  box-shadow:0 2px 14px rgba(0,0,0,.45);}
+.brand{display:flex;align-items:center;gap:11px;min-width:0;}
+.mark{flex:0 0 auto;width:46px;height:46px;border-radius:50%;background:#fff;
+  display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 3px rgba(22,140,60,.25);}
+.mark svg{width:34px;height:34px;}
+.brand .bname{font-size:24px;font-weight:800;letter-spacing:.5px;line-height:1;color:#fff;}
+.brand .bsub{font-size:12.5px;color:rgba(255,255,255,.85);margin-top:3px;}
+.topbtn{margin-left:auto;background:rgba(0,0,0,.28);color:#fff;font-size:16px;font-weight:700;
+  padding:11px 14px;border-radius:999px;white-space:nowrap;}
+
+/* ---------- layout ---------- */
+main{max-width:640px;margin:0 auto;padding:14px 14px 96px;}
+section.screen{display:none;}
+section.screen.on{display:block;}
+h1.big{font-size:27px;margin:8px 0 4px;font-weight:800;}
+p.sub{color:var(--muted);font-size:16.5px;margin:0 0 14px;}
+.card{background:var(--panel);border:1px solid rgba(255,255,255,.06);border-radius:20px;
+  padding:16px;margin:0 0 14px;box-shadow:0 4px 18px rgba(0,0,0,.25);}
+
+/* ---------- buttons ---------- */
+.btn{display:block;width:100%;padding:17px 16px;font-size:20px;font-weight:800;text-align:center;
+  background:var(--card2);color:var(--light);margin:0 0 12px;box-shadow:0 3px 10px rgba(0,0,0,.3);}
+.btn.green{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
+.btn.red{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
+.btn.ghost{background:transparent;border:2px solid var(--card2);box-shadow:none;}
+.btn.small{width:auto;display:inline-block;padding:12px 20px;font-size:17px;margin:0;}
+.btn:disabled{opacity:.45;}
+.btnrow{display:flex;gap:10px;}
+.btnrow .btn{flex:1;}
+
+/* toggle */
+.togglewrap{display:flex;align-items:center;gap:14px;}
+.toggle{flex:0 0 auto;width:74px;height:42px;border-radius:999px;background:var(--card2);position:relative;padding:0;}
+.toggle::after{content:"";position:absolute;top:5px;left:5px;width:32px;height:32px;border-radius:50%;
+  background:#fff;transition:left .15s ease;}
+.toggle.on{background:var(--green);}
+.toggle.on::after{left:37px;}
+.togglewrap .tlabel{font-size:19px;font-weight:700;}
+.togglewrap .tsub{color:var(--muted);font-size:14.5px;}
+
+/* ---------- people tiles ---------- */
+.tile{display:flex;align-items:center;gap:15px;width:100%;text-align:left;background:var(--card);
+  border:1px solid rgba(255,255,255,.06);border-radius:20px;padding:16px;margin:0 0 12px;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);}
+.avatar{flex:0 0 auto;width:62px;height:62px;border-radius:50%;background:linear-gradient(135deg,var(--green-bright),var(--green-deep));
+  display:flex;align-items:center;justify-content:center;font-size:27px;font-weight:800;color:#fff;position:relative;}
+.avatar .dot{position:absolute;top:-3px;right:-3px;min-width:26px;height:26px;border-radius:999px;background:var(--red);
+  color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 6px;
+  border:2px solid var(--dark);}
+.tile .tinfo{min-width:0;flex:1;}
+.tile .tname{font-size:22px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tile .tprev{color:var(--muted);font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}
+.tile .tgo{font-size:26px;color:var(--muted);}
+.empty{border:2px dashed var(--card2);border-radius:20px;padding:30px 18px;text-align:center;color:var(--muted);}
+.empty .eart{font-size:40px;margin-bottom:8px;}
+.empty .etitle{font-size:20px;font-weight:700;color:var(--light);}
+
+/* ---------- forms ---------- */
+.field{width:100%;font-size:20px;padding:16px;border-radius:16px;border:2px solid var(--card2);
+  background:var(--panel);color:var(--light);margin:0 0 12px;outline:none;}
+.field:focus{border-color:var(--green);}
+label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);margin:0 0 6px;letter-spacing:.4px;}
+.msgline{min-height:24px;font-size:16.5px;color:var(--amber);margin:6px 0 10px;}
+.msgline.good{color:var(--green-bright);}
+
+/* ---------- chat ---------- */
+.chathead{display:flex;align-items:center;gap:10px;margin:0 0 10px;}
+.chathead .cname{font-size:22px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.backbtn{background:var(--card2);font-size:17px;font-weight:700;padding:11px 15px;}
+#msgs{display:flex;flex-direction:column;gap:9px;padding:4px 0 12px;}
+.bubble{max-width:82%;padding:12px 15px;border-radius:20px;font-size:18.5px;word-wrap:break-word;overflow-wrap:anywhere;}
+.bubble.mine{align-self:flex-end;background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border-bottom-right-radius:6px;}
+.bubble.theirs{align-self:flex-start;background:var(--light);color:#14201A;border-bottom-left-radius:6px;}
+.bubble .bwho{font-size:12.5px;font-weight:700;opacity:.75;margin-bottom:3px;}
+.bubble .btime{font-size:12px;opacity:.65;margin-top:5px;text-align:right;}
+.bubble.sosb{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;font-weight:800;
+  border:3px solid #FFD9D4;align-self:stretch;max-width:100%;text-align:center;font-size:20px;}
+.bubble.locb{cursor:pointer;}
+.bubble img.bphoto{max-width:100%;border-radius:12px;display:block;}
+.bubble .playrow{display:flex;align-items:center;gap:12px;}
+.playbtn{flex:0 0 auto;width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.25);
+  font-size:22px;display:flex;align-items:center;justify-content:center;color:#fff;padding:0;}
+.bubble.theirs .playbtn{background:var(--green);color:#fff;}
+.waitchip{align-self:flex-end;font-size:13.5px;color:var(--amber);font-weight:700;margin:-4px 4px 2px;}
+.phrases{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;-webkit-overflow-scrolling:touch;}
+.phrases button{flex:0 0 auto;background:var(--card2);font-size:16.5px;font-weight:700;padding:11px 15px;border-radius:999px;}
+.composer{position:sticky;bottom:64px;background:var(--dark);padding:8px 0 4px;z-index:20;}
+.composer .crow{display:flex;gap:8px;align-items:flex-end;}
+.composer textarea{flex:1;font-size:18px;padding:13px 14px;border-radius:16px;border:2px solid var(--card2);
+  background:var(--panel);color:var(--light);resize:none;max-height:110px;outline:none;}
+.composer textarea:focus{border-color:var(--green);}
+.iconbtn{flex:0 0 auto;width:52px;height:52px;border-radius:16px;background:var(--card2);font-size:23px;
+  display:flex;align-items:center;justify-content:center;padding:0;}
+.sendbtn{flex:0 0 auto;height:52px;padding:0 20px;border-radius:16px;background:linear-gradient(135deg,var(--green),var(--green-deep));
+  color:#fff;font-size:18px;font-weight:800;}
+#talkBtn{width:100%;padding:18px;font-size:21px;font-weight:800;border-radius:16px;color:#fff;
+  background:linear-gradient(135deg,var(--green),var(--green-deep));margin:8px 0 2px;user-select:none;-webkit-user-select:none;touch-action:none;}
+#talkBtn.rec{background:linear-gradient(135deg,var(--red),var(--red-deep));}
+.talkhint{color:var(--muted);font-size:14px;text-align:center;margin:2px 0 6px;}
+
+/* ---------- banner ---------- */
+#banner{position:fixed;top:0;left:0;right:0;z-index:60;transform:translateY(-110%);transition:transform .25s ease;
+  background:linear-gradient(135deg,var(--green-bright),var(--green-deep));color:#fff;padding:14px 16px;
+  font-size:18px;font-weight:800;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer;
+  padding-top:calc(14px + env(safe-area-inset-top));}
+#banner.show{transform:translateY(0);}
+#banner .bsub{font-size:14.5px;font-weight:600;opacity:.9;}
+
+/* ---------- bottom nav ---------- */
+nav.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(20,26,22,.97);
+  border-top:1px solid rgba(255,255,255,.09);display:flex;padding-bottom:env(safe-area-inset-bottom);}
+nav.bottombar button{flex:1;background:transparent;border-radius:0;padding:9px 2px 10px;color:var(--muted);
+  font-size:13.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;}
+nav.bottombar button .nico{font-size:23px;line-height:1;}
+nav.bottombar button.on{color:var(--green-bright);}
+
+/* ---------- misc ---------- */
+.sharecode{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;font-size:37px;font-weight:800;
+  letter-spacing:2px;text-align:center;border-radius:18px;padding:20px 10px;margin:8px 0 6px;}
+.howtext{font-size:16.5px;line-height:1.55;color:var(--light);}
+.howtext h3{color:var(--green-bright);font-size:18px;margin:18px 0 6px;letter-spacing:.5px;}
+.howtext p{margin:0 0 10px;}
+.center{text-align:center;}
+.welcome{color:var(--green-bright);font-size:22px;font-weight:800;text-align:center;margin:10px 0 4px;}
+.logomid{display:flex;justify-content:center;margin:16px 0 2px;}
+.logomid .mark{width:88px;height:88px;}
+.logomid .mark svg{width:64px;height:64px;}
+.foot{color:var(--muted);font-size:14px;text-align:center;margin:20px 0 6px;}
+#photoFull{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;}
+#photoFull img{max-width:100%;max-height:100%;}
+#photoFull .x{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;background:var(--card2);
+  color:#fff;font-size:19px;font-weight:800;width:50px;height:50px;border-radius:50%;}
+</style>
+</head>
+<body>
+
+<div id="banner"><div id="bannerTitle">New message</div><div class="bsub" id="bannerSub">Tap to open it</div></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
+    </div>
+    <div><div class="bname">DD CHAT</div><div class="bsub">Destin's own road</div></div>
+  </div>
+  <button class="topbtn" id="topProfileBtn">MY PROFILE</button>
+</header>
+
+<main>
+  <!-- ============ NAME SCREEN (first open, nothing else) ============ -->
+  <section class="screen" id="scr-name">
+    <div class="logomid"><div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
+    </div></div>
+    <div class="welcome">Welcome to DD Chat — Destin's own road.</div>
+    <p class="sub center">No sign-in. No phone number. No password.<br>Just pick your name and you are in.</p>
+    <label class="flabel" for="nameInput">YOUR NAME</label>
+    <input class="field" id="nameInput" type="text" maxlength="40" autocomplete="off"
+      placeholder="Type your name" enterkeyhint="go">
+    <div class="msgline" id="nameMsg"></div>
+    <button class="btn green" id="nameGo">START CHATTING</button>
+    <p class="foot">DD Chat rides the internet — Wi-Fi or data has to be there.<br>
+    This browser holds your DD Chat. If you clear it, this name and chats are gone.</p>
+  </section>
+
+  <!-- ============ HOME / PEOPLE ============ -->
+  <section class="screen" id="scr-home">
+    <h1 class="big">Your People</h1>
+    <p class="sub">Tap a person to talk. Every talk is just between you and them.</p>
+
+    <button class="btn red" id="sosBtn">🆘 &nbsp;SOS — I NEED HELP</button>
+    <div class="msgline" id="sosMsg"></div>
+
+    <div class="card">
+      <div class="togglewrap">
+        <button class="toggle" id="driveToggle" aria-label="Driving mode"></button>
+        <div><div class="tlabel">🚗 Driving Mode</div>
+        <div class="tsub">New messages read themselves out loud as they come in.</div></div>
+      </div>
+    </div>
+
+    <div id="peopleList"></div>
+    <div class="empty hidden" id="peopleEmpty">
+      <div class="eart">🤠</div>
+      <div class="etitle">Your people will show up here</div>
+      <p>Tap FIND PEOPLE below, type in their share code,<br>and you are connected — both ways, right away.</p>
+    </div>
+  </section>
+
+  <!-- ============ FIND PEOPLE ============ -->
+  <section class="screen" id="scr-find">
+    <h1 class="big">Find People</h1>
+    <p class="sub">Ask your person for their share code. It looks like <b>DD-ABC123</b>.</p>
+    <label class="flabel" for="codeInput">THEIR SHARE CODE</label>
+    <input class="field" id="codeInput" type="text" maxlength="12" autocomplete="off"
+      placeholder="DD-______" enterkeyhint="search" style="text-transform:uppercase">
+    <button class="btn green" id="findCodeBtn">FIND BY CODE</button>
+    <label class="flabel" for="nameSearchInput">OR SEARCH BY NAME</label>
+    <input class="field" id="nameSearchInput" type="text" maxlength="40" autocomplete="off"
+      placeholder="Type a name" enterkeyhint="search">
+    <button class="btn" id="findNameBtn">SEARCH BY NAME</button>
+    <div class="msgline" id="findMsg"></div>
+    <div id="findResults"></div>
+    <div class="card">
+      <div class="howtext"><h3>YOUR SHARE CODE</h3>
+      <p>Your code is on MY PROFILE. Give it to anybody you want to talk with —
+      they find you by the code, never by a phone number.</p></div>
+    </div>
+  </section>
+
+  <!-- ============ CHAT ============ -->
+  <section class="screen" id="scr-chat">
+    <div class="chathead">
+      <button class="backbtn" id="chatBack">← BACK</button>
+      <div class="cname" id="chatName">Chat</div>
+      <button class="backbtn" id="readAllBtn">🔊 READ IT ALL</button>
+    </div>
+    <div id="msgs"></div>
+    <div class="empty hidden" id="chatEmpty">
+      <div class="eart">💬</div>
+      <div class="etitle">No messages yet</div>
+      <p>Say the first word — type it, say it, or hold TALK.</p>
+    </div>
+    <div class="composer">
+      <div class="phrases" id="phraseRow"></div>
+      <button id="talkBtn">🎙️ HOLD TO TALK</button>
+      <div class="talkhint" id="talkHint">Hold TALK, say it, let go — it flies like a voice text, anywhere the internet reaches.</div>
+      <div class="crow">
+        <button class="iconbtn" id="micBtn" title="Say it and it types">🎤</button>
+        <button class="iconbtn" id="photoBtn" title="Send a photo">📷</button>
+        <button class="iconbtn" id="hereBtn" title="Send where you are">📍</button>
+        <textarea id="chatInput" rows="1" placeholder="Type a message" enterkeyhint="send"></textarea>
+        <button class="sendbtn" id="sendBtn">SEND</button>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" class="hidden">
+      <div class="msgline" id="chatMsg"></div>
+    </div>
+  </section>
+
+  <!-- ============ CREW CALL ============ -->
+  <section class="screen" id="scr-crew">
+    <h1 class="big">Crew Call</h1>
+    <p class="sub">One message to ALL your people at once. It lands in each person's chat with you, marked CREW CALL.</p>
+    <label class="flabel" for="crewInput">YOUR MESSAGE TO EVERYBODY</label>
+    <textarea class="field" id="crewInput" rows="3" maxlength="500" placeholder="Type it — or tap the mic and say it"></textarea>
+    <div class="btnrow">
+      <button class="btn" id="crewMicBtn">🎤 SAY IT</button>
+      <button class="btn green" id="crewSendBtn">SEND TO EVERYBODY</button>
+    </div>
+    <div class="msgline" id="crewMsg"></div>
+    <div class="card">
+      <div class="togglewrap">
+        <div style="font-size:30px">🆘</div>
+        <div><div class="tlabel">SOS is on the PEOPLE screen</div>
+        <div class="tsub">The big red button sends I NEED HELP plus where you are to all your people. This calls your people. It is not 911.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROFILE ============ -->
+  <section class="screen" id="scr-profile">
+    <h1 class="big center" id="profName">My Profile</h1>
+    <p class="sub center">YOUR SHARE CODE</p>
+    <div class="sharecode" id="profCode">DD-______</div>
+    <p class="sub center">Give this code to anybody you want to chat with.<br>They type it into FIND PEOPLE and you are connected.</p>
+    <div class="card"><div class="howtext">
+      <h3>HOW DD CHAT WORKS</h3>
+      <p>DD Chat rides the internet — Wi-Fi or data has to be there. No internet, no messages travel — words you type wait in line and send themselves when the internet comes back.</p>
+      <p>It is not a phone company. It does not text or call phone numbers — it chats with people inside DD Chat, on Destin's own platform.</p>
+      <p>Yard Mode lives on Android phones. This web DD Chat talks over the internet.</p>
+      <p>There is no sign-in and no account. This browser holds your DD Chat. If you clear it, this name and chats are gone.</p>
+      <h3>NO WALLS HERE</h3>
+      <p>No phone number. The big chat apps demand one, plus a text code — DD Chat never does.</p>
+      <p>No email, no password — nothing to remember.</p>
+      <p>No app store. DD Chat lives right on Destin's own website.</p>
+      <p>No fees. No ads.</p>
+      <p>Your share code finds you — you never have to give out a phone number to be reached.</p>
+      <h3>PUT DD CHAT ON YOUR HOME SCREEN</h3>
+      <p>On an iPhone: tap the Share button (the square with the arrow pointing up), then tap <b>Add to Home Screen</b>, then tap Add. DD Chat sits on your phone like an app.</p>
+      <p>On an Android phone: tap the three dots at the top right, then tap <b>Add to Home screen</b>.</p>
+    </div></div>
+    <p class="foot">© 2026 Destin Alexander Dismukes</p>
+  </section>
+</main>
+
+<nav class="bottombar">
+  <button data-nav="home" class="on"><span class="nico">👥</span>PEOPLE</button>
+  <button data-nav="find"><span class="nico">🔎</span>FIND</button>
+  <button data-nav="crew"><span class="nico">📣</span>CREW CALL</button>
+  <button data-nav="profile"><span class="nico">🤠</span>PROFILE</button>
+</nav>
+
+<div id="photoFull"><button class="x" id="photoFullX">✕</button><img id="photoFullImg" alt="Photo"></div>
+
+<script>
+"use strict";
+
+/* ================= DD CHAT WEB =================
+   Same road as the Android app: same server, same tables,
+   same message shapes. No sign-in, no account — the browser
+   quietly opens an anonymous session and keeps it here. */
+var BASE = "https://wwqorezsjerwpizvindp.supabase.co";
+var KEY  = "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+var BUCKET = "ddchat-voice";
+
+var LS = {
+  get: function(k){ try { return localStorage.getItem("ddchat_" + k); } catch(e){ return null; } },
+  set: function(k,v){ try { localStorage.setItem("ddchat_" + k, v); } catch(e){} },
+  del: function(k){ try { localStorage.removeItem("ddchat_" + k); } catch(e){} }
+};
+function access(){ return LS.get("access") || ""; }
+function refreshTok(){ return LS.get("refresh") || ""; }
+function uid(){ return LS.get("uid") || ""; }
+function expiresAt(){ return parseInt(LS.get("expires") || "0", 10); }
+function myName(){ return LS.get("name") || ""; }
+function myCode(){ return LS.get("code") || ""; }
+function saveSession(o){
+  if (o.access_token) LS.set("access", o.access_token);
+  if (o.refresh_token) LS.set("refresh", o.refresh_token);
+  if (o.user && o.user.id) LS.set("uid", o.user.id);
+  if (o.expires_in) LS.set("expires", String(Date.now() + o.expires_in * 1000));
+}
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function buzz(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch(e){} } }
+
+/* ---------- raw REST, shaped like the Android Api ---------- */
+function raw(method, path, body, useAuth){
+  var headers = { "apikey": KEY, "Authorization": "Bearer " + (useAuth ? access() : KEY) };
+  var opts = { method: method, headers: headers };
+  if (body !== null && body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  return fetch(BASE + path, opts).then(function(r){
+    return r.text().then(function(t){
+      var data = null;
+      if (t) { try { data = JSON.parse(t); } catch(e){ data = t; } }
+      return { status: r.status, data: data };
+    });
+  });
+}
+function errText(res){
+  var d = res.data || {};
+  return d.msg || d.message || d.error_description || d.error || ("The server said no (" + res.status + ").");
+}
+function refreshSession(){
+  if (!refreshTok()) return Promise.resolve(false);
+  return raw("POST", "/auth/v1/token?grant_type=refresh_token", { refresh_token: refreshTok() }, false)
+    .then(function(res){
+      if (res.status >= 200 && res.status < 300 && res.data && res.data.access_token) { saveSession(res.data); return true; }
+      return false;
+    }).catch(function(){ return false; });
+}
+function authed(method, path, body){
+  var needRefresh = access() && Date.now() > expiresAt() - 60000 && refreshTok();
+  var go = function(){ return raw(method, path, body, true); };
+  var first = needRefresh ? refreshSession().then(go) : go();
+  return first.then(function(res){
+    if (res.status === 401) {
+      return refreshSession().then(function(ok){
+        if (ok) return go();
+        return res;
+      });
+    }
+    return res;
+  });
+}
+function signInAnonymously(){
+  return raw("POST", "/auth/v1/signup", {}, false).then(function(res){
+    if (res.status >= 200 && res.status < 300 && res.data && res.data.access_token) {
+      saveSession(res.data); return true;
+    }
+    return false;
+  }).catch(function(){ return false; });
+}
+
+/* ---------- profiles / contacts / messages (same shapes as the app) ---------- */
+function apiMyProfile(){ return authed("GET", "/rest/v1/ddchat_profiles?id=eq." + uid() + "&select=id,display_name,share_code", null); }
+function apiFindByCode(code){ return authed("GET", "/rest/v1/ddchat_profiles?share_code=eq." + encodeURIComponent(code) + "&select=id,display_name,share_code", null); }
+function apiSearchByName(q){ return authed("GET", "/rest/v1/ddchat_profiles?display_name=ilike.*" + encodeURIComponent(q) + "*&select=id,display_name,share_code&limit=25", null); }
+function newCode(){
+  var abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "DD-";
+  var buf = new Uint32Array(6); crypto.getRandomValues(buf);
+  for (var i = 0; i < 6; i++) out += abc[buf[i] % abc.length];
+  return out;
+}
+function apiCreateProfile(name, attempt){
+  attempt = attempt || 0;
+  var p = { id: uid(), display_name: name, share_code: newCode() };
+  return raw("POST", "/rest/v1/ddchat_profiles", p, true).then(function(res){
+    if (res.status >= 200 && res.status < 300) { LS.set("name", name); LS.set("code", p.share_code); return { ok: true }; }
+    var why = errText(res);
+    if (attempt < 6 && /duplicate|unique|23505/.test(why)) return apiCreateProfile(name, attempt + 1);
+    return { ok: false, why: why };
+  });
+}
+function apiMyContacts(){ return authed("GET", "/rest/v1/ddchat_contacts?owner_id=eq." + uid() + "&select=contact_id,created_at&order=created_at.desc", null); }
+function apiProfilesByIds(ids){ return authed("GET", "/rest/v1/ddchat_profiles?id=in.(" + ids.join(",") + ")&select=id,display_name,share_code", null); }
+function isDup(res){ return res.status === 409 || /duplicate|unique|23505/.test(errText(res)); }
+function apiAddContact(otherId){
+  /* Two single rows, one after the other — never a combined
+     insert with an ignore-duplicates note (breaks the rules). */
+  var a = { owner_id: uid(), contact_id: otherId };
+  var b = { owner_id: otherId, contact_id: uid() };
+  return raw("POST", "/rest/v1/ddchat_contacts", a, true).then(function(r1){
+    if (!((r1.status >= 200 && r1.status < 300) || isDup(r1))) throw new Error(errText(r1));
+    return raw("POST", "/rest/v1/ddchat_contacts", b, true);
+  }).then(function(r2){
+    if (!((r2.status >= 200 && r2.status < 300) || isDup(r2))) throw new Error(errText(r2));
+    return true;
+  });
+}
+function apiRecentMessages(){ return authed("GET", "/rest/v1/ddchat_messages?or=(sender_id.eq." + uid() + ",recipient_id.eq." + uid() + ")&select=id,sender_id,recipient_id,body,created_at&order=created_at.desc&limit=150", null); }
+function apiChatMessages(otherId){
+  var me = uid();
+  var or = "or=(and(sender_id.eq." + me + ",recipient_id.eq." + otherId + "),and(sender_id.eq." + otherId + ",recipient_id.eq." + me + "))";
+  return authed("GET", "/rest/v1/ddchat_messages?" + or + "&select=id,sender_id,recipient_id,body,created_at&order=created_at.asc&limit=300", null);
+}
+function apiSendMessage(otherId, body){
+  return authed("POST", "/rest/v1/ddchat_messages", { sender_id: uid(), recipient_id: otherId, body: body }, null)
+    .then(function(res){
+      if (res.status >= 200 && res.status < 300) return true;
+      throw new Error(errText(res));
+    });
+}
+
+/* ---------- storage: voice notes + photos ---------- */
+function probeVoiceBucket(){
+  return authed("GET", "/storage/v1/bucket/" + BUCKET, null).then(function(res){
+    if (res.status >= 200 && res.status < 300) return true;
+    if (/bucket/i.test(errText(res))) return false;
+    return true; /* any other answer: do not block the button on a guess */
+  }).catch(function(){ return true; });
+}
+function storageUpload(path, blob, contentType){
+  return fetch(BASE + "/storage/v1/object/" + BUCKET + "/" + path, {
+    method: "POST",
+    headers: { "apikey": KEY, "Authorization": "Bearer " + access(), "Content-Type": contentType, "x-upsert": "false" },
+    body: blob
+  }).then(function(r){
+    if (r.status >= 200 && r.status < 300) return true;
+    return r.text().then(function(t){ throw new Error(t || ("The server said no (" + r.status + ").")); });
+  });
+}
+var blobCache = {};
+function storageDownload(path){
+  if (blobCache[path]) return Promise.resolve(blobCache[path]);
+  return fetch(BASE + "/storage/v1/object/" + BUCKET + "/" + path, {
+    headers: { "apikey": KEY, "Authorization": "Bearer " + access() }
+  }).then(function(r){
+    if (!(r.status >= 200 && r.status < 300)) throw new Error("download " + r.status);
+    return r.blob();
+  }).then(function(b){ blobCache[path] = b; return b; });
+}
+function isVoice(body){ return typeof body === "string" && body.indexOf("VOICE|") === 0; }
+function isPhoto(body){ return typeof body === "string" && body.indexOf("PHOTO|") === 0; }
+function isLoc(body){ return typeof body === "string" && body.indexOf("LOCATION|") === 0; }
+function isSOS(body){ return typeof body === "string" && body.indexOf("SOS — I NEED HELP") === 0; }
+function mediaPath(body){ var i = body.indexOf("|"); return i < 0 ? "" : body.substring(i + 1); }
+function mapsLink(lat, lng){ return "https://maps.google.com/?q=" + lat + "," + lng; }
+
+/* ---------- voice out: read aloud ---------- */
+var speaking = false;
+function speak(text, then){
+  if (!("speechSynthesis" in window)) { if (then) then(); return; }
+  try {
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(String(text));
+    u.rate = 1.0;
+    speaking = true;
+    u.onend = function(){ speaking = false; if (then) then(); };
+    u.onerror = function(){ speaking = false; if (then) then(); };
+    speechSynthesis.speak(u);
+  } catch(e){ speaking = false; if (then) then(); }
+}
+function stopSpeak(){ if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
+function speakMessage(m, nameOf){
+  if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
+  else if (isPhoto(m.body)) speak("A photo from " + nameOf(m.sender_id) + ".");
+  else if (isLoc(m.body)) speak(nameOf(m.sender_id) + " shared where they are.");
+  else if (isSOS(m.body)) speak("S O S. " + nameOf(m.sender_id) + " needs help.");
+  else speak(m.body);
+}
+
+/* ---------- the can't-miss sound ---------- */
+var audioCtx = null;
+function chime(){
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime;
+    [880, 1318].forEach(function(f, i){
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + i * 0.16);
+      g.gain.exponentialRampToValueAtTime(0.22, t + i * 0.16 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.16 + 0.3);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t + i * 0.16); o.stop(t + i * 0.16 + 0.32);
+    });
+  } catch(e){}
+}
+
+/* ================= state ================= */
+var state = {
+  screen: "name",
+  contacts: [],            /* [{id, display_name, share_code}] */
+  profiles: {},            /* id -> profile */
+  chatWith: null,          /* profile of the person open in chat */
+  chatMsgs: [],
+  lastByContact: {},       /* contact id -> newest message */
+  seenBy: JSON.parse(LS.get("seen_by") || "{}"),
+  seenMax: parseInt(LS.get("seen_max") || "0", 10),
+  driving: LS.get("driving") === "1",
+  voiceReady: null,        /* null = not probed yet */
+  bannerTimer: null,
+  pollTimer: null
+};
+function nameOf(id){
+  if (id === uid()) return myName() || "You";
+  var p = state.profiles[id];
+  return p ? p.display_name : "A friend";
+}
+function saveSeen(){
+  LS.set("seen_by", JSON.stringify(state.seenBy));
+  LS.set("seen_max", String(state.seenMax));
+}
+
+/* ================= screens ================= */
+var NAVMAP = { home: "scr-home", find: "scr-find", crew: "scr-crew", profile: "scr-profile", chat: "scr-chat", name: "scr-name" };
+function show(name){
+  state.screen = name;
+  Object.keys(NAVMAP).forEach(function(k){ $(NAVMAP[k]).classList.toggle("on", k === name); });
+  document.querySelectorAll("nav.bottombar button").forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-nav") === name);
+  });
+  $("topProfileBtn").style.visibility = (name === "name") ? "hidden" : "visible";
+  window.scrollTo(0, 0);
+  startPolling();
+}
+document.querySelectorAll("nav.bottombar button").forEach(function(b){
+  b.addEventListener("click", function(){ buzz(); show(b.getAttribute("data-nav")); if (b.getAttribute("data-nav") === "home") loadPeople(); });
+});
+$("topProfileBtn").addEventListener("click", function(){ buzz(); renderProfile(); show("profile"); });
+
+/* ================= outbox (waiting for internet) ================= */
+function outbox(){ try { return JSON.parse(LS.get("outbox") || "[]"); } catch(e){ return []; } }
+function setOutbox(list){ LS.set("outbox", JSON.stringify(list)); }
+function queueMessage(entry){
+  var list = outbox(); entry.qid = "q" + Date.now() + Math.floor(Math.random() * 9999);
+  list.push(entry); setOutbox(list); return entry.qid;
+}
+function flushOutbox(){
+  var list = outbox();
+  if (!list.length) return Promise.resolve();
+  var chain = Promise.resolve();
+  list.slice().forEach(function(entry){
+    chain = chain.then(function(){
+      var sends;
+      if (entry.kind === "crew" || entry.kind === "sos") {
+        sends = entry.to.map(function(id){ return apiSendMessage(id, entry.body); });
+      } else {
+        sends = [apiSendMessage(entry.to, entry.body)];
+      }
+      return Promise.all(sends).then(function(){
+        var now = outbox().filter(function(e){ return e.qid !== entry.qid; });
+        setOutbox(now);
+        if (state.screen === "chat" && state.chatWith) renderChat();
+        if (state.screen === "home") loadPeople();
+      }).catch(function(){ /* still offline — stays in line */ });
+    });
+  });
+  return chain;
+}
+window.addEventListener("online", function(){ flushOutbox(); });
+
+/* send a 1:1 text, or park it in the outbox */
+function sendTextOrQueue(otherId, body){
+  return apiSendMessage(otherId, body).then(function(){ return "sent"; })
+    .catch(function(){
+      queueMessage({ kind: "text", to: otherId, body: body, ts: Date.now() });
+      return "queued";
+    });
+}
+function fanOutOrQueue(kind, ids, body){
+  if (!ids.length) return Promise.resolve("none");
+  var chain = Promise.resolve(), failed = false;
+  ids.forEach(function(id){
+    chain = chain.then(function(){
+      return apiSendMessage(id, body).catch(function(){ failed = true; });
+    });
+  });
+  return chain.then(function(){
+    if (failed) { queueMessage({ kind: kind, to: ids, body: body, ts: Date.now() }); return "queued"; }
+    return "sent";
+  });
+}
+
+/* ================= people (home) ================= */
+function loadContacts(){
+  return apiMyContacts().then(function(res){
+    if (res.status !== 200 || !Array.isArray(res.data)) return state.contacts;
+    var ids = res.data.map(function(r){ return r.contact_id; });
+    if (!ids.length) { state.contacts = []; return state.contacts; }
+    return apiProfilesByIds(ids).then(function(r2){
+      if (r2.status === 200 && Array.isArray(r2.data)) {
+        r2.data.forEach(function(p){ state.profiles[p.id] = p; });
+        state.contacts = ids.map(function(id){ return state.profiles[id]; }).filter(Boolean);
+      }
+      return state.contacts;
+    });
+  }).catch(function(){ return state.contacts; });
+}
+function previewText(m){
+  if (!m) return "Tap to talk";
+  if (isVoice(m.body)) return "🎙️ Voice message";
+  if (isPhoto(m.body)) return "📷 Photo";
+  if (isLoc(m.body)) return "📍 Where I am";
+  if (isSOS(m.body)) return "🆘 SOS — I NEED HELP";
+  return m.body;
+}
+function renderPeople(){
+  var wrap = $("peopleList"); wrap.innerHTML = "";
+  $("peopleEmpty").classList.toggle("hidden", state.contacts.length > 0);
+  state.contacts.forEach(function(p){
+    var last = state.lastByContact[p.id];
+    var seen = state.seenBy[p.id] || 0;
+    var unread = 0;
+    state.allMsgs.forEach(function(m){
+      if (m.sender_id === p.id && m.recipient_id === uid() && m.id > seen) unread++;
+    });
+    var b = document.createElement("button");
+    b.className = "tile";
+    b.innerHTML = '<div class="avatar">' + esc((p.display_name || "?").charAt(0).toUpperCase()) +
+      (unread ? '<span class="dot">' + unread + '</span>' : "") + '</div>' +
+      '<div class="tinfo"><div class="tname">' + esc(p.display_name) + '</div>' +
+      '<div class="tprev">' + esc(previewText(last)) + '</div></div><div class="tgo">›</div>';
+    b.addEventListener("click", function(){ buzz(); openChat(p); });
+    wrap.appendChild(b);
+  });
+}
+function loadPeople(){
+  return loadContacts().then(function(){
+    return apiRecentMessages().then(function(res){
+      if (res.status === 200 && Array.isArray(res.data)) handleMessages(res.data, true);
+      renderPeople();
+    });
+  }).catch(function(){ renderPeople(); });
+}
+
+/* ================= incoming: banner + driving mode ================= */
+function handleMessages(msgs, silent){
+  /* msgs come newest-first (recentMessages shape) */
+  state.allMsgs = msgs;
+  var newestBy = {};
+  msgs.forEach(function(m){
+    var other = m.sender_id === uid() ? m.recipient_id : m.sender_id;
+    if (!newestBy[other] || m.id > newestBy[other].id) newestBy[other] = m;
+  });
+  state.lastByContact = newestBy;
+  var fresh = msgs.filter(function(m){
+    return m.recipient_id === uid() && m.id > state.seenMax;
+  });
+  if (!state.seenInit) {
+    /* first load of the day: learn where the waterline is, say nothing */
+    msgs.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
+    state.seenInit = true; saveSeen(); return;
+  }
+  if (fresh.length) {
+    fresh.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
+    saveSeen();
+    var first = fresh[0];
+    var inThisChat = state.screen === "chat" && state.chatWith && first.sender_id === state.chatWith.id;
+    if (!silent || !inThisChat) {
+      if (!inThisChat) {
+        showBanner(fresh.length === 1 ? "New message from " + nameOf(first.sender_id)
+          : fresh.length + " new messages", previewText(first), first.sender_id);
+        chime(); buzz([60, 40, 60]);
+      }
+    }
+    if (state.driving) {
+      var toRead = fresh.slice().reverse();
+      var chain = Promise.resolve();
+      toRead.forEach(function(m){
+        chain = chain.then(function(){ return new Promise(function(done){ speakMessage(m, nameOf); setTimeout(done, 400); }); });
+      });
+    }
+    if (state.screen === "home") renderPeople();
+    if (state.screen === "chat" && state.chatWith) {
+      var withId = state.chatWith.id;
+      if (fresh.some(function(m){ return m.sender_id === withId || m.recipient_id === withId; })) loadChatMsgs();
+    }
+  }
+}
+state.allMsgs = [];
+function showBanner(title, sub, fromId){
+  $("bannerTitle").textContent = title;
+  $("bannerSub").textContent = sub || "Tap to open it";
+  $("banner").classList.add("show");
+  $("banner").onclick = function(){
+    hideBanner();
+    var p = state.profiles[fromId];
+    if (p) openChat(p); else show("home");
+  };
+  clearTimeout(state.bannerTimer);
+  state.bannerTimer = setTimeout(hideBanner, 6000);
+}
+function hideBanner(){ $("banner").classList.remove("show"); }
+
+/* ================= polling ================= */
+function startPolling(){
+  clearInterval(state.pollTimer);
+  var tick = function(){
+    if (!uid() || !myName()) return;
+    if (state.screen === "chat" && state.chatWith) {
+      apiChatMessages(state.chatWith.id).then(function(res){
+        if (res.status === 200 && Array.isArray(res.data)) {
+          var had = state.chatMsgs.length;
+          state.chatMsgs = res.data;
+          var newest = res.data.length ? res.data[res.data.length - 1].id : 0;
+          var incoming = res.data.filter(function(m){ return m.recipient_id === uid() && m.id > state.seenMax; });
+          if (incoming.length) {
+            incoming.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
+            saveSeen();
+            if (state.driving) incoming.forEach(function(m){ speakMessage(m, nameOf); });
+            chime();
+          }
+          if (res.data.length !== had) renderChat();
+          markChatSeen();
+        }
+      }).catch(function(){});
+      flushOutbox();
+    } else {
+      apiRecentMessages().then(function(res){
+        if (res.status === 200 && Array.isArray(res.data)) handleMessages(res.data, false);
+      }).catch(function(){});
+      flushOutbox();
+    }
+  };
+  state.pollTimer = setInterval(tick, 3500);
+}
+
+/* ================= chat ================= */
+var PHRASES = ["On my way", "Call me", "Where you at?", "I'm good", "Need work?",
+  "At the yard", "Running late", "Headed home", "Yes", "No"];
+function buildPhrases(){
+  var row = $("phraseRow"); row.innerHTML = "";
+  PHRASES.forEach(function(ph){
+    var b = document.createElement("button");
+    b.textContent = ph;
+    b.addEventListener("click", function(){
+      buzz();
+      if (!state.chatWith) return;
+      sendTextOrQueue(state.chatWith.id, ph).then(function(r){
+        if (r === "queued") chatNote("No internet — that one is waiting in line and will send itself.");
+        loadChatMsgs();
+      });
+    });
+    row.appendChild(b);
+  });
+}
+function chatNote(t, good){
+  var el = $("chatMsg"); el.textContent = t || ""; el.className = "msgline" + (good ? " good" : "");
+}
+function markChatSeen(){
+  if (!state.chatWith || !state.chatMsgs.length) return;
+  var mx = state.chatMsgs[state.chatMsgs.length - 1].id;
+  if (mx > (state.seenBy[state.chatWith.id] || 0)) { state.seenBy[state.chatWith.id] = mx; saveSeen(); }
+}
+function openChat(p){
+  state.chatWith = p; state.profiles[p.id] = p;
+  $("chatName").textContent = p.display_name;
+  chatNote("");
+  show("chat");
+  loadChatMsgs();
+  if (state.voiceReady === null) probeVoiceBucket().then(function(ok){ state.voiceReady = ok; applyVoiceReady(); });
+  else applyVoiceReady();
+}
+function applyVoiceReady(){
+  var b = $("talkBtn"), h = $("talkHint");
+  if (state.voiceReady === false) {
+    b.textContent = "🎙️ VOICE NOTES ARE BEING SWITCHED ON";
+    h.textContent = "Voice notes are being switched on. Text still works fine.";
+  }
+}
+function loadChatMsgs(){
+  if (!state.chatWith) return Promise.resolve();
+  return apiChatMessages(state.chatWith.id).then(function(res){
+    if (res.status === 200 && Array.isArray(res.data)) {
+      state.chatMsgs = res.data;
+      res.data.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
+      saveSeen();
+      renderChat(); markChatSeen();
+    }
+  }).catch(function(){ renderChat(); });
+}
+function fmtTime(iso){
+  try { var d = new Date(iso); return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  catch(e){ return ""; }
+}
+function bubbleFor(m){
+  var mine = m.sender_id === uid();
+  var d = document.createElement("div");
+  if (isSOS(m.body)) {
+    d.className = "bubble sosb";
+    d.textContent = m.body;
+    return d;
+  }
+  d.className = "bubble " + (mine ? "mine" : "theirs");
+  if (isVoice(m.body)) {
+    var path = mediaPath(m.body);
+    d.innerHTML = '<div class="playrow"><button class="playbtn">▶</button><div>🎙️ Voice message<div class="btime">' + fmtTime(m.created_at) + '</div></div></div>';
+    var btn = d.querySelector(".playbtn");
+    btn.addEventListener("click", function(){ buzz(); playVoice(path, btn); });
+  } else if (isPhoto(m.body)) {
+    var p2 = mediaPath(m.body);
+    d.innerHTML = '<div>📷 Photo</div>';
+    var img = document.createElement("img");
+    img.className = "bphoto"; img.alt = "Photo";
+    storageDownload(p2).then(function(b){ img.src = URL.createObjectURL(b); }).catch(function(){});
+    img.addEventListener("click", function(){ openPhotoFull(p2); });
+    d.appendChild(img);
+    var t = document.createElement("div"); t.className = "btime"; t.textContent = fmtTime(m.created_at); d.appendChild(t);
+  } else if (isLoc(m.body)) {
+    var coords = mediaPath(m.body).split(",");
+    var link = mapsLink(coords[0], coords[1]);
+    d.className += " locb";
+    d.innerHTML = '<div>📍 <b>I\'M HERE</b></div><div style="font-size:15px;opacity:.8">Tap to see the map</div><div class="btime">' + fmtTime(m.created_at) + '</div>';
+    d.addEventListener("click", function(){ window.open(link, "_blank"); });
+  } else {
+    var body = document.createElement("div"); body.textContent = m.body; d.appendChild(body);
+    var t2 = document.createElement("div"); t2.className = "btime"; t2.textContent = fmtTime(m.created_at); d.appendChild(t2);
+    d.addEventListener("click", function(){ speak(m.body); });
+  }
+  return d;
+}
+function renderChat(){
+  var wrap = $("msgs"); wrap.innerHTML = "";
+  var list = state.chatMsgs.slice();
+  var pending = outbox().filter(function(e){ return e.kind === "text" && state.chatWith && e.to === state.chatWith.id; });
+  $("chatEmpty").classList.toggle("hidden", list.length > 0 || pending.length > 0);
+  list.forEach(function(m){ wrap.appendChild(bubbleFor(m)); });
+  pending.forEach(function(e){
+    var d = document.createElement("div");
+    d.className = "bubble mine"; d.textContent = e.body;
+    wrap.appendChild(d);
+    var chip = document.createElement("div");
+    chip.className = "waitchip"; chip.textContent = "⏳ Waiting for internet";
+    wrap.appendChild(chip);
+  });
+  window.scrollTo(0, document.body.scrollHeight);
+}
+var currentAudio = null;
+function playVoice(path, btn){
+  storageDownload(path).then(function(b){
+    if (currentAudio) { try { currentAudio.pause(); } catch(e){} }
+    var url = URL.createObjectURL(b);
+    currentAudio = new Audio(url);
+    if (btn) btn.textContent = "⏸";
+    currentAudio.onended = function(){ if (btn) btn.textContent = "▶"; };
+    currentAudio.onerror = function(){ if (btn) btn.textContent = "▶"; };
+    currentAudio.play().catch(function(){ if (btn) btn.textContent = "▶"; });
+  }).catch(function(){ chatNote("That voice message would not load. Check the internet and try again."); });
+}
+function openPhotoFull(path){
+  storageDownload(path).then(function(b){
+    $("photoFullImg").src = URL.createObjectURL(b);
+    $("photoFull").style.display = "flex";
+  }).catch(function(){ chatNote("That photo would not load. Check the internet and try again."); });
+}
+$("photoFullX").addEventListener("click", function(){ $("photoFull").style.display = "none"; });
+$("photoFull").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
+$("chatBack").addEventListener("click", function(){ buzz(); stopSpeak(); state.chatWith = null; show("home"); loadPeople(); });
+
+/* send text */
+function doSend(){
+  var v = $("chatInput").value.trim();
+  if (!v || !state.chatWith) return;
+  $("chatInput").value = ""; autoGrow();
+  buzz();
+  sendTextOrQueue(state.chatWith.id, v).then(function(r){
+    if (r === "queued") chatNote("No internet — that one is waiting in line and will send itself.");
+    loadChatMsgs();
+  });
+}
+$("sendBtn").addEventListener("click", doSend);
+$("chatInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); doSend(); }
+});
+function autoGrow(){ var t = $("chatInput"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 110) + "px"; }
+$("chatInput").addEventListener("input", autoGrow);
+
+/* READ IT ALL */
+$("readAllBtn").addEventListener("click", function(){
+  buzz();
+  if (speaking) { stopSpeak(); this.textContent = "🔊 READ IT ALL"; return; }
+  if (!state.chatMsgs.length) { speak("No messages yet."); return; }
+  this.textContent = "⏹ STOP";
+  var msgs = state.chatMsgs.slice();
+  var i = 0, btn = this;
+  var step = function(){
+    if (i >= msgs.length || !speaking && i > 0 && state.screen !== "chat") { btn.textContent = "🔊 READ IT ALL"; return; }
+    if (state.screen !== "chat") { stopSpeak(); btn.textContent = "🔊 READ IT ALL"; return; }
+    var m = msgs[i++];
+    var who = m.sender_id === uid() ? "You said" : nameOf(m.sender_id) + " said";
+    var text;
+    if (isVoice(m.body)) text = who + ": a voice message.";
+    else if (isPhoto(m.body)) text = who + ": a photo.";
+    else if (isLoc(m.body)) text = who + ": shared where they are.";
+    else text = who + ": " + m.body;
+    speak(text, function(){ setTimeout(step, 250); });
+    if (i >= msgs.length) setTimeout(function(){ btn.textContent = "🔊 READ IT ALL"; }, 800);
+  };
+  step();
+});
+
+/* I'M HERE — location, only when tapped */
+$("hereBtn").addEventListener("click", function(){
+  buzz();
+  if (!state.chatWith) return;
+  if (!navigator.geolocation) { chatNote("This phone will not share where it is."); return; }
+  chatNote("Finding where you are…");
+  navigator.geolocation.getCurrentPosition(function(pos){
+    var lat = pos.coords.latitude.toFixed(6), lng = pos.coords.longitude.toFixed(6);
+    sendTextOrQueue(state.chatWith.id, "LOCATION|" + lat + "," + lng).then(function(r){
+      chatNote(r === "sent" ? "Sent where you are. It only sends when you tap it." : "No internet — your spot is waiting in line.", r === "sent");
+      loadChatMsgs();
+    });
+  }, function(){ chatNote("The phone would not give up your spot. Check location is on and try again."); },
+  { enableHighAccuracy: true, timeout: 12000 });
+});
+
+/* PHOTO — normalize to JPEG so every phone can open it */
+$("photoBtn").addEventListener("click", function(){ buzz(); $("photoInput").click(); });
+$("photoInput").addEventListener("change", function(){
+  var f = this.files && this.files[0]; this.value = "";
+  if (!f || !state.chatWith) return;
+  if (state.voiceReady === false) { chatNote("Photos are being switched on."); return; }
+  chatNote("Sending your photo…");
+  photoToJpeg(f).then(function(blob){
+    var path = uid() + "/" + Date.now() + ".jpg";
+    return storageUpload(path, blob, "image/jpeg").then(function(){
+      return apiSendMessage(state.chatWith.id, "PHOTO|" + path);
+    });
+  }).then(function(){ chatNote("Photo sent.", true); loadChatMsgs(); })
+    .catch(function(){ chatNote("That photo did not go. Check the internet and try again."); });
+});
+function photoToJpeg(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var max = 1600, w = img.naturalWidth, h = img.naturalHeight;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        URL.revokeObjectURL(url);
+        if (cv.toBlob) cv.toBlob(function(b){ b ? resolve(b) : reject(new Error("photo")); }, "image/jpeg", 0.85);
+        else reject(new Error("photo"));
+      } catch(e){ reject(e); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("photo")); };
+    img.src = url;
+  });
+}
+
+/* ================= HOLD TO TALK (walkie-talkie) ================= */
+var recorder = null, recChunks = [], recStart = 0, recStream = null, recMime = "", recog = null, recogText = "";
+function pickMime(){
+  if (!window.MediaRecorder) return null;
+  var tries = [["audio/mp4", ".m4a", "audio/mp4"], ["audio/aac", ".aac", "audio/aac"],
+    ["audio/webm", ".webm", "audio/webm"], ["audio/ogg", ".ogg", "audio/ogg"]];
+  for (var i = 0; i < tries.length; i++) {
+    try { if (MediaRecorder.isTypeSupported(tries[i][0])) return tries[i]; } catch(e){}
+  }
+  return ["", ".m4a", "audio/mp4"];
+}
+function startTalk(){
+  if (!state.chatWith) return;
+  if (state.voiceReady === false) { chatNote("Voice notes are being switched on."); return; }
+  if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    chatNote("This phone's browser can't record voice notes here. Text still works fine."); return;
+  }
+  var pick = pickMime();
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    recStream = stream; recChunks = []; recMime = pick; recogText = "";
+    try {
+      recorder = pick[0] ? new MediaRecorder(stream, { mimeType: pick[0] }) : new MediaRecorder(stream);
+    } catch(e){ recorder = new MediaRecorder(stream); }
+    recorder.ondataavailable = function(e){ if (e.data && e.data.size) recChunks.push(e.data); };
+    recorder.onstop = finishTalk;
+    recorder.start();
+    recStart = Date.now();
+    /* best-effort: also catch the words, so the note flies with its own transcript */
+    startRecog(function(t){ recogText = t; });
+    var b = $("talkBtn");
+    b.classList.add("rec"); b.textContent = "🔴 TALKING… LET GO TO SEND";
+  }).catch(function(){ chatNote("The mic is off for this page. Allow the microphone and try again."); });
+}
+function stopTalk(){
+  if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch(e){} }
+  stopRecog();
+}
+function finishTalk(){
+  if (recStream) { recStream.getTracks().forEach(function(t){ t.stop(); }); recStream = null; }
+  var b = $("talkBtn");
+  b.classList.remove("rec"); b.textContent = "🎙️ HOLD TO TALK";
+  var held = Date.now() - recStart;
+  if (held < 400 || !recChunks.length) { chatNote("Hold it a little longer — press, talk, then let go."); return; }
+  var blob = new Blob(recChunks, { type: recMime[2] });
+  var path = uid() + "/" + Date.now() + recMime[1];
+  var to = state.chatWith.id;
+  chatNote("Sending your voice…");
+  storageUpload(path, blob, recMime[2]).then(function(){
+    return apiSendMessage(to, "VOICE|" + path);
+  }).then(function(){
+    chatNote("Voice sent.", true);
+    var words = (recogText || "").trim();
+    if (words) {
+      /* the same words, written down under the voice note */
+      return apiSendMessage(to, words).then(function(){ loadChatMsgs(); });
+    }
+    loadChatMsgs();
+  }).catch(function(){ chatNote("That voice note did not go. Check the internet and try again."); });
+}
+var talkBtn = $("talkBtn");
+talkBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); buzz(20); startTalk(); });
+talkBtn.addEventListener("pointerup", function(e){ e.preventDefault(); stopTalk(); });
+talkBtn.addEventListener("pointercancel", stopTalk);
+talkBtn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+
+/* ================= say it, and it types ================= */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function startRecog(done){
+  if (!SR) { if (done) done(""); return null; }
+  try {
+    var r = new SR();
+    r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 1;
+    var got = "";
+    r.onresult = function(ev){
+      for (var i = 0; i < ev.results.length; i++) got += ev.results[i][0].transcript;
+    };
+    r.onend = function(){ if (done) done(got); };
+    r.onerror = function(){ if (done) done(got); };
+    r.start();
+    return r;
+  } catch(e){ if (done) done(""); return null; }
+}
+function stopRecog(){ if (recog) { try { recog.stop(); } catch(e){} recog = null; } }
+function dictateInto(textarea, btn){
+  if (!SR) { return false; }
+  if (btn.getAttribute("data-on") === "1") { stopRecog(); btn.removeAttribute("data-on"); btn.textContent = "🎤"; return true; }
+  btn.setAttribute("data-on", "1"); btn.textContent = "⏹";
+  recog = startRecog(function(t){
+    btn.removeAttribute("data-on"); btn.textContent = "🎤"; recog = null;
+    if (t) { textarea.value = (textarea.value ? textarea.value + " " : "") + t; textarea.dispatchEvent(new Event("input")); }
+    textarea.focus();
+  });
+  return true;
+}
+if (!SR) {
+  $("micBtn").style.display = "none";
+  $("crewMicBtn").style.display = "none";
+} else {
+  $("micBtn").addEventListener("click", function(){ buzz(); dictateInto($("chatInput"), this); });
+  $("crewMicBtn").addEventListener("click", function(){ buzz(); dictateInto($("crewInput"), this); });
+}
+
+/* ================= find people ================= */
+function resultTile(p){
+  var d = document.createElement("div");
+  var already = state.contacts.some(function(c){ return c.id === p.id; });
+  d.innerHTML = "";
+  var b = document.createElement("button");
+  b.className = "tile";
+  b.innerHTML = '<div class="avatar">' + esc((p.display_name || "?").charAt(0).toUpperCase()) + '</div>' +
+    '<div class="tinfo"><div class="tname">' + esc(p.display_name) + '</div>' +
+    '<div class="tprev">' + esc(p.share_code) + (already ? " — already your people" : "") + '</div></div>' +
+    '<div class="tgo">' + (already ? "›" : "＋") + '</div>';
+  b.addEventListener("click", function(){
+    buzz();
+    if (already) { openChat(p); return; }
+    $("findMsg").textContent = "Connecting you…";
+    apiAddContact(p.id).then(function(){
+      state.profiles[p.id] = p;
+      $("findMsg").textContent = "You are connected with " + p.display_name + ". Opening your chat…";
+      $("findMsg").className = "msgline good";
+      return loadContacts();
+    }).then(function(){ openChat(p); })
+      .catch(function(e){ $("findMsg").textContent = "That did not go. " + (e.message || "Check the internet and try again."); $("findMsg").className = "msgline"; });
+  });
+  d.appendChild(b);
+  return d;
+}
+function renderResults(list, emptyText){
+  var wrap = $("findResults"); wrap.innerHTML = "";
+  var others = (list || []).filter(function(p){ return p.id !== uid(); });
+  if (!others.length) { $("findMsg").textContent = emptyText; return; }
+  $("findMsg").textContent = "";
+  others.forEach(function(p){ wrap.appendChild(resultTile(p)); });
+}
+$("findCodeBtn").addEventListener("click", function(){
+  buzz();
+  var code = $("codeInput").value.trim().toUpperCase();
+  if (!code) { $("findMsg").textContent = "Type their share code first."; return; }
+  if (code.indexOf("DD-") !== 0) code = "DD-" + code;
+  $("findMsg").textContent = "Looking…";
+  apiFindByCode(code).then(function(res){
+    if (res.status === 200 && Array.isArray(res.data) && res.data.length) renderResults(res.data, "");
+    else $("findMsg").textContent = "Nobody with that code — yet. Check the letters and try again.";
+  }).catch(function(){ $("findMsg").textContent = "Could not look right now. Check the internet and try again."; });
+});
+$("findNameBtn").addEventListener("click", function(){
+  buzz();
+  var q = $("nameSearchInput").value.trim();
+  if (!q) { $("findMsg").textContent = "Type a name first."; return; }
+  $("findMsg").textContent = "Looking…";
+  apiSearchByName(q).then(function(res){
+    if (res.status === 200 && Array.isArray(res.data)) renderResults(res.data, "Nobody by that name — yet. A share code is the sure way.");
+    else $("findMsg").textContent = "That search did not go. Try the share code instead.";
+  }).catch(function(){ $("findMsg").textContent = "Could not look right now. Check the internet and try again."; });
+});
+
+/* ================= crew call ================= */
+$("crewSendBtn").addEventListener("click", function(){
+  buzz();
+  var v = $("crewInput").value.trim();
+  if (!v) { $("crewMsg").textContent = "Type or say the message first."; return; }
+  $("crewMsg").textContent = "Sending to everybody…";
+  loadContacts().then(function(){
+    var ids = state.contacts.map(function(c){ return c.id; });
+    if (!ids.length) { $("crewMsg").textContent = "You have no people yet. Find somebody first, then crew call."; return; }
+    return fanOutOrQueue("crew", ids, "CREW CALL — " + v).then(function(r){
+      if (r === "sent") { $("crewMsg").textContent = "Sent to all " + ids.length + " of your people."; $("crewMsg").className = "msgline good"; $("crewInput").value = ""; }
+      else { $("crewMsg").textContent = "No internet — your crew call is waiting in line and will send itself."; $("crewMsg").className = "msgline"; }
+    });
+  }).catch(function(){ $("crewMsg").textContent = "That did not go. Check the internet and try again."; $("crewMsg").className = "msgline"; });
+});
+
+/* ================= SOS ================= */
+var sosArmed = false, sosTimer = null;
+$("sosBtn").addEventListener("click", function(){
+  buzz([40, 40, 40]);
+  var btn = this, note = $("sosMsg");
+  if (!sosArmed) {
+    sosArmed = true;
+    btn.textContent = "⚠️ TAP AGAIN TO SEND SOS TO ALL YOUR PEOPLE";
+    note.textContent = "This calls your people. It is not 911.";
+    clearTimeout(sosTimer);
+    sosTimer = setTimeout(function(){ sosArmed = false; btn.textContent = "🆘  SOS — I NEED HELP"; }, 5000);
+    return;
+  }
+  clearTimeout(sosTimer); sosArmed = false;
+  btn.textContent = "🆘  SOS — I NEED HELP";
+  note.textContent = "Sending your SOS…";
+  loadContacts().then(function(){
+    var ids = state.contacts.map(function(c){ return c.id; });
+    if (!ids.length) { note.textContent = "You have no people yet — add somebody first, then SOS can reach them."; return; }
+    var sendWith = function(locBody){
+      fanOutOrQueue("sos", ids, locBody).then(function(r){
+        if (r === "sent") { note.textContent = "SOS sent to all your people."; note.className = "msgline good"; speak("S O S sent to your people."); }
+        else { note.textContent = "No internet — your SOS is waiting in line and will send itself the moment you are back."; note.className = "msgline"; }
+      });
+    };
+    if (navigator.geolocation) {
+      var done = false;
+      var timer = setTimeout(function(){ if (!done) { done = true; sendWith("SOS — I NEED HELP"); } }, 6000);
+      navigator.geolocation.getCurrentPosition(function(pos){
+        if (done) return; done = true; clearTimeout(timer);
+        sendWith("SOS — I NEED HELP — I am here: " + mapsLink(pos.coords.latitude.toFixed(6), pos.coords.longitude.toFixed(6)));
+      }, function(){ if (!done) { done = true; clearTimeout(timer); sendWith("SOS — I NEED HELP"); } },
+      { enableHighAccuracy: true, timeout: 5500 });
+    } else sendWith("SOS — I NEED HELP");
+  }).catch(function(){ note.textContent = "That did not go. Check the internet and try again."; });
+});
+
+/* ================= driving mode ================= */
+function applyDriving(){
+  $("driveToggle").classList.toggle("on", state.driving);
+}
+$("driveToggle").addEventListener("click", function(){
+  buzz();
+  state.driving = !state.driving;
+  LS.set("driving", state.driving ? "1" : "0");
+  applyDriving();
+  if (state.driving) { chime(); speak("Driving mode on. New messages will read themselves out loud."); }
+  else stopSpeak();
+});
+
+/* ================= profile ================= */
+function renderProfile(){
+  $("profName").textContent = myName() || "My Profile";
+  $("profCode").textContent = myCode() || "DD-______";
+}
+
+/* ================= name screen + boot ================= */
+$("nameGo").addEventListener("click", startWithName);
+$("nameInput").addEventListener("keydown", function(e){ if (e.key === "Enter") startWithName(); });
+function startWithName(){
+  var name = $("nameInput").value.trim();
+  var msg = $("nameMsg");
+  if (!name) { msg.textContent = "Type your name first."; return; }
+  msg.textContent = "Opening your road…";
+  $("nameGo").disabled = true;
+  var ensure = access() ? Promise.resolve(true) : signInAnonymously();
+  ensure.then(function(ok){
+    if (!ok) throw new Error("net");
+    return apiMyProfile();
+  }).then(function(res){
+    if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
+      LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
+      return { ok: true };
+    }
+    return apiCreateProfile(name);
+  }).then(function(r){
+    $("nameGo").disabled = false;
+    if (r.ok) {
+      msg.textContent = "";
+      renderProfile(); show("home"); loadPeople(); flushOutbox();
+    } else msg.textContent = "That did not go. " + (r.why || "Check the internet and try again.");
+  }).catch(function(){
+    $("nameGo").disabled = false;
+    msg.textContent = "Could not reach the server. Check the internet and try again.";
+  });
+}
+function boot(){
+  buildPhrases(); applyDriving(); renderProfile();
+  if (access() && uid() && myName()) {
+    show("home"); loadPeople(); flushOutbox();
+    apiMyProfile().then(function(res){
+      if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
+        LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code); renderProfile();
+      } else if (res.status === 401) {
+        LS.del("access"); LS.del("refresh"); LS.del("uid"); LS.del("name"); LS.del("code");
+        signInAnonymously().then(function(){ show("name"); });
+      }
+    }).catch(function(){});
+    return;
+  }
+  if (access() && uid()) {
+    apiMyProfile().then(function(res){
+      if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
+        LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
+        renderProfile(); show("home"); loadPeople(); flushOutbox();
+      } else show("name");
+    }).catch(function(){ show("name"); });
+    return;
+  }
+  signInAnonymously().then(function(){ show("name"); });
+}
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden && uid() && myName()) {
+    if (state.screen === "chat") loadChatMsgs(); else loadPeople();
+  }
+});
+boot();
+</script>
+</body>
+</html>
