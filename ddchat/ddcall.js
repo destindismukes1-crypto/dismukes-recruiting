@@ -327,7 +327,11 @@ Call.prototype.startOutgoing = function(){
     self.tuneVideoSender();
     return pc.createOffer().then(function(offer){
       return pc.setLocalDescription(offer).then(function(){
-        var payload = (self.type === "video" ? "DDV1\n" : "") + pc.localDescription.sdp;
+        /* the mark is only earned by a real camera track:
+           if the camera was refused, this is a voice call
+           and the papers say so */
+        var hasVideo = stream.getVideoTracks().length > 0;
+        var payload = (self.type === "video" && hasVideo ? "DDV1\n" : "") + pc.localDescription.sdp;
         return self.sendBodies(encodeSignal(self.callId, "OFFER", payload));
       });
     });
