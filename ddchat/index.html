@@ -79,7 +79,10 @@ p.sub{color:var(--muted);font-size:16.5px;margin:0 0 14px;}
   display:flex;align-items:center;justify-content:center;font-size:27px;font-weight:800;color:#fff;position:relative;}
 .avatar .dot{position:absolute;top:-3px;right:-3px;min-width:26px;height:26px;border-radius:999px;background:var(--red);
   color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 6px;
-  border:2px solid var(--dark);}
+  border:2px solid var(--dark);z-index:2;}
+.avatar img.apic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;display:none;z-index:1;}
+.avatar.big{width:112px;height:112px;font-size:48px;margin:6px auto 12px;}
+.avatar.small{width:44px;height:44px;font-size:19px;}
 .tile .tinfo{min-width:0;flex:1;}
 .tile .tname{font-size:22px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tile .tprev{color:var(--muted);font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}
@@ -126,9 +129,11 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
   display:flex;align-items:center;justify-content:center;padding:0;}
 .sendbtn{flex:0 0 auto;height:52px;padding:0 20px;border-radius:16px;background:linear-gradient(135deg,var(--green),var(--green-deep));
   color:#fff;font-size:18px;font-weight:800;}
-#talkBtn{width:100%;padding:18px;font-size:21px;font-weight:800;border-radius:16px;color:#fff;
-  background:linear-gradient(135deg,var(--green),var(--green-deep));margin:8px 0 2px;user-select:none;-webkit-user-select:none;touch-action:none;}
+#talkBtn{flex:1;padding:18px 10px;font-size:20px;font-weight:800;border-radius:16px;color:#fff;
+  background:linear-gradient(135deg,var(--green),var(--green-deep));user-select:none;-webkit-user-select:none;touch-action:none;}
 #talkBtn.rec{background:linear-gradient(135deg,var(--red),var(--red-deep));}
+.talkrow{display:flex;gap:8px;align-items:stretch;margin:8px 0 2px;}
+#micBtn{flex:0 0 auto;padding:0 20px;font-size:19px;font-weight:800;border-radius:16px;background:var(--card2);color:var(--light);}
 .talkhint{color:var(--muted);font-size:14px;text-align:center;margin:2px 0 6px;}
 
 /* ---------- banner ---------- */
@@ -245,6 +250,7 @@ nav.bottombar button.on{color:var(--green-bright);}
   <section class="screen" id="scr-chat">
     <div class="chathead">
       <button class="backbtn" id="chatBack">← BACK</button>
+      <div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
       <div class="cname" id="chatName">Chat</div>
       <button class="backbtn" id="readAllBtn">🔊 READ IT ALL</button>
     </div>
@@ -256,15 +262,17 @@ nav.bottombar button.on{color:var(--green-bright);}
     </div>
     <div class="composer">
       <div class="phrases" id="phraseRow"></div>
-      <button id="talkBtn">🎙️ HOLD TO TALK</button>
-      <div class="talkhint" id="talkHint">Hold TALK, say it, let go — it flies like a voice text, anywhere the internet reaches.</div>
       <div class="crow">
-        <button class="iconbtn" id="micBtn" title="Say it and it types">🎤</button>
         <button class="iconbtn" id="photoBtn" title="Send a photo">📷</button>
         <button class="iconbtn" id="hereBtn" title="Send where you are">📍</button>
         <textarea id="chatInput" rows="1" placeholder="Type a message" enterkeyhint="send"></textarea>
         <button class="sendbtn" id="sendBtn">SEND</button>
       </div>
+      <div class="talkrow">
+        <button id="talkBtn">🎙️ HOLD TO TALK</button>
+        <button id="micBtn" data-label="🎤 VOICE" title="Say it and it types">🎤 VOICE</button>
+      </div>
+      <div class="talkhint" id="talkHint">Hold TALK, say it, let go — it flies like a voice text, anywhere the internet reaches.</div>
       <input type="file" id="photoInput" accept="image/*" class="hidden">
       <div class="msgline" id="chatMsg"></div>
     </div>
@@ -277,7 +285,7 @@ nav.bottombar button.on{color:var(--green-bright);}
     <label class="flabel" for="crewInput">YOUR MESSAGE TO EVERYBODY</label>
     <textarea class="field" id="crewInput" rows="3" maxlength="500" placeholder="Type it — or tap the mic and say it"></textarea>
     <div class="btnrow">
-      <button class="btn" id="crewMicBtn">🎤 SAY IT</button>
+      <button class="btn" id="crewMicBtn" data-label="🎤 SAY IT">🎤 SAY IT</button>
       <button class="btn green" id="crewSendBtn">SEND TO EVERYBODY</button>
     </div>
     <div class="msgline" id="crewMsg"></div>
@@ -293,6 +301,10 @@ nav.bottombar button.on{color:var(--green-bright);}
   <!-- ============ PROFILE ============ -->
   <section class="screen" id="scr-profile">
     <h1 class="big center" id="profName">My Profile</h1>
+    <div class="avatar big" id="profAvatar"><span class="ainitial" id="profInitial">?</span><img class="apic" id="profPic" alt=""></div>
+    <button class="btn green" id="avatarBtn">📸 PUT MY PICTURE</button>
+    <input type="file" id="avatarInput" accept="image/*" class="hidden">
+    <div class="msgline center" id="avatarMsg"></div>
     <p class="sub center">YOUR SHARE CODE</p>
     <div class="sharecode" id="profCode">DD-______</div>
     <p class="sub center">Give this code to anybody you want to chat with.<br>They type it into FIND PEOPLE and you are connected.</p>
@@ -460,17 +472,22 @@ function apiSendMessage(otherId, body){
 }
 
 /* ---------- storage: voice notes + photos ---------- */
+/* The bucket answers the truthful way only to a list call in
+   your own folder — the old "read the bucket itself" check
+   gets told "Bucket not found" by the server even though the
+   bucket works, and that lie used to block voice and photos.
+   Same probe the Android app uses now. */
 function probeVoiceBucket(){
-  return authed("GET", "/storage/v1/bucket/" + BUCKET, null).then(function(res){
+  return authed("POST", "/storage/v1/object/list/" + BUCKET, { prefix: uid() + "/", limit: 1 }).then(function(res){
     if (res.status >= 200 && res.status < 300) return true;
-    if (/bucket/i.test(errText(res))) return false;
+    if (/bucket not found/i.test(errText(res))) return false; /* genuinely not there */
     return true; /* any other answer: do not block the button on a guess */
   }).catch(function(){ return true; });
 }
-function storageUpload(path, blob, contentType){
+function storageUpload(path, blob, contentType, upsert){
   return fetch(BASE + "/storage/v1/object/" + BUCKET + "/" + path, {
     method: "POST",
-    headers: { "apikey": KEY, "Authorization": "Bearer " + access(), "Content-Type": contentType, "x-upsert": "false" },
+    headers: { "apikey": KEY, "Authorization": "Bearer " + access(), "Content-Type": contentType, "x-upsert": upsert ? "true" : "false" },
     body: blob
   }).then(function(r){
     if (r.status >= 200 && r.status < 300) return true;
@@ -494,21 +511,117 @@ function isSOS(body){ return typeof body === "string" && body.indexOf("SOS — I
 function mediaPath(body){ var i = body.indexOf("|"); return i < 0 ? "" : body.substring(i + 1); }
 function mapsLink(lat, lng){ return "https://maps.google.com/?q=" + lat + "," + lng; }
 
+/* ---------- profile pictures (same road as the app) ----------
+   Your picture lives in the same bucket at <your id>/avatar.jpg.
+   Your contacts can fetch it; anybody else is turned away by the
+   server and just sees your initial letter. */
+var avatarMem = {}; /* id -> {u: dataUrl, ts} */
+var AVATAR_TTL = 6 * 60 * 60 * 1000; /* 6 hours, same as the app */
+function avatarSave(id, dataUrl){
+  avatarMem[id] = { u: dataUrl, ts: Date.now() };
+  try { LS.set("avatar_" + id, JSON.stringify({ u: dataUrl, ts: Date.now() })); } catch(e){}
+}
+function blobToDataUrl(b){
+  return new Promise(function(res){
+    try {
+      var fr = new FileReader();
+      fr.onload = function(){ res(fr.result); };
+      fr.onerror = function(){ res(null); };
+      fr.readAsDataURL(b);
+    } catch(e){ res(null); }
+  });
+}
+function fetchAvatar(id){
+  if (!id) return Promise.resolve(null);
+  var mem = avatarMem[id];
+  if (mem && (Date.now() - mem.ts) < AVATAR_TTL) return Promise.resolve(mem.u);
+  try {
+    var saved = JSON.parse(LS.get("avatar_" + id) || "null");
+    if (saved && saved.u && (Date.now() - saved.ts) < AVATAR_TTL) {
+      avatarMem[id] = { u: saved.u, ts: saved.ts };
+      return Promise.resolve(saved.u);
+    }
+  } catch(e){}
+  var go = function(){
+    return fetch(BASE + "/storage/v1/object/" + BUCKET + "/" + id + "/avatar.jpg", {
+      headers: { "apikey": KEY, "Authorization": "Bearer " + access() }
+    }).then(function(r){
+      if (!(r.status >= 200 && r.status < 300)) throw new Error("no picture");
+      return r.blob();
+    }).then(blobToDataUrl).then(function(u){
+      if (u) avatarSave(id, u);
+      return u;
+    }).catch(function(){ return null; });
+  };
+  if (access() && Date.now() > expiresAt() - 60000 && refreshTok()) return refreshSession().then(go);
+  return go();
+}
+function applyAvatar(wrap, id, name){
+  if (!wrap) return;
+  var ini = wrap.querySelector(".ainitial");
+  if (ini) ini.textContent = (name || "?").charAt(0).toUpperCase();
+  var img = wrap.querySelector("img.apic");
+  if (!img || !id) return;
+  fetchAvatar(id).then(function(u){
+    if (u) { img.src = u; img.style.display = "block"; }
+  });
+}
+
 /* ---------- voice out: read aloud ---------- */
 var speaking = false;
+var speakGen = 0; /* bumped on every new speak/stop, so a cancelled
+                     chain can never stumble into the next one */
+/* Split long text into speech-sized pieces on sentence, then word,
+   boundaries — browsers cut a single long utterance off partway,
+   so a long message is spoken piece by piece, in order, in full. */
+function chunkText(text, max){
+  text = String(text == null ? "" : text).replace(/\s+/g, " ").trim();
+  if (!text) return [];
+  max = max || 180;
+  if (text.length <= max) return [text];
+  var parts = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
+  var chunks = [], cur = "";
+  function pushCur(){ if (cur) { chunks.push(cur); cur = ""; } }
+  parts.forEach(function(p){
+    p = p.trim();
+    if (!p) return;
+    while (p.length > max) {
+      pushCur();
+      var cut = p.lastIndexOf(" ", max);
+      if (cut < 40) cut = max;
+      chunks.push(p.slice(0, cut).trim());
+      p = p.slice(cut).trim();
+    }
+    if (!p) return;
+    if (!cur) cur = p;
+    else if ((cur + " " + p).length <= max) cur += " " + p;
+    else { pushCur(); cur = p; }
+  });
+  pushCur();
+  return chunks;
+}
 function speak(text, then){
   if (!("speechSynthesis" in window)) { if (then) then(); return; }
+  var gen = ++speakGen;
   try {
     speechSynthesis.cancel();
-    var u = new SpeechSynthesisUtterance(String(text));
-    u.rate = 1.0;
+    var chunks = chunkText(text, 180);
+    if (!chunks.length) { if (then) then(); return; }
     speaking = true;
-    u.onend = function(){ speaking = false; if (then) then(); };
-    u.onerror = function(){ speaking = false; if (then) then(); };
-    speechSynthesis.speak(u);
+    var i = 0;
+    var stepFn = function(){
+      if (gen !== speakGen) return; /* stopped or superseded */
+      if (i >= chunks.length) { speaking = false; if (then) then(); return; }
+      var u = new SpeechSynthesisUtterance(chunks[i]); i++;
+      u.rate = 1.0;
+      u.onend = stepFn;
+      u.onerror = stepFn;
+      speechSynthesis.speak(u);
+    };
+    stepFn();
   } catch(e){ speaking = false; if (then) then(); }
 }
-function stopSpeak(){ if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
+function stopSpeak(){ speakGen++; if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
 function speakMessage(m, nameOf){
   if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
   else if (isPhoto(m.body)) speak("A photo from " + nameOf(m.sender_id) + ".");
@@ -595,7 +708,7 @@ function flushOutbox(){
       if (entry.kind === "crew" || entry.kind === "sos") {
         sends = entry.to.map(function(id){ return apiSendMessage(id, entry.body); });
       } else {
-        sends = [apiSendMessage(entry.to, entry.body)];
+        sends = [apiSendTextParts(entry.to, entry.body)];
       }
       return Promise.all(sends).then(function(){
         var now = outbox().filter(function(e){ return e.qid !== entry.qid; });
@@ -609,9 +722,36 @@ function flushOutbox(){
 }
 window.addEventListener("online", function(){ flushOutbox(); });
 
+/* The server keeps one message to 2000 letters, so a longer talk
+   travels in parts, back to back, in order — the whole thing
+   lands, shows whole, and reads whole. Only plain typed text is
+   ever split; the voice / photo / where-I-am wire bodies are
+   short and never split. */
+var TEXT_PART_MAX = 1900;
+function splitForSending(text){
+  var parts = [], rest = String(text);
+  while (rest.length > TEXT_PART_MAX) {
+    var cut = rest.lastIndexOf("\n", TEXT_PART_MAX);
+    if (cut < 400) cut = rest.lastIndexOf(" ", TEXT_PART_MAX);
+    if (cut < 400) cut = TEXT_PART_MAX;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^\s+/, "");
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+function apiSendTextParts(otherId, body){
+  var parts = splitForSending(body);
+  var chain = Promise.resolve();
+  parts.forEach(function(p){
+    chain = chain.then(function(){ return apiSendMessage(otherId, p); });
+  });
+  return chain.then(function(){ return true; });
+}
+
 /* send a 1:1 text, or park it in the outbox */
 function sendTextOrQueue(otherId, body){
-  return apiSendMessage(otherId, body).then(function(){ return "sent"; })
+  return apiSendTextParts(otherId, body).then(function(){ return "sent"; })
     .catch(function(){
       queueMessage({ kind: "text", to: otherId, body: body, ts: Date.now() });
       return "queued";
@@ -666,12 +806,13 @@ function renderPeople(){
     });
     var b = document.createElement("button");
     b.className = "tile";
-    b.innerHTML = '<div class="avatar">' + esc((p.display_name || "?").charAt(0).toUpperCase()) +
+    b.innerHTML = '<div class="avatar"><span class="ainitial">' + esc((p.display_name || "?").charAt(0).toUpperCase()) + '</span><img class="apic" alt="">' +
       (unread ? '<span class="dot">' + unread + '</span>' : "") + '</div>' +
       '<div class="tinfo"><div class="tname">' + esc(p.display_name) + '</div>' +
       '<div class="tprev">' + esc(previewText(last)) + '</div></div><div class="tgo">›</div>';
     b.addEventListener("click", function(){ buzz(); openChat(p); });
     wrap.appendChild(b);
+    applyAvatar(b.querySelector(".avatar"), p.id, p.display_name);
   });
 }
 function loadPeople(){
@@ -805,6 +946,7 @@ function markChatSeen(){
 function openChat(p){
   state.chatWith = p; state.profiles[p.id] = p;
   $("chatName").textContent = p.display_name;
+  applyAvatar($("chatAvatar"), p.id, p.display_name);
   chatNote("");
   show("chat");
   loadChatMsgs();
@@ -1099,10 +1241,11 @@ function startRecog(done){
 function stopRecog(){ if (recog) { try { recog.stop(); } catch(e){} recog = null; } }
 function dictateInto(textarea, btn){
   if (!SR) { return false; }
-  if (btn.getAttribute("data-on") === "1") { stopRecog(); btn.removeAttribute("data-on"); btn.textContent = "🎤"; return true; }
-  btn.setAttribute("data-on", "1"); btn.textContent = "⏹";
+  var label = btn.getAttribute("data-label") || "🎤";
+  if (btn.getAttribute("data-on") === "1") { stopRecog(); btn.removeAttribute("data-on"); btn.textContent = label; return true; }
+  btn.setAttribute("data-on", "1"); btn.textContent = "⏹ STOP";
   recog = startRecog(function(t){
-    btn.removeAttribute("data-on"); btn.textContent = "🎤"; recog = null;
+    btn.removeAttribute("data-on"); btn.textContent = label; recog = null;
     if (t) { textarea.value = (textarea.value ? textarea.value + " " : "") + t; textarea.dispatchEvent(new Event("input")); }
     textarea.focus();
   });
@@ -1123,10 +1266,11 @@ function resultTile(p){
   d.innerHTML = "";
   var b = document.createElement("button");
   b.className = "tile";
-  b.innerHTML = '<div class="avatar">' + esc((p.display_name || "?").charAt(0).toUpperCase()) + '</div>' +
+  b.innerHTML = '<div class="avatar"><span class="ainitial">' + esc((p.display_name || "?").charAt(0).toUpperCase()) + '</span><img class="apic" alt=""></div>' +
     '<div class="tinfo"><div class="tname">' + esc(p.display_name) + '</div>' +
     '<div class="tprev">' + esc(p.share_code) + (already ? " — already your people" : "") + '</div></div>' +
     '<div class="tgo">' + (already ? "›" : "＋") + '</div>';
+  applyAvatar(b.querySelector(".avatar"), p.id, p.display_name);
   b.addEventListener("click", function(){
     buzz();
     if (already) { openChat(p); return; }
@@ -1241,7 +1385,53 @@ $("driveToggle").addEventListener("click", function(){
 function renderProfile(){
   $("profName").textContent = myName() || "My Profile";
   $("profCode").textContent = myCode() || "DD-______";
+  applyAvatar($("profAvatar"), uid(), myName());
 }
+
+/* PUT MY PICTURE — pick a photo, shrink it square, put it at
+   <your id>/avatar.jpg where your people can see it. */
+function avatarToJpeg(file){
+  return new Promise(function(resolve, reject){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      try {
+        var side = Math.min(img.naturalWidth, img.naturalHeight);
+        var sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+        var out = Math.min(512, side);
+        var cv = document.createElement("canvas");
+        cv.width = out; cv.height = out;
+        cv.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, out, out);
+        URL.revokeObjectURL(url);
+        if (cv.toBlob) cv.toBlob(function(b){ b ? resolve(b) : reject(new Error("photo")); }, "image/jpeg", 0.82);
+        else reject(new Error("photo"));
+      } catch(e){ reject(e); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error("photo")); };
+    img.src = url;
+  });
+}
+$("avatarBtn").addEventListener("click", function(){ buzz(); $("avatarInput").click(); });
+$("avatarInput").addEventListener("change", function(){
+  var f = this.files && this.files[0]; this.value = "";
+  if (!f) return;
+  var msg = $("avatarMsg");
+  msg.textContent = "Putting your picture on…"; msg.className = "msgline center";
+  avatarToJpeg(f).then(function(blob){
+    return storageUpload(uid() + "/avatar.jpg", blob, "image/jpeg", true).then(function(){ return blob; });
+  }).then(blobToDataUrl).then(function(u){
+    if (u) {
+      avatarSave(uid(), u); /* the new face replaces the old one everywhere, right away */
+      var img = $("profPic");
+      if (img) { img.src = u; img.style.display = "block"; }
+    }
+    msg.textContent = "Your picture is on. Your people will see it.";
+    msg.className = "msgline center good";
+  }).catch(function(){
+    msg.textContent = "That picture did not go. Check the internet and try again.";
+    msg.className = "msgline center";
+  });
+});
 
 /* ================= name screen + boot ================= */
 $("nameGo").addEventListener("click", startWithName);
