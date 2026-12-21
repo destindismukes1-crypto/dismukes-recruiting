@@ -22,6 +22,19 @@
    the previews, the read-aloud and the message counts —
    they are machinery, not talk.
 
+   VIDEO (v3.1): a call is voice or video. The type rides at
+   the head of the offer papers: a video offer's text starts
+   with "DDV1" on its own line; no mark means voice (that is
+   what v3 sent, so old and new still talk). Video is kept
+   LEAN on purpose — Destin's word: compress it as much as
+   it can. The camera is asked for 320x240 (never over
+   640x360) at 15 frames a second, and the sender is capped
+   at 250 kbps / 15 fps, so a video minute costs roughly
+   2 megabytes. On a weak connection WebRTC steps the
+   picture down on its own before anything gives up; if the
+   camera is refused or missing, the call carries on with
+   voice alone and the screen says so plainly.
+
    ICE servers: Google's free STUN, plus the free Open Relay
    TURN (openrelayproject). Honest limit: a free TURN is a
    shared public gift, not a promise — on some networks a
@@ -149,6 +162,10 @@ var pendingOffers = {};         /* callId -> assembling incoming call */
 
 function Call(opts){
   this.peerId = opts.peerId; this.peerName = opts.peerName || "A friend";
+  this.type = opts.type === "video" ? "video" : "voice";
+  this.facing = "user";
+  this.cameraOff = false; this.videoDenied = false;
+  this.onLocalStream = opts.onLocalStream || function(){};
   this.callId = opts.callId || newCallId();
   this.onState = opts.onState || function(){};
   this.onRemoteStream = opts.onRemoteStream || function(){};
@@ -162,7 +179,10 @@ function Call(opts){
   this.startedAt = 0;
 }
 Call.prototype.setState = function(st, info){
-  this.state = st; this.onState(st, info || {});
+  info = info || {};
+  if (!info.type) info.type = this.type;
+  if (st !== "video-off") this.state = st;
+  this.onState(st, info);
 };
 Call.prototype.startPolling = function(){
   var self = this;
@@ -186,10 +206,70 @@ Call.prototype.sendBodies = function(bodies){
   });
   return chain;
 };
-Call.prototype.getMic = function(){
+Call.prototype.videoConstraints = function(){
+  /* LEAN video — 240p class, 360p ceiling, ~15 fps. */
+  return { width: { ideal: 320, max: 640 }, height: { ideal: 240, max: 360 },
+           frameRate: { ideal: 15, max: 15 }, facingMode: this.facing || "user" };
+};
+Call.prototype.getMedia = function(){
+  var self = this;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
     return Promise.reject(new Error("nomic"));
-  return navigator.mediaDevices.getUserMedia({ audio: true });
+  if (self.type !== "video")
+    return navigator.mediaDevices.getUserMedia({ audio: true });
+  return navigator.mediaDevices.getUserMedia({ audio: true, video: self.videoConstraints() })
+    .catch(function(err){
+      /* The camera said no, or there is no camera: the call
+         still goes on with voice alone, and the screen is
+         told plainly (the host shows "camera off — voice
+         only"). Only a dead mic ends the call here. */
+      self.videoDenied = true;
+      self.setState("video-off", { reason: "camera" });
+      return navigator.mediaDevices.getUserMedia({ audio: true });
+    });
+};
+Call.prototype.tuneVideoSender = function(){
+  if (!this.pc) return;
+  this.pc.getSenders().forEach(function(sn){
+    if (sn.track && sn.track.kind === "video") {
+      try {
+        var p = sn.getParameters() || {};
+        /* step the picture down first when the road gets
+           thin — data stays lean, the call stays up */
+        p.degradationPreference = "maintain-framerate";
+        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        p.encodings[0].maxBitrate = 250000;   /* ~250 kbps ceiling */
+        p.encodings[0].maxFramerate = 15;
+        sn.setParameters(p).catch(function(){});
+      } catch(e){}
+    }
+  });
+};
+Call.prototype.setVideoEnabled = function(on){
+  this.cameraOff = !on;
+  if (this.stream) this.stream.getVideoTracks().forEach(function(t){ t.enabled = on; });
+};
+Call.prototype.flipCamera = function(){
+  var self = this;
+  if (!self.pc || !self.stream || !self.stream.getVideoTracks().length)
+    return Promise.resolve(false);
+  var old = self.stream.getVideoTracks()[0];
+  self.facing = self.facing === "environment" ? "user" : "environment";
+  return navigator.mediaDevices.getUserMedia({ video: self.videoConstraints() })
+    .then(function(ns){
+      var nt = ns.getVideoTracks()[0];
+      var sender = null;
+      self.pc.getSenders().forEach(function(sn){
+        if (sn.track && sn.track.kind === "video") sender = sn; });
+      if (!sender) { nt.stop(); return false; }
+      return sender.replaceTrack(nt).then(function(){
+        self.stream.removeTrack(old);
+        try { old.stop(); } catch(e){}
+        self.stream.addTrack(nt);
+        self.onLocalStream(self.stream);
+        return true;
+      });
+    }).catch(function(){ return false; });
 };
 Call.prototype.makePc = function(){
   var self = this;
@@ -238,14 +318,17 @@ Call.prototype.startOutgoing = function(){
   self.ringTimer = setTimeout(function(){
     if (!self.answered && !self.over) { self.sendEnd("noanswer"); self.finish("no-answer"); }
   }, RING_TIMEOUT_MS);
-  self.getMic().then(function(stream){
+  self.getMedia().then(function(stream){
     if (self.over) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
     self.stream = stream;
+    self.onLocalStream(stream);
     var pc = self.makePc();
     stream.getTracks().forEach(function(t){ pc.addTrack(t, stream); });
+    self.tuneVideoSender();
     return pc.createOffer().then(function(offer){
       return pc.setLocalDescription(offer).then(function(){
-        return self.sendBodies(encodeSignal(self.callId, "OFFER", pc.localDescription.sdp));
+        var payload = (self.type === "video" ? "DDV1\n" : "") + pc.localDescription.sdp;
+        return self.sendBodies(encodeSignal(self.callId, "OFFER", payload));
       });
     });
   }).then(function(){
@@ -264,6 +347,9 @@ Call.prototype.feedOfferPart = function(sig){
     var joined = "";
     for (var i = 0; i < this.offerTotal; i++) joined += this.offerParts[i] || "";
     try { this.offerSdp = b64dec(joined); } catch(e){ this.offerSdp = null; }
+    if (this.offerSdp && this.offerSdp.indexOf("DDV1\n") === 0) {
+      this.type = "video"; this.offerSdp = this.offerSdp.slice(5);
+    }
     if (this.offerSdp && !this.over) {
       this.setState("incoming", {});
       this.startPolling();
@@ -276,11 +362,13 @@ Call.prototype.accept = function(){
   self.answered = true;
   if (self.ringTimer) { clearTimeout(self.ringTimer); self.ringTimer = null; }
   self.setState("connecting", {});
-  self.getMic().then(function(stream){
+  self.getMedia().then(function(stream){
     if (self.over) { stream.getTracks().forEach(function(t){ t.stop(); }); return; }
     self.stream = stream;
+    self.onLocalStream(stream);
     var pc = self.makePc();
     stream.getTracks().forEach(function(t){ pc.addTrack(t, stream); });
+    self.tuneVideoSender();
     return pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: self.offerSdp }))
       .then(function(){
         self.flushIce();
@@ -370,7 +458,8 @@ function routeMessages(msgs){
         pc2 = new Call({ peerId: m.sender_id, callId: sig.callId,
           peerName: (onIncomingCb && onIncomingCb.nameOf) ? onIncomingCb.nameOf(m.sender_id) : "A friend",
           onState: function(st, info){ if (onIncomingCb) onIncomingCb.state(pc2, st, info); },
-          onRemoteStream: function(s){ if (onIncomingCb) onIncomingCb.stream(pc2, s); }
+          onRemoteStream: function(s){ if (onIncomingCb) onIncomingCb.stream(pc2, s); },
+          onLocalStream: function(s){ if (onIncomingCb && onIncomingCb.localStream) onIncomingCb.localStream(pc2, s); }
         });
         pc2.incomingAge = age;
         pendingOffers[sig.callId] = pc2;
@@ -399,15 +488,17 @@ function routeMessages(msgs){
    Android saw the offer and opened the call screen for it). */
 function adoptIncoming(callId, peerId, peerName, callbacks){
   var c = new Call({ peerId: peerId, peerName: peerName, callId: callId,
-    onState: callbacks.onState, onRemoteStream: callbacks.onRemoteStream });
+    onState: callbacks.onState, onRemoteStream: callbacks.onRemoteStream,
+    onLocalStream: callbacks.onLocalStream });
   c.setState("incoming-wait", {});
   activeCall = c;
   c.startPolling();
   return c;
 }
-function startOutgoing(peerId, peerName, callbacks){
-  var c = new Call({ peerId: peerId, peerName: peerName,
-    onState: callbacks.onState, onRemoteStream: callbacks.onRemoteStream });
+function startOutgoing(peerId, peerName, callbacks, type){
+  var c = new Call({ peerId: peerId, peerName: peerName, type: type,
+    onState: callbacks.onState, onRemoteStream: callbacks.onRemoteStream,
+    onLocalStream: callbacks.onLocalStream });
   c.startOutgoing();
   return c;
 }

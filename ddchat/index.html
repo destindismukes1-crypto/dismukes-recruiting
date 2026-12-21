@@ -100,9 +100,20 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
 .msgline.good{color:var(--green-bright);}
 
 /* ---------- chat ---------- */
-.chathead{display:flex;align-items:center;gap:10px;margin:0 0 10px;}
+.chathead{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap;}
 .chathead .cname{font-size:22px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .backbtn{background:var(--card2);font-size:17px;font-weight:700;padding:11px 15px;}
+/* v3.1 — the CALL button fix. On Destin's phone the old shared
+   .backbtn padding left the label squeezed: the letters were
+   clipped top and bottom ("CALI"). The call buttons now get
+   their own rule: a real minimum height, generous top/bottom
+   padding, a line-height with room in it, and flex centering,
+   so the whole word always renders. */
+#callBtn,#videoBtn{flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+  min-height:56px;padding:15px 13px;font-size:17px;font-weight:800;line-height:1.3;
+  white-space:nowrap;border-radius:16px;}
+#callBtn{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
+#videoBtn{background:var(--card2);color:var(--light);}
 #msgs{display:flex;flex-direction:column;gap:9px;padding:4px 0 12px;}
 .bubble{max-width:82%;padding:12px 15px;border-radius:20px;font-size:18.5px;word-wrap:break-word;overflow-wrap:anywhere;}
 .bubble.mine{align-self:flex-end;background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;border-bottom-right-radius:6px;}
@@ -186,10 +197,62 @@ nav.bottombar button.on{color:var(--green-bright);}
 #callNo,#callEnd{background:linear-gradient(135deg,var(--red),var(--red-deep));color:#fff;}
 #callMute{background:var(--card2);}
 .callfoot{color:var(--muted);font-size:14px;text-align:center;margin-top:16px;}
+.callnote{font-size:15.5px;color:var(--muted);text-align:center;min-height:22px;margin-top:4px;}
+#callVideoRemote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;display:none;}
+#callVideoLocal{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:104px;height:140px;
+  object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:#000;display:none;z-index:3;}
+#callUI.onvideo .mark,#callUI.onvideo .avatar{display:none;}
+#callUI.onvideo .callname,#callUI.onvideo .callstatus,#callUI.onvideo .callnote,#callUI.onvideo .calltimer{
+  position:relative;z-index:2;text-shadow:0 1px 6px rgba(0,0,0,.85);}
+#callUI.onvideo .callrow,#callUI.onvideo .callfoot{position:relative;z-index:2;}
+#callCam,#callFlip{background:var(--card2);}
+select.field{appearance:none;-webkit-appearance:none;}
+/* ---------- Make it yours: backgrounds + layouts ---------- */
+#bgLayer{position:fixed;inset:0;z-index:0;background:var(--dark);}
+body[data-bg="green"] #bgLayer{background:linear-gradient(160deg,#0B3D1E,#071F10);}
+body[data-bg="blue"] #bgLayer{background:linear-gradient(160deg,#10263F,#081426);}
+body[data-bg="sunset"] #bgLayer{background:linear-gradient(160deg,#33182B,#40200F);}
+body[data-bg="camo"] #bgLayer{background-color:#1C2416;background-image:
+  radial-gradient(ellipse 130px 60px at 15% 25%, rgba(84,102,52,.55), transparent 70%),
+  radial-gradient(ellipse 160px 70px at 75% 15%, rgba(58,66,36,.6), transparent 70%),
+  radial-gradient(ellipse 120px 80px at 55% 60%, rgba(96,84,52,.45), transparent 70%),
+  radial-gradient(ellipse 150px 65px at 25% 85%, rgba(44,54,28,.65), transparent 70%),
+  radial-gradient(ellipse 110px 55px at 88% 78%, rgba(84,102,52,.5), transparent 70%);
+  background-size:340px 340px;}
+body[data-bg="photo"] #bgLayer{background-size:cover;background-position:center;}
+main{position:relative;z-index:1;}
+body[data-layout="roomy"]{font-size:20px;}
+body[data-layout="roomy"] .bubble{font-size:21px;padding:16px 19px;}
+body[data-layout="roomy"] .tile .tname{font-size:25px;}
+body[data-layout="roomy"] main{padding:18px 16px 104px;}
+body[data-layout="compact"]{font-size:16px;}
+body[data-layout="compact"] .bubble{font-size:16px;padding:9px 12px;}
+body[data-layout="compact"] #msgs{gap:6px;}
+body[data-layout="compact"] .tile{padding:11px 13px;margin-bottom:8px;}
+body[data-layout="compact"] main{padding:10px 10px 88px;}
+.bgswatch{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px;}
+.avatar.hat::after{content:"";position:absolute;top:-13%;left:50%;transform:translateX(-50%) rotate(-6deg);
+  width:80%;height:48%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60'%3E%3Cellipse cx='50' cy='46' rx='48' ry='10' fill='%236B4423'/%3E%3Cpath d='M28 46 C28 22 38 12 50 12 C62 12 72 22 72 46 C60 40 40 40 28 46 Z' fill='%237D4E27'/%3E%3Cpath d='M28 43 C40 37 60 37 72 43 L72 49 C60 44 40 44 28 49 Z' fill='%2354341A'/%3E%3C/svg%3E") center/contain no-repeat;z-index:3;pointer-events:none;}
+#codeBig{position:fixed;inset:0;z-index:90;background:rgba(8,12,9,.96);display:none;
+  align-items:center;justify-content:center;flex-direction:column;cursor:pointer;padding:20px;}
+#codeBig.show{display:flex;}
+#codeBig .cb-code{font-size:56px;font-weight:800;letter-spacing:3px;color:#fff;text-align:center;word-break:break-all;}
+#codeBig .cb-sub{color:var(--muted);font-size:18px;margin-top:14px;text-align:center;}
+.bgswatch button{flex:1 1 30%;padding:14px 6px;font-size:16px;font-weight:700;border-radius:14px;
+  border:3px solid transparent;color:#fff;min-height:56px;line-height:1.25;}
+.bgswatch button.on{border-color:var(--green-bright);}
+.sw-classic{background:#101412;border-color:rgba(255,255,255,.15) !important;}
+.sw-classic.on{border-color:var(--green-bright) !important;}
+.sw-green{background:linear-gradient(135deg,#0B3D1E,#071F10);}
+.sw-blue{background:linear-gradient(135deg,#10263F,#081426);}
+.sw-sunset{background:linear-gradient(135deg,#33182B,#40200F);}
+.sw-camo{background:#2C3620;}
+.sw-photo{background:var(--card2);}
 </style>
 </head>
 <body>
 
+<div id="bgLayer"></div>
 <div id="banner"><div id="bannerTitle">New message</div><div class="bsub" id="bannerSub">Tap to open it</div></div>
 
 <header class="topbar">
@@ -215,8 +278,24 @@ nav.bottombar button.on{color:var(--green-bright);}
       placeholder="Type your name" enterkeyhint="go">
     <div class="msgline" id="nameMsg"></div>
     <button class="btn green" id="nameGo">START CHATTING</button>
+    <div class="card"><div class="howtext">
+      <h3>ALREADY HAVE A CODE?</h3>
+      <p>If this is a new phone or a fresh browser and you had DD Chat before,
+      type your share code and the recovery word you set — your same code,
+      your name, your picture and your chats come back here.</p>
+    </div>
+    <label class="flabel" for="reclaimCode">YOUR SHARE CODE</label>
+    <input class="field" id="reclaimCode" type="text" maxlength="12" autocomplete="off"
+      placeholder="DD-______" enterkeyhint="next" style="text-transform:uppercase">
+    <label class="flabel" for="reclaimWord">YOUR RECOVERY WORD</label>
+    <input class="field" id="reclaimWord" type="password" maxlength="60" autocomplete="off"
+      placeholder="The word you picked" enterkeyhint="go">
+    <div class="msgline" id="reclaimMsg"></div>
+    <button class="btn" id="reclaimGo">GET MY CHAT BACK</button>
+    </div>
     <p class="foot">DD Chat rides the internet — Wi-Fi or data has to be there.<br>
-    This browser holds your DD Chat. If you clear it, this name and chats are gone.</p>
+    This browser holds your DD Chat. Set a recovery word on your profile,
+    and a cleared browser can never take your code away from you.</p>
   </section>
 
   <!-- ============ HOME / PEOPLE ============ -->
@@ -270,7 +349,8 @@ nav.bottombar button.on{color:var(--green-bright);}
       <button class="backbtn" id="chatBack">← BACK</button>
       <div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
       <div class="cname" id="chatName">Chat</div>
-      <button class="backbtn" id="callBtn">📞 CALL</button>
+      <button id="videoBtn">📹 VIDEO</button>
+      <button id="callBtn">📞 CALL</button>
       <button class="backbtn" id="readAllBtn">🔊 READ IT ALL</button>
     </div>
     <div id="msgs"></div>
@@ -283,6 +363,7 @@ nav.bottombar button.on{color:var(--green-bright);}
       <div class="phrases" id="phraseRow"></div>
       <div class="crow">
         <button class="iconbtn" id="photoBtn" title="Send a photo">📷</button>
+        <button class="iconbtn" id="hawkBtn" title="Send a hawk cry">🦅</button>
         <button class="iconbtn" id="hereBtn" title="Send where you are">📍</button>
         <textarea id="chatInput" rows="1" placeholder="Type a message" enterkeyhint="send"></textarea>
         <button class="sendbtn" id="sendBtn">SEND</button>
@@ -331,6 +412,78 @@ nav.bottombar button.on{color:var(--green-bright);}
         <div class="tsub">On: a banner, a chime and a buzz when a new message comes in. Off: quiet. These work while this page is open — a closed web page cannot buzz you, and DD Chat will not pretend otherwise.</div></div>
       </div>
     </div>
+    <div class="card"><div class="howtext">
+      <h3>🔑 MY RECOVERY WORD</h3>
+      <p id="recStatus">Checking…</p>
+      <p>Pick a word only you know. It is kept scrambled on the server —
+      nobody can read it, and it is never shown anywhere. If this phone or
+      browser is ever wiped, your share code + this word bring your chat
+      back: same code, same name, same picture, same chats.</p>
+    </div>
+    <label class="flabel" for="recWord">RECOVERY WORD (4 LETTERS OR MORE)</label>
+    <input class="field" id="recWord" type="password" maxlength="60" autocomplete="off"
+      placeholder="A word you will remember" enterkeyhint="done">
+    <div class="msgline" id="recMsg"></div>
+    <button class="btn green" id="recSetBtn">SET MY RECOVERY WORD</button>
+    </div>
+    <div class="card"><div class="howtext">
+      <h3>🔔 MY SOUNDS</h3>
+      <p>Pick the sound for calls and for messages. Your picks live on
+      this phone only. Sounds play while this page is open — a closed
+      web page cannot ring, and DD Chat will not pretend otherwise.</p>
+    </div>
+    <label class="flabel" for="ringSel">RINGTONE — WHEN SOMEBODY CALLS</label>
+    <select class="field" id="ringSel"></select>
+    <button class="btn small" id="ringPrev">▶ HEAR IT</button>
+    <input type="file" id="ringFile" accept="audio/*" class="hidden">
+    <div class="msgline" id="ringMsg"></div>
+    <label class="flabel" for="textSel">TEXT TONE — WHEN A MESSAGE LANDS</label>
+    <select class="field" id="textSel"></select>
+    <button class="btn small" id="textPrev">▶ HEAR IT</button>
+    <input type="file" id="textFile" accept="audio/*" class="hidden">
+    <div class="msgline" id="textMsg"></div>
+    <div class="howtext">
+      <h3>🎙️ MY VOICE</h3>
+      <p>Record your own voice — your name, anything short — and use it
+      as your ringtone or text tone. It stays on this phone only.
+      Never uploaded, never shared.</p>
+    </div>
+    <div class="msgline" id="mvMsg"></div>
+    <div class="btnrow">
+      <button class="btn" id="mvRec">● RECORD</button>
+      <button class="btn" id="mvPrev">▶ HEAR IT</button>
+    </div>
+    </div>
+    <div class="card"><div class="howtext">
+      <h3>🎨 MAKE IT YOURS</h3>
+      <p>Your background and your layout. Yours only, saved on this
+      phone, and they stay put when DD Chat updates. Buttons never
+      move — only the look changes.</p>
+      <h3>BACKGROUND</h3>
+    </div>
+    <div class="bgswatch" id="bgSwatch">
+      <button data-bg="classic" class="sw-classic">Classic Dark</button>
+      <button data-bg="green" class="sw-green">DD Green</button>
+      <button data-bg="blue" class="sw-blue">Night Blue</button>
+      <button data-bg="sunset" class="sw-sunset">Sunset</button>
+      <button data-bg="camo" class="sw-camo">Camo</button>
+      <button data-bg="photo" class="sw-photo">📷 My Photo</button>
+    </div>
+    <input type="file" id="bgFile" accept="image/*" class="hidden">
+    <div class="msgline" id="bgMsg"></div>
+    <div class="howtext"><h3>MY PICTURE</h3></div>
+    <div class="togglewrap">
+      <button class="toggle" id="hatToggle" aria-label="Cowboy hat on my picture"></button>
+      <div><div class="tlabel">🤠 Cowboy hat on my picture</div>
+      <div class="tsub">A little cowboy hat rides on your own picture, everywhere your face shows in DD Chat.</div></div>
+    </div>
+    <div class="howtext"><h3>LAYOUT</h3></div>
+    <div class="bgswatch" id="layoutSwatch">
+      <button data-layout="classic">Classic</button>
+      <button data-layout="roomy">Roomy — bigger</button>
+      <button data-layout="compact">Compact — tighter</button>
+    </div>
+    </div>
     <p class="sub center">YOUR SHARE CODE</p>
     <div class="sharecode" id="profCode">DD-______</div>
     <p class="sub center">Give this code to anybody you want to chat with.<br>They type it into FIND PEOPLE and you are connected.</p>
@@ -339,7 +492,7 @@ nav.bottombar button.on{color:var(--green-bright);}
       <p>DD Chat rides the internet — Wi-Fi or data has to be there. No internet, no messages travel — words you type wait in line and send themselves when the internet comes back.</p>
       <p>It is not a phone company. It does not text or call phone numbers — it chats with people inside DD Chat, on Destin's own platform.</p>
       <p>Yard Mode lives on Android phones. This web DD Chat talks over the internet.</p>
-      <p>There is no sign-in and no account. This browser holds your DD Chat. If you clear it, this name and chats are gone.</p>
+      <p>There is no sign-in and no account. This browser holds your DD Chat. Your share code never changes on you: set a recovery word (above), and even a wiped browser cannot take your code, your name, your picture or your chats away — the code and the word bring them all back.</p>
       <h3>NO WALLS HERE</h3>
       <p>No phone number. The big chat apps demand one, plus a text code — DD Chat never does.</p>
       <p>No email, no password — nothing to remember.</p>
@@ -361,6 +514,8 @@ nav.bottombar button.on{color:var(--green-bright);}
   <button data-nav="profile"><span class="nico">🤠</span>PROFILE</button>
 </nav>
 
+<div id="codeBig"><div class="cb-code" id="codeBigText">DD-______</div>
+<div class="cb-sub">Show this code to your person — they type it into FIND PEOPLE.<br>Tap anywhere to close.</div></div>
 <div id="photoFull"><button class="x" id="photoFullX">✕</button><img id="photoFullImg" alt="Photo"></div>
 
 <!-- ============ LIVE CALL ============ -->
@@ -369,17 +524,22 @@ nav.bottombar button.on{color:var(--green-bright);}
     <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
   </div>
   <div class="avatar" id="callAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
+  <video id="callVideoRemote" autoplay playsinline></video>
+  <video id="callVideoLocal" autoplay playsinline muted></video>
   <div class="callname" id="callName">Call</div>
   <div class="callstatus" id="callStatus">Getting ready…</div>
+  <div class="callnote" id="callNote"></div>
   <div class="calltimer" id="callTimer"></div>
   <div class="callspacer"></div>
   <div class="callrow">
     <button id="callAnswer" class="hidden">📞 ANSWER</button>
     <button id="callNo" class="hidden">NO</button>
     <button id="callMute" class="hidden">🎙️ MUTE</button>
+    <button id="callCam" class="hidden">📷 CAMERA OFF</button>
+    <button id="callFlip" class="hidden">🔄 FLIP</button>
     <button id="callEnd" class="hidden">END CALL</button>
   </div>
-  <p class="callfoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
+  <p class="callfoot" id="callFoot">DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>
   On some networks a call will not connect. Same Wi-Fi works best.</p>
   <audio id="callAudio" autoplay playsinline></audio>
 </div>
@@ -553,6 +713,7 @@ function storageDownload(path){
   }).then(function(b){ blobCache[path] = b; return b; });
 }
 function isVoice(body){ return typeof body === "string" && body.indexOf("VOICE|") === 0; }
+function isHawk(body){ return typeof body === "string" && body.indexOf("HAWK|") === 0; }
 function isPhoto(body){ return typeof body === "string" && body.indexOf("PHOTO|") === 0; }
 function isLoc(body){ return typeof body === "string" && body.indexOf("LOCATION|") === 0; }
 function isSOS(body){ return typeof body === "string" && body.indexOf("SOS — I NEED HELP") === 0; }
@@ -610,6 +771,7 @@ function fetchAvatar(id){
 }
 function applyAvatar(wrap, id, name){
   if (!wrap) return;
+  wrap.classList.toggle("hat", !!state.hat && id === uid());
   var ini = wrap.querySelector(".ainitial");
   if (ini) ini.textContent = (name || "?").charAt(0).toUpperCase();
   var img = wrap.querySelector("img.apic");
@@ -676,7 +838,8 @@ function speak(text, then){
 function stopSpeak(){ speakGen++; if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} } speaking = false; }
 function speakMessage(m, nameOf){
   if (isCallB(m.body)) return; /* call machinery is never read aloud */
-  if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
+  if (isHawk(m.body)) speak("Hawk cry from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
+  else if (isVoice(m.body)) speak("Voice message from " + nameOf(m.sender_id) + ". Tap the play button to hear it.");
   else if (isPhoto(m.body)) speak("A photo from " + nameOf(m.sender_id) + ".");
   else if (isLoc(m.body)) speak(nameOf(m.sender_id) + " shared where they are.");
   else if (isSOS(m.body)) speak("S O S. " + nameOf(m.sender_id) + " needs help.");
@@ -714,6 +877,11 @@ var state = {
   seenMax: parseInt(LS.get("seen_max") || "0", 10),
   driving: LS.get("driving") === "1",
   notify: LS.get("notify") !== "0",   /* notifications switch, default ON */
+  ringtone: LS.get("ringtone") || "default",
+  textTone: LS.get("texttone") || "default",
+  bg: LS.get("bg") || "classic",
+  layout: LS.get("layout") || "classic",
+  hat: LS.get("hat") === "1",
   voiceReady: null,        /* null = not probed yet */
   bannerTimer: null,
   pollTimer: null
@@ -844,6 +1012,7 @@ function previewText(m){
   if (!m) return "Tap to talk";
   if (isCallB(m.body)) return "📞 Call";
   if (isVoice(m.body)) return "🎙️ Voice message";
+  if (isHawk(m.body)) return "🦅 Hawk cry";
   if (isPhoto(m.body)) return "📷 Photo";
   if (isLoc(m.body)) return "📍 Where I am";
   if (isSOS(m.body)) return "🆘 SOS — I NEED HELP";
@@ -909,7 +1078,7 @@ function handleMessages(msgs, silent){
       if (!inThisChat && state.notify) {
         showBanner(fresh.length === 1 ? "New message from " + nameOf(first.sender_id)
           : fresh.length + " new messages", previewText(first), first.sender_id);
-        chime(); buzz([60, 40, 60]);
+        playTextTone(); buzz([60, 40, 60]);
       }
     }
     if (state.driving) {
@@ -958,7 +1127,7 @@ function startPolling(){
             incoming.forEach(function(m){ if (m.id > state.seenMax) state.seenMax = m.id; });
             saveSeen();
             if (state.driving) incoming.forEach(function(m){ speakMessage(m, nameOf); });
-            if (state.notify) chime();
+            if (state.notify) playTextTone();
           }
           if (res.data.length !== had) renderChat();
           markChatSeen();
@@ -1043,9 +1212,10 @@ function bubbleFor(m){
     return d;
   }
   d.className = "bubble " + (mine ? "mine" : "theirs");
-  if (isVoice(m.body)) {
+  if (isVoice(m.body) || isHawk(m.body)) {
     var path = mediaPath(m.body);
-    d.innerHTML = '<div class="playrow"><button class="playbtn">▶</button><div>🎙️ Voice message<div class="btime">' + fmtTime(m.created_at) + '</div></div></div>';
+    var label = isHawk(m.body) ? "🦅 Hawk cry" : "🎙️ Voice message";
+    d.innerHTML = '<div class="playrow"><button class="playbtn">▶</button><div>' + label + '<div class="btime">' + fmtTime(m.created_at) + '</div></div></div>';
     var btn = d.querySelector(".playbtn");
     btn.addEventListener("click", function(){ buzz(); playVoice(path, btn); });
   } else if (isPhoto(m.body)) {
@@ -1142,6 +1312,7 @@ $("readAllBtn").addEventListener("click", function(){
     var who = m.sender_id === uid() ? "You said" : nameOf(m.sender_id) + " said";
     var text;
     if (isVoice(m.body)) text = who + ": a voice message.";
+    else if (isHawk(m.body)) text = who + ": sent a hawk cry.";
     else if (isPhoto(m.body)) text = who + ": a photo.";
     else if (isLoc(m.body)) text = who + ": shared where they are.";
     else text = who + ": " + m.body;
@@ -1188,13 +1359,13 @@ function photoToJpeg(file){
     var img = new Image();
     img.onload = function(){
       try {
-        var max = 1600, w = img.naturalWidth, h = img.naturalHeight;
+        var max = 1280, w = img.naturalWidth, h = img.naturalHeight;
         var scale = Math.min(1, max / Math.max(w, h));
         var cv = document.createElement("canvas");
         cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
         cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
         URL.revokeObjectURL(url);
-        if (cv.toBlob) cv.toBlob(function(b){ b ? resolve(b) : reject(new Error("photo")); }, "image/jpeg", 0.85);
+        if (cv.toBlob) cv.toBlob(function(b){ b ? resolve(b) : reject(new Error("photo")); }, "image/jpeg", 0.70);
         else reject(new Error("photo"));
       } catch(e){ reject(e); }
     };
@@ -1225,7 +1396,10 @@ function startTalk(){
   navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
     recStream = stream; recChunks = []; recMime = pick; recogText = "";
     try {
-      recorder = pick[0] ? new MediaRecorder(stream, { mimeType: pick[0] }) : new MediaRecorder(stream);
+      /* lean speech: 24 kbps is plenty for a voice and
+         keeps every note small (compress-everything, v3.1) */
+      recorder = pick[0] ? new MediaRecorder(stream, { mimeType: pick[0], audioBitsPerSecond: 24000 })
+                         : new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
     } catch(e){ recorder = new MediaRecorder(stream); }
     recorder.ondataavailable = function(e){ if (e.data && e.data.size) recChunks.push(e.data); };
     recorder.onstop = finishTalk;
@@ -1463,7 +1637,7 @@ function avatarToJpeg(file){
         cv.width = out; cv.height = out;
         cv.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, out, out);
         URL.revokeObjectURL(url);
-        if (cv.toBlob) cv.toBlob(function(b){ b ? resolve(b) : reject(new Error("photo")); }, "image/jpeg", 0.82);
+        if (cv.toBlob) cv.toBlob(function(b){ b ? resolve(b) : reject(new Error("photo")); }, "image/jpeg", 0.70);
         else reject(new Error("photo"));
       } catch(e){ reject(e); }
     };
@@ -1498,34 +1672,60 @@ $("avatarInput").addEventListener("change", function(){
    app's call screen runs this very code, so the two doors
    can call each other. Signals ride the ordinary messages;
    the voice itself rides WebRTC. */
-var callUi = { call: null, muted: false, talkStart: 0, timer: null };
+var callUi = { call: null, muted: false, camOff: false, type: "voice", inCall: false, talkStart: 0, timer: null };
 function callFmt(sec){ var m = Math.floor(sec / 60), s = sec % 60; return m + ":" + (s < 10 ? "0" : "") + s; }
 function callShowBtn(id, on){ $(id).classList.toggle("hidden", !on); }
-function callOpenUi(name, peerId){
+function callOpenUi(name, peerId, type){
   $("callName").textContent = name || "Call";
   applyAvatar($("callAvatar"), peerId, name);
   $("callTimer").textContent = "";
+  $("callNote").textContent = "";
+  callUi.type = type === "video" ? "video" : "voice";
+  $("callFoot").innerHTML = callUi.type === "video"
+    ? "Low-data video — the picture is kept small on purpose to save your data.<br>DD Chat calling rides the internet — Wi-Fi or data has to be there. Same Wi-Fi works best."
+    : "DD Chat calling rides the internet — Wi-Fi or data has to be there.<br>On some networks a call will not connect. Same Wi-Fi works best.";
   $("callUI").classList.add("show");
+}
+function callPaintVideoBtns(){
+  var v = callUi.type === "video";
+  callShowBtn("callCam", v && callUi.inCall);
+  callShowBtn("callFlip", v && callUi.inCall);
 }
 function callCloseUiSoon(){
   setTimeout(function(){ $("callUI").classList.remove("show"); callUi.call = null; }, 1900);
 }
 function callOnState(st, info){
   var s = $("callStatus"), c = callUi.call;
+  if (info && info.type) callUi.type = info.type;
+  if (st === "video-off") {
+    /* camera refused or missing — voice carries on */
+    $("callNote").textContent = "Camera is off — this call is voice only.";
+    callUi.type = "voice"; callPaintVideoBtns();
+    return;
+  }
   if (st === "outgoing") { s.textContent = "Calling…"; callShowBtn("callEnd", true); }
   else if (st === "ringing-out") { s.textContent = "Ringing…"; }
   else if (st === "incoming") {
-    if (c) callOpenUi(c.peerName, c.peerId);
-    s.textContent = "📞 " + (c ? c.peerName : "Somebody") + " is calling you";
+    if (c) callOpenUi(c.peerName, c.peerId, c.type);
+    s.textContent = (callUi.type === "video" ? "📹 VIDEO CALL — " : "📞 ") +
+      (c ? c.peerName : "Somebody") + " is calling you";
+    $("callAnswer").textContent = callUi.type === "video" ? "📹 ANSWER — CAMERA ON" : "📞 ANSWER";
     callShowBtn("callAnswer", true); callShowBtn("callNo", true);
+    ringPlay();
     buzz([300, 120, 300]);
   }
   else if (st === "connecting") {
+    ringStop();
+    callUi.inCall = true;
     s.textContent = "Connecting…";
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", true); callShowBtn("callMute", true);
+    callPaintVideoBtns();
   }
   else if (st === "talking") {
+    ringStop();
+    callUi.inCall = true;
+    callPaintVideoBtns();
     s.textContent = "You are talking";
     callUi.talkStart = Date.now();
     clearInterval(callUi.timer);
@@ -1535,9 +1735,15 @@ function callOnState(st, info){
     $("callTimer").textContent = "0:00";
   }
   else if (st === "ended") {
+    ringStop();
+    callUi.inCall = false;
     clearInterval(callUi.timer);
     callShowBtn("callAnswer", false); callShowBtn("callNo", false);
     callShowBtn("callEnd", false); callShowBtn("callMute", false);
+    callShowBtn("callCam", false); callShowBtn("callFlip", false);
+    $("callUI").classList.remove("onvideo");
+    $("callVideoRemote").style.display = "none";
+    $("callVideoLocal").style.display = "none";
     var r = (info && info.reason) || "ended";
     if (r === "declined") s.textContent = "Call declined.";
     else if (r === "missed") s.textContent = "Missed call.";
@@ -1549,7 +1755,24 @@ function callOnState(st, info){
     callCloseUiSoon();
   }
 }
-function callOnStream(stream){ $("callAudio").srcObject = stream; }
+function callOnStream(stream){
+  if (stream && stream.getVideoTracks && stream.getVideoTracks().length > 0) {
+    var rv = $("callVideoRemote");
+    rv.srcObject = stream;
+    rv.style.display = "block";
+    $("callUI").classList.add("onvideo");
+    $("callAudio").srcObject = null;
+  } else {
+    $("callAudio").srcObject = stream;
+  }
+}
+function callOnLocal(stream){
+  if (stream && stream.getVideoTracks && stream.getVideoTracks().length > 0) {
+    var lv = $("callVideoLocal");
+    lv.srcObject = stream;
+    lv.style.display = "block";
+  }
+}
 if (window.DDCall) {
   DDCall.configure({
     getSession: function(){
@@ -1569,22 +1792,34 @@ if (window.DDCall) {
       if (callUi.call === call) callOnState(st, info);
       else if (st === "incoming") { callUi.call = call; callOnState(st, info); }
     },
-    stream: function(call, stream){ if (callUi.call === call) callOnStream(stream); }
+    stream: function(call, stream){ if (callUi.call === call) callOnStream(stream); },
+    localStream: function(call, stream){ if (callUi.call === call) callOnLocal(stream); }
   });
 }
-$("callBtn").addEventListener("click", function(){
+function startCall(type){
   buzz();
   if (!state.chatWith) return;
   if (!window.DDCall) { chatNote("Calling is not loaded on this page yet. Close it and open it again."); return; }
   if (DDCall.busy()) { chatNote("You are already on a call."); return; }
-  callOpenUi(state.chatWith.display_name, state.chatWith.id);
+  callOpenUi(state.chatWith.display_name, state.chatWith.id, type);
   $("callStatus").textContent = "Calling…";
   callUi.call = DDCall.startOutgoing(state.chatWith.id, state.chatWith.display_name, {
-    onState: callOnState, onRemoteStream: callOnStream });
+    onState: callOnState, onRemoteStream: callOnStream, onLocalStream: callOnLocal }, type);
+}
+$("callBtn").addEventListener("click", function(){ startCall("voice"); });
+$("videoBtn").addEventListener("click", function(){ startCall("video"); });
+$("callCam").addEventListener("click", function(){
+  buzz();
+  callUi.camOff = !callUi.camOff;
+  if (callUi.call) callUi.call.setVideoEnabled(!callUi.camOff);
+  this.textContent = callUi.camOff ? "📷 CAMERA ON" : "📷 CAMERA OFF";
+  $("callVideoLocal").style.display = callUi.camOff ? "none" : "block";
+  $("callNote").textContent = callUi.camOff ? "Your camera is off — they hear you, they do not see you." : "";
 });
-$("callAnswer").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.accept(); });
-$("callNo").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.decline(); });
-$("callEnd").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.hangup(); });
+$("callFlip").addEventListener("click", function(){ buzz(); if (callUi.call) callUi.call.flipCamera(); });
+$("callAnswer").addEventListener("click", function(){ buzz(); ringStop(); if (callUi.call) callUi.call.accept(); });
+$("callNo").addEventListener("click", function(){ buzz(); ringStop(); if (callUi.call) callUi.call.decline(); });
+$("callEnd").addEventListener("click", function(){ buzz(); ringStop(); if (callUi.call) callUi.call.hangup(); });
 $("callMute").addEventListener("click", function(){
   buzz();
   callUi.muted = !callUi.muted;
@@ -1601,8 +1836,330 @@ $("notifyToggle").addEventListener("click", function(){
   state.notify = !state.notify;
   LS.set("notify", state.notify ? "1" : "0");
   applyNotify();
-  if (state.notify) chime();
+  if (state.notify) playTextTone();
 });
+
+
+/* ================= v3.1 — MY CODE FOREVER, MY SOUNDS,
+   MAKE IT YOURS, and a couple of surprises =================
+   Everything personal lives on THIS phone/browser only:
+   tone choices, a song picked off the phone, a recorded
+   voice clip, a photo background — none of it is uploaded,
+   none of it is shared, and none of it touches the saved
+   sign-in keys DD Chat already keeps. */
+
+/* ---------- local file store (IndexedDB) ---------- */
+function idbOpen(){
+  return new Promise(function(res, rej){
+    var rq = indexedDB.open("ddchat-media", 1);
+    rq.onupgradeneeded = function(){ rq.result.createObjectStore("files"); };
+    rq.onsuccess = function(){ res(rq.result); };
+    rq.onerror = function(){ rej(rq.error); };
+  });
+}
+function idbSet(key, blob){
+  return idbOpen().then(function(db){
+    return new Promise(function(res, rej){
+      var tx = db.transaction("files", "readwrite");
+      tx.objectStore("files").put(blob, key);
+      tx.oncomplete = res; tx.onerror = function(){ rej(tx.error); };
+    });
+  });
+}
+function idbGet(key){
+  return idbOpen().then(function(db){
+    return new Promise(function(res){
+      var rq = db.transaction("files", "readonly").objectStore("files").get(key);
+      rq.onsuccess = function(){ res(rq.result || null); };
+      rq.onerror = function(){ res(null); };
+    });
+  }).catch(function(){ return null; });
+}
+
+/* ---------- the tone engine ---------- */
+var TONE_FILES = { hawk: "tones/hawk.mp3", ring: "tones/ring.mp3", chime: "tones/chime.mp3",
+                   knock: "tones/knock.mp3", whistle: "tones/whistle.mp3" };
+var TONE_OPTIONS = [
+  ["default", "Phone default"], ["hawk", "🦅 Hawk cry"], ["ring", "☎️ Classic ring"],
+  ["chime", "🔔 Chime"], ["knock", "🚪 Knock"], ["whistle", "🎵 Whistle"],
+  ["myvoice", "🎙️ My Voice"], ["song", "🎵 Pick a song from my phone"], ["silent", "🔇 Silent"]
+];
+var textAudio = new Audio();
+var ringAudio = new Audio(); ringAudio.loop = true;
+var mvUrl = null, songUrls = {};
+function toneBlobKey(choice, which){
+  if (choice === "myvoice") return "myvoice";
+  if (choice === "song") return which === "ring" ? "song-ring" : "song-text";
+  return null;
+}
+function playChoiceOn(el, choice, which){
+  if (choice === "silent") return Promise.resolve(false);
+  if (choice === "default") { chime(); return Promise.resolve(true); }
+  var key = toneBlobKey(choice, which);
+  if (key) {
+    return idbGet(key).then(function(b){
+      if (!b) { chime(); return false; }
+      var u = URL.createObjectURL(b);
+      el.src = u;
+      return el.play().then(function(){ return true; }).catch(function(){ return false; });
+    });
+  }
+  var f = TONE_FILES[choice];
+  if (!f) { chime(); return Promise.resolve(true); }
+  el.src = f;
+  return el.play().then(function(){ return true; }).catch(function(){ return false; });
+}
+function playTextTone(){
+  if (!state.notify) return;
+  playChoiceOn(textAudio, state.textTone, "text");
+}
+function ringPlay(){ playChoiceOn(ringAudio, state.ringtone, "ring"); }
+function ringStop(){
+  try { ringAudio.pause(); ringAudio.removeAttribute("src"); ringAudio.load(); } catch(e){}
+}
+function fillToneSelect(sel, value){
+  sel.innerHTML = "";
+  TONE_OPTIONS.forEach(function(o){
+    var op = document.createElement("option");
+    op.value = o[0]; op.textContent = o[1];
+    if (o[0] === value) op.selected = true;
+    sel.appendChild(op);
+  });
+}
+
+/* ---------- recovery word (migration 061) ---------- */
+function rpc(name, args){
+  return authed("POST", "/rest/v1/rpc/" + name, args, null);
+}
+function rpcMissing(res){ return res.status === 404; }
+function refreshRecStatus(){
+  rpc("ddchat_has_recovery", {}).then(function(res){
+    var el = $("recStatus");
+    if (rpcMissing(res)) { el.textContent = "Recovery words are being switched on — try again in a bit."; return; }
+    if (res.status >= 200 && res.status < 300)
+      el.textContent = res.data === true
+        ? "Your recovery word is SET. This code is yours for good."
+        : "No recovery word set yet. Set one below and this code is yours for good.";
+    else el.textContent = "Could not check just now — the internet may be down.";
+  }).catch(function(){});
+}
+$("recSetBtn").addEventListener("click", function(){
+  buzz();
+  var w = $("recWord").value.trim(), msg = $("recMsg");
+  if (w.length < 4) { msg.textContent = "Pick a word with 4 letters or more."; return; }
+  msg.textContent = "Saving your word…";
+  rpc("ddchat_set_recovery", { p_word: w }).then(function(res){
+    if (rpcMissing(res)) { msg.textContent = "Recovery words are being switched on — try again in a bit."; return; }
+    if (res.status >= 200 && res.status < 300 && res.data === "ok") {
+      $("recWord").value = "";
+      msg.textContent = "Your word is saved. This code is yours for good.";
+      msg.className = "msgline good";
+      refreshRecStatus();
+    } else if (res.data === "too-short") msg.textContent = "Pick a word with 4 letters or more.";
+    else msg.textContent = "That did not save. Check the internet and try again.";
+  }).catch(function(){ msg.textContent = "Could not reach the server. Check the internet and try again."; });
+});
+$("reclaimGo").addEventListener("click", function(){
+  buzz();
+  var code = $("reclaimCode").value.trim().toUpperCase(), w = $("reclaimWord").value, msg = $("reclaimMsg");
+  if (!code || !w) { msg.textContent = "Type your share code and your recovery word."; return; }
+  msg.textContent = "Getting your chat back…";
+  $("reclaimGo").disabled = true;
+  var ensure = access() ? Promise.resolve(true) : signInAnonymously();
+  ensure.then(function(ok){
+    if (!ok) throw new Error("net");
+    return rpc("ddchat_reclaim", { p_code: code, p_word: w });
+  }).then(function(res){
+    if (rpcMissing(res)) { msg.textContent = "Getting your chat back is being switched on — try again in a bit."; return null; }
+    if (!(res.status >= 200 && res.status < 300)) throw new Error("net");
+    if (res.data === "ok" || res.data === "already-you") return apiMyProfile();
+    $("reclaimGo").disabled = false;
+    if (res.data === "not-found") msg.textContent = "That code was not found. Check the letters and try again.";
+    else if (res.data === "no-recovery") msg.textContent = "No recovery word was set for that code, so it cannot be brought back this way.";
+    else if (res.data === "wrong-word") msg.textContent = "That word does not match. Nothing was changed — try again.";
+    else msg.textContent = "That did not go. Check the internet and try again.";
+    return null;
+  }).then(function(res){
+    $("reclaimGo").disabled = false;
+    if (!res) return;
+    if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
+      LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
+      $("reclaimWord").value = "";
+      msg.textContent = "";
+      renderProfile(); show("home"); loadPeople(); flushOutbox();
+    } else msg.textContent = "Your chat was found but did not load. Close the page and open it again.";
+  }).catch(function(){
+    $("reclaimGo").disabled = false;
+    msg.textContent = "Could not reach the server. Check the internet and try again.";
+  });
+});
+
+/* ---------- tone pickers ---------- */
+function wireTonePicker(selId, fileId, msgId, which){
+  var sel = $(selId);
+  fillToneSelect(sel, which === "ring" ? state.ringtone : state.textTone);
+  sel.addEventListener("change", function(){
+    var v = sel.value;
+    if (which === "ring") { state.ringtone = v; LS.set("ringtone", v); }
+    else { state.textTone = v; LS.set("texttone", v); }
+    if (v === "song") $(fileId).click();
+    else if (v === "myvoice") $(msgId).textContent = "Record your voice below, in MY VOICE, then it is ready.";
+    else $(msgId).textContent = "";
+  });
+  $(fileId).addEventListener("change", function(){
+    var f = this.files && this.files[0]; this.value = "";
+    var msg = $(msgId);
+    if (!f) {
+      if (which === "ring" && !songUrls.ring) { state.ringtone = "default"; LS.set("ringtone", "default"); sel.value = "default"; }
+      if (which === "text" && !songUrls.text) { state.textTone = "default"; LS.set("texttone", "default"); sel.value = "default"; }
+      return;
+    }
+    msg.textContent = "Keeping your song on this phone…";
+    idbSet(which === "ring" ? "song-ring" : "song-text", f).then(function(){
+      msg.textContent = "Your song is set. It lives on this phone only — never uploaded.";
+      msg.className = "msgline good";
+    }).catch(function(){ msg.textContent = "That song could not be kept here."; });
+  });
+}
+wireTonePicker("ringSel", "ringFile", "ringMsg", "ring");
+wireTonePicker("textSel", "textFile", "textMsg", "text");
+$("ringPrev").addEventListener("click", function(){ buzz(); playChoiceOn(textAudio, state.ringtone, "ring"); });
+$("textPrev").addEventListener("click", function(){ buzz(); playChoiceOn(textAudio, state.textTone, "text"); });
+
+/* ---------- My Voice ---------- */
+var mvRec = null, mvChunks = [], mvStream = null, mvTimer = null;
+function mvStopTracks(){ if (mvStream) { mvStream.getTracks().forEach(function(t){ t.stop(); }); mvStream = null; } }
+$("mvRec").addEventListener("click", function(){
+  buzz();
+  var btn = this, msg = $("mvMsg");
+  if (mvRec && mvRec.state === "recording") { mvRec.stop(); return; }
+  if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    msg.textContent = "This browser cannot record. The other tones still work."; return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+    mvStream = stream; mvChunks = [];
+    try { mvRec = new MediaRecorder(stream, { audioBitsPerSecond: 24000 }); }
+    catch(e){ mvRec = new MediaRecorder(stream); }
+    mvRec.ondataavailable = function(e){ if (e.data && e.data.size) mvChunks.push(e.data); };
+    mvRec.onstop = function(){
+      mvStopTracks();
+      clearTimeout(mvTimer);
+      btn.textContent = "● RECORD";
+      var blob = new Blob(mvChunks, { type: mvRec.mimeType || "audio/mp4" });
+      idbSet("myvoice", blob).then(function(){
+        msg.textContent = "Your voice is saved on this phone. Pick MY VOICE in either list to use it.";
+        msg.className = "msgline good";
+      }).catch(function(){ msg.textContent = "That clip could not be kept here."; });
+    };
+    mvRec.start();
+    btn.textContent = "■ STOP";
+    msg.textContent = "Recording… say your name! It stops itself at 5 seconds.";
+    msg.className = "msgline";
+    mvTimer = setTimeout(function(){ if (mvRec && mvRec.state === "recording") mvRec.stop(); }, 5000);
+  }).catch(function(){
+    msg.textContent = "The microphone said no. Allow the mic and try again — the other tones still work.";
+  });
+});
+$("mvPrev").addEventListener("click", function(){
+  buzz();
+  idbGet("myvoice").then(function(b){
+    if (!b) { $("mvMsg").textContent = "No voice clip yet — record one first."; return; }
+    if (mvUrl) URL.revokeObjectURL(mvUrl);
+    mvUrl = URL.createObjectURL(b);
+    textAudio.src = mvUrl;
+    textAudio.play().catch(function(){});
+  });
+});
+
+/* ---------- Make it yours: backgrounds + layouts ---------- */
+function applyPersonal(){
+  document.body.setAttribute("data-bg", state.bg);
+  document.body.setAttribute("data-layout", state.layout);
+  document.querySelectorAll("#bgSwatch button").forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-bg") === state.bg); });
+  document.querySelectorAll("#layoutSwatch button").forEach(function(b){
+    b.classList.toggle("on", b.getAttribute("data-layout") === state.layout); });
+  if (state.bg === "photo") {
+    idbGet("bgphoto").then(function(b){
+      if (b) {
+        var layer = $("bgLayer");
+        layer.style.backgroundImage =
+          "linear-gradient(rgba(10,14,11,.80), rgba(10,14,11,.80)), url(" + URL.createObjectURL(b) + ")";
+      }
+    });
+  } else {
+    $("bgLayer").style.backgroundImage = "";
+  }
+  var hatT = $("hatToggle");
+  if (hatT) hatT.classList.toggle("on", state.hat);
+}
+document.querySelectorAll("#bgSwatch button").forEach(function(b){
+  b.addEventListener("click", function(){
+    buzz();
+    var v = b.getAttribute("data-bg");
+    if (v === "photo") {
+      idbGet("bgphoto").then(function(have){
+        if (have) { state.bg = "photo"; LS.set("bg", "photo"); applyPersonal(); }
+        else $("bgFile").click();
+      });
+      return;
+    }
+    state.bg = v; LS.set("bg", v); applyPersonal();
+  });
+});
+$("bgFile").addEventListener("change", function(){
+  var f = this.files && this.files[0]; this.value = "";
+  if (!f) return;
+  var msg = $("bgMsg");
+  msg.textContent = "Putting your photo behind your chats…";
+  photoToJpeg(f).then(function(blob){
+    return idbSet("bgphoto", blob).then(function(){ return blob; });
+  }).then(function(){
+    state.bg = "photo"; LS.set("bg", "photo"); applyPersonal();
+    msg.textContent = "Your photo is your background now — softened so your words stay easy to read. It never leaves this phone.";
+    msg.className = "msgline good";
+  }).catch(function(){ msg.textContent = "That photo could not be used."; });
+});
+document.querySelectorAll("#layoutSwatch button").forEach(function(b){
+  b.addEventListener("click", function(){
+    buzz();
+    state.layout = b.getAttribute("data-layout");
+    LS.set("layout", state.layout);
+    applyPersonal();
+  });
+});
+
+/* ---------- surprise: hawk cry, sent like a voice note ---------- */
+$("hawkBtn").addEventListener("click", function(){
+  buzz();
+  if (!state.chatWith) return;
+  if (state.voiceReady === false) { chatNote("Sounds are being switched on."); return; }
+  chatNote("Sending a hawk cry…");
+  fetch("tones/hawk.mp3").then(function(r){ return r.blob(); }).then(function(blob){
+    var path = uid() + "/" + Date.now() + ".mp3";
+    return storageUpload(path, blob, "audio/mpeg").then(function(){
+      return apiSendMessage(state.chatWith.id, "HAWK|" + path);
+    });
+  }).then(function(){ chatNote("Hawk cry sent.", true); loadChatMsgs(); })
+    .catch(function(){ chatNote("That hawk cry did not go. Check the internet and try again."); });
+});
+
+/* ---------- surprise: my code, big ---------- */
+function showMyCodeBig(){
+  if (!myCode()) return;
+  $("codeBigText").textContent = myCode();
+  $("codeBig").classList.add("show");
+}
+$("codeBig").addEventListener("click", function(){ this.classList.remove("show"); });
+(function(){
+  var brand = document.querySelector(".brand"), timer = null;
+  if (!brand) return;
+  brand.addEventListener("dblclick", showMyCodeBig);
+  brand.addEventListener("touchstart", function(){ timer = setTimeout(showMyCodeBig, 550); }, { passive: true });
+  brand.addEventListener("touchend", function(){ if (timer) clearTimeout(timer); });
+  brand.addEventListener("touchmove", function(){ if (timer) clearTimeout(timer); }, { passive: true });
+})();
+
 
 /* ================= name screen + boot ================= */
 $("nameGo").addEventListener("click", startWithName);
@@ -1634,8 +2191,14 @@ function startWithName(){
     msg.textContent = "Could not reach the server. Check the internet and try again.";
   });
 }
+$("hatToggle").addEventListener("click", function(){
+  buzz();
+  state.hat = !state.hat;
+  LS.set("hat", state.hat ? "1" : "0");
+  applyPersonal(); renderProfile();
+});
 function boot(){
-  buildPhrases(); applyDriving(); applyNotify(); renderProfile();
+  buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); refreshRecStatus();
   if (access() && uid() && myName()) {
     show("home"); loadPeople(); flushOutbox();
     apiMyProfile().then(function(res){
