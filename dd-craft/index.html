@@ -18,6 +18,9 @@
   .overlay .help { color: #9ccc9c; font-size: 13.5px; max-width: 560px; line-height: 1.7; }
   .bigbtn { background: #39d353; color: #04150a; border: none; font-weight: bold; font-size: 21px; padding: 15px 40px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
   .bigbtn:active { transform: scale(.96); }
+  .dangerbtn { background: #7f1d1d; color: #ffe4e0; border: 2px solid #ef5350; font-weight: bold; font-size: 15px; padding: 11px 26px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .dangerbtn:active { transform: scale(.96); }
+  .dangerbtn.confirm { background: #ef5350; color: #1a0505; }
   .overlay a { color: #39d353; font-size: 15px; }
   #err { display: none; color: #ff8a80; font-size: 16px; max-width: 480px; line-height: 1.5; }
   /* ---------- hotbar ---------- */
@@ -38,7 +41,7 @@
   #btnPlace{ right: 18px; bottom: 240px; font-size: 20px; }
   #topbtns { position: fixed; top: 10px; right: 10px; z-index: 9; display: none; gap: 8px; }
   #topbtns button { background: rgba(10,25,12,.7); color: #e8f5e9; border: 2px solid #39d353; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-family: inherit; cursor: pointer; }
-  @media (max-width: 640px) { .overlay h1 { font-size: 40px; } .slot { width: 44px; height: 44px; } }
+  @media (max-width: 640px) { .overlay h1 { font-size: 40px; } .slot { width: 38px; height: 38px; } #hotbar { gap: 4px; } }
 </style>
 </head>
 <body>
@@ -65,10 +68,12 @@
   <p class="help" id="helpText">
     Walk the yard, knock blocks loose, and build something of your own.<br>
     <b>Phone:</b> left stick to move &bull; drag to look &bull; tap to break &bull; buttons to jump, fly, and place.<br>
-    <b>Computer:</b> WASD to move &bull; mouse to look &bull; SPACE to jump &bull; F to fly &bull; click to break &bull; right-click to place &bull; keys 1&ndash;6 pick a block.
+    <b>Computer:</b> WASD to move &bull; mouse to look &bull; SPACE to jump &bull; F to fly &bull; click to break &bull; right-click to place &bull; keys 1&ndash;8 pick a block.<br>
+    Your world saves on this device as you build.
   </p>
   <p id="err">The 3D engine could not load or start on this phone. Check your connection, then reload this page. If it keeps failing, open the page in Chrome.</p>
   <button class="bigbtn" id="startBtn" type="button">START BUILDING</button>
+  <button class="dangerbtn" id="newWorldBtn" type="button">NEW WORLD</button>
   <a href="../network/">&larr; Back to the Trade Network</a>
   <a href="../">dismukesrecruiting.com</a>
 </div>
@@ -87,11 +92,11 @@ if (typeof THREE === "undefined") {
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 
 /* ================= block types ================= */
-var EMPTY=0, GRASS=1, DIRT=2, STONE=3, LOG=4, LEAF=5, BRICK=6, PLANK=7;
-var HOTBAR=[GRASS,DIRT,STONE,LOG,LEAF,BRICK];
-var NAMES={}; NAMES[GRASS]="GRASS"; NAMES[DIRT]="DIRT"; NAMES[STONE]="STONE"; NAMES[LOG]="WOOD"; NAMES[LEAF]="LEAVES"; NAMES[BRICK]="BRICK"; NAMES[PLANK]="PLANK";
+var EMPTY=0, GRASS=1, DIRT=2, STONE=3, LOG=4, LEAF=5, BRICK=6, PLANK=7, GLASS=8, GOLD=9;
+var HOTBAR=[GRASS,DIRT,STONE,LOG,LEAF,BRICK,GLASS,GOLD];
+var NAMES={}; NAMES[GRASS]="GRASS"; NAMES[DIRT]="DIRT"; NAMES[STONE]="STONE"; NAMES[LOG]="WOOD"; NAMES[LEAF]="LEAVES"; NAMES[BRICK]="BRICK"; NAMES[PLANK]="PLANK"; NAMES[GLASS]="GLASS"; NAMES[GOLD]="GOLD";
 /* texture tiles in the atlas */
-var T_GRASS_TOP=0,T_GRASS_SIDE=1,T_DIRT=2,T_STONE=3,T_LOG_SIDE=4,T_LOG_TOP=5,T_LEAF=6,T_BRICK=7,T_PLANK=8;
+var T_GRASS_TOP=0,T_GRASS_SIDE=1,T_DIRT=2,T_STONE=3,T_LOG_SIDE=4,T_LOG_TOP=5,T_LEAF=6,T_BRICK=7,T_PLANK=8,T_GLASS=9,T_GOLD=10;
 /* face tiles per block: [px, nx, top, bottom, pz, nz] */
 var TILES={};
 TILES[GRASS]=[1,1,0,2,1,1];
@@ -101,6 +106,8 @@ TILES[LOG]=[4,4,5,5,4,4];
 TILES[LEAF]=[6,6,6,6,6,6];
 TILES[BRICK]=[7,7,7,7,7,7];
 TILES[PLANK]=[8,8,8,8,8,8];
+TILES[GLASS]=[9,9,9,9,9,9];
+TILES[GOLD]=[10,10,10,10,10,10];
 
 /* ================= procedural texture atlas ================= */
 var TILE=64, ATLAS_COLS=4;
@@ -150,6 +157,25 @@ atlasCanvas.width=ATLAS_COLS*TILE; atlasCanvas.height=ATLAS_COLS*TILE;
   (function(){var p=tileXY(T_PLANK);var cols=["#9a7745","#ac8752","#93703f"];
     for(var row=0;row<4;row++){g.fillStyle=cols[Math.floor(rng()*3)];g.fillRect(p[0],p[1]+row*16,TILE,15);
       g.fillStyle="#6e5527";g.fillRect(p[0]+((row%2)*32+14),p[1]+row*16+6,3,3);g.fillRect(p[0]+((row%2)*32+44),p[1]+row*16+6,3,3);} })();
+  /* glass: pale translucent pane, bright frame, diagonal shine */
+  (function(){var p=tileXY(T_GLASS);
+    g.fillStyle="rgba(178,224,246,0.42)"; g.fillRect(p[0],p[1],TILE,TILE);
+    g.fillStyle="rgba(220,246,255,0.55)"; g.fillRect(p[0]+5,p[1]+5,TILE-10,TILE-10);
+    g.strokeStyle="#eafaff"; g.lineWidth=5; g.strokeRect(p[0]+2,p[1]+2,TILE-4,TILE-4);
+    g.strokeStyle="rgba(140,200,235,0.9)"; g.lineWidth=2; g.strokeRect(p[0]+7,p[1]+7,TILE-14,TILE-14);
+    g.fillStyle="rgba(255,255,255,0.85)";
+    for(var i=0;i<3;i++){ g.save(); g.translate(p[0]+14+i*16,p[1]+46); g.rotate(-0.7); g.fillRect(-3,-22,6,34); g.restore(); }
+    g.fillStyle="rgba(255,255,255,0.9)"; g.fillRect(p[0]+10,p[1]+10,10,4); g.fillRect(p[0]+10,p[1]+10,4,10); })();
+  /* gold: rich yellow block, beveled panels, bright sparkle speck */
+  fill(T_GOLD,"#f0bd2a"); speck(T_GOLD,["#ffd94d","#e0a916","#fff0a0","#d99a06"],500,3);
+  (function(){var p=tileXY(T_GOLD);
+    g.strokeStyle="#b57f04"; g.lineWidth=5; g.strokeRect(p[0]+2,p[1]+2,TILE-4,TILE-4);
+    g.strokeStyle="#ffe873"; g.lineWidth=2; g.strokeRect(p[0]+8,p[1]+8,TILE-16,TILE-16);
+    g.strokeStyle="rgba(181,127,4,0.8)"; g.lineWidth=2;
+    g.beginPath(); g.moveTo(p[0]+8,p[1]+32); g.lineTo(p[0]+56,p[1]+32); g.moveTo(p[0]+32,p[1]+8); g.lineTo(p[0]+32,p[1]+56); g.stroke();
+    g.fillStyle="#fff7c0";
+    g.fillRect(p[0]+16,p[1]+13,8,3); g.fillRect(p[0]+18,p[1]+11,3,8);
+    g.fillRect(p[0]+42,p[1]+42,8,3); g.fillRect(p[0]+44,p[1]+40,3,8); })();
 })();
 
 /* ================= world data ================= */
@@ -229,6 +255,55 @@ var groundH=[];
   setB(ox+8,fl,oz+3,LOG); setB(ox+8,fl+1,oz+3,LOG);
 })();
 
+/* ================= saving: store only the edits =================
+   The generated world is identical every load (fixed seed), so the
+   save only needs the diff: every cell whose current type differs
+   from a pristine copy of the generated world. */
+var SAVE_KEY="ddcraft-save-v1";
+var pristine=blocks.slice();
+var saveTimer=null;
+var saveDisabled=false; /* set by NEW WORLD so the page-hide flush cannot resurrect a wiped save */
+function collectEdits(){
+  var edits=[];
+  for(var i=0;i<blocks.length;i++) if(blocks[i]!==pristine[i]) edits.push([i,blocks[i]]);
+  return edits;
+}
+function saveNow(){
+  if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+  if(saveDisabled) return;
+  try{
+    var edits=collectEdits();
+    if(edits.length===0) localStorage.removeItem(SAVE_KEY);
+    else localStorage.setItem(SAVE_KEY,JSON.stringify({v:1,edits:edits}));
+  }catch(e){}
+}
+function scheduleSave(){
+  if(saveTimer) clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveNow,1000);
+}
+function loadSave(){
+  var raw=null;
+  try{ raw=localStorage.getItem(SAVE_KEY); }catch(e){}
+  if(!raw) return 0;
+  var data=null;
+  try{ data=JSON.parse(raw); }catch(e){ return 0; }
+  if(!data||!data.edits||!(data.edits instanceof Array)) return 0;
+  var applied=0;
+  for(var i=0;i<data.edits.length;i++){
+    var pair=data.edits[i];
+    if(!(pair instanceof Array)||pair.length!==2) continue;
+    var idx=pair[0]|0, t=pair[1]|0;
+    if(idx<0||idx>=blocks.length) continue;
+    if(t<0||t>GOLD) continue;
+    blocks[idx]=t; applied++;
+  }
+  return applied;
+}
+var loadedEdits=loadSave();
+document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden") saveNow(); });
+addEventListener("pagehide",function(){ saveNow(); });
+addEventListener("beforeunload",function(){ saveNow(); });
+
 /* ================= three setup ================= */
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87bfe8);
@@ -255,7 +330,8 @@ atlasTex.magFilter=THREE.NearestFilter;
 atlasTex.minFilter=THREE.NearestFilter;
 atlasTex.generateMipmaps=false;
 var worldMat=new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true});
-var worldMesh=null;
+var glassMat=new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:0.72,depthWrite:false,side:THREE.DoubleSide});
+var worldMesh=null, glassMesh=null;
 
 /* cube face tables: dir, corners (pos, uv), shade */
 var FACES=[
@@ -267,36 +343,49 @@ var FACES=[
  {d:[0,0,-1], c:[[1,1,0,0,1],[1,0,0,0,0],[0,1,0,1,1],[0,0,0,1,0]], s:0.66}
 ];
 function buildWorldMesh(){
-  var pos=[],nor=[],uv=[],col=[],ind=[];
-  var vi=0;
+  var P={pos:[],nor:[],uv:[],col:[],ind:[],vi:0}; /* opaque */
+  var G={pos:[],nor:[],uv:[],col:[],ind:[],vi:0}; /* glass, see-through */
+  function pushFace(A,x,y,z,fc,tile){
+    var d=fc.d;
+    var tu=(tile%ATLAS_COLS)/ATLAS_COLS, tv=1-(Math.floor(tile/ATLAS_COLS)+1)/ATLAS_COLS;
+    var ts=1/ATLAS_COLS, inset=0.02*ts;
+    for(var k=0;k<4;k++){
+      var cn=fc.c[k];
+      A.pos.push(x+cn[0],y+cn[1],z+cn[2]);
+      A.nor.push(d[0],d[1],d[2]);
+      A.uv.push(tu+inset+cn[3]*(ts-2*inset), tv+inset+cn[4]*(ts-2*inset));
+      A.col.push(fc.s,fc.s,fc.s);
+    }
+    A.ind.push(A.vi,A.vi+1,A.vi+2,A.vi+2,A.vi+1,A.vi+3);
+    A.vi+=4;
+  }
   for(var x=0;x<SX;x++) for(var y=0;y<SY;y++) for(var z=0;z<SZ;z++){
     var t=getBfast(x,y,z); if(t===EMPTY) continue;
     var tiles=TILES[t];
+    var isGlass=(t===GLASS);
     for(var f=0;f<6;f++){
       var fc=FACES[f], d=fc.d;
-      if(getBfast(x+d[0],y+d[1],z+d[2])!==EMPTY) continue;
-      var tile=tiles[f];
-      var tu=(tile%ATLAS_COLS)/ATLAS_COLS, tv=1-(Math.floor(tile/ATLAS_COLS)+1)/ATLAS_COLS;
-      var ts=1/ATLAS_COLS, inset=0.02*ts;
-      for(var k=0;k<4;k++){
-        var cn=fc.c[k];
-        pos.push(x+cn[0],y+cn[1],z+cn[2]);
-        nor.push(d[0],d[1],d[2]);
-        uv.push(tu+inset+cn[3]*(ts-2*inset), tv+inset+cn[4]*(ts-2*inset));
-        col.push(fc.s,fc.s,fc.s);
-      }
-      ind.push(vi,vi+1,vi+2,vi+2,vi+1,vi+3);
-      vi+=4;
+      var nb=getBfast(x+d[0],y+d[1],z+d[2]);
+      if(isGlass){ if(nb!==EMPTY) continue; }
+      else if(nb!==EMPTY&&nb!==GLASS) continue;
+      pushFace(isGlass?G:P,x,y,z,fc,tiles[f]);
     }
   }
-  var geo=new THREE.BufferGeometry();
-  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
-  geo.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
-  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-  geo.setIndex(ind);
+  function toGeo(A){
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute("position",new THREE.Float32BufferAttribute(A.pos,3));
+    geo.setAttribute("normal",new THREE.Float32BufferAttribute(A.nor,3));
+    geo.setAttribute("uv",new THREE.Float32BufferAttribute(A.uv,2));
+    geo.setAttribute("color",new THREE.Float32BufferAttribute(A.col,3));
+    geo.setIndex(A.ind);
+    return geo;
+  }
+  var geo=toGeo(P);
   if(worldMesh){ worldMesh.geometry.dispose(); worldMesh.geometry=geo; }
   else { worldMesh=new THREE.Mesh(geo,worldMat); scene.add(worldMesh); }
+  var ggeo=toGeo(G);
+  if(glassMesh){ glassMesh.geometry.dispose(); glassMesh.geometry=ggeo; }
+  else { glassMesh=new THREE.Mesh(ggeo,glassMat); glassMesh.renderOrder=2; scene.add(glassMesh); }
 }
 buildWorldMesh();
 
@@ -398,6 +487,7 @@ function doBreak(){
   if(!hit) return;
   setB(hit.x,hit.y,hit.z,EMPTY);
   buildWorldMesh();
+  scheduleSave();
   blip(140,0.07);
 }
 function doPlace(){
@@ -410,6 +500,7 @@ function doPlace(){
   if(x+1>player.pos.x-r && x<player.pos.x+r && z+1>player.pos.z-r && z<player.pos.z+r && y+1>player.pos.y && y<player.pos.y+1.8) return;
   setB(x,y,z,selBlock);
   buildWorldMesh();
+  scheduleSave();
   blip(320,0.05);
 }
 
@@ -462,7 +553,7 @@ addEventListener("keydown",function(e){
   keys[e.code]=true;
   if(e.code==="Space"){ jumpHeld=true; e.preventDefault(); }
   if(e.code==="KeyF") toggleFly();
-  if(e.code.indexOf("Digit")===0){ var n=+e.code.slice(5); if(n>=1&&n<=6) selectSlot(n-1); }
+  if(e.code.indexOf("Digit")===0){ var n=+e.code.slice(5); if(n>=1&&n<=HOTBAR.length) selectSlot(n-1); }
 });
 addEventListener("keyup",function(e){ keys[e.code]=false; if(e.code==="Space") jumpHeld=false; });
 addEventListener("contextmenu",function(e){ if(started) e.preventDefault(); });
@@ -603,7 +694,7 @@ var slotEls=[];
     var d=document.createElement("div");
     d.className="slot"+(t===selBlock?" sel":"");
     var col=tile%ATLAS_COLS, row=Math.floor(tile/ATLAS_COLS);
-    var disp=innerWidth<=640?44:50;
+    var disp=innerWidth<=640?38:50;
     d.style.backgroundImage="url("+url+")";
     d.style.backgroundSize=(disp*ATLAS_COLS)+"px "+(disp*ATLAS_COLS)+"px";
     d.style.backgroundPosition=(-col*disp)+"px "+(-row*disp)+"px";
@@ -642,13 +733,50 @@ document.getElementById("menuBtn").addEventListener("click",function(){
   showMenu("RESUME");
 });
 
+/* NEW WORLD: first tap arms it, second tap within a few seconds
+   clears the save and reloads into a freshly generated world */
+var nwBtn=document.getElementById("newWorldBtn");
+var nwArmed=false, nwTimer=null;
+function nwDisarm(){
+  nwArmed=false;
+  if(nwTimer){ clearTimeout(nwTimer); nwTimer=null; }
+  nwBtn.textContent="NEW WORLD";
+  nwBtn.classList.remove("confirm");
+}
+nwBtn.addEventListener("click",function(){
+  if(!nwArmed){
+    nwArmed=true;
+    nwBtn.textContent="TAP AGAIN TO CONFIRM";
+    nwBtn.classList.add("confirm");
+    nwTimer=setTimeout(nwDisarm,4000);
+    return;
+  }
+  if(nwTimer){ clearTimeout(nwTimer); nwTimer=null; }
+  if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
+  saveDisabled=true;
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  location.reload();
+});
+
 /* read-only state peek so automated phone checks can verify movement
    and block counts with real numbers instead of guessing from pixels */
 window.__dd=function(){
-  var n=0; for(var i=0;i<blocks.length;i++) if(blocks[i]!==EMPTY) n++;
+  var n=0, glass=0, gold=0;
+  for(var i=0;i<blocks.length;i++){
+    if(blocks[i]!==EMPTY) n++;
+    if(blocks[i]===GLASS) glass++;
+    if(blocks[i]===GOLD) gold++;
+  }
   return { x:+player.pos.x.toFixed(2), y:+player.pos.y.toFixed(2), z:+player.pos.z.toFixed(2),
     yaw:+player.yaw.toFixed(3), pitch:+player.pitch.toFixed(3),
-    fly:player.fly, blocks:n, sel:NAMES[selBlock] };
+    fly:player.fly, blocks:n, sel:NAMES[selBlock],
+    glass:glass, gold:gold, edits:collectEdits().length, loadedEdits:loadedEdits,
+    saved:(function(){ try{ return !!localStorage.getItem(SAVE_KEY); }catch(e){ return false; } })() };
+};
+/* read-only single-block peek for automated checks */
+window.__ddBlock=function(x,y,z){
+  var t=getBfast(x|0,y|0,z|0);
+  return { type:t, name:NAMES[t]||"EMPTY" };
 };
 
 /* ================= loop ================= */
