@@ -394,14 +394,14 @@ function blip(freq,dur){
   }catch(e){}
 }
 function doBreak(){
-  var hit=raycast(eyePos(),lookDir(),6);
+  var hit=raycast(eyePos(),lookDir(),9);
   if(!hit) return;
   setB(hit.x,hit.y,hit.z,EMPTY);
   buildWorldMesh();
   blip(140,0.07);
 }
 function doPlace(){
-  var hit=raycast(eyePos(),lookDir(),6);
+  var hit=raycast(eyePos(),lookDir(),9);
   if(!hit) return;
   var x=hit.x+hit.nx, y=hit.y+hit.ny, z=hit.z+hit.nz;
   if(getBfast(x,y,z)!==EMPTY) return;
@@ -426,8 +426,21 @@ function boxHits(px,py,pz){
 function moveAxis(axis,amt){
   if(amt===0) return;
   var p=player.pos;
+  var oy=p.y;
   if(axis===0) p.x+=amt; else if(axis===1) p.y+=amt; else p.z+=amt;
   if(boxHits(p.x,p.y,p.z)){
+    /* walking into a step one block tall or less: climb it instead of
+       stopping dead — the yard is all one-block rises, and without
+       this the stick felt broken even when it was working */
+    if(axis!==1&&!player.fly){
+      var stepped=false;
+      for(var up=0.2;up<=1.02;up+=0.2){
+        p.y=oy+up;
+        if(!boxHits(p.x,p.y,p.z)){ stepped=true; break; }
+      }
+      if(stepped) return;
+      p.y=oy;
+    }
     /* step back to the edge of contact in small steps */
     var back=amt, step=amt/8;
     for(var i=0;i<8;i++){ 
@@ -522,6 +535,43 @@ function touchEnd(e){
 cvs.addEventListener("touchend",touchEnd);
 cvs.addEventListener("touchcancel",touchEnd);
 
+/* ---- the stick handles its OWN touches ----
+   Bug fix: the stick element sits ON TOP of the canvas, so a finger
+   that lands on it targets the stick/knob and the canvas touchstart
+   above never fires — the rect check there could never claim it.
+   The stick now listens for itself; touch capture keeps its move/end
+   events flowing here even when the finger slides off the circle. */
+function stickPoint(t){
+  var dx=t.clientX-stickCX, dy=t.clientY-stickCY;
+  var len=Math.sqrt(dx*dx+dy*dy), max=44;
+  if(len>max){ dx*=max/len; dy*=max/len; }
+  knobEl.style.transform="translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px))";
+  moveVec.x=dx/max; moveVec.z=dy/max;
+}
+stickEl.addEventListener("touchstart",function(e){
+  if(!started||stickId!==null) return;
+  var t=e.changedTouches[0];
+  var r=stickEl.getBoundingClientRect();
+  stickId=t.identifier; stickCX=r.left+r.width/2; stickCY=r.top+r.height/2;
+  stickPoint(t);
+  e.preventDefault();
+},{passive:false});
+stickEl.addEventListener("touchmove",function(e){
+  for(var i=0;i<e.changedTouches.length;i++)
+    if(e.changedTouches[i].identifier===stickId) stickPoint(e.changedTouches[i]);
+  e.preventDefault();
+},{passive:false});
+function stickEnd(e){
+  for(var i=0;i<e.changedTouches.length;i++){
+    if(e.changedTouches[i].identifier===stickId){
+      stickId=null; moveVec.x=0; moveVec.z=0;
+      knobEl.style.transform="translate(-50%,-50%)";
+    }
+  }
+}
+stickEl.addEventListener("touchend",stickEnd);
+stickEl.addEventListener("touchcancel",stickEnd);
+
 /* ---- touch buttons ---- */
 function bindBtn(id,down,up){
   var el=document.getElementById(id);
@@ -592,6 +642,15 @@ document.getElementById("menuBtn").addEventListener("click",function(){
   showMenu("RESUME");
 });
 
+/* read-only state peek so automated phone checks can verify movement
+   and block counts with real numbers instead of guessing from pixels */
+window.__dd=function(){
+  var n=0; for(var i=0;i<blocks.length;i++) if(blocks[i]!==EMPTY) n++;
+  return { x:+player.pos.x.toFixed(2), y:+player.pos.y.toFixed(2), z:+player.pos.z.toFixed(2),
+    yaw:+player.yaw.toFixed(3), pitch:+player.pitch.toFixed(3),
+    fly:player.fly, blocks:n, sel:NAMES[selBlock] };
+};
+
 /* ================= loop ================= */
 var last=performance.now();
 function step(now){
@@ -629,7 +688,7 @@ function step(now){
     /* clouds drift */
     for(var ci=0;ci<clouds.length;ci++){ clouds[ci].position.x+=dt*0.5; if(clouds[ci].position.x>SX+8) clouds[ci].position.x=-8; }
     /* highlight the block in the crosshair */
-    var hit=raycast(eyePos(),lookDir(),6);
+    var hit=raycast(eyePos(),lookDir(),9);
     if(hit){ hl.visible=true; hl.position.set(hit.x+0.5,hit.y+0.5,hit.z+0.5); }
     else hl.visible=false;
   }
