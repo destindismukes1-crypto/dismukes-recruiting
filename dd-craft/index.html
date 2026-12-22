@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DD CRAFT — Dismukes Recruiting</title>
+<meta name="description" content="DD CRAFT — a blocky sandbox world by Dismukes Recruiting. Walk it, break blocks, build something of your own.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #0a0f0a; color: #e8f5e9; font-family: Arial, Helvetica, sans-serif; overflow: hidden; height: 100%; }
+  #game { position: fixed; inset: 0; }
+  #game canvas { display: block; touch-action: none; }
+  #cross { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 26px; color: #fff; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 5; display: none; }
+  /* ---------- menu overlay ---------- */
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(4,12,5,.88); z-index: 20; text-align: center; padding: 18px; }
+  .overlay h1 { color: #39d353; font-size: 52px; letter-spacing: 4px; text-shadow: 0 0 22px rgba(57,211,83,.6), 0 4px 0 #14532d; }
+  .overlay .sub { color: #cfe8cf; font-size: 17px; max-width: 560px; line-height: 1.5; }
+  .overlay .help { color: #9ccc9c; font-size: 13.5px; max-width: 560px; line-height: 1.7; }
+  .bigbtn { background: #39d353; color: #04150a; border: none; font-weight: bold; font-size: 21px; padding: 15px 40px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .bigbtn:active { transform: scale(.96); }
+  .overlay a { color: #39d353; font-size: 15px; }
+  #err { display: none; color: #ff8a80; font-size: 16px; max-width: 480px; line-height: 1.5; }
+  /* ---------- hotbar ---------- */
+  #hotbar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; gap: 5px; z-index: 8; background: rgba(0,0,0,.45); padding: 5px; border-radius: 10px; }
+  .slot { width: 50px; height: 50px; border: 3px solid #666; border-radius: 6px; background-repeat: no-repeat; image-rendering: pixelated; cursor: pointer; position: relative; }
+  .slot.sel { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,.7); }
+  .slot span { position: absolute; left: 0; right: 0; bottom: -1px; font-size: 9px; text-align: center; color: #fff; text-shadow: 0 1px 2px #000; font-weight: bold; letter-spacing: .4px; }
+  /* ---------- touch controls ---------- */
+  #touchUI { display: none; }
+  #stick { position: fixed; left: 18px; bottom: 84px; width: 124px; height: 124px; border-radius: 50%; border: 3px solid rgba(255,255,255,.5); background: rgba(0,0,0,.3); z-index: 9; touch-action: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.55); transform: translate(-50%,-50%); }
+  .tbtn { position: fixed; z-index: 9; width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgba(255,255,255,.55); background: rgba(10,25,12,.55); color: #fff; font-size: 12px; font-weight: bold; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .tbtn.on { background: #39d353; color: #04150a; }
+  #btnJump { right: 18px; bottom: 84px; }
+  #btnDown { right: 92px; bottom: 84px; display: none; }
+  #btnFly  { right: 18px; bottom: 162px; }
+  #btnBreak{ right: 92px; bottom: 162px; font-size: 20px; }
+  #btnPlace{ right: 18px; bottom: 240px; font-size: 20px; }
+  #topbtns { position: fixed; top: 10px; right: 10px; z-index: 9; display: none; gap: 8px; }
+  #topbtns button { background: rgba(10,25,12,.7); color: #e8f5e9; border: 2px solid #39d353; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-family: inherit; cursor: pointer; }
+  @media (max-width: 640px) { .overlay h1 { font-size: 40px; } .slot { width: 44px; height: 44px; } }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="cross">+</div>
+
+<div id="hotbar"></div>
+
+<div id="touchUI">
+  <div id="stick"><div id="knob"></div></div>
+  <button class="tbtn" id="btnJump">JUMP</button>
+  <button class="tbtn" id="btnDown">DOWN</button>
+  <button class="tbtn" id="btnFly">FLY</button>
+  <button class="tbtn" id="btnBreak">&#9935;</button>
+  <button class="tbtn" id="btnPlace">&#129521;</button>
+</div>
+<div id="topbtns">
+  <button id="menuBtn" type="button">MENU</button>
+</div>
+
+<div class="overlay" id="menu">
+  <h1>DD CRAFT</h1>
+  <p class="sub">A Dismukes Recruiting world &mdash; everybody gets in, everybody gets connected.</p>
+  <p class="help" id="helpText">
+    Walk the yard, knock blocks loose, and build something of your own.<br>
+    <b>Phone:</b> left stick to move &bull; drag to look &bull; tap to break &bull; buttons to jump, fly, and place.<br>
+    <b>Computer:</b> WASD to move &bull; mouse to look &bull; SPACE to jump &bull; F to fly &bull; click to break &bull; right-click to place &bull; keys 1&ndash;6 pick a block.
+  </p>
+  <p id="err">The 3D engine could not load. Check your connection, then reload this page.</p>
+  <button class="bigbtn" id="startBtn" type="button">START BUILDING</button>
+  <a href="../network/">&larr; Back to the Trade Network</a>
+  <a href="../">dismukesrecruiting.com</a>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+if (typeof THREE === "undefined") {
+  document.getElementById("err").style.display = "block";
+  document.getElementById("startBtn").style.display = "none";
+  return;
+}
+
+/* ================= seeded rng ================= */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ================= block types ================= */
+var EMPTY=0, GRASS=1, DIRT=2, STONE=3, LOG=4, LEAF=5, BRICK=6, PLANK=7;
+var HOTBAR=[GRASS,DIRT,STONE,LOG,LEAF,BRICK];
+var NAMES={}; NAMES[GRASS]="GRASS"; NAMES[DIRT]="DIRT"; NAMES[STONE]="STONE"; NAMES[LOG]="WOOD"; NAMES[LEAF]="LEAVES"; NAMES[BRICK]="BRICK"; NAMES[PLANK]="PLANK";
+/* texture tiles in the atlas */
+var T_GRASS_TOP=0,T_GRASS_SIDE=1,T_DIRT=2,T_STONE=3,T_LOG_SIDE=4,T_LOG_TOP=5,T_LEAF=6,T_BRICK=7,T_PLANK=8;
+/* face tiles per block: [px, nx, top, bottom, pz, nz] */
+var TILES={};
+TILES[GRASS]=[1,1,0,2,1,1];
+TILES[DIRT]=[2,2,2,2,2,2];
+TILES[STONE]=[3,3,3,3,3,3];
+TILES[LOG]=[4,4,5,5,4,4];
+TILES[LEAF]=[6,6,6,6,6,6];
+TILES[BRICK]=[7,7,7,7,7,7];
+TILES[PLANK]=[8,8,8,8,8,8];
+
+/* ================= procedural texture atlas ================= */
+var TILE=64, ATLAS_COLS=4;
+var atlasCanvas=document.createElement("canvas");
+atlasCanvas.width=ATLAS_COLS*TILE; atlasCanvas.height=ATLAS_COLS*TILE;
+(function buildAtlas(){
+  var g=atlasCanvas.getContext("2d");
+  var rng=mulberry32(1337);
+  function tileXY(t){return [ (t%ATLAS_COLS)*TILE, Math.floor(t/ATLAS_COLS)*TILE ];}
+  function fill(t,color){var p=tileXY(t);g.fillStyle=color;g.fillRect(p[0],p[1],TILE,TILE);}
+  function speck(t,colors,n,size){
+    var p=tileXY(t);
+    for(var i=0;i<n;i++){ g.fillStyle=colors[Math.floor(rng()*colors.length)]; var s=1+Math.floor(rng()*size); g.fillRect(p[0]+Math.floor(rng()*TILE), p[1]+Math.floor(rng()*TILE), s, s); }
+  }
+  /* grass top */
+  fill(T_GRASS_TOP,"#58a83c"); speck(T_GRASS_TOP,["#4c9634","#67ba47","#3f852c","#71c453"],900,3);
+  /* dirt */
+  fill(T_DIRT,"#8a5f3c"); speck(T_DIRT,["#77512f","#9c6f47","#6b4527","#a87c50"],700,4);
+  /* grass side = dirt with a green lip */
+  fill(T_GRASS_SIDE,"#8a5f3c"); speck(T_GRASS_SIDE,["#77512f","#9c6f47","#6b4527"],600,4);
+  (function(){var p=tileXY(T_GRASS_SIDE);g.fillStyle="#58a83c";g.fillRect(p[0],p[1],TILE,15);
+    for(var x=0;x<TILE;x+=4){var d=10+Math.floor(rng()*9);g.fillRect(p[0]+x,p[1],4,d);} 
+    g.fillStyle="#4c9634"; for(var i=0;i<160;i++){g.fillRect(p[0]+Math.floor(rng()*TILE),p[1]+Math.floor(rng()*15),2,2);} })();
+  /* stone */
+  fill(T_STONE,"#8d8d8d"); speck(T_STONE,["#7a7a7a","#9d9d9d","#6e6e6e","#a8a8a8"],650,4);
+  (function(){var p=tileXY(T_STONE);g.strokeStyle="#666";g.lineWidth=2;g.beginPath();
+    g.moveTo(p[0]+8,p[1]+30);g.lineTo(p[0]+26,p[1]+34);g.lineTo(p[0]+40,p[1]+26);g.moveTo(p[0]+34,p[1]+52);g.lineTo(p[0]+52,p[1]+48);g.stroke();})();
+  /* log side */
+  fill(T_LOG_SIDE,"#6b5232");
+  (function(){var p=tileXY(T_LOG_SIDE);var cols=["#5d4629","#79603a","#4f3a20","#83693f"];
+    for(var x=0;x<TILE;x+=6){g.fillStyle=cols[Math.floor(rng()*cols.length)];g.fillRect(p[0]+x,p[1],3,TILE);} })();
+  /* log top: rings */
+  fill(T_LOG_TOP,"#b08d57");
+  (function(){var p=tileXY(T_LOG_TOP);g.strokeStyle="#8a6a3e";g.lineWidth=3;
+    for(var r=26;r>4;r-=7){g.strokeRect(p[0]+32-r,p[1]+32-r,r*2,r*2);} 
+    g.fillStyle="#6b5232";g.fillRect(p[0],p[1],TILE,4);g.fillRect(p[0],p[1]+TILE-4,TILE,4);g.fillRect(p[0],p[1],4,TILE);g.fillRect(p[0]+TILE-4,p[1],4,TILE);})();
+  /* leaves */
+  fill(T_LEAF,"#3e7d2c"); speck(T_LEAF,["#2f6121","#4c8f36","#26511a","#57a047"],800,4);
+  /* brick */
+  fill(T_BRICK,"#b5a89c");
+  (function(){var p=tileXY(T_BRICK);var bh=16,bw=30;
+    for(var row=0;row<TILE/bh;row++){var off=(row%2)*(bw/2);
+      for(var cx=-1;cx<3;cx++){g.fillStyle=["#9c4636","#a84f3c","#93402f"][Math.floor(rng()*3)];
+        g.fillRect(p[0]+cx*bw+off+2,p[1]+row*bh+2,bw-4,bh-4);} } })();
+  /* planks */
+  fill(T_PLANK,"#a37f4c");
+  (function(){var p=tileXY(T_PLANK);var cols=["#9a7745","#ac8752","#93703f"];
+    for(var row=0;row<4;row++){g.fillStyle=cols[Math.floor(rng()*3)];g.fillRect(p[0],p[1]+row*16,TILE,15);
+      g.fillStyle="#6e5527";g.fillRect(p[0]+((row%2)*32+14),p[1]+row*16+6,3,3);g.fillRect(p[0]+((row%2)*32+44),p[1]+row*16+6,3,3);} })();
+})();
+
+/* ================= world data ================= */
+var SX=48, SY=24, SZ=48;
+var blocks=new Uint8Array(SX*SY*SZ);
+function bidx(x,y,z){return (y*SZ+z)*SX+x;}
+function getB(x,y,z){ if(x<0||z<0||x>=SX||z>=SZ||y<0) return STONE; if(y>=SY) return EMPTY; return blocks[bidx(x,y,z)]; }
+function getBfast(x,y,z){ if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY) return EMPTY; return blocks[bidx(x,y,z)]; }
+function setB(x,y,z,t){ if(x<0||z<0||x>=SX||z>=SZ||y<0||y>=SY) return; blocks[bidx(x,y,z)]=t; }
+function topY(x,z){ for(var y=SY-1;y>=0;y--){ if(getBfast(x,y,z)!==EMPTY) return y; } return 0; }
+
+/* rolling ground from a coarse random grid, smoothed */
+var groundH=[];
+(function genWorld(){
+  var rng=mulberry32(20261222);
+  var GW=13, grid=[];
+  for(var i=0;i<GW*GW;i++) grid.push(rng());
+  function noise(u,v){
+    var x=u*(GW-1), z=v*(GW-1);
+    var x0=Math.floor(x), z0=Math.floor(z), fx=x-x0, fz=z-z0;
+    function gv(a,b){return grid[b*GW+a];}
+    var a=gv(x0,z0),b=gv(x0+1,z0),c=gv(x0,z0+1),d=gv(x0+1,z0+1);
+    return a+(b-a)*fx+(c-a)*fz+(a-b-c+d)*fx*fz;
+  }
+  for(var x=0;x<SX;x++){
+    groundH.push([]);
+    for(var z=0;z<SZ;z++){
+      var n=noise(x/SX,z/SZ)*0.75+noise((x%24)/SX*2,(z%24)/SZ*2)*0.25;
+      var h=3+Math.floor(n*6); /* 3..8 */
+      groundH[x].push(h);
+      for(var y=0;y<=h;y++){
+        var t = (y===h)?GRASS : (y>=h-2)?DIRT : STONE;
+        setB(x,y,z,t);
+      }
+    }
+  }
+  /* flatten the spawn yard a bit */
+  for(var fx=4;fx<16;fx++) for(var fz=4;fz<16;fz++){
+    var hh=groundH[fx][fz];
+    for(var y2=hh+1;y2<SY;y2++) setB(fx,y2,fz,EMPTY);
+    setB(fx,hh,fz,GRASS);
+  }
+  /* trees */
+  function tree(tx,tz){
+    var base=topY(tx,tz);
+    for(var i=1;i<=4;i++) setB(tx,base+i,tz,LOG);
+    for(var dx=-2;dx<=2;dx++) for(var dz=-2;dz<=2;dz++) for(var dy=3;dy<=4;dy++){
+      if(Math.abs(dx)===2&&Math.abs(dz)===2&&rng()<0.6) continue;
+      if(getBfast(tx+dx,base+dy,tz+dz)===EMPTY) setB(tx+dx,base+dy,tz+dz,LEAF);
+    }
+    setB(tx,base+5,tz,LEAF); setB(tx+1,base+5,tz,LEAF); setB(tx-1,base+5,tz,LEAF); setB(tx,base+5,tz+1,LEAF); setB(tx,base+5,tz-1,LEAF);
+    setB(tx,base+6,tz,LEAF);
+  }
+  var treeSpots=[[20,8],[36,10],[8,30],[40,36],[18,40],[30,42],[44,20],[14,20],[24,16],[38,28]];
+  for(var ti=0;ti<treeSpots.length;ti++) tree(treeSpots[ti][0],treeSpots[ti][1]);
+  /* half-built Dismukes Recruiting yard office: floor, brick walls part-way up, no roof yet */
+  var ox=27, oz=25, fl=topY(ox+2,oz+2)+1;
+  /* level a pad */
+  for(var px=ox-1;px<=ox+7;px++) for(var pz=oz-1;pz<=oz+5;pz++){
+    var gy=topY(px,pz);
+    for(var y3=gy+1;y3<SY;y3++) setB(px,y3,pz,EMPTY);
+    setB(px,gy,pz,DIRT);
+  }
+  fl=topY(ox+2,oz+2)+1;
+  for(var bx=ox;bx<=ox+6;bx++) for(var bz=oz;bz<=oz+4;bz++) setB(bx,fl,bz,PLANK);
+  var by=fl+1;
+  /* back wall, 3 high */
+  for(var wx=ox;wx<=ox+6;wx++){ setB(wx,by,oz,BRICK); setB(wx,by+1,oz,BRICK); setB(wx,by+2,oz,BRICK); }
+  /* front wall, 1 high with a door gap — still being built */
+  for(var fx2=ox;fx2<=ox+6;fx2++){ if(fx2===ox+3) continue; setB(fx2,by,oz+4,BRICK); }
+  /* side walls, 2 high */
+  for(var wz=oz;wz<=oz+4;wz++){ setB(ox,by,wz,BRICK); setB(ox,by+1,wz,BRICK); setB(ox+6,by,wz,BRICK); setB(ox+6,by+1,wz,BRICK); }
+  /* stone corner posts, taller */
+  setB(ox,by+2,oz+4,STONE); setB(ox+6,by+2,oz+4,STONE);
+  /* a stack of lumber beside the build */
+  setB(ox+8,fl,oz+1,PLANK); setB(ox+8,fl,oz+2,PLANK); setB(ox+8,fl+1,oz+1,PLANK);
+  setB(ox+8,fl,oz+3,LOG); setB(ox+8,fl+1,oz+3,LOG);
+})();
+
+/* ================= three setup ================= */
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87bfe8);
+scene.fog=new THREE.Fog(0x87bfe8,34,95);
+var camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,0.1,300);
+var renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+document.getElementById("game").appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.55));
+var sun=new THREE.DirectionalLight(0xffffff,0.75);
+sun.position.set(30,50,20);
+scene.add(sun);
+
+var atlasTex=new THREE.Texture(atlasCanvas);
+atlasTex.magFilter=THREE.NearestFilter;
+atlasTex.minFilter=THREE.NearestFilter;
+atlasTex.generateMipmaps=false;
+var worldMat=new THREE.MeshLambertMaterial({map:atlasTex,vertexColors:true});
+var worldMesh=null;
+
+/* cube face tables: dir, corners (pos, uv), shade */
+var FACES=[
+ {d:[-1,0,0], c:[[0,1,0,0,1],[0,0,0,0,0],[0,1,1,1,1],[0,0,1,1,0]], s:0.78},
+ {d:[ 1,0,0], c:[[1,1,1,0,1],[1,0,1,0,0],[1,1,0,1,1],[1,0,0,1,0]], s:0.78},
+ {d:[0, 1,0], c:[[0,1,1,1,1],[1,1,1,0,1],[0,1,0,1,0],[1,1,0,0,0]], s:1.0},
+ {d:[0,-1,0], c:[[0,0,0,1,1],[1,0,0,0,1],[0,0,1,1,0],[1,0,1,0,0]], s:0.55},
+ {d:[0,0, 1], c:[[0,1,1,0,1],[0,0,1,0,0],[1,1,1,1,1],[1,0,1,1,0]], s:0.66},
+ {d:[0,0,-1], c:[[1,1,0,0,1],[1,0,0,0,0],[0,1,0,1,1],[0,0,0,1,0]], s:0.66}
+];
+function buildWorldMesh(){
+  var pos=[],nor=[],uv=[],col=[],ind=[];
+  var vi=0;
+  for(var x=0;x<SX;x++) for(var y=0;y<SY;y++) for(var z=0;z<SZ;z++){
+    var t=getBfast(x,y,z); if(t===EMPTY) continue;
+    var tiles=TILES[t];
+    for(var f=0;f<6;f++){
+      var fc=FACES[f], d=fc.d;
+      if(getBfast(x+d[0],y+d[1],z+d[2])!==EMPTY) continue;
+      var tile=tiles[f];
+      var tu=(tile%ATLAS_COLS)/ATLAS_COLS, tv=1-(Math.floor(tile/ATLAS_COLS)+1)/ATLAS_COLS;
+      var ts=1/ATLAS_COLS, inset=0.02*ts;
+      for(var k=0;k<4;k++){
+        var cn=fc.c[k];
+        pos.push(x+cn[0],y+cn[1],z+cn[2]);
+        nor.push(d[0],d[1],d[2]);
+        uv.push(tu+inset+cn[3]*(ts-2*inset), tv+inset+cn[4]*(ts-2*inset));
+        col.push(fc.s,fc.s,fc.s);
+      }
+      ind.push(vi,vi+1,vi+2,vi+2,vi+1,vi+3);
+      vi+=4;
+    }
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+  geo.setIndex(ind);
+  if(worldMesh){ worldMesh.geometry.dispose(); worldMesh.geometry=geo; }
+  else { worldMesh=new THREE.Mesh(geo,worldMat); scene.add(worldMesh); }
+}
+buildWorldMesh();
+
+/* ================= the sign ================= */
+(function makeSign(){
+  var c=document.createElement("canvas"); c.width=1024; c.height=256;
+  var g=c.getContext("2d");
+  g.fillStyle="#8a6a3e"; g.fillRect(0,0,1024,256);
+  g.fillStyle="#77572f";
+  for(var i=0;i<300;i++) g.fillRect(Math.floor(Math.random()*1024),Math.floor(Math.random()*256),3,3);
+  g.strokeStyle="#5d4629"; g.lineWidth=10; g.strokeRect(8,8,1008,240);
+  g.fillStyle="#2e1f0e"; g.textAlign="center";
+  g.font="bold 96px Arial, sans-serif";
+  g.fillText("DISMUKES RECRUITING",512,118);
+  g.font="bold 54px Arial, sans-serif";
+  g.fillText("EVERYBODY GETS IN",512,196);
+  var tex=new THREE.Texture(c); tex.magFilter=THREE.LinearFilter;
+  var sx=11, sz=13, gy=topY(sx,sz);
+  var postMat=new THREE.MeshLambertMaterial({color:0x6b5232});
+  var p1=new THREE.Mesh(new THREE.BoxGeometry(0.35,3.4,0.35),postMat);
+  p1.position.set(sx-2.4,gy+1+1.7,sz); scene.add(p1);
+  var p2=p1.clone(); p2.position.x=sx+2.4; scene.add(p2);
+  var board=new THREE.Mesh(new THREE.BoxGeometry(6.4,1.7,0.18),new THREE.MeshLambertMaterial({map:tex}));
+  board.position.set(sx,gy+1+2.6,sz);
+  board.rotation.y=Math.PI/4;
+  scene.add(board);
+  var back=board.clone(); back.rotation.y=Math.PI/4+Math.PI; scene.add(back);
+})();
+
+/* clouds */
+var clouds=[];
+(function makeClouds(){
+  var m=new THREE.MeshBasicMaterial({color:0xffffff});
+  for(var i=0;i<6;i++){
+    var w=4+Math.random()*6;
+    var cl=new THREE.Mesh(new THREE.BoxGeometry(w,0.7,w*0.55),m);
+    cl.position.set(Math.random()*SX,20+Math.random()*3,Math.random()*SZ);
+    scene.add(cl); clouds.push(cl);
+  }
+})();
+
+/* block highlight */
+var hl=new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.002,1.002,1.002)),
+  new THREE.LineBasicMaterial({color:0x111111,transparent:true,opacity:0.65})
+);
+hl.visible=false; scene.add(hl);
+
+/* ================= player ================= */
+var player={
+  pos:new THREE.Vector3(8.5,0,8.5),
+  vel:new THREE.Vector3(),
+  yaw:Math.PI*0.78, pitch:-0.08,
+  fly:false, onGround:false
+};
+player.pos.y=topY(8,8)+1.01;
+var keys={};
+var selBlock=GRASS;
+
+/* voxel raycast (grid walk) */
+function raycast(origin,dir,maxDist){
+  var x=Math.floor(origin.x), y=Math.floor(origin.y), z=Math.floor(origin.z);
+  var stepX=dir.x>0?1:-1, stepY=dir.y>0?1:-1, stepZ=dir.z>0?1:-1;
+  var tdX=Math.abs(1/(dir.x||1e-9)), tdY=Math.abs(1/(dir.y||1e-9)), tdZ=Math.abs(1/(dir.z||1e-9));
+  var tmX=((dir.x>0?(x+1-origin.x):(origin.x-x)))*tdX;
+  var tmY=((dir.y>0?(y+1-origin.y):(origin.y-y)))*tdY;
+  var tmZ=((dir.z>0?(z+1-origin.z):(origin.z-z)))*tdZ;
+  var nx=0,ny=0,nz=0,t=0;
+  for(var i=0;i<128;i++){
+    if(getBfast(x,y,z)!==EMPTY && t>0) return {x:x,y:y,z:z,nx:nx,ny:ny,nz:nz};
+    if(tmX<tmY&&tmX<tmZ){ x+=stepX; t=tmX; tmX+=tdX; nx=-stepX; ny=0; nz=0; }
+    else if(tmY<tmZ){ y+=stepY; t=tmY; tmY+=tdY; nx=0; ny=-stepY; nz=0; }
+    else { z+=stepZ; t=tmZ; tmZ+=tdZ; nx=0; ny=0; nz=-stepZ; }
+    if(t>maxDist) return null;
+  }
+  return null;
+}
+function lookDir(){
+  var cp=Math.cos(player.pitch);
+  return new THREE.Vector3(-Math.sin(player.yaw)*cp, Math.sin(player.pitch), -Math.cos(player.yaw)*cp);
+}
+function eyePos(){ return new THREE.Vector3(player.pos.x,player.pos.y+1.62,player.pos.z); }
+
+/* tiny blip sounds */
+var AC=null;
+function blip(freq,dur){
+  try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    var o=AC.createOscillator(), gn=AC.createGain();
+    o.type="square"; o.frequency.value=freq;
+    gn.gain.setValueAtTime(0.05,AC.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+    o.connect(gn); gn.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+function doBreak(){
+  var hit=raycast(eyePos(),lookDir(),6);
+  if(!hit) return;
+  setB(hit.x,hit.y,hit.z,EMPTY);
+  buildWorldMesh();
+  blip(140,0.07);
+}
+function doPlace(){
+  var hit=raycast(eyePos(),lookDir(),6);
+  if(!hit) return;
+  var x=hit.x+hit.nx, y=hit.y+hit.ny, z=hit.z+hit.nz;
+  if(getBfast(x,y,z)!==EMPTY) return;
+  /* keep the player from sealing a block inside himself */
+  var r=0.3;
+  if(x+1>player.pos.x-r && x<player.pos.x+r && z+1>player.pos.z-r && z<player.pos.z+r && y+1>player.pos.y && y<player.pos.y+1.8) return;
+  setB(x,y,z,selBlock);
+  buildWorldMesh();
+  blip(320,0.05);
+}
+
+/* collision: is the player box touching a solid block? */
+function boxHits(px,py,pz){
+  var r=0.3,h=1.8;
+  var x0=Math.floor(px-r),x1=Math.floor(px+r);
+  var y0=Math.floor(py),y1=Math.floor(py+h-0.01);
+  var z0=Math.floor(pz-r),z1=Math.floor(pz+r);
+  for(var x=x0;x<=x1;x++) for(var y=y0;y<=y1;y++) for(var z=z0;z<=z1;z++)
+    if(getB(x,y,z)!==EMPTY) return true;
+  return false;
+}
+function moveAxis(axis,amt){
+  if(amt===0) return;
+  var p=player.pos;
+  if(axis===0) p.x+=amt; else if(axis===1) p.y+=amt; else p.z+=amt;
+  if(boxHits(p.x,p.y,p.z)){
+    /* step back to the edge of contact in small steps */
+    var back=amt, step=amt/8;
+    for(var i=0;i<8;i++){ 
+      if(axis===0) p.x-=step; else if(axis===1) p.y-=step; else p.z-=step;
+      back-=step;
+      if(!boxHits(p.x,p.y,p.z)) break;
+    }
+    if(axis===1){ if(amt<0) player.onGround=true; player.vel.y=0; }
+  }
+}
+
+/* ================= input ================= */
+var started=false, locked=false;
+var isTouch=("ontouchstart" in window)||navigator.maxTouchPoints>0;
+var moveVec={x:0,z:0};
+var jumpHeld=false, downHeld=false;
+
+addEventListener("keydown",function(e){
+  keys[e.code]=true;
+  if(e.code==="Space"){ jumpHeld=true; e.preventDefault(); }
+  if(e.code==="KeyF") toggleFly();
+  if(e.code.indexOf("Digit")===0){ var n=+e.code.slice(5); if(n>=1&&n<=6) selectSlot(n-1); }
+});
+addEventListener("keyup",function(e){ keys[e.code]=false; if(e.code==="Space") jumpHeld=false; });
+addEventListener("contextmenu",function(e){ if(started) e.preventDefault(); });
+
+var cvs=renderer.domElement;
+cvs.addEventListener("mousedown",function(e){
+  if(!started||isTouch) return;
+  if(!locked){ cvs.requestPointerLock(); return; }
+  if(e.button===0) doBreak();
+  if(e.button===2) doPlace();
+});
+document.addEventListener("pointerlockchange",function(){
+  locked=(document.pointerLockElement===cvs);
+  if(!locked&&started&&!isTouch) showMenu("RESUME");
+});
+document.addEventListener("mousemove",function(e){
+  if(!locked||!started) return;
+  player.yaw-=e.movementX*0.0026;
+  player.pitch-=e.movementY*0.0026;
+  player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch));
+});
+
+/* ---- touch: stick + look drag + tap ---- */
+var stickId=null, stickCX=0, stickCY=0;
+var lookId=null, lookLX=0, lookLY=0, lookT=0, lookMoved=0;
+var stickEl=document.getElementById("stick"), knobEl=document.getElementById("knob");
+cvs.addEventListener("touchstart",function(e){
+  if(!started) return;
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    var r=stickEl.getBoundingClientRect();
+    if(t.clientX>r.left-24&&t.clientX<r.right+24&&t.clientY>r.top-24&&t.clientY<r.bottom+24&&stickId===null){
+      stickId=t.identifier; stickCX=r.left+r.width/2; stickCY=r.top+r.height/2;
+    } else if(lookId===null){
+      lookId=t.identifier; lookLX=t.clientX; lookLY=t.clientY; lookT=performance.now(); lookMoved=0;
+    }
+  }
+  e.preventDefault();
+},{passive:false});
+cvs.addEventListener("touchmove",function(e){
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===stickId){
+      var dx=t.clientX-stickCX, dy=t.clientY-stickCY;
+      var len=Math.sqrt(dx*dx+dy*dy), max=44;
+      if(len>max){ dx*=max/len; dy*=max/len; }
+      knobEl.style.transform="translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px))";
+      moveVec.x=dx/max; moveVec.z=dy/max;
+    } else if(t.identifier===lookId){
+      var mx=t.clientX-lookLX, my=t.clientY-lookLY;
+      lookMoved+=Math.abs(mx)+Math.abs(my);
+      player.yaw-=mx*0.0052;
+      player.pitch-=my*0.0052;
+      player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch));
+      lookLX=t.clientX; lookLY=t.clientY;
+    }
+  }
+  e.preventDefault();
+},{passive:false});
+function touchEnd(e){
+  for(var i=0;i<e.changedTouches.length;i++){
+    var t=e.changedTouches[i];
+    if(t.identifier===stickId){ stickId=null; moveVec.x=0; moveVec.z=0; knobEl.style.transform="translate(-50%,-50%)"; }
+    if(t.identifier===lookId){
+      if(performance.now()-lookT<260&&lookMoved<14) doBreak();
+      lookId=null;
+    }
+  }
+}
+cvs.addEventListener("touchend",touchEnd);
+cvs.addEventListener("touchcancel",touchEnd);
+
+/* ---- touch buttons ---- */
+function bindBtn(id,down,up){
+  var el=document.getElementById(id);
+  el.addEventListener("touchstart",function(e){ e.preventDefault(); e.stopPropagation(); down(el); },{passive:false});
+  el.addEventListener("touchend",function(e){ e.preventDefault(); e.stopPropagation(); if(up) up(el); },{passive:false});
+  el.addEventListener("mousedown",function(e){ e.preventDefault(); down(el); });
+  el.addEventListener("mouseup",function(e){ e.preventDefault(); if(up) up(el); });
+}
+bindBtn("btnJump",function(){ jumpHeld=true; },function(){ jumpHeld=false; });
+bindBtn("btnDown",function(){ downHeld=true; },function(){ downHeld=false; });
+bindBtn("btnFly",function(el){ toggleFly(); });
+bindBtn("btnBreak",function(){ doBreak(); });
+bindBtn("btnPlace",function(){ doPlace(); });
+function toggleFly(){
+  player.fly=!player.fly;
+  player.vel.y=0;
+  document.getElementById("btnFly").classList.toggle("on",player.fly);
+  document.getElementById("btnDown").style.display=player.fly?"block":"none";
+}
+
+/* ---- hotbar ---- */
+var hotbarEl=document.getElementById("hotbar");
+var slotEls=[];
+(function buildHotbar(){
+  var url=atlasCanvas.toDataURL();
+  for(var i=0;i<HOTBAR.length;i++){
+    var t=HOTBAR[i];
+    var tile=(t===GRASS)?T_GRASS_SIDE:(t===LOG)?T_LOG_SIDE:TILES[t][0];
+    var d=document.createElement("div");
+    d.className="slot"+(t===selBlock?" sel":"");
+    var col=tile%ATLAS_COLS, row=Math.floor(tile/ATLAS_COLS);
+    var disp=innerWidth<=640?44:50;
+    d.style.backgroundImage="url("+url+")";
+    d.style.backgroundSize=(disp*ATLAS_COLS)+"px "+(disp*ATLAS_COLS)+"px";
+    d.style.backgroundPosition=(-col*disp)+"px "+(-row*disp)+"px";
+    d.innerHTML="<span>"+NAMES[t]+"</span>";
+    (function(n){ d.addEventListener("click",function(){ selectSlot(n); }); d.addEventListener("touchstart",function(e){ e.stopPropagation(); selectSlot(n); },{passive:true}); })(i);
+    hotbarEl.appendChild(d); slotEls.push(d);
+  }
+})();
+function selectSlot(n){
+  selBlock=HOTBAR[n];
+  for(var i=0;i<slotEls.length;i++) slotEls[i].classList.toggle("sel",i===n);
+  blip(500,0.03);
+}
+
+/* ---- menu ---- */
+var menuEl=document.getElementById("menu");
+var startBtn=document.getElementById("startBtn");
+function showMenu(label){
+  startBtn.textContent=label||"START BUILDING";
+  menuEl.style.display="flex";
+}
+function hideMenu(){
+  menuEl.style.display="none";
+  document.getElementById("cross").style.display="block";
+  document.getElementById("hotbar").style.display="flex";
+  document.getElementById("topbtns").style.display="flex";
+  if(isTouch) document.getElementById("touchUI").style.display="block";
+}
+startBtn.addEventListener("click",function(){
+  started=true;
+  hideMenu();
+  if(!isTouch) cvs.requestPointerLock();
+});
+document.getElementById("menuBtn").addEventListener("click",function(){
+  if(document.exitPointerLock) document.exitPointerLock();
+  showMenu("RESUME");
+});
+
+/* ================= loop ================= */
+var last=performance.now();
+function step(now){
+  requestAnimationFrame(step);
+  var dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(started){
+    /* input direction in yaw space */
+    var ix=0,iz=0;
+    if(keys["KeyW"]||keys["ArrowUp"]) iz-=1;
+    if(keys["KeyS"]||keys["ArrowDown"]) iz+=1;
+    if(keys["KeyA"]||keys["ArrowLeft"]) ix-=1;
+    if(keys["KeyD"]||keys["ArrowRight"]) ix+=1;
+    ix+=moveVec.x; iz+=moveVec.z;
+    var il=Math.sqrt(ix*ix+iz*iz); if(il>1){ ix/=il; iz/=il; }
+    var sin=Math.sin(player.yaw), cos=Math.cos(player.yaw);
+    var wx=ix*cos-iz*sin, wz=ix*sin+iz*cos;
+    var speed=player.fly?11:5.2;
+    player.vel.x=wx*speed;
+    player.vel.z=wz*speed;
+    if(player.fly){
+      var vy=0;
+      if(jumpHeld) vy=8;
+      if(downHeld||keys["ShiftLeft"]||keys["ShiftRight"]) vy=-8;
+      player.vel.y=vy;
+    } else {
+      player.vel.y-=26*dt;
+      if(player.vel.y<-48) player.vel.y=-48;
+      if(jumpHeld&&player.onGround){ player.vel.y=8.8; player.onGround=false; }
+    }
+    player.onGround=false;
+    moveAxis(0,player.vel.x*dt);
+    moveAxis(2,player.vel.z*dt);
+    moveAxis(1,player.vel.y*dt);
+    if(player.pos.y<1){ player.pos.y=topY(Math.floor(player.pos.x),Math.floor(player.pos.z))+1.01; player.vel.y=0; player.onGround=true; }
+    /* clouds drift */
+    for(var ci=0;ci<clouds.length;ci++){ clouds[ci].position.x+=dt*0.5; if(clouds[ci].position.x>SX+8) clouds[ci].position.x=-8; }
+    /* highlight the block in the crosshair */
+    var hit=raycast(eyePos(),lookDir(),6);
+    if(hit){ hl.visible=true; hl.position.set(hit.x+0.5,hit.y+0.5,hit.z+0.5); }
+    else hl.visible=false;
+  }
+  camera.position.copy(eyePos());
+  camera.rotation.set(0,0,0);
+  camera.rotateY(player.yaw);
+  camera.rotateX(player.pitch);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(step);
+
+addEventListener("resize",function(){
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+})();
+</script>
+</body>
+</html>
