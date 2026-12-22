@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>DD FIGHT NIGHT — Dismukes Recruiting</title>
 <meta name="description" content="DD FIGHT NIGHT — a phone-playable fighting game for the DD Trade Network. Pick your hand: Blaster, Painter, Welder, or Fitter.">
+<link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { background: #07090c; color: #e8f5e9; font-family: Arial, Helvetica, sans-serif; }
@@ -27,6 +28,12 @@
   .bigbtn:active { transform: scale(.96); }
   .ghostbtn { background: transparent; color: #39d353; border: 2px solid #39d353; font-weight: bold; font-size: 16px; padding: 11px 22px; border-radius: 10px; cursor: pointer; font-family: inherit; }
   .ghostbtn:active { transform: scale(.96); }
+  .modebtn { background: #101c10; color: #9ccc9c; border: 2px solid #2c4a2c; font-weight: bold; font-size: 16px; padding: 11px 20px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .modebtn.sel { background: #39d353; color: #04150a; border-color: #39d353; }
+  .ladderdots { display:flex; gap:10px; justify-content:center; margin:6px 0; }
+  .ldot { width:34px; height:34px; border-radius:50%; border:3px solid #39d353; display:flex; align-items:center; justify-content:center; font-weight:bold; color:#9ccc9c; background:#101c10; }
+  .ldot.done { background:#39d353; color:#04150a; }
+  .ldot.now { background:#ffd54f; color:#04150a; border-color:#ffd54f; }
   #controls { display: none; justify-content: space-between; gap: 8px; margin-top: 10px; }
   .cluster { display: flex; gap: 8px; align-items: flex-end; }
   .cbtn { width: 62px; height: 62px; border-radius: 50%; border: 3px solid #39d353; background: #101c10; color: #e8f5e9; font-size: 13px; font-weight: bold; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -56,10 +63,35 @@
 
   <div class="overlay" id="menu">
     <h2>DD FIGHT NIGHT</h2>
-    <p>Pick your hand. The other hand is picked for you. First to win 2 rounds takes the night.</p>
+    <p>Pick a mode, then pick your hand. The other hand is picked for you. First to win 2 rounds takes a match.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button class="modebtn sel" id="quickModeBtn">QUICK MATCH</button>
+      <button class="modebtn" id="tournModeBtn">🏆 TOURNAMENT</button>
+    </div>
+    <p id="modeDesc" style="color:#ffd54f;font-size:14px">QUICK MATCH — one match, best of 3 rounds.</p>
     <div class="cards" id="cards"></div>
+    <p style="color:#9ccc9c;font-size:13px">TOURNAMENT — beat THE OTHER HAND in 3 straight matches. Each rung hits harder, moves faster, and uses its special more. Your health carries over with a 50% restore between matches.</p>
     <p>Light and heavy attacks, block to blunt the damage — and every hand carries one <b style="color:#ffd54f">SIGNATURE SPECIAL</b> on its own timer. When the gold button glows, it is loaded.</p>
     <p style="color:#9ccc9c">For the DD Trade Network — everybody gets in, everybody gets connected.</p>
+  </div>
+
+  <div class="overlay" id="ladder" style="display:none">
+    <h2 id="ladderTitle">TOURNAMENT LADDER</h2>
+    <p id="ladderRung" style="font-size:22px;color:#ffd54f;font-weight:bold">RUNG 1 OF 3</p>
+    <div class="ladderdots" id="ladderDots"></div>
+    <p id="ladderText"></p>
+    <p id="ladderHealth" style="color:#ffd54f"></p>
+    <button class="bigbtn" id="nextMatchBtn">NEXT MATCH →</button>
+    <button class="ghostbtn" id="ladderQuitBtn">QUIT TOURNAMENT</button>
+  </div>
+
+  <div class="overlay" id="champion" style="display:none">
+    <h2 style="color:#ffd54f">🏆 CHAMPION 🏆</h2>
+    <p id="champText" style="font-size:17px"></p>
+    <canvas id="champCanvas" width="640" height="300" style="width:100%;max-width:560px;height:auto;background:transparent;border:none;border-radius:0"></canvas>
+    <p style="color:#ffd54f;font-weight:bold">You beat THE OTHER HAND on all 3 rungs. The belt is yours.</p>
+    <button class="bigbtn" id="champAgainBtn">RUN THE TOURNAMENT AGAIN</button>
+    <button class="ghostbtn" id="champMenuBtn">BACK TO MENU</button>
   </div>
 
   <div class="overlay" id="end" style="display:none">
@@ -129,7 +161,15 @@ function mkFighter(hand, x, face) {
   };
 }
 var P = null, C = null, projectiles = [], particles = [], flashes = [];
-var mode = 'menu'; /* menu | versus | intro | fight | roundEnd | matchEnd */
+var mode = 'menu'; /* menu | versus | intro | fight | roundEnd | matchEnd | ladder | champion */
+var selectedMode = 'quick'; /* quick | tournament */
+var tourneyActive = false, tourneyRung = 1, tourneyCarryHp = null, tourneyPlayerHand = null;
+var TOURN_SCALES = [
+  { speed: 1.0, reaction: 1.0, dmg: 1.0, spChance: 0.55, spCoolMult: 1.0, blockBonus: 0 },
+  { speed: 1.22, reaction: 0.76, dmg: 1.28, spChance: 0.85, spCoolMult: 0.74, blockBonus: 0.12 },
+  { speed: 1.45, reaction: 0.55, dmg: 1.55, spChance: 1.0, spCoolMult: 0.52, blockBonus: 0.24 }
+];
+function tourneyScale() { return TOURN_SCALES[Math.max(0, Math.min(2, tourneyRung - 1))]; }
 var round = 1, clock = 60, clockT = 0, banner = '', bannerSub = '', bannerT = 0, bannerKind = '';
 var shake = 0, hitstop = 0, flashWhite = 0, versusT = 0, timeNow = 0;
 var keys = {}, touch = { left: 0, right: 0, block: 0 };
@@ -139,23 +179,103 @@ function resetRound() {
   var pw = P.wins, cw = C.wins, ph = P.hand, ch = C.hand;
   P = mkFighter(ph, 220, 1); C = mkFighter(ch, 740, -1);
   P.wins = pw; C.wins = cw; P.isPlayer = true;
+  if (tourneyActive && round === 1 && tourneyCarryHp !== null) { P.hp = Math.max(1, Math.min(P.maxhp, tourneyCarryHp)); P.ghost = P.hp; }
   projectiles = []; particles = []; flashes = [];
   clock = 60; clockT = 0; hitstop = 0; flashWhite = 0;
   mode = 'intro'; banner = 'ROUND ' + round; bannerSub = ''; bannerKind = 'round'; bannerT = 150;
 }
-function startMatch(playerHand) {
+function startMatch(playerHand) { startMatchInternal(playerHand, selectedMode === 'tournament'); }
+function startTournament(playerHand) { selectedMode = 'tournament'; startMatchInternal(playerHand, true); }
+function startMatchInternal(playerHand, isTourney) {
+  if (isTourney && !tourneyActive) { tourneyRung = 1; tourneyCarryHp = null; }
+  if (isTourney) { tourneyActive = true; tourneyPlayerHand = playerHand; }
+  else { tourneyActive = false; tourneyRung = 1; tourneyCarryHp = null; tourneyPlayerHand = null; }
   var others = HANDS.filter(function (h) { return h.id !== playerHand.id; });
   var cpuHand = others[Math.floor(Math.random() * others.length)];
   P = mkFighter(playerHand, 300, 1); C = mkFighter(cpuHand, 660, -1);
   P.isPlayer = true;
+  if (tourneyActive && tourneyCarryHp !== null) {
+    P.hp = Math.max(1, Math.min(P.maxhp, tourneyCarryHp)); P.ghost = P.hp;
+  }
   round = 1; versusT = 165;
   document.getElementById('menu').style.display = 'none';
   document.getElementById('end').style.display = 'none';
+  document.getElementById('ladder').style.display = 'none';
+  document.getElementById('champion').style.display = 'none';
   document.getElementById('controls').style.display = 'flex';
   document.getElementById('quitBtn').style.display = '';
   mode = 'versus'; boom();
 }
+function showLadder() {
+  mode = 'ladder';
+  var maxhp = P.hand.hp;
+  var carried = Math.min(maxhp, Math.round(P.hp + maxhp * 0.5));
+  if (carried < Math.round(maxhp * 0.5)) carried = Math.round(maxhp * 0.5);
+  tourneyCarryHp = carried;
+  document.getElementById('ladderTitle').textContent = 'TOURNAMENT LADDER';
+  document.getElementById('ladderRung').textContent = 'RUNG ' + tourneyRung + ' OF 3 — CLEARED';
+  var dots = '';
+  for (var i = 1; i <= 3; i++) dots += '<div class="ldot ' + (i <= tourneyRung ? 'done' : (i === tourneyRung + 1 ? 'now' : '')) + '">' + (i <= tourneyRung ? '✓' : i) + '</div>';
+  document.getElementById('ladderDots').innerHTML = dots;
+  document.getElementById('ladderText').textContent = P.hand.name + ' beat THE OTHER HAND (' + C.hand.name + ') on rung ' + tourneyRung + '. Next up: RUNG ' + (tourneyRung + 1) + ' OF 3 — faster, harder-hitting, special comes quicker.';
+  document.getElementById('ladderHealth').textContent = 'Health carry: you finished at ' + Math.round(P.hp) + ' / ' + maxhp + ' → next match starts at ' + carried + ' / ' + maxhp + ' (finished health + 50% restore, capped at full).';
+  document.getElementById('ladder').style.display = 'flex';
+  document.getElementById('controls').style.display = 'none';
+}
+function drawBelt() {
+  var bc = document.getElementById('champCanvas'); if (!bc) return;
+  var b = bc.getContext('2d'); var bw = bc.width, bh = bc.height;
+  b.clearRect(0, 0, bw, bh);
+  /* fighter silhouette holding belt up (simple shapes, original) */
+  var cx = bw / 2;
+  b.fillStyle = P ? P.hand.color : '#39d353';
+  b.beginPath(); b.arc(cx, 62, 26, 0, 7); b.fill(); /* head */
+  b.fillStyle = '#e8b07e'; b.beginPath(); b.arc(cx, 62, 19, 0, 7); b.fill();
+  b.fillStyle = P ? P.hand.color : '#39d353'; b.fillRect(cx - 30, 88, 60, 62); /* torso */
+  b.strokeStyle = P ? P.hand.color : '#39d353'; b.lineWidth = 13; b.lineCap = 'round';
+  b.beginPath(); b.moveTo(cx - 26, 96); b.lineTo(cx - 78, 52); b.stroke();
+  b.beginPath(); b.moveTo(cx + 26, 96); b.lineTo(cx + 78, 52); b.stroke();
+  b.lineWidth = 1;
+  /* championship belt held across raised hands */
+  var by = 38;
+  b.fillStyle = '#3e2723'; b.fillRect(cx - 150, by, 300, 52); /* strap */
+  b.strokeStyle = '#1b1005'; b.lineWidth = 3; b.strokeRect(cx - 150, by, 300, 52); b.lineWidth = 1;
+  var gold = b.createLinearGradient(0, by, 0, by + 52); gold.addColorStop(0, '#fff59d'); gold.addColorStop(.5, '#ffd54f'); gold.addColorStop(1, '#c17900');
+  /* side plates */
+  [-118, 96].forEach(function (ox) { b.fillStyle = gold; b.beginPath(); b.arc(cx + ox, by + 26, 20, 0, 7); b.fill(); b.strokeStyle = '#8d6e00'; b.lineWidth = 2; b.stroke(); b.lineWidth = 1; b.fillStyle = '#c62828'; b.beginPath(); b.arc(cx + ox, by + 26, 6, 0, 7); b.fill(); });
+  /* center plate */
+  b.fillStyle = gold; b.beginPath(); b.ellipse(cx, by + 26, 62, 34, 0, 0, 7); b.fill();
+  b.strokeStyle = '#8d6e00'; b.lineWidth = 3; b.beginPath(); b.ellipse(cx, by + 26, 62, 34, 0, 0, 7); b.stroke(); b.lineWidth = 1;
+  b.fillStyle = '#8d6e00'; b.font = 'bold 17px Arial'; b.textAlign = 'center'; b.fillText('CHAMPION', cx, by + 22);
+  b.font = 'bold 11px Arial'; b.fillText('DD FIGHT NIGHT', cx, by + 38);
+  b.fillStyle = '#1565c0'; b.beginPath(); b.arc(cx - 30, by + 26, 5, 0, 7); b.fill(); b.beginPath(); b.arc(cx + 30, by + 26, 5, 0, 7); b.fill();
+  /* belt worn copy around waist */
+  b.fillStyle = '#3e2723'; b.fillRect(cx - 44, 128, 88, 22);
+  b.fillStyle = gold; b.beginPath(); b.ellipse(cx, 139, 20, 12, 0, 0, 7); b.fill();
+  b.fillStyle = '#8d6e00'; b.font = 'bold 8px Arial'; b.fillText('★', cx, 142);
+}
+function showChampion() {
+  mode = 'champion'; tourneyActive = false;
+  document.getElementById('champText').textContent = P.hand.name + ' is the DD FIGHT NIGHT TOURNAMENT CHAMPION — 3 rungs, 3 wins over THE OTHER HAND.';
+  document.getElementById('champion').style.display = 'flex';
+  document.getElementById('controls').style.display = 'none';
+  drawBelt(); ding(); setTimeout(ding, 220);
+}
 function endMatch(playerWon) {
+  if (tourneyActive) {
+    if (playerWon && tourneyRung >= 3) { showChampion(); return; }
+    if (playerWon) { showLadder(); return; }
+    /* losing any tournament match ends the tournament */
+    mode = 'matchEnd';
+    document.getElementById('endTitle').textContent = 'TOURNAMENT OVER';
+    document.getElementById('endText').textContent = C.hand.name + ' (THE OTHER HAND) stops your run on RUNG ' + tourneyRung + ' OF 3, ' + C.wins + ' rounds to ' + P.wins + '. The tournament is over — retry the ladder from rung 1.';
+    document.getElementById('againBtn').textContent = 'RETRY TOURNAMENT';
+    document.getElementById('end').style.display = 'flex';
+    document.getElementById('controls').style.display = 'none';
+    tourneyActive = false; tourneyCarryHp = null;
+    return;
+  }
+  document.getElementById('againBtn').textContent = 'FIGHT AGAIN';
   mode = 'matchEnd';
   document.getElementById('endTitle').textContent = playerWon ? '🏆 YOU TAKE THE NIGHT!' : 'THE OTHER HAND TAKES IT';
   document.getElementById('endText').textContent = playerWon
@@ -195,7 +315,7 @@ function startAttack(f, kind) {
   if (f.state === 'attack' || f.state === 'hit' || f.state === 'ko' || f.cool > 0) return false;
   if (kind === 'special') {
     if (f.spCool > 0) return false;
-    f.spCool = SP_COOLDOWN; f.atkId++; f.state = 'attack'; f.atkKind = 'special'; f.cool = 55;
+    f.spCool = (tourneyActive && !f.isPlayer) ? Math.round(SP_COOLDOWN * tourneyScale().spCoolMult) : SP_COOLDOWN; f.atkId++; f.state = 'attack'; f.atkKind = 'special'; f.cool = 55;
     var ot = f.hand.spType;
     if (ot === 'wave') {
       f.t = 30;
@@ -246,6 +366,7 @@ function dmgOf(f) {
   return 5;
 }
 function applyHit(att, def, d, heavy, impactY) {
+  if (tourneyActive && att && !att.isPlayer) d = Math.max(1, Math.round(d * tourneyScale().dmg));
   var blocking = def.state === 'block' && def.y >= FLOOR;
   var iy = impactY || (def.y - 105);
   if (blocking) {
@@ -300,9 +421,10 @@ function cpuThink(dt) {
   cpuT -= dt;
   var dist = Math.abs(P.x - C.x), r = Math.random();
   if (cpuT <= 0) {
-    cpuT = Math.max(9, Math.round((26 - round * 4) * (0.7 + Math.random() * .6)));
-    if (P.state === 'attack' && dist < 140 && r < .28 + round * .07) cpuPlan = 'block';
-    else if (C.spCool <= 0 && ((C.hand.spType === 'wave' && dist < 430) || dist < 175) && r < .8) cpuPlan = 'special';
+    var ts = tourneyActive ? tourneyScale() : { reaction: 1, spChance: 0.8, blockBonus: 0 };
+    cpuT = Math.max(9, Math.round((26 - round * 4) * ts.reaction * (0.7 + Math.random() * .6)));
+    if (P.state === 'attack' && dist < 140 && r < .28 + round * .07 + (tourneyActive ? tourneyScale().blockBonus : 0)) cpuPlan = 'block';
+    else if (C.spCool <= 0 && ((C.hand.spType === 'wave' && dist < 430) || dist < 175) && r < (tourneyActive ? tourneyScale().spChance : .8)) cpuPlan = 'special';
     else if (dist > 105) cpuPlan = r < .82 ? 'approach' : 'wait';
     else cpuPlan = r < .42 ? 'light' : (r < .7 ? 'heavy' : (r < .85 ? 'retreat' : 'jumpin'));
   }
@@ -317,7 +439,7 @@ function cpuThink(dt) {
     else if (cpuPlan === 'jumpin') { if (C.y >= FLOOR) C.vy = -13.5; mv = C.face; cpuPlan = 'approach'; C.state = 'walk'; }
     else C.state = 'idle';
   }
-  if (C.state === 'walk') C.vx = mv * C.hand.speed * .92;
+  if (C.state === 'walk') C.vx = mv * C.hand.speed * .92 * (tourneyActive ? tourneyScale().speed : 1);
   else if (C.state !== 'attack' && C.state !== 'hit') C.vx = 0;
 }
 
@@ -682,6 +804,7 @@ function drawHUD() {
   ctx.fillStyle = clock <= 10 ? '#ef5350' : '#fff'; ctx.font = 'bold 32px Arial'; ctx.textAlign = 'center';
   ctx.fillText(clock, W / 2, 49);
   ctx.font = 'bold 12px Arial'; ctx.fillStyle = '#9ccc9c'; ctx.fillText('ROUND ' + round, W / 2, 76);
+  if (tourneyActive) { ctx.font = 'bold 13px Arial'; ctx.fillStyle = '#ffd54f'; ctx.fillText('TOURNAMENT — RUNG ' + tourneyRung + ' OF 3', W / 2, 94); }
   /* special cooldown readouts */
   [[P, 28, 'left'], [C, W - 28, 'right']].forEach(function (e) {
     var f = e[0];
@@ -719,7 +842,7 @@ function drawVersus() {
   ctx.font = 'bold 17px Arial'; ctx.fillStyle = '#cfe8cf';
   ctx.fillText('YOU — ' + P.hand.special + '  ★  ' + C.hand.special + ' — THE OTHER HAND', W / 2, 396);
   ctx.font = '15px Arial'; ctx.fillStyle = '#9ccc9c';
-  ctx.fillText('First to win 2 rounds takes the night.', W / 2, 424);
+  ctx.fillText(tourneyActive ? ('TOURNAMENT — RUNG ' + tourneyRung + ' OF 3. First to win 2 rounds takes the match.') : 'First to win 2 rounds takes the night.', W / 2, 424);
   ctx.lineWidth = 1;
 }
 function draw() {
@@ -766,7 +889,13 @@ function draw() {
 /* ---------- main loop ---------- */
 var last = 0;
 function frame(ts) {
-  requestAnimationFrame(frame);
+  window.__FN = {
+  get mode() { return mode; }, get P() { return P; }, get C() { return C; },
+  get tourneyActive() { return tourneyActive; }, get tourneyRung() { return tourneyRung; },
+  get tourneyCarryHp() { return tourneyCarryHp; }, get selectedMode() { return selectedMode; },
+  startTournament: startTournament, startMatch: startMatch, applyHit: applyHit, tourneyScale: tourneyScale
+};
+requestAnimationFrame(frame);
   timeNow = ts || 0;
   var dt = Math.min(3, last ? (ts - last) / 16.7 : 1); last = ts;
   if (hitstop > 0 && mode === 'fight') { hitstop -= dt; draw(); return; }
@@ -858,20 +987,57 @@ HANDS.forEach(function (h) {
   b.addEventListener('click', function () { ac(); ding(); startMatch(h); });
   cardsEl.appendChild(b);
 });
-document.getElementById('againBtn').addEventListener('click', function () { startMatch(P.hand); });
+document.getElementById('againBtn').addEventListener('click', function () {
+  if (this.textContent.indexOf('RETRY TOURNAMENT') >= 0) { tourneyRung = 1; tourneyCarryHp = null; selectedMode = 'tournament'; startTournament(P.hand); }
+  else startMatch(P.hand);
+});
+document.getElementById('quickModeBtn').addEventListener('click', function () {
+  selectedMode = 'quick'; this.classList.add('sel'); document.getElementById('tournModeBtn').classList.remove('sel');
+  document.getElementById('modeDesc').textContent = 'QUICK MATCH — one match, best of 3 rounds.'; ding();
+});
+document.getElementById('tournModeBtn').addEventListener('click', function () {
+  selectedMode = 'tournament'; this.classList.add('sel'); document.getElementById('quickModeBtn').classList.remove('sel');
+  document.getElementById('modeDesc').textContent = 'TOURNAMENT — 3 straight matches, rising difficulty, health carries at 50% restore. Pick your hand to start rung 1.'; ding();
+});
+document.getElementById('nextMatchBtn').addEventListener('click', function () {
+  tourneyRung++; tourneyActive = true;
+  document.getElementById('ladder').style.display = 'none';
+  startMatchInternal(tourneyPlayerHand, true);
+});
+document.getElementById('ladderQuitBtn').addEventListener('click', function () {
+  tourneyActive = false; tourneyCarryHp = null; tourneyRung = 1; mode = 'menu'; P = null; C = null;
+  document.getElementById('ladder').style.display = 'none';
+  document.getElementById('menu').style.display = 'flex';
+  document.getElementById('quitBtn').style.display = 'none';
+});
+document.getElementById('champAgainBtn').addEventListener('click', function () { tourneyRung = 1; tourneyCarryHp = null; startTournament(tourneyPlayerHand || P.hand); });
+document.getElementById('champMenuBtn').addEventListener('click', function () {
+  mode = 'menu'; P = null; C = null; tourneyRung = 1; tourneyCarryHp = null;
+  document.getElementById('champion').style.display = 'none';
+  document.getElementById('menu').style.display = 'flex';
+  document.getElementById('quitBtn').style.display = 'none';
+});
 document.getElementById('changeBtn').addEventListener('click', function () {
-  mode = 'menu'; P = null; C = null;
+  mode = 'menu'; P = null; C = null; tourneyActive = false; tourneyRung = 1; tourneyCarryHp = null;
   document.getElementById('end').style.display = 'none';
   document.getElementById('menu').style.display = 'flex';
   document.getElementById('quitBtn').style.display = 'none';
 });
 document.getElementById('quitBtn').addEventListener('click', function () {
-  mode = 'menu'; P = null; C = null;
+  mode = 'menu'; P = null; C = null; tourneyActive = false; tourneyRung = 1; tourneyCarryHp = null;
+  document.getElementById('ladder').style.display = 'none';
+  document.getElementById('champion').style.display = 'none';
   document.getElementById('end').style.display = 'none';
   document.getElementById('controls').style.display = 'none';
   document.getElementById('menu').style.display = 'flex';
   this.style.display = 'none';
 });
+window.__FN = {
+  get mode() { return mode; }, get P() { return P; }, get C() { return C; },
+  get tourneyActive() { return tourneyActive; }, get tourneyRung() { return tourneyRung; },
+  get tourneyCarryHp() { return tourneyCarryHp; }, get selectedMode() { return selectedMode; },
+  startTournament: startTournament, startMatch: startMatch, applyHit: applyHit, tourneyScale: tourneyScale
+};
 requestAnimationFrame(frame);
 </script>
 </body>
