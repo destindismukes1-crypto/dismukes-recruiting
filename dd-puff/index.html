@@ -109,17 +109,78 @@ var FOES = [
 var DOOR = {x:2485, y:GROUND_Y - 100, w:58, h:100};
 var CHECKS = [60, 860, 1560];
 
+var PLATS1 = PLATS, DOOR1 = DOOR, CHECKS1 = CHECKS, WORLD1 = WORLD;
+/* ---------------- level 2: dusk ---------------- */
+var WORLD2 = 2700;
+var PLATS2 = [
+  {x:0,    y:GROUND_Y, w:650,  h:70, ground:true},
+  {x:780,  y:GROUND_Y, w:570,  h:70, ground:true},
+  {x:1480, y:GROUND_Y, w:1220, h:70, ground:true},
+  {x:300,  y:360, w:120, h:20}, {x:520,  y:268, w:110, h:20},
+  {x:900,  y:350, w:120, h:20}, {x:1100, y:262, w:110, h:20},
+  {x:1700, y:350, w:120, h:20}, {x:1900, y:262, w:120, h:20},
+  {x:2150, y:350, w:130, h:20}, {x:2350, y:262, w:120, h:20}
+];
+var MOVERS2 = [
+  {x:660,  y:380, w:90, h:20, axis:"y", range:85, speed:0.9, ph:0},
+  {x:1365, y:340, w:90, h:20, axis:"x", range:65, speed:0.75, ph:1.2},
+  {x:2030, y:330, w:95, h:20, axis:"x", range:85, speed:1.05, ph:2.4}
+];
+var STAR_SPOTS2 = [
+  [340,318],[575,226],[705,300],[930,308],[1130,220],[1420,290],
+  [1740,308],[1955,220],[2075,285],[2200,308],[2405,220],[1250,420]
+];
+var FOES2 = [
+  {x0:820,  x1:1150, x:950,  base:GROUND_Y},
+  {x0:1650, x1:1980, x:1750, base:GROUND_Y},
+  {x0:2180, x1:2520, x:2300, base:GROUND_Y}
+];
+var BATS2 = [
+  {x0:840,  x1:1220, x:900,  baseY:270, amp:58, spd:1.7},
+  {x0:1550, x1:1950, x:1700, baseY:250, amp:66, spd:2.0},
+  {x0:2100, x1:2500, x:2250, baseY:280, amp:52, spd:1.5}
+];
+var DOOR2 = {x:2585, y:GROUND_Y - 100, w:58, h:100};
+var CHECKS2 = [60, 860, 1560];
+var TOTAL_STARS = STAR_SPOTS.length + STAR_SPOTS2.length;
+
 /* ---------------- state ---------------- */
 var state = "menu"; // menu | play | won | over
 var P, foes, stars, parts, blast, hearts, gotStars, camX, invuln, puffFace, startT, winT;
+var level = 1, bats = [], movers = [], levelStartHearts = 3;
 
+function allPlats(){ return movers.length ? PLATS.concat(movers) : PLATS; }
+function loadLevel(n){
+  level = n;
+  if(n === 2){
+    PLATS = PLATS2; DOOR = DOOR2; CHECKS = CHECKS2; WORLD = WORLD2;
+    movers = MOVERS2.map(function(m){
+      return {x:m.x, y:m.y, w:m.w, h:m.h, axis:m.axis, range:m.range, speed:m.speed, ph:m.ph, x0:m.x, y0:m.y, dx:0, dy:0, mover:true};
+    });
+    foes = FOES2.map(function(f){
+      return {x:f.x, y:f.base - 32, w:36, h:32, x0:f.x0, x1:f.x1, base:f.base,
+              vx:55, vy:0, stun:0, dead:false, ph:Math.random()*6};
+    });
+    bats = BATS2.map(function(b){
+      return {x:b.x, y:b.baseY, w:38, h:26, x0:b.x0, x1:b.x1, baseY:b.baseY, amp:b.amp, spd:b.spd,
+              vx:70, vy:0, stun:0, dead:false, ph:Math.random()*6, t0:performance.now()};
+    });
+    stars = STAR_SPOTS2.map(function(s){ return {x:s[0], y:s[1], got:false, ph:Math.random()*6}; });
+  }
+  P = {x:60, y:GROUND_Y - 40, w:36, h:36, vx:0, vy:0, face:1, ground:false, stand:null};
+  parts = []; blast = null; camX = 0; invuln = 0; puffFace = 0;
+}
 function reset(){
-  P = {x:60, y:GROUND_Y - 40, w:36, h:36, vx:0, vy:0, face:1, ground:false};
+  // restore level 1 data (in case of replay after level 2)
+  PLATS = PLATS1; DOOR = DOOR1; CHECKS = CHECKS1; WORLD = WORLD1;
+  movers = []; bats = [];
   foes = FOES.map(function(f){
     return {x:f.x, y:f.base - 32, w:36, h:32, x0:f.x0, x1:f.x1, base:f.base,
             vx:55, vy:0, stun:0, dead:false, ph:Math.random()*6};
   });
   stars = STAR_SPOTS.map(function(s){ return {x:s[0], y:s[1], got:false, ph:Math.random()*6}; });
+  level = 1;
+  P = {x:60, y:GROUND_Y - 40, w:36, h:36, vx:0, vy:0, face:1, ground:false, stand:null};
   parts = []; blast = null; hearts = 3; gotStars = 0; camX = 0; invuln = 0; puffFace = 0;
   startT = performance.now(); winT = 0;
 }
@@ -194,29 +255,53 @@ function doPuff(){
       burst(f.x + 18, f.y + 16, 6, "#eaf6ff");
     }
   });
+  bats.forEach(function(f){
+    if(f.dead || f.stun > 0) return;
+    var dx = (f.x + 19) - (P.x + 18), dy = Math.abs((f.y + 13) - (P.y + 18));
+    if(Math.sign(dx) === P.face && Math.abs(dx) < 140 && dy < 80){
+      f.vx = P.face * 520; f.stun = 0.9;
+      burst(f.x + 19, f.y + 13, 6, "#eaf6ff");
+    }
+  });
 }
 
 /* ---------------- physics ---------------- */
 function moveBody(b, dt){
+  var list = allPlats();
   b.x += b.vx * dt;
-  for(var i = 0; i < PLATS.length; i++){
-    var p = PLATS[i];
+  for(var i = 0; i < list.length; i++){
+    var p = list[i];
     if(overlap(b, p)){
       if(b.vx > 0) b.x = p.x - b.w; else if(b.vx < 0) b.x = p.x + p.w;
     }
   }
   b.y += b.vy * dt;
-  b.ground = false;
-  for(var j = 0; j < PLATS.length; j++){
-    var q = PLATS[j];
+  b.ground = false; b.stand = null;
+  for(var j = 0; j < list.length; j++){
+    var q = list[j];
     if(overlap(b, q)){
-      if(b.vy > 0){ b.y = q.y - b.h; b.vy = 0; b.ground = true; }
+      if(b.vy > 0){ b.y = q.y - b.h; b.vy = 0; b.ground = true; b.stand = q; }
       else if(b.vy < 0){ b.y = q.y + q.h; b.vy = 0; }
     }
   }
 }
 
+function updateMovers(){
+  var t = performance.now() / 1000;
+  movers.forEach(function(m){
+    var nx = m.x0, ny = m.y0;
+    if(m.axis === "x") nx = m.x0 + Math.sin(t * m.speed + m.ph) * m.range;
+    else ny = m.y0 + Math.sin(t * m.speed + m.ph) * m.range;
+    m.dx = nx - m.x; m.dy = ny - m.y;
+    // carry a player standing on this platform
+    if(P.stand === m || (P.ground && Math.abs((P.y + P.h) - m.y) < 3 && P.x + P.w > m.x && P.x < m.x + m.w)){
+      P.x += m.dx; P.y += m.dy;
+    }
+    m.x = nx; m.y = ny;
+  });
+}
 function update(dt){
+  updateMovers();
   if(In.left){ P.vx = -235; P.face = -1; }
   else if(In.right){ P.vx = 235; P.face = 1; }
   else P.vx = 0;
@@ -261,6 +346,30 @@ function update(dt){
     }
   });
 
+  bats.forEach(function(f){
+    if(f.dead) return;
+    var bt = (performance.now() - f.t0) / 1000;
+    if(f.stun > 0){
+      f.stun -= dt;
+      f.x += f.vx * dt; f.y += 140 * dt;
+      if(f.stun <= 0){ f.vx = (f.x < (f.x0 + f.x1) / 2 ? 70 : -70); }
+    } else {
+      f.x += f.vx * dt;
+      if(f.x < f.x0){ f.x = f.x0; f.vx = 70; }
+      if(f.x > f.x1){ f.x = f.x1; f.vx = -70; }
+      f.y = f.baseY + Math.sin(bt * f.spd + f.ph) * f.amp;
+    }
+    if(overlap(P, f)){
+      var stompB = P.vy > 60 && (P.y + P.h) - f.y < 20;
+      if(stompB){
+        f.dead = true; P.vy = -540; beep(940, 0.12, "square", 0.06);
+        burst(f.x + 19, f.y + 12, 12, "#ce93d8");
+      } else if(invuln <= 0 && f.stun <= 0){
+        hurt(f.x + 19);
+      }
+    }
+  });
+
   stars.forEach(function(s){
     if(s.got) return;
     var dx = (P.x + 18) - s.x, dy = (P.y + 18) - s.y;
@@ -276,10 +385,29 @@ function update(dt){
     if(pt.t <= 0) parts.splice(i, 1);
   }
 
-  if(overlap(P, DOOR)){ state = "won"; winT = (performance.now() - startT) / 1000; showEnd(true); }
+  if(overlap(P, DOOR)){
+    if(level === 1){
+      // Level 1 clear -> Level 2. Rule: hearts REFILL to 3, stars and clock carry over.
+      beep(990, 0.18, "square", 0.06);
+      loadLevel(2);
+      hearts = 3;
+      burst(P.x + 18, P.y + 18, 14, "#ffb74d");
+    } else {
+      state = "won"; winT = (performance.now() - startT) / 1000; showEnd(true);
+    }
+  }
 
   camX = Math.max(0, Math.min(WORLD - W, P.x + 18 - W / 2));
-  window.__game = {x: Math.round(P.x), y: Math.round(P.y), state: state, hearts: hearts, stars: gotStars, ground: P.ground};
+  window.__game = {x: Math.round(P.x), y: Math.round(P.y), state: state, hearts: hearts, stars: gotStars, ground: P.ground,
+    level: level, totalStars: gotStars,
+    batX: bats.length && !bats[0].dead ? Math.round(bats[0].x) : null,
+    batY: bats.length && !bats[0].dead ? Math.round(bats[0].y) : null,
+    batCount: bats.filter(function(b){ return !b.dead; }).length,
+    moverX: movers.length ? Math.round(movers[1].x) : null,
+    moverY: movers.length ? Math.round(movers[0].y) : null,
+    mover1X: movers.length ? Math.round(movers[0].x) : null,
+    onMover: !!(P.stand && P.stand.mover),
+    doorX: DOOR.x};
 }
 
 /* ---------------- drawing ---------------- */
@@ -294,24 +422,35 @@ function drawStarShape(x, y, r, col){
 }
 function draw(){
   var sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#7ec8f7"); sky.addColorStop(0.7, "#bfe8ff"); sky.addColorStop(1, "#dff6d8");
+  if(level === 2){
+    sky.addColorStop(0, "#2b1055"); sky.addColorStop(0.45, "#7b2d5e");
+    sky.addColorStop(0.75, "#e65c3a"); sky.addColorStop(1, "#ffb74d");
+  } else {
+    sky.addColorStop(0, "#7ec8f7"); sky.addColorStop(0.7, "#bfe8ff"); sky.addColorStop(1, "#dff6d8");
+  }
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  if(level === 2){
+    // low sunset sun
+    ctx.fillStyle = "#ffcc66";
+    ctx.beginPath(); ctx.arc(W - 210, 330, 46, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+  }
 
   ctx.fillStyle = "rgba(255,255,255,.85)";
   for(var c = 0; c < 6; c++){
     var cx = ((c * 430 + 90 - camX * 0.25) % (W + 220) + W + 220) % (W + 220) - 110, cy = 52 + (c % 3) * 38;
     ctx.beginPath(); ctx.arc(cx, cy, 24, 0, 7); ctx.arc(cx + 26, cy + 5, 18, 0, 7); ctx.arc(cx - 27, cy + 6, 16, 0, 7); ctx.fill();
   }
-  ctx.fillStyle = "#8fd07a";
+  ctx.fillStyle = level === 2 ? "#4a235a" : "#8fd07a";
   ctx.beginPath(); ctx.arc(240 - camX * 0.4, 480, 260, Math.PI, 0); ctx.arc(820 - camX * 0.4, 500, 320, Math.PI, 0); ctx.fill();
 
   ctx.save(); ctx.translate(-camX, 0);
 
   PLATS.forEach(function(p){
     if(p.ground){
-      ctx.fillStyle = "#5da244"; ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = "#79c25c"; ctx.fillRect(p.x, p.y, p.w, 14);
-      ctx.fillStyle = "#7a5230"; ctx.fillRect(p.x, p.y + 14, p.w, p.h - 14);
+      ctx.fillStyle = level === 2 ? "#6d3b5e" : "#5da244"; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = level === 2 ? "#a8547a" : "#79c25c"; ctx.fillRect(p.x, p.y, p.w, 14);
+      ctx.fillStyle = level === 2 ? "#3d2340" : "#7a5230"; ctx.fillRect(p.x, p.y + 14, p.w, p.h - 14);
       ctx.fillStyle = "#654321";
       for(var d = p.x + 24; d < p.x + p.w - 10; d += 64) ctx.fillRect(d, p.y + 38, 14, 8);
     } else {
@@ -319,6 +458,14 @@ function draw(){
       ctx.fillStyle = "#7a5230"; ctx.fillRect(p.x, p.y + 8, p.w, p.h - 8);
       ctx.strokeStyle = "#3e6b2f"; ctx.lineWidth = 2; ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
     }
+  });
+
+  movers.forEach(function(m){
+    ctx.fillStyle = "#ffb74d"; ctx.fillRect(m.x, m.y, m.w, m.h);
+    ctx.fillStyle = "#6d4c41"; ctx.fillRect(m.x, m.y + 10, m.w, m.h - 10);
+    ctx.strokeStyle = "#ffecb3"; ctx.lineWidth = 2; ctx.strokeRect(m.x + 1, m.y + 1, m.w - 2, m.h - 2);
+    ctx.fillStyle = "#fff3e0";
+    ctx.beginPath(); ctx.arc(m.x + 12, m.y + 10, 3, 0, 7); ctx.arc(m.x + m.w - 12, m.y + 10, 3, 0, 7); ctx.fill();
   });
 
   // glowing door
@@ -336,6 +483,7 @@ function draw(){
   });
 
   foes.forEach(function(f){ if(!f.dead) drawFoe(f); });
+  bats.forEach(function(f){ if(!f.dead) drawBat(f); });
   drawPuffHero();
   if(blast) drawBlast();
 
@@ -357,6 +505,8 @@ function draw(){
   ctx.fillText("× " + gotStars, 168, 33);
   ctx.textAlign = "right"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "bold 15px Arial";
   ctx.fillText("GET TO THE DOOR ➜", W - 14, 30);
+  ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "bold 15px Arial";
+  ctx.fillText("LEVEL " + level, W / 2, 30);
 }
 function drawFoe(f){
   ctx.save(); ctx.translate(f.x + 18, f.y + 16);
@@ -374,6 +524,22 @@ function drawFoe(f){
   ctx.beginPath(); ctx.arc(-7 + look, -2, 2.4, 0, 7); ctx.arc(7 + look, -2, 2.4, 0, 7); ctx.fill();
   ctx.strokeStyle = "#2c2144"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, 8, 5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  ctx.restore();
+}
+function drawBat(f){
+  ctx.save(); ctx.translate(f.x + 19, f.y + 13);
+  var flap = Math.sin(performance.now() / 90 + f.ph) * 8;
+  ctx.fillStyle = "#4a2c6d";
+  ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-24, -6 - flap); ctx.lineTo(-20, 6); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(24, -6 - flap); ctx.lineTo(20, 6); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#6a3fa0";
+  ctx.beginPath(); ctx.ellipse(0, 0, 11, 9, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(-3, -14); ctx.lineTo(-1, -8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(6, -8); ctx.lineTo(3, -14); ctx.lineTo(1, -8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffecb3";
+  ctx.beginPath(); ctx.arc(-4, -2, 2.2, 0, 7); ctx.arc(4, -2, 2.2, 0, 7); ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(-3, 3, 2, 3); ctx.fillRect(1, 3, 2, 3);
   ctx.restore();
 }
 function drawPuffHero(){
@@ -436,14 +602,15 @@ function startGame(){
 }
 function showEnd(wonGame){
   document.getElementById("endTitle").textContent = wonGame ? "🏆 YOU MADE IT!" : "💚 OUT OF HEARTS";
+  document.getElementById("endTitle").textContent = wonGame ? "🏆 YOU BEAT BOTH LEVELS!" : "💚 OUT OF HEARTS";
   document.getElementById("endText").textContent = wonGame
-    ? "You floated through the door with " + gotStars + " of " + stars.length + " stars in " + winT.toFixed(1) + " seconds. Fine floating, DD Puff."
-    : "The little puff ran out of hearts with " + gotStars + " stars in hand. Shake it off and float again.";
+    ? "You cleared Level 1 and the dusk of Level 2 with " + gotStars + " of " + TOTAL_STARS + " stars across both levels, " + hearts + " hearts left, in " + winT.toFixed(1) + " seconds. Fine floating, DD Puff."
+    : "The little puff ran out of hearts on Level " + level + " with " + gotStars + " stars in hand. Shake it off and float again.";
   endEl.style.display = "flex";
 }
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("againBtn").addEventListener("click", startGame);
-window.__game = {x: 60, y: GROUND_Y - 40, state: "menu", hearts: 3, stars: 0, ground: false};
+window.__game = {x: 60, y: GROUND_Y - 40, state: "menu", hearts: 3, stars: 0, ground: false, level: 1, totalStars: 0, batCount: 0};
 })();
 </script>
 </body>
