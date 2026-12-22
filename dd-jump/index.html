@@ -68,7 +68,7 @@
 (function(){
 "use strict";
 var cv = document.getElementById("game"), ctx = cv.getContext("2d");
-var W = 960, H = 540, WORLD = 3400, GROUND_Y = 470, TILE = 40;
+var W = 960, H = 540, TILE = 40;
 
 /* ---------------- sound: tiny blips, no files ---------------- */
 var AC = null;
@@ -85,46 +85,108 @@ function beep(f, d, type, v){
   }catch(e){}
 }
 
-/* ---------------- level ---------------- */
-var SOLIDS = [
-  {x:0,    y:GROUND_Y, w:1000, h:70, ground:true},
-  {x:1090, y:GROUND_Y, w:910,  h:70, ground:true},
-  {x:2090, y:GROUND_Y, w:1310, h:70, ground:true},
+/* ---------------- levels ---------------- */
+var LEVELS = [
+{ name: "LEVEL 1 - THE YARD", world: 3400, groundY: 470,
+  solids: [
+  {x:0,    y:470, w:1000, h:70, ground:true},
+  {x:1090, y:470, w:910,  h:70, ground:true},
+  {x:2090, y:470, w:1310, h:70, ground:true},
   // floating brick runs
   {x:420,  y:330, w:40, h:40, brick:true}, {x:500, y:330, w:40, h:40, brick:true},
   {x:1240, y:330, w:40, h:40, brick:true}, {x:1360, y:330, w:40, h:40, brick:true},
   {x:2240, y:330, w:40, h:40, brick:true}, {x:2360, y:330, w:40, h:40, brick:true},
   {x:2640, y:350, w:120, h:20, plat:true}, {x:2820, y:270, w:120, h:20, plat:true}
-];
-var COINBLOCKS = [
+],
+  coinblocks: [
   {x:460, y:330}, {x:1300, y:330}, {x:1320, y:230}, {x:2300, y:330}, {x:2680, y:310}, {x:2860, y:230}
-];
-var COIN_SPOTS = [
+],
+  coinspots: [
   [620,400],[660,385],[700,400],[1020,330],[1050,300],[1560,400],[1600,385],[1640,400],
   [2040,320],[2700,300],[2880,200],[3050,400],[3090,385]
+],
+  foes: [
+  {x0:560,  x1:880,  x:640,  base:470},
+  {x0:1200, x1:1750, x:1450, base:470},
+  {x0:2150, x1:2550, x:2300, base:470},
+  {x0:2900, x1:3180, x:2980, base:470}
+],
+  springs: [],
+  flag: {x:3260, top:190, base:470},
+  checks: [60, 1150, 2150]
+},
+{ name: "LEVEL 2 - ROOFTOPS AT NIGHT", world: 3600, groundY: 430,
+  solids: [
+    {x:0,    y:430, w:700, h:110, roof:true},
+    {x:790,  y:400, w:560, h:130, roof:true},
+    {x:1440, y:430, w:620, h:110, roof:true},
+    {x:2150, y:390, w:560, h:150, roof:true},
+    {x:2800, y:420, w:800, h:120, roof:true},
+    {x:1300, y:220, w:220, h:20, plat:true},
+    {x:1720, y:240, w:260, h:20, plat:true},
+    {x:2380, y:210, w:240, h:20, plat:true},
+    {x:300,  y:290, w:40, h:40, brick:true}, {x:940, y:260, w:40, h:40, brick:true},
+    {x:1900, y:290, w:40, h:40, brick:true}, {x:2680, y:250, w:40, h:40, brick:true}
+  ],
+  coinblocks: [
+    {x:340, y:290}, {x:900, y:260}, {x:1400, y:110}, {x:1950, y:290}, {x:2640, y:250}, {x:3000, y:280}
+  ],
+  coinspots: [
+    [520,360],[560,345],[860,330],[1000,330],[1360,180],[1440,180],[1500,180],
+    [1520,360],[1900,360],[1780,200],[1860,200],[1940,200],
+    [2200,320],[2600,320],[2440,170],[2520,170],[2900,350],[3150,350],[3300,350]
+  ],
+  foes: [
+    {x0:120,  x1:560,  x:200,  base:430},
+    {x0:820,  x1:1280, x:1000, base:400},
+    {x0:1480, x1:2000, x:1700, base:430},
+    {x0:2180, x1:2650, x:2400, base:390},
+    {x0:2850, x1:3350, x:3050, base:420}
+  ],
+  springs: [ {x:1240, y:386}, {x:1660, y:416}, {x:2320, y:376} ],
+  flag: {x:3460, top:140, base:420},
+  checks: [60, 810, 1460, 2170, 2820]
+}
 ];
-var FOES = [
-  {x0:560,  x1:880,  x:640,  base:GROUND_Y},
-  {x0:1200, x1:1750, x:1450, base:GROUND_Y},
-  {x0:2150, x1:2550, x:2300, base:GROUND_Y},
-  {x0:2900, x1:3180, x:2980, base:GROUND_Y}
-];
-var FLAG = {x:3260, top:190, base:GROUND_Y};
-var CHECKS = [60, 1150, 2150];
+var SOLIDS, COINBLOCKS, COIN_SPOTS, FOES, FLAG, CHECKS, SPRINGPADS;
+var WORLD = 3400, GROUND_Y = 470;
+var levelIndex = 0;
+function applyLevel(n){
+  var L = LEVELS[n];
+  SOLIDS = L.solids; COINBLOCKS = L.coinblocks; COIN_SPOTS = L.coinspots;
+  FOES = L.foes; FLAG = L.flag; CHECKS = L.checks; SPRINGPADS = L.springs;
+  WORLD = L.world; GROUND_Y = L.groundY;
+}
+applyLevel(0);
 
 /* ---------------- state ---------------- */
 var state = "menu"; // menu | play | won | over
-var P, foes, coins, blocks, pops, parts, hearts, coinCount, score, camX, invuln, startT, winT;
+var P, foes, coins, blocks, pops, parts, hearts, coinCount, score, camX, invuln, startT, winT, springs, levelBanner;
 
-function reset(){
-  P = {x:60, y:GROUND_Y - 48, w:34, h:48, vx:0, vy:0, face:1, ground:false, run:0};
+function loadLevel(n){
+  applyLevel(n);
+  P = {x:CHECKS[0], y:GROUND_Y - 48, w:34, h:48, vx:0, vy:0, face:1, ground:false, run:0};
   foes = FOES.map(function(f){
     return {x:f.x, y:f.base - 30, w:38, h:30, x0:f.x0, x1:f.x1, base:f.base, vx:62, dead:false, squash:0, ph:Math.random()*6};
   });
   coins = COIN_SPOTS.map(function(c){ return {x:c[0], y:c[1], got:false, ph:Math.random()*6}; });
   blocks = COINBLOCKS.map(function(b){ return {x:b.x, y:b.y, w:40, h:40, used:false, bump:0}; });
+  springs = SPRINGPADS.map(function(sp){ return {x:sp.x, y:sp.y, w:44, h:14, anim:0}; });
   pops = []; parts = [];
-  hearts = 3; coinCount = 0; score = 0; camX = 0; invuln = 0;
+  camX = 0; invuln = 0;
+}
+function nextLevel(){
+  levelIndex++;
+  hearts = 3;               // HEART RULE: hearts refill to 3 at the start of each new level
+  loadLevel(levelIndex);
+  levelBanner = 3;
+  beep(660, 0.09, "square", 0.05);
+  setTimeout(function(){ beep(880, 0.12, "square", 0.05); }, 110);
+}
+function reset(){
+  levelIndex = 0;
+  hearts = 3; coinCount = 0; score = 0; levelBanner = 0;
+  loadLevel(0);
   startT = performance.now(); winT = 0;
 }
 reset();
@@ -227,6 +289,16 @@ function update(dt){
   if(invuln > 0) invuln -= dt;
 
   blocks.forEach(function(b){ if(b.bump > 0) b.bump -= dt; });
+  if(levelBanner > 0) levelBanner -= dt;
+
+  springs.forEach(function(sp){
+    if(sp.anim > 0) sp.anim -= dt;
+    if(P.vy >= 0 && overlap(P, sp)){
+      P.vy = -1050; P.ground = false; sp.anim = 0.25;
+      beep(300, 0.16, "square", 0.06);
+      burst(sp.x + 22, sp.y, 8, "#ff8a80");
+    }
+  });
 
   foes.forEach(function(f){
     if(f.dead) return;
@@ -265,11 +337,12 @@ function update(dt){
   }
 
   if(P.x + P.w >= FLAG.x - 4 && P.x <= FLAG.x + 10){
-    state = "won"; winT = (performance.now() - startT) / 1000; showEnd(true);
+    if(levelIndex < LEVELS.length - 1){ nextLevel(); }
+    else { state = "won"; winT = (performance.now() - startT) / 1000; showEnd(true); }
   }
 
   camX = Math.max(0, Math.min(WORLD - W, P.x + 17 - W / 2));
-  window.__game = {x: Math.round(P.x), y: Math.round(P.y), state: state, hearts: hearts, coins: coinCount, score: score, ground: P.ground};
+  window.__game = {x: Math.round(P.x), y: Math.round(P.y), vy: Math.round(P.vy), camX: Math.round(camX), level: levelIndex + 1, levelName: LEVELS[levelIndex].name, springs: springs.length, state: state, hearts: hearts, coins: coinCount, score: score, ground: P.ground, player: P};
 }
 
 /* ---------------- drawing ---------------- */
@@ -283,9 +356,26 @@ function drawCoin(x, y, r, ph){
   if(sq > 0.35) ctx.fillText("$", x, y + r * 0.4);
 }
 function draw(){
+  var night = levelIndex === 1;
   var sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#79bdf0"); sky.addColorStop(0.75, "#c4e7ff"); sky.addColorStop(1, "#e6f5d8");
+  if(night){
+    sky.addColorStop(0, "#050914"); sky.addColorStop(0.75, "#101d33"); sky.addColorStop(1, "#1b2b47");
+  } else {
+    sky.addColorStop(0, "#79bdf0"); sky.addColorStop(0.75, "#c4e7ff"); sky.addColorStop(1, "#e6f5d8");
+  }
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  if(night){
+    ctx.fillStyle = "#f4f6d8";
+    ctx.beginPath(); ctx.arc(830, 74, 30, 0, 7); ctx.fill();
+    ctx.fillStyle = "#101d33";
+    ctx.beginPath(); ctx.arc(818, 64, 26, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    for(var st = 0; st < 60; st++){
+      var sx = ((st * 173 + 41 - camX * 0.15) % (W + 40) + W + 40) % (W + 40) - 20;
+      var sy = 18 + ((st * 67) % 300);
+      ctx.fillRect(sx, sy, st % 3 === 0 ? 3 : 2, st % 3 === 0 ? 3 : 2);
+    }
+  } else {
   ctx.fillStyle = "rgba(255,255,255,.85)";
   for(var c = 0; c < 6; c++){
     var cx = ((c * 470 + 130 - camX * 0.25) % (W + 220) + W + 220) % (W + 220) - 110, cy = 48 + (c % 3) * 42;
@@ -293,6 +383,7 @@ function draw(){
   }
   ctx.fillStyle = "#93c47d";
   ctx.beginPath(); ctx.arc(300 - camX * 0.4, 490, 280, Math.PI, 0); ctx.arc(880 - camX * 0.4, 505, 330, Math.PI, 0); ctx.fill();
+  }
 
   ctx.save(); ctx.translate(-camX, 0);
 
@@ -303,6 +394,12 @@ function draw(){
       ctx.fillStyle = "#7a5230"; ctx.fillRect(p.x, p.y + 14, p.w, p.h - 14);
       ctx.fillStyle = "#654321";
       for(var d = p.x + 24; d < p.x + p.w - 10; d += 64) ctx.fillRect(d, p.y + 38, 14, 8);
+    } else if(p.roof){
+      ctx.fillStyle = "#2b3540"; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#46586a"; ctx.fillRect(p.x, p.y, p.w, 12);
+      ctx.fillStyle = "#ffd54f";
+      for(var wn = p.x + 34; wn < p.x + p.w - 20; wn += 92) ctx.fillRect(wn, p.y + 42, 18, 22);
+      ctx.fillStyle = "#1a2129"; ctx.fillRect(p.x, p.y + p.h - 8, p.w, 8);
     } else if(p.brick){
       ctx.fillStyle = "#b56545"; ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.strokeStyle = "#7c3f27"; ctx.lineWidth = 2; ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
@@ -326,6 +423,18 @@ function draw(){
     ctx.fillStyle = b.used ? "#6f5620" : "#fff3c4";
     ctx.font = "bold 24px Arial"; ctx.textAlign = "center";
     ctx.fillText(b.used ? "·" : "?", b.x + 20, b.y + dy + 29);
+  });
+
+  springs.forEach(function(sp){
+    var sq2 = sp.anim > 0 ? 0.45 : 1;
+    ctx.fillStyle = "#37474f"; ctx.fillRect(sp.x - 3, sp.y + 10, sp.w + 6, 5);
+    ctx.strokeStyle = "#cfd8dc"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(sp.x + 4, sp.y + 11); ctx.lineTo(sp.x + 12, sp.y + 11 - 5 * sq2);
+    ctx.lineTo(sp.x + 22, sp.y + 11); ctx.lineTo(sp.x + 32, sp.y + 11 - 5 * sq2);
+    ctx.lineTo(sp.x + 40, sp.y + 11); ctx.stroke();
+    ctx.fillStyle = "#ef5350"; ctx.fillRect(sp.x, sp.y + 11 - 9 * sq2 - 4, sp.w, 7);
+    ctx.fillStyle = "#fff"; ctx.fillRect(sp.x + 5, sp.y + 11 - 9 * sq2 - 4, sp.w - 10, 3);
   });
 
   coins.forEach(function(c){ if(!c.got) drawCoin(c.x, c.y + Math.sin(performance.now() / 380 + c.ph) * 3, 11, c.ph); });
@@ -367,6 +476,15 @@ function draw(){
   ctx.fillText("× " + coinCount, 336, 33);
   ctx.textAlign = "right"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "bold 15px Arial";
   ctx.fillText("REACH THE FLAG ➜", W - 14, 30);
+  ctx.textAlign = "center"; ctx.fillStyle = "#ffd54f"; ctx.font = "bold 15px Arial";
+  ctx.fillText(LEVELS[levelIndex].name, W / 2, 30);
+  if(levelBanner > 0){
+    ctx.fillStyle = "rgba(3,6,10,.72)"; ctx.fillRect(0, 190, W, 110);
+    ctx.fillStyle = "#39d353"; ctx.font = "bold 38px Arial"; ctx.textAlign = "center";
+    ctx.fillText("LEVEL 2", W / 2, 238);
+    ctx.fillStyle = "#e8f5e9"; ctx.font = "bold 19px Arial";
+    ctx.fillText("ROOFTOPS AT NIGHT - MIND THE GAPS, RIDE THE SPRINGS!", W / 2, 272);
+  }
 }
 function drawGrump(f){
   var cxp = f.x + 19, by = f.y + 30;
@@ -440,15 +558,15 @@ function startGame(){
   beep(660, 0.09, "square", 0.05);
 }
 function showEnd(wonGame){
-  document.getElementById("endTitle").textContent = wonGame ? "🏆 FLAG RAISED!" : "💚 OUT OF HEARTS";
+  document.getElementById("endTitle").textContent = wonGame ? "🏆 GAME COMPLETE!" : "💚 OUT OF HEARTS";
   document.getElementById("endText").textContent = wonGame
-    ? "You reached the DISMUKES flag with " + coinCount + " coins and a score of " + score + " in " + winT.toFixed(1) + " seconds. Clean run, painter."
+    ? "Both levels cleared! You raised the DISMUKES flag on the rooftops with " + coinCount + " coins and a combined total score of " + score + " in " + winT.toFixed(1) + " seconds. Clean run, painter."
     : "The painter ran out of hearts — " + coinCount + " coins and a score of " + score + " on the board. Dust off and run it again.";
   endEl.style.display = "flex";
 }
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("againBtn").addEventListener("click", startGame);
-window.__game = {x: 60, y: GROUND_Y - 48, state: "menu", hearts: 3, coins: 0, score: 0, ground: false};
+window.__game = {x: 60, y: GROUND_Y - 48, vy: 0, level: 1, levelName: LEVELS[0].name, springs: 0, state: "menu", hearts: 3, coins: 0, score: 0, ground: false};
 })();
 </script>
 </body>
