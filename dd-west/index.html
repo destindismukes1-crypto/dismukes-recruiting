@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DD WEST — Dismukes Recruiting</title>
+<meta name="description" content="DD WEST — ride the open range with Cowboy DD. Lasso strays, pen the herd, and answer the wanted posters. A Dismukes Recruiting game.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #120b06; color: #f5e9d5; font-family: Arial, Helvetica, sans-serif; }
+  body { max-width: 980px; margin: 0 auto; padding: 10px; }
+  h1.logo { text-align: center; color: #ffb340; font-size: 30px; letter-spacing: 2px; margin: 6px 0 2px; text-shadow: 0 0 18px rgba(255,179,64,.5); }
+  p.sub { text-align: center; color: #d9b98a; font-size: 14px; margin-bottom: 8px; }
+  #wrap { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #c98d4e; border: 3px solid #ffb340; border-radius: 10px; touch-action: none; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(20,10,2,.86); border-radius: 10px; padding: 14px; text-align: center; }
+  .overlay h2 { color: #ffb340; font-size: 30px; letter-spacing: 1px; }
+  .overlay p { color: #f0dfC0; font-size: 15px; max-width: 540px; line-height: 1.55; }
+  .bigbtn { background: #ffb340; color: #241300; border: none; font-weight: bold; font-size: 19px; padding: 14px 30px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .bigbtn:active { transform: scale(.96); }
+  #controls { display: none; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .cluster { display: flex; gap: 8px; align-items: flex-end; }
+  .cbtn { width: 66px; height: 66px; border-radius: 50%; border: 3px solid #ffb340; background: #241708; color: #f5e9d5; font-size: 12px; font-weight: bold; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cbtn small { display: block; font-size: 9px; color: #d9b98a; font-weight: normal; }
+  .cbtn.on { background: #ffb340; color: #241300; transform: scale(.93); }
+  .cbtn.big { width: 74px; height: 74px; border-color: #ff7043; color: #ffb59d; }
+  .cbtn.big.on { background: #ff7043; color: #241300; }
+  .hint { min-width: 120px; text-align: center; color: #d9b98a; font-size: 13px; align-self: center; }
+  .links { text-align: center; margin-top: 14px; font-size: 15px; }
+  .links a { color: #ffb340; font-weight: bold; }
+  .keys { text-align: center; color: #a98f66; font-size: 12px; margin-top: 8px; }
+  @media (max-width: 560px) { .cbtn { width: 56px; height: 56px; font-size: 10px; } .cbtn.big { width: 64px; height: 64px; } h1.logo { font-size: 24px; } .overlay h2 { font-size: 24px; } .hint { display: none; } }
+</style>
+</head>
+<body>
+<h1 class="logo">🤠 DD WEST</h1>
+<p class="sub">Cowboy DD rides the open range. Pen the strays. Answer the posters.</p>
+<div id="wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="overlay" id="menu">
+    <h2>DD WEST</h2>
+    <p>Stray cattle are wandering off the range. Ride up close and throw your <b>LASSO</b>, then lead them back to the pen. Keep coyotes off the herd by riding in close. And when a <b>WANTED</b> poster goes up at an outlaw camp, ride out and win the quick-draw — wait for <b>DRAW!</b>, then fire fast. Jumping the gun is a foul.</p>
+    <p style="color:#d9b98a">One day on the range is 3 minutes. Make it count. For the DD Trade Network — everybody gets in, everybody gets connected.</p>
+    <button class="bigbtn" id="startBtn">▶ SADDLE UP</button>
+  </div>
+
+  <div class="overlay" id="end" style="display:none">
+    <h2>🌅 END OF DAY</h2>
+    <p id="endText"></p>
+    <button class="bigbtn" id="againBtn">RIDE AGAIN</button>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="cluster"><div class="hint">Drag left side<br>to ride 🏇</div></div>
+  <div class="cluster">
+    <button class="cbtn" id="bLasso">🪢<small>LASSO</small></button>
+    <button class="cbtn big" id="bFire">🔫<small>FIRE</small></button>
+  </div>
+</div>
+
+<p class="keys">Computer: WASD or arrow keys to ride &bull; E to lasso &bull; SPACE to fire when the duel says DRAW!</p>
+<p class="links"><a href="../network/">&larr; Back to the Trade Network</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+
+<script>
+(function(){
+"use strict";
+var cv = document.getElementById("game"), ctx = cv.getContext("2d");
+var W = 960, H = 540;
+var WORLD_W = 2400, WORLD_H = 1600;
+var DAY_LEN = 180; // seconds
+
+/* ---------------- sound ---------------- */
+var AC = null;
+function beep(f, d, type, v){
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "square"; o.frequency.value = f;
+    g.gain.value = v || 0.05;
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + (d || 0.1));
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + (d || 0.1));
+  }catch(e){}
+}
+
+/* ---------------- world ---------------- */
+var PEN = {x:220, y:1060, w:300, h:220};
+var CAMPS = [ {x:1950, y:260}, {x:620, y:1380}, {x:1560, y:1180} ];
+var BUILDINGS = [
+  {x:120, y:110, w:150, h:100, col:"#8a5a33", roof:"#6e3f22", name:"SALOON"},
+  {x:330, y:90,  w:120, h:90,  col:"#7a4e2c", roof:"#5d3519", name:"BANK"},
+  {x:500, y:120, w:140, h:95,  col:"#96683c", roof:"#74462a", name:"STORE"},
+  {x:180, y:280, w:130, h:85,  col:"#835631", roof:"#653d20", name:"STABLE"}
+];
+var ROCKS = [[900,300],[1250,700],[700,900],[1750,850],[1050,1300],[300,650],[1900,1450],[1450,420]];
+var CACTI = [[820,180],[1150,1050],[1650,620],[450,820],[2100,900],[980,1480],[1380,220],[560,1180],[1850,1300],[760,520]];
+
+/* ---------------- state ---------------- */
+var state = "menu"; // menu | play | tally
+var P, cows, coyotes, parts, score, penned, bounties, fouls, dayT, camX, camY;
+var poster = null, posterTimer = 0, duel = null, strayTimer = 0;
+
+function mkCow(x, y){
+  return {x:x, y:y, vx:0, vy:0, dir:Math.random()*6.28, wt:Math.random()*2, led:false, penned:false, spook:0, ph:Math.random()*6};
+}
+function spawnCow(){
+  var x = 500 + Math.random()*1500, y = 300 + Math.random()*1100;
+  cows.push(mkCow(x, y));
+}
+function reset(){
+  P = {x:420, y:560, vx:0, vy:0, ang:-1.57, gallop:0, moving:false};
+  cows = []; coyotes = []; parts = [];
+  for(var i = 0; i < 6; i++) spawnCow();
+  coyotes = [ {x:1500, y:600, vx:0, vy:0, flee:0, ph:0}, {x:1100, y:1250, vx:0, vy:0, flee:0, ph:2} ];
+  score = 0; penned = 0; bounties = 0; fouls = 0;
+  dayT = DAY_LEN; poster = null; posterTimer = 4; duel = null; strayTimer = 20;
+  camX = 0; camY = 0;
+}
+reset();
+
+/* ---------------- input ---------------- */
+var In = {up:false, down:false, left:false, right:false};
+var stick = {on:false, id:null, ox:0, oy:0, dx:0, dy:0};
+function key(code, down){
+  if(code === "ArrowLeft" || code === "KeyA") In.left = down;
+  else if(code === "ArrowRight" || code === "KeyD") In.right = down;
+  else if(code === "ArrowUp" || code === "KeyW") In.up = down;
+  else if(code === "ArrowDown" || code === "KeyS") In.down = down;
+  else if(code === "KeyE" && down) doLasso();
+  else if(code === "Space" && down) doFire();
+  else if(code === "Enter" && down && state !== "play") startGame();
+}
+window.addEventListener("keydown", function(e){
+  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].indexOf(e.code) >= 0) e.preventDefault();
+  if(!e.repeat) key(e.code, true);
+});
+window.addEventListener("keyup", function(e){ key(e.code, false); });
+
+function canvasPos(e){
+  var r = cv.getBoundingClientRect();
+  return {x:(e.clientX - r.left) * (W / r.width), y:(e.clientY - r.top) * (H / r.height)};
+}
+cv.addEventListener("pointerdown", function(e){
+  var p = canvasPos(e);
+  if(state === "play" && p.x < W * 0.55){
+    stick.on = true; stick.id = e.pointerId; stick.ox = p.x; stick.oy = p.y; stick.dx = 0; stick.dy = 0;
+    try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  }
+});
+cv.addEventListener("pointermove", function(e){
+  if(stick.on && e.pointerId === stick.id){
+    var p = canvasPos(e);
+    var dx = p.x - stick.ox, dy = p.y - stick.oy, m = Math.sqrt(dx*dx + dy*dy);
+    var max = 55;
+    if(m > max){ dx = dx / m * max; dy = dy / m * max; }
+    stick.dx = dx / max; stick.dy = dy / max;
+  }
+});
+function stickOff(e){ if(e.pointerId === stick.id){ stick.on = false; stick.dx = 0; stick.dy = 0; } }
+cv.addEventListener("pointerup", stickOff);
+cv.addEventListener("pointercancel", stickOff);
+cv.addEventListener("touchstart", function(e){ e.preventDefault(); }, {passive:false});
+
+function pressBtn(id, fn){
+  var el = document.getElementById(id);
+  el.addEventListener("pointerdown", function(e){ e.preventDefault(); el.classList.add("on"); fn(); });
+  el.addEventListener("pointerup", function(){ el.classList.remove("on"); });
+  el.addEventListener("pointerleave", function(){ el.classList.remove("on"); });
+  el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+}
+pressBtn("bLasso", doLasso);
+pressBtn("bFire", doFire);
+
+/* ---------------- actions ---------------- */
+function ledCount(){ var n = 0; cows.forEach(function(c){ if(c.led) n++; }); return n; }
+function doLasso(){
+  if(state !== "play" || duel) return;
+  if(ledCount() >= 2){ flashMsg("Rope's full — pen these first!"); return; }
+  var best = null, bd = 95;
+  cows.forEach(function(c){
+    if(c.led || c.penned) return;
+    var d = Math.hypot(c.x - P.x, c.y - P.y);
+    if(d < bd){ bd = d; best = c; }
+  });
+  if(best){
+    best.led = true; best.spook = 0;
+    beep(880, 0.08, "square", 0.05);
+    burst(best.x, best.y, 6, "#fff2cc");
+    flashMsg("Got one! Lead it to the pen 🐄");
+  } else {
+    beep(200, 0.07, "square", 0.03);
+  }
+}
+function doFire(){
+  if(state !== "play" || !duel) return;
+  if(duel.phase === "wait"){
+    duel = null; fouls++;
+    posterTimer = 14;
+    beep(140, 0.3, "sawtooth", 0.07);
+    flashMsg("TOO SOON! That's a foul, partner. 😖");
+  } else if(duel.phase === "draw"){
+    var react = performance.now() - duel.t0;
+    beep(1200, 0.06, "square", 0.06); setTimeout(function(){ beep(300, 0.15, "sawtooth", 0.05); }, 40);
+    if(react < duel.outlawMs){
+      bounties++; score += 250;
+      burst(duel.x, duel.y, 16, "#ffd54f");
+      flashMsg("⚡ " + Math.round(react) + "ms — you beat him to it! +$250 bounty");
+    } else {
+      burst(P.x, P.y - 10, 10, "#ff8a80");
+      flashMsg("He got the drop on you (" + Math.round(react) + "ms). No bounty.");
+    }
+    duel = null; posterTimer = 16;
+  }
+}
+var msg = "", msgT = 0;
+function flashMsg(t){ msg = t; msgT = 3.2; }
+function burst(x, y, n, col){
+  for(var i = 0; i < n; i++){
+    var a = Math.random() * 6.283, s = 50 + Math.random() * 150;
+    parts.push({x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 30, t:0.55, col:col});
+  }
+}
+function dust(x, y){
+  parts.push({x:x + (Math.random()*16 - 8), y:y + (Math.random()*10 - 5), vx:Math.random()*30 - 15, vy:-14 - Math.random()*20, t:0.6, col:"rgba(214,178,130,.8)"});
+}
+
+/* ---------------- update ---------------- */
+function update(dt){
+  dayT -= dt;
+  if(dayT <= 0){
+    dayT = 0; state = "tally"; showEnd();
+    window.__game = {state:"tally", x:Math.round(P.x), y:Math.round(P.y), score:score, penned:penned,
+      bounties:bounties, fouls:fouls, dayT:0, led:ledCount(), poster:null, duel:null,
+      cows: cows.map(function(c){ return {x:Math.round(c.x), y:Math.round(c.y), led:c.led, penned:c.penned}; }),
+      coyotes: coyotes.map(function(y){ return {x:Math.round(y.x), y:Math.round(y.y)}; })};
+    return;
+  }
+  if(msgT > 0) msgT -= dt;
+
+  // poster spawn
+  if(!poster && !duel){
+    posterTimer -= dt;
+    if(posterTimer <= 0){
+      var c = CAMPS[Math.floor(Math.random() * CAMPS.length)];
+      poster = {x:c.x, y:c.y};
+      flashMsg("⭐ WANTED! An outlaw's camp is marked — ride out!");
+      beep(660, 0.12, "square", 0.05);
+    }
+  }
+  // new strays wander in now and then
+  strayTimer -= dt;
+  if(strayTimer <= 0){ strayTimer = 26; if(cows.filter(function(c){ return !c.penned; }).length < 9) spawnCow(); }
+
+  // duel timing
+  if(duel){
+    if(duel.phase === "wait" && performance.now() >= duel.drawAt){
+      duel.phase = "draw"; duel.t0 = performance.now();
+      beep(990, 0.15, "square", 0.07);
+    } else if(duel.phase === "draw" && performance.now() - duel.t0 > duel.outlawMs){
+      burst(P.x, P.y - 10, 10, "#ff8a80");
+      flashMsg("Too slow — he got the drop on you. No bounty.");
+      beep(160, 0.3, "sawtooth", 0.06);
+      duel = null; posterTimer = 16;
+    }
+  }
+
+  // movement (locked during a duel)
+  var mx = 0, my = 0;
+  if(!duel){
+    if(In.left) mx -= 1; if(In.right) mx += 1;
+    if(In.up) my -= 1; if(In.down) my += 1;
+    if(stick.on){ mx += stick.dx; my += stick.dy; }
+  }
+  var mm = Math.hypot(mx, my);
+  var inRiver = P.x > 2060;
+  var speed = inRiver ? 130 : 245;
+  if(mm > 0.12){
+    mx /= Math.max(1, mm); my /= Math.max(1, mm);
+    P.vx = mx * speed; P.vy = my * speed;
+    P.ang = Math.atan2(my, mx);
+    P.moving = true; P.gallop += dt * 11;
+    if(Math.random() < 0.5) dust(P.x, P.y + 12);
+  } else { P.vx = 0; P.vy = 0; P.moving = false; }
+  P.x = Math.max(30, Math.min(WORLD_W - 30, P.x + P.vx * dt));
+  P.y = Math.max(30, Math.min(WORLD_H - 30, P.y + P.vy * dt));
+
+  // ride into the marked camp -> duel
+  if(poster && !duel && Math.hypot(poster.x - P.x, poster.y - P.y) < 85){
+    duel = {x:poster.x, y:poster.y, phase:"wait", drawAt: performance.now() + 900 + Math.random() * 1700,
+            t0:0, outlawMs: 400 + Math.random() * 260};
+    poster = null;
+    beep(330, 0.2, "sawtooth", 0.05);
+    flashMsg("🤠 Quick-draw! Wait for it…");
+  }
+
+  // cattle
+  cows.forEach(function(c){
+    if(c.penned){
+      c.x += Math.sin(performance.now()/900 + c.ph) * 6 * dt;
+      return;
+    }
+    if(c.led){
+      // follow in a chain behind the horse (or behind the previous led cow)
+      var idx = cows.filter(function(o){ return o.led; }).indexOf(c);
+      var tx = P.x - Math.cos(P.ang) * (70 + idx * 55), ty = P.y - Math.sin(P.ang) * (70 + idx * 55);
+      var d = Math.hypot(tx - c.x, ty - c.y);
+      if(d > 8){
+        var sp = Math.min(300, d * 4);
+        c.x += (tx - c.x) / d * sp * dt; c.y += (ty - c.y) / d * sp * dt;
+      }
+      // reached the pen?
+      if(c.x > PEN.x && c.x < PEN.x + PEN.w && c.y > PEN.y && c.y < PEN.y + PEN.h){
+        c.led = false; c.penned = true; penned++; score += 100;
+        c.x = PEN.x + 40 + Math.random() * (PEN.w - 80);
+        c.y = PEN.y + 40 + Math.random() * (PEN.h - 80);
+        beep(740, 0.1, "square", 0.05); setTimeout(function(){ beep(990, 0.12, "square", 0.05); }, 90);
+        burst(c.x, c.y, 10, "#a5e88a");
+        flashMsg("🐄 Penned! +100");
+      }
+      return;
+    }
+    // free cow: wander, flee coyotes
+    if(c.spook > 0){
+      c.spook -= dt;
+      c.x += Math.cos(c.dir) * 170 * dt; c.y += Math.sin(c.dir) * 170 * dt;
+    } else {
+      c.wt -= dt;
+      if(c.wt <= 0){ c.wt = 1.5 + Math.random() * 2.5; c.dir = Math.random() * 6.283; }
+      if(Math.random() < 0.6){ c.x += Math.cos(c.dir) * 34 * dt; c.y += Math.sin(c.dir) * 34 * dt; }
+    }
+    c.x = Math.max(40, Math.min(WORLD_W - 40, c.x));
+    c.y = Math.max(40, Math.min(WORLD_H - 40, c.y));
+  });
+
+  // coyotes
+  coyotes.forEach(function(y){
+    var target = null, td = 1e9;
+    cows.forEach(function(c){
+      if(c.penned || c.led) return;
+      var d = Math.hypot(c.x - y.x, c.y - y.y);
+      if(d < td){ td = d; target = c; }
+    });
+    var dp = Math.hypot(P.x - y.x, P.y - y.y);
+    if(dp < 115) y.flee = 2.5;
+    if(y.flee > 0){
+      y.flee -= dt;
+      var fa = Math.atan2(y.y - P.y, y.x - P.x);
+      y.x += Math.cos(fa) * 215 * dt; y.y += Math.sin(fa) * 215 * dt;
+      if(dp < 120 && Math.random() < dt * 2) burst(y.x, y.y, 2, "#cfd8dc");
+    } else if(target){
+      var a = Math.atan2(target.y - y.y, target.x - y.x);
+      y.x += Math.cos(a) * 92 * dt; y.y += Math.sin(a) * 92 * dt;
+      if(td < 42 && target.spook <= 0){
+        target.spook = 2.2;
+        target.dir = Math.atan2(target.y - y.y, target.x - y.x);
+        beep(500, 0.08, "sawtooth", 0.03);
+      }
+    }
+    y.x = Math.max(30, Math.min(WORLD_W - 30, y.x));
+    y.y = Math.max(30, Math.min(WORLD_H - 30, y.y));
+  });
+
+  for(var i = parts.length - 1; i >= 0; i--){
+    var pt = parts[i]; pt.t -= dt;
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 200 * dt;
+    if(pt.t <= 0) parts.splice(i, 1);
+  }
+
+  camX = Math.max(0, Math.min(WORLD_W - W, P.x - W / 2));
+  camY = Math.max(0, Math.min(WORLD_H - H, P.y - H / 2));
+
+  window.__game = {state:state, x:Math.round(P.x), y:Math.round(P.y), score:score, penned:penned,
+    bounties:bounties, fouls:fouls, dayT:Math.round(dayT), led:ledCount(),
+    poster: poster ? {x:poster.x, y:poster.y} : null,
+    duel: duel ? duel.phase : null,
+    cows: cows.map(function(c){ return {x:Math.round(c.x), y:Math.round(c.y), led:c.led, penned:c.penned}; }),
+    coyotes: coyotes.map(function(y){ return {x:Math.round(y.x), y:Math.round(y.y)}; })};
+}
+
+/* ---------------- drawing ---------------- */
+function draw(){
+  // range ground
+  ctx.fillStyle = "#d9a45f"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(-camX, -camY);
+  // dirt patches
+  ctx.fillStyle = "rgba(160,105,50,.35)";
+  for(var i = 0; i < 40; i++){
+    var px = (i * 613) % WORLD_W, py = (i * 389) % WORLD_H;
+    ctx.beginPath(); ctx.ellipse(px, py, 60 + (i % 5) * 22, 26 + (i % 3) * 12, i, 0, 7); ctx.fill();
+  }
+  // river (east strip)
+  var rg = ctx.createLinearGradient(2040, 0, 2260, 0);
+  rg.addColorStop(0, "#d9a45f"); rg.addColorStop(0.25, "#7ec8e3"); rg.addColorStop(1, "#3f8fbf");
+  ctx.fillStyle = rg; ctx.fillRect(2040, 0, 360, WORLD_H);
+  ctx.fillStyle = "rgba(255,255,255,.35)";
+  for(var r = 0; r < 14; r++) ctx.fillRect(2130 + (r % 3) * 60, (r * 271) % WORLD_H, 44, 6);
+
+  // pen
+  ctx.fillStyle = "rgba(120,80,40,.25)"; ctx.fillRect(PEN.x, PEN.y, PEN.w, PEN.h);
+  ctx.strokeStyle = "#6e4520"; ctx.lineWidth = 7; ctx.strokeRect(PEN.x, PEN.y, PEN.w, PEN.h);
+  ctx.strokeStyle = "#96683c"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(PEN.x, PEN.y + PEN.h / 2); ctx.lineTo(PEN.x + PEN.w, PEN.y + PEN.h / 2); ctx.stroke();
+  ctx.fillStyle = "#5d3a16"; ctx.font = "bold 17px Arial"; ctx.textAlign = "center";
+  ctx.fillText("🐄 THE PEN", PEN.x + PEN.w / 2, PEN.y - 12);
+
+  // town buildings
+  BUILDINGS.forEach(function(b){
+    ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(b.x + 6, b.y + 8, b.w, b.h);
+    ctx.fillStyle = b.col; ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = b.roof; ctx.fillRect(b.x - 6, b.y - 12, b.w + 12, 20);
+    ctx.fillStyle = "#3a2410"; ctx.fillRect(b.x + b.w / 2 - 13, b.y + b.h - 36, 26, 36);
+    ctx.fillStyle = "#ffe9a8"; ctx.fillRect(b.x + 14, b.y + 26, 20, 16); ctx.fillRect(b.x + b.w - 34, b.y + 26, 20, 16);
+    ctx.fillStyle = "#fff3d6"; ctx.font = "bold 14px Arial"; ctx.textAlign = "center";
+    ctx.fillText(b.name, b.x + b.w / 2, b.y - 20);
+  });
+  ctx.fillStyle = "#5d3a16"; ctx.font = "bold 17px Arial"; ctx.fillText("— TOWN —", 390, 240);
+
+  // rocks & cacti
+  ROCKS.forEach(function(rk){
+    ctx.fillStyle = "#8d8578"; ctx.beginPath(); ctx.ellipse(rk[0], rk[1], 26, 17, 0.4, 0, 7); ctx.fill();
+    ctx.fillStyle = "#a89f8f"; ctx.beginPath(); ctx.ellipse(rk[0] - 6, rk[1] - 5, 15, 10, 0.4, 0, 7); ctx.fill();
+  });
+  CACTI.forEach(function(c){
+    ctx.strokeStyle = "#2e7d32"; ctx.lineWidth = 11; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] + 22); ctx.lineTo(c[0], c[1] - 24); ctx.stroke();
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] - 2); ctx.lineTo(c[0] - 16, c[1] - 2); ctx.lineTo(c[0] - 16, c[1] - 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] + 6); ctx.lineTo(c[0] + 16, c[1] + 6); ctx.lineTo(c[0] + 16, c[1] - 9); ctx.stroke();
+    ctx.lineCap = "butt";
+  });
+
+  // outlaw camp marker (poster)
+  if(poster){
+    var pu = 1 + Math.sin(performance.now() / 220) * 0.12;
+    ctx.save(); ctx.translate(poster.x, poster.y);
+    ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(0, 26, 60, 14, 0, 0, 7); ctx.fill();
+    // campfire + tent
+    ctx.fillStyle = "#795548"; ctx.beginPath(); ctx.moveTo(-52, 22); ctx.lineTo(0, -26); ctx.lineTo(52, 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#4e342e"; ctx.beginPath(); ctx.moveTo(-16, 22); ctx.lineTo(0, -6); ctx.lineTo(16, 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ff9800"; ctx.beginPath(); ctx.arc(66, 16, 7 + Math.sin(performance.now()/90)*2, 0, 7); ctx.fill();
+    ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(66, 18, 4, 0, 7); ctx.fill();
+    ctx.scale(pu, pu);
+    drawStarShape(0, -58, 17, "#ffd54f");
+    ctx.fillStyle = "#5d3a16"; ctx.font = "bold 15px Arial"; ctx.textAlign = "center";
+    ctx.fillText("WANTED", 0, -84);
+    ctx.restore();
+  }
+
+  // duel outlaw
+  if(duel) drawOutlaw(duel.x, duel.y);
+
+  cows.forEach(function(c){ drawCow(c); });
+  coyotes.forEach(function(y){ drawCoyote(y); });
+  drawHorse();
+
+  parts.forEach(function(pt){
+    ctx.globalAlpha = Math.max(0, pt.t * 1.8);
+    ctx.fillStyle = pt.col; ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    ctx.globalAlpha = 1;
+  });
+  ctx.restore();
+
+  // stick visual
+  if(stick.on){
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(stick.ox, stick.oy, 52, 0, 7); ctx.stroke();
+    ctx.fillStyle = "rgba(255,179,64,.85)";
+    ctx.beginPath(); ctx.arc(stick.ox + stick.dx * 52, stick.oy + stick.dy * 52, 24, 0, 7); ctx.fill();
+  }
+
+  drawHUD();
+  if(duel) drawDuel();
+}
+function drawStarShape(x, y, r, col){
+  ctx.fillStyle = col; ctx.beginPath();
+  for(var i = 0; i < 10; i++){
+    var rad = i % 2 ? r * 0.45 : r, a = -Math.PI / 2 + i * Math.PI / 5;
+    var px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+    if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#8a5a00"; ctx.lineWidth = 1.5; ctx.stroke();
+}
+function drawCow(c){
+  ctx.save(); ctx.translate(c.x, c.y);
+  ctx.fillStyle = "rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(0, 10, 26, 9, 0, 0, 7); ctx.fill();
+  var a = c.led ? Math.atan2(P.y - c.y, P.x - c.x) : c.dir;
+  ctx.rotate(a);
+  ctx.fillStyle = "#f5f0e6"; ctx.beginPath(); ctx.ellipse(0, 0, 27, 16, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#6d4c41";
+  ctx.beginPath(); ctx.ellipse(-8, -5, 10, 7, 0.5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(9, 6, 8, 6, -0.4, 0, 7); ctx.fill();
+  // head
+  ctx.fillStyle = "#f5f0e6"; ctx.beginPath(); ctx.ellipse(30, 0, 11, 9, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#d7a1a1"; ctx.beginPath(); ctx.ellipse(38, 0, 5, 6, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#e8e0cc"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(24, -8); ctx.lineTo(19, -14); ctx.moveTo(24, 8); ctx.lineTo(19, 14); ctx.stroke();
+  // tail
+  ctx.strokeStyle = "#cbbfa5"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-26, 0); ctx.quadraticCurveTo(-34, 4, -33, 12 + Math.sin(performance.now()/300 + c.ph) * 3); ctx.stroke();
+  ctx.restore();
+  if(c.led){
+    ctx.strokeStyle = "rgba(160,110,50,.9)"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(c.x, c.y); ctx.stroke();
+  }
+}
+function drawCoyote(y){
+  ctx.save(); ctx.translate(y.x, y.y);
+  ctx.fillStyle = "rgba(0,0,0,.15)"; ctx.beginPath(); ctx.ellipse(0, 7, 18, 6, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#8d9499"; ctx.beginPath(); ctx.ellipse(0, 0, 19, 9, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(20, -2, 9, 6, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#6e7478";
+  ctx.beginPath(); ctx.moveTo(14, -8); ctx.lineTo(17, -15); ctx.lineTo(20, -8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(21, -8); ctx.lineTo(24, -15); ctx.lineTo(27, -8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#7a8187"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(-28, -4 + Math.sin(performance.now()/200 + y.ph) * 3); ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(24, -3, 1.8, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawOutlaw(x, y){
+  ctx.save(); ctx.translate(x, y + 44);
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(0, 8, 20, 7, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#37474f"; ctx.fillRect(-9, -22, 7, 24); ctx.fillRect(3, -22, 7, 24); // legs
+  ctx.fillStyle = "#5d4037"; ctx.fillRect(-13, -48, 26, 28); // coat
+  ctx.fillStyle = "#c62828"; ctx.fillRect(-13, -36, 26, 6); // scarf band
+  ctx.fillStyle = "#e8b98a"; ctx.beginPath(); ctx.arc(0, -56, 10, 0, 7); ctx.fill(); // head
+  ctx.fillStyle = "#263238"; ctx.fillRect(-14, -66, 28, 5); // hat brim
+  ctx.fillRect(-9, -76, 18, 11); // hat top
+  ctx.fillStyle = "#111"; ctx.fillRect(10, -34, 14, 5); // gun arm
+  ctx.restore();
+}
+function drawHorse(){
+  ctx.save(); ctx.translate(P.x, P.y); ctx.rotate(P.ang);
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(0, 12, 34, 10, 0, 0, 7); ctx.fill();
+  var ph = P.gallop, sw = P.moving ? Math.sin(ph) * 10 : 0;
+  // legs (gallop cycle)
+  ctx.strokeStyle = "#5d3a1e"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  var legPos = [[20, 8], [20, -8], [-20, 8], [-20, -8]];
+  for(var i = 0; i < 4; i++){
+    var off = (i === 0 || i === 3) ? sw : -sw;
+    ctx.beginPath(); ctx.moveTo(legPos[i][0], legPos[i][1]);
+    ctx.lineTo(legPos[i][0] + off, legPos[i][1] + (legPos[i][1] > 0 ? 12 : -12)); ctx.stroke();
+  }
+  ctx.lineCap = "butt";
+  // tail
+  ctx.strokeStyle = "#3a2410"; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(-30, 0); ctx.quadraticCurveTo(-42, Math.sin(ph * 0.7) * 6, -46, 4); ctx.stroke();
+  // body
+  var hg = ctx.createLinearGradient(0, -16, 0, 16);
+  hg.addColorStop(0, "#9c6642"); hg.addColorStop(1, "#7a4a28");
+  ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0, 32, 16, 0, 0, 7); ctx.fill();
+  // neck + head
+  ctx.fillStyle = "#8a5a33"; ctx.beginPath(); ctx.ellipse(34, -4, 15, 9, -0.35, 0, 7); ctx.fill();
+  ctx.fillStyle = "#9c6642"; ctx.beginPath(); ctx.ellipse(47, -6, 10, 6, -0.2, 0, 7); ctx.fill();
+  ctx.fillStyle = "#3a2410"; // mane
+  ctx.beginPath(); ctx.ellipse(26, -10, 12, 4, -0.4, 0, 7); ctx.fill();
+  ctx.fillStyle = "#1c1005"; ctx.beginPath(); ctx.arc(44, -8, 1.8, 0, 7); ctx.fill();
+  // saddle
+  ctx.fillStyle = "#39d353"; ctx.fillRect(-10, -9, 20, 18);
+  ctx.fillStyle = "#1b7a33"; ctx.fillRect(-10, -9, 20, 4);
+  // rider: Cowboy DD
+  ctx.fillStyle = "#2456a6"; ctx.fillRect(-7, -7, 6, 14); ctx.fillRect(3, -7, 6, 14); // legs in jeans
+  ctx.fillStyle = "#1faa44"; ctx.beginPath(); ctx.ellipse(0, 0, 10, 12, 0, 0, 7); ctx.fill(); // green shirt
+  ctx.fillStyle = "#e8b98a"; ctx.beginPath(); ctx.arc(2, -2, 7.5, 0, 7); ctx.fill(); // head
+  ctx.fillStyle = "#f5e9d5"; // cowboy hat
+  ctx.beginPath(); ctx.ellipse(2, -8, 13, 4.5, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(2, -10, 7, 4, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#39d353"; ctx.fillRect(-3, -7.5, 10, 2.4); // green hat band
+  ctx.restore();
+}
+function drawHUD(){
+  // top bar
+  ctx.fillStyle = "rgba(20,10,2,.55)"; ctx.fillRect(0, 0, W, 44);
+  ctx.fillStyle = "#ffd54f"; ctx.font = "bold 20px Arial"; ctx.textAlign = "left";
+  ctx.fillText("⭐ " + score, 14, 29);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px Arial";
+  ctx.fillText("🐄 Penned: " + penned, 130, 29);
+  ctx.fillText("🎯 Bounties: " + bounties, 300, 29);
+  var mm = Math.floor(dayT / 60), ss = Math.floor(dayT % 60);
+  ctx.textAlign = "right";
+  ctx.fillStyle = dayT < 30 ? "#ff8a80" : "#fff";
+  ctx.font = "bold 20px Arial";
+  ctx.fillText("🌞 " + mm + ":" + (ss < 10 ? "0" : "") + ss, W - 14, 29);
+  ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "bold 13px Arial";
+  ctx.fillText(ledCount() ? "Lead your catch to the PEN (southwest) 🧭" : "Ride close to a stray and hit LASSO", W / 2, 62);
+  if(poster && !duel){
+    ctx.fillStyle = "#ffd54f"; ctx.font = "bold 14px Arial";
+    ctx.fillText("⭐ A WANTED outlaw waits at the marked camp!", W / 2, 82);
+  }
+  if(msgT > 0 && msg){
+    ctx.fillStyle = "rgba(20,10,2,.7)";
+    var tw = ctx.measureText(msg).width + 30;
+    ctx.font = "bold 18px Arial"; tw = ctx.measureText(msg).width + 34;
+    roundRect(W / 2 - tw / 2, H - 58, tw, 36, 9); ctx.fill();
+    ctx.fillStyle = "#ffe9b0"; ctx.fillText(msg, W / 2, H - 34);
+  }
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function drawDuel(){
+  ctx.fillStyle = "rgba(10,4,0,.45)"; ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  if(duel.phase === "wait"){
+    ctx.fillStyle = "#fff"; ctx.font = "bold 44px Arial";
+    ctx.fillText("WAIT FOR IT…", W / 2, 130);
+    ctx.font = "bold 19px Arial"; ctx.fillStyle = "#ffd54f";
+    ctx.fillText("Hand off the trigger. Fire only when you see DRAW!", W / 2, 168);
+  } else {
+    var pop = 1 + Math.max(0, 0.3 - (performance.now() - duel.t0) / 1000) * 1.2;
+    ctx.save(); ctx.translate(W / 2, 130); ctx.scale(pop, pop);
+    ctx.fillStyle = "#ff3d00"; ctx.font = "bold 64px Arial"; ctx.textAlign = "center";
+    ctx.fillText("DRAW!", 0, 0);
+    ctx.restore();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 20px Arial";
+    ctx.fillText("🔫 FIRE! (SPACE or the FIRE button)", W / 2, 172);
+  }
+}
+
+/* ---------------- loop ---------------- */
+var last = performance.now();
+function loop(now){
+  var dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if(state === "play") update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------------- screens ---------------- */
+var menuEl = document.getElementById("menu"), endEl = document.getElementById("end");
+function startGame(){
+  reset();
+  state = "play";
+  menuEl.style.display = "none"; endEl.style.display = "none";
+  document.getElementById("controls").style.display = "flex";
+  beep(660, 0.09, "square", 0.05);
+}
+function showEnd(){
+  document.getElementById("endText").textContent =
+    "The sun's down, Cowboy DD. Today you penned " + penned + (penned === 1 ? " stray" : " strays") +
+    ", won " + bounties + (bounties === 1 ? " bounty" : " bounties") +
+    (fouls ? ", and jumped the gun " + fouls + (fouls === 1 ? " time" : " times") : "") +
+    " — final score " + score + ". " +
+    (penned >= 6 ? "The herd sleeps safe tonight. Fine riding. 🤠" : "The range keeps its secrets another day. Saddle up and top it tomorrow.");
+  endEl.style.display = "flex";
+}
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("againBtn").addEventListener("click", startGame);
+window.__game = {state:"menu", x:420, y:560, score:0, penned:0, bounties:0, fouls:0, dayT:DAY_LEN, led:0, poster:null, duel:null, cows:[], coyotes:[]};
+})();
+</script>
+</body>
+</html>

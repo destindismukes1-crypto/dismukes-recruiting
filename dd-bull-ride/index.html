@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DD BULL RIDE — Dismukes Recruiting</title>
+<meta name="description" content="DD BULL RIDE — eight seconds between Cowboy DD and the dirt. Ride Bones, Tornado, and Widowmaker. A Dismukes Recruiting game.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #14090b; color: #f7ead9; font-family: Arial, Helvetica, sans-serif; }
+  body { max-width: 980px; margin: 0 auto; padding: 10px; }
+  h1.logo { text-align: center; color: #ff7043; font-size: 30px; letter-spacing: 2px; margin: 6px 0 2px; text-shadow: 0 0 18px rgba(255,112,67,.5); }
+  p.sub { text-align: center; color: #d9b48f; font-size: 14px; margin-bottom: 8px; }
+  #wrap { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #2a1608; border: 3px solid #ff7043; border-radius: 10px; touch-action: none; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(18,7,2,.87); border-radius: 10px; padding: 14px; text-align: center; }
+  .overlay h2 { color: #ff7043; font-size: 30px; letter-spacing: 1px; }
+  .overlay p { color: #f3e3c8; font-size: 15px; max-width: 540px; line-height: 1.55; }
+  .bigbtn { background: #ff7043; color: #260e02; border: none; font-weight: bold; font-size: 19px; padding: 14px 30px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .bigbtn:active { transform: scale(.96); }
+  #controls { display: none; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .cluster { display: flex; gap: 8px; align-items: flex-end; }
+  .cbtn { width: 66px; height: 66px; border-radius: 50%; border: 3px solid #ff7043; background: #241108; color: #f7ead9; font-size: 15px; font-weight: bold; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cbtn small { display: block; font-size: 9px; color: #d9b48f; font-weight: normal; }
+  .cbtn.on { background: #ff7043; color: #260e02; transform: scale(.93); }
+  .cbtn.big { width: 74px; height: 74px; border-color: #ffd54f; color: #ffd54f; }
+  .cbtn.big.on { background: #ffd54f; color: #260e02; }
+  .links { text-align: center; margin-top: 14px; font-size: 15px; }
+  .links a { color: #ff7043; font-weight: bold; }
+  .keys { text-align: center; color: #a9835f; font-size: 12px; margin-top: 8px; }
+  @media (max-width: 560px) { .cbtn { width: 56px; height: 56px; font-size: 12px; } .cbtn.big { width: 64px; height: 64px; } h1.logo { font-size: 24px; } .overlay h2 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<h1 class="logo">🐂 DD BULL RIDE</h1>
+<p class="sub">Eight seconds between Cowboy DD and the dirt. Stay in the middle.</p>
+<div id="wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="overlay" id="menu">
+    <h2>DD BULL RIDE</h2>
+    <p>The gate bursts open and the bull does everything it can to put you in the dust. <b>Lean ◀ ▶</b> against every buck to keep the balance needle in the middle. Tap <b>SPUR</b> right as the bull bucks for style points. Survive <b>8 seconds</b> for a scored ride.</p>
+    <p style="color:#d9b48f">Three bulls tonight: <b>Bones</b>, <b>Tornado</b>, and the one they call <b>Widowmaker</b>. Championship total wins the night.</p>
+    <button class="bigbtn" id="startBtn">▶ OPEN THE GATE</button>
+  </div>
+
+  <div class="overlay" id="mid" style="display:none">
+    <h2 id="midTitle">RIDE OVER</h2>
+    <p id="midText"></p>
+    <button class="bigbtn" id="nextBtn">NEXT BULL</button>
+  </div>
+
+  <div class="overlay" id="end" style="display:none">
+    <h2>🏆 CHAMPIONSHIP NIGHT</h2>
+    <p id="endText"></p>
+    <button class="bigbtn" id="againBtn">RIDE 'EM AGAIN</button>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="cluster">
+    <button class="cbtn" id="bLeft">◀<small>LEAN</small></button>
+    <button class="cbtn" id="bRight">▶<small>LEAN</small></button>
+  </div>
+  <div class="cluster">
+    <button class="cbtn big" id="bSpur">⭐<small>SPUR</small></button>
+  </div>
+</div>
+
+<p class="keys">Computer: hold ◀ ▶ arrow keys to lean &bull; SPACE to spur as the bull bucks &bull; ENTER for the next bull.</p>
+<p class="links"><a href="../network/">&larr; Back to the Trade Network</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+
+<script>
+(function(){
+"use strict";
+var cv = document.getElementById("game"), ctx = cv.getContext("2d");
+var W = 960, H = 540, GROUND = 462;
+
+/* ---------------- sound ---------------- */
+var AC = null;
+function beep(f, d, type, v){
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "square"; o.frequency.value = f;
+    g.gain.value = v || 0.05;
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + (d || 0.1));
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + (d || 0.1));
+  }catch(e){}
+}
+
+/* ---------------- bulls ---------------- */
+var BULLS = [
+  {name:"BONES",      col:"#b8ab98", dark:"#8d8172", power:1.0,  bonus:0,  desc:"Old and bony — but he still kicks."},
+  {name:"TORNADO",    col:"#7a4a2b", dark:"#5d3519", power:1.28, bonus:15, desc:"Spins like weather. Hold on."},
+  {name:"WIDOWMAKER", col:"#3d454c", dark:"#262c31", power:1.58, bonus:30, desc:"The one the hands whisper about."}
+];
+
+/* ---------------- state ---------------- */
+var state = "menu"; // menu | ride | between | champ
+var bullIdx = 0, total = 0, results = [];
+var t = 0, balance = 0, balanceVel = 0, style = 0;
+var moveT = 0, pushDir = 0, pushStr = 0, lastBuckAt = -9, buckCount = 0;
+var bullX = 480, bullY = 0, bullRot = 0, spin = 0;
+var fly = null, qualified = false, rideScore = 0, announce = "", crowdExcite = 0;
+var parts = [];
+
+function startRide(){
+  var b = BULLS[bullIdx];
+  t = 0; balance = 0; balanceVel = 0; style = 0;
+  moveT = 0.35; pushDir = 0; pushStr = 0; lastBuckAt = -9; buckCount = 0;
+  bullX = 330; bullY = 0; bullRot = 0; spin = 0;
+  fly = null; qualified = false; rideScore = 0; crowdExcite = 0;
+  announce = "AND THE GATE BURSTS OPEN! IT'S " + b.name + "!";
+  parts = [];
+  state = "ride";
+  document.getElementById("mid").style.display = "none";
+  document.getElementById("end").style.display = "none";
+  document.getElementById("controls").style.display = "flex";
+  beep(180, 0.25, "sawtooth", 0.07);
+}
+function endRide(madeIt){
+  qualified = madeIt;
+  var b = BULLS[bullIdx];
+  if(madeIt){
+    rideScore = 80 + style + b.bonus;
+    announce = "🎉 HE MADE THE WHISTLE! 8 SECONDS!";
+    beep(880, 0.15, "square", 0.06); setTimeout(function(){ beep(1174, 0.3, "square", 0.06); }, 140);
+    crowdExcite = 1;
+  } else {
+    rideScore = Math.floor(t) * 10 + style;
+    announce = "💨 DOWN IN THE DUST AT " + t.toFixed(1) + " SECONDS!";
+    beep(150, 0.35, "sawtooth", 0.07);
+    fly = {x:bullX + 10, y:GROUND - 128, vx:(balance >= 0 ? 1 : -1) * (170 + Math.abs(balance) * 1.6), vy:-330, rot:0, vr:(balance >= 0 ? 1 : -1) * 5};
+    for(var i = 0; i < 18; i++) dust(bullX + 20, GROUND - 4, 1);
+  }
+  total += rideScore;
+  results.push({bull:b.name, score:rideScore, made:madeIt, t:t});
+  state = "between";
+  setTimeout(showMid, 900);
+}
+function showMid(){
+  if(state !== "between") return;
+  var r = results[results.length - 1];
+  var lastBull = bullIdx >= BULLS.length - 1;
+  if(lastBull){ showChamp(); return; }
+  document.getElementById("midTitle").textContent = r.made ? "🏆 SCORED RIDE!" : "💨 IN THE DUST";
+  document.getElementById("midText").textContent =
+    (r.made ? "Cowboy DD rode " + r.bull + " the full 8 seconds" : "“" + r.bull + "” put Cowboy DD in the dust at " + r.t.toFixed(1) + " seconds") +
+    " — ride score " + r.score + " (running total " + total + "). Next up: " + BULLS[bullIdx + 1].name + ". " + BULLS[bullIdx + 1].desc;
+  document.getElementById("nextBtn").textContent = "NEXT BULL: " + BULLS[bullIdx + 1].name + " 🐂";
+  document.getElementById("mid").style.display = "flex";
+}
+function showChamp(){
+  state = "champ";
+  var lines = results.map(function(r, i){
+    return (i + 1) + ". " + r.bull + " — " + (r.made ? "8.0s, rode him!" : r.t.toFixed(1) + "s, dusted") + " → " + r.score + " pts";
+  }).join("  •  ");
+  var rode = results.filter(function(r){ return r.made; }).length;
+  document.getElementById("endText").textContent =
+    lines + ".  CHAMPIONSHIP TOTAL: " + total + " points. " +
+    (rode === 3 ? "All three bulls rode clean — Cowboy DD owns this arena tonight! 🏆🤠" :
+     rode === 0 ? "The bulls took the night, but DD climbed in the chute three times. That's the cowboy way — back tomorrow." :
+     "A fine night's work under the lights. The crowd's chanting for DD.");
+  document.getElementById("end").style.display = "flex";
+}
+
+/* ---------------- input ---------------- */
+var In = {left:false, right:false};
+var prevSpur = false, spurIn = false;
+function key(code, down){
+  if(code === "ArrowLeft" || code === "KeyA") In.left = down;
+  else if(code === "ArrowRight" || code === "KeyD") In.right = down;
+  else if(code === "Space"){ spurIn = down; if(down) doSpur(); }
+  else if(code === "Enter" && down){
+    if(state === "menu") startGame();
+    else if(state === "between") nextBull();
+    else if(state === "champ") startGame();
+  }
+}
+window.addEventListener("keydown", function(e){
+  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].indexOf(e.code) >= 0) e.preventDefault();
+  if(!e.repeat) key(e.code, true);
+});
+window.addEventListener("keyup", function(e){ key(e.code, false); });
+
+function holdBtn(id, prop){
+  var el = document.getElementById(id);
+  function on(e){ e.preventDefault(); In[prop] = true; el.classList.add("on"); }
+  function off(e){ if(e) e.preventDefault(); In[prop] = false; el.classList.remove("on"); }
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+}
+holdBtn("bLeft", "left"); holdBtn("bRight", "right");
+var spurEl = document.getElementById("bSpur");
+spurEl.addEventListener("pointerdown", function(e){ e.preventDefault(); spurEl.classList.add("on"); doSpur(); });
+spurEl.addEventListener("pointerup", function(){ spurEl.classList.remove("on"); });
+spurEl.addEventListener("pointerleave", function(){ spurEl.classList.remove("on"); });
+spurEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+cv.addEventListener("touchstart", function(e){ e.preventDefault(); }, {passive:false});
+
+function doSpur(){
+  if(state !== "ride") return;
+  var since = t - lastBuckAt;
+  if(since >= 0 && since <= 0.30){
+    style += 15;
+    balance *= 0.82; // a good spur settles you
+    beep(1250, 0.08, "square", 0.055);
+    burst(bullX - 30, GROUND - 105, 5, "#ffd54f");
+    announce = "⭐ SPUR IN RHYTHM! +15 STYLE";
+  } else {
+    balanceVel += (Math.random() < 0.5 ? -1 : 1) * 26; // mistimed spur wobbles you
+    beep(300, 0.06, "square", 0.03);
+  }
+}
+
+/* ---------------- update ---------------- */
+function dust(x, y, n){
+  for(var i = 0; i < (n || 4); i++)
+    parts.push({x:x + (Math.random()*36 - 18), y:y, vx:Math.random()*70 - 35, vy:-20 - Math.random()*60, t:0.5 + Math.random()*0.4, col:"rgba(216,183,140,.85)"});
+}
+function burst(x, y, n, col){
+  for(var i = 0; i < n; i++){
+    var a = Math.random() * 6.283, s = 50 + Math.random() * 130;
+    parts.push({x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 40, t:0.5, col:col});
+  }
+}
+function update(dt){
+  if(state === "ride"){
+    var b = BULLS[bullIdx];
+    t += dt;
+    // new buck move on a timer — faster & harder on meaner bulls
+    moveT -= dt;
+    if(moveT <= 0){
+      moveT = (0.55 + Math.random() * 0.45) / b.power;
+      pushDir = Math.random() < 0.5 ? -1 : 1;
+      if(Math.random() < 0.22) pushDir = 0; // a spin — shoves both ways below
+      pushStr = (120 + Math.random() * 85) * b.power;
+      lastBuckAt = t; buckCount++;
+      if(pushDir === 0){
+        balanceVel += (buckCount % 2 ? 1 : -1) * pushStr * 0.8;
+        announce = "🌀 " + b.name + " SPINS! HOLD ON!";
+      } else {
+        balanceVel += pushDir * pushStr;
+        announce = pushDir > 0 ? "💥 HE KICKS RIGHT — LEAN ◀!" : "💥 HE KICKS LEFT — LEAN ▶!";
+      }
+      bullY = -26 - Math.random() * 16;
+      spin = (Math.random() - 0.5) * 0.16;
+      if(Math.random() < 0.7) dust(bullX, GROUND - 2, 3);
+      beep(90 + Math.random() * 40, 0.12, "sawtooth", 0.045);
+    }
+    // bull body settles back between bucks
+    bullY += (0 - bullY) * Math.min(1, dt * 7);
+    bullRot += (spin - bullRot) * Math.min(1, dt * 5);
+    bullX += Math.sin(t * 1.7) * 26 * dt * b.power;
+    bullX = Math.max(220, Math.min(740, bullX));
+
+    // player lean
+    var lean = 0;
+    if(In.left) lean -= 1;
+    if(In.right) lean += 1;
+    balanceVel += lean * 330 * dt;
+    // pendulum physics: shoved by the bull, weakly self-centering, damped
+    balanceVel += -balance * 5.2 * dt;
+    balanceVel *= Math.max(0, 1 - 1.7 * dt);
+    balanceVel = Math.max(-280, Math.min(280, balanceVel));
+    balance += balanceVel * dt;
+
+    // announcer clock calls
+    if(t > 2 && t - dt <= 2) announce = "🗣️ HE'S ON! TWO SECONDS!";
+    if(t > 4 && t - dt <= 4) announce = "🗣️ HALFWAY THERE! FOUR SECONDS!";
+    if(t > 6 && t - dt <= 6) announce = "🗣️ HE'S AT 6 SECONDS!";
+    if(t > 7 && t - dt <= 7) announce = "🗣️ ONE MORE SECOND, DD!";
+    crowdExcite = Math.min(1, t / 8);
+
+    if(Math.abs(balance) >= 100){ balance = Math.max(-100, Math.min(100, balance)); endRide(false); }
+    else if(t >= 8){ endRide(true); }
+  }
+  if(fly){
+    fly.vy += 1500 * dt;
+    fly.x += fly.vx * dt; fly.y += fly.vy * dt; fly.rot += fly.vr * dt;
+    if(fly.y > GROUND - 16){ fly.y = GROUND - 16; fly.vy = 0; fly.vx *= 0.8; fly.vr = 0; }
+  }
+  for(var i = parts.length - 1; i >= 0; i--){
+    var pt = parts[i]; pt.t -= dt;
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 260 * dt;
+    if(pt.t <= 0) parts.splice(i, 1);
+  }
+  window.__game = {state:state, bull:BULLS[bullIdx].name, bullIdx:bullIdx, t:+t.toFixed(2),
+    balance:Math.round(balance), balanceVel:Math.round(balanceVel), style:style,
+    rideScore:rideScore, total:total, qualified:qualified, buckCount:buckCount,
+    lastBuckAt:+lastBuckAt.toFixed(2), announce:announce};
+}
+
+/* ---------------- drawing ---------------- */
+function draw(){
+  // arena sky / stands
+  var sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#1c0f14"); sky.addColorStop(0.55, "#40200f"); sky.addColorStop(1, "#6b4423");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // floodlights
+  [[110, 40], [850, 40]].forEach(function(L){
+    var lg = ctx.createRadialGradient(L[0], L[1], 6, L[0], L[1], 190);
+    lg.addColorStop(0, "rgba(255,240,190,.5)"); lg.addColorStop(1, "rgba(255,240,190,0)");
+    ctx.fillStyle = lg; ctx.fillRect(L[0] - 190, L[1] - 60, 380, 320);
+    ctx.fillStyle = "#ffeeb5"; ctx.beginPath(); ctx.arc(L[0], L[1], 9, 0, 7); ctx.fill();
+    ctx.fillStyle = "#222"; ctx.fillRect(L[0] - 3, L[1], 6, 60);
+  });
+  drawCrowd();
+  // dirt
+  ctx.fillStyle = "#9a6a38"; ctx.fillRect(0, GROUND, W, H - GROUND);
+  ctx.fillStyle = "#7d5527"; ctx.fillRect(0, GROUND, W, 8);
+  ctx.fillStyle = "rgba(0,0,0,.15)";
+  for(var i = 0; i < 22; i++) ctx.fillRect((i * 197) % W, GROUND + 16 + (i * 53) % 56, 34, 5);
+  // fence
+  ctx.fillStyle = "#5d6d7e";
+  for(var fx = 8; fx < W; fx += 64) ctx.fillRect(fx, GROUND - 64, 7, 64);
+  ctx.fillRect(0, GROUND - 60, W, 7); ctx.fillRect(0, GROUND - 30, W, 7);
+  // chute gate (left)
+  ctx.fillStyle = "#37474f"; ctx.fillRect(18, GROUND - 132, 14, 132);
+  ctx.fillStyle = "#546e7a"; ctx.fillRect(32, GROUND - 132, 86, 12);
+  ctx.save(); ctx.translate(32, GROUND - 120); ctx.rotate(state === "ride" || state === "between" || state === "champ" ? -0.5 : 0);
+  ctx.fillStyle = "#78909c"; ctx.fillRect(0, 0, 86, 10); ctx.fillRect(0, 34, 86, 10); ctx.fillRect(0, 68, 86, 10); ctx.fillRect(0, 102, 86, 10);
+  ctx.restore();
+  ctx.fillStyle = "#ffd54f"; ctx.font = "bold 13px Arial"; ctx.textAlign = "left";
+  ctx.fillText("CHUTE 1", 30, GROUND - 140);
+
+  if(state !== "menu") drawBullAndRider();
+
+  parts.forEach(function(pt){
+    ctx.globalAlpha = Math.max(0, pt.t * 1.8);
+    ctx.fillStyle = pt.col; ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    ctx.globalAlpha = 1;
+  });
+
+  if(state === "ride" || state === "between") drawHUD();
+  if(state === "menu"){
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "bold 22px Arial"; ctx.textAlign = "center";
+    ctx.fillText("🐂 Three bulls. Eight seconds each. One cowboy.", W / 2, 120);
+  }
+}
+function drawCrowd(){
+  ctx.fillStyle = "#241118"; ctx.fillRect(0, 84, W, 118);
+  var bounce = state === "ride" ? crowdExcite * 3 : 1;
+  for(var row = 0; row < 3; row++){
+    for(var i = 0; i < 30; i++){
+      var x = 18 + i * 32 + (row % 2) * 14, y = 112 + row * 34 + Math.sin(performance.now() / (300 - bounce * 40) + i * 1.3 + row) * (1.5 + bounce);
+      var cols = ["#31435c", "#4c2f3a", "#2f4c3a", "#54432a", "#3a3a55"];
+      ctx.fillStyle = cols[(i + row * 3) % cols.length];
+      ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); // head
+      ctx.fillRect(x - 10, y + 8, 20, 12); // shoulders
+      if((i + row) % 5 === 0){ ctx.fillStyle = "#d9c9a3"; ctx.fillRect(x - 10, y - 10, 20, 4); ctx.fillRect(x - 5, y - 15, 10, 6); } // hats
+    }
+  }
+  ctx.fillStyle = "#ffd54f"; ctx.font = "bold 15px Arial"; ctx.textAlign = "center";
+  ctx.fillText("★ MORRISTOWN RODEO NIGHTS ★", W / 2, 100);
+}
+function drawBullAndRider(){
+  var b = BULLS[bullIdx];
+  var bx = bullX, by = GROUND - 62 + bullY;
+  ctx.save(); ctx.translate(bx, by); ctx.rotate(bullRot);
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 62 - bullY, 96, 13, 0, 0, 7); ctx.fill();
+  // legs — kicking cycle
+  var kick = Math.sin(performance.now() / 90) * (state === "ride" ? 1 : 0.25);
+  ctx.strokeStyle = b.dark; ctx.lineWidth = 11; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-52, 34); ctx.lineTo(-58, 58 - kick * 12); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-30, 38); ctx.lineTo(-24, 60 + kick * 10); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(38, 38); ctx.lineTo(48, 58 + kick * 14); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(58, 32); ctx.lineTo(72, 52 - kick * 16); ctx.stroke();
+  ctx.lineCap = "butt";
+  // tail
+  ctx.strokeStyle = b.dark; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-78, -8); ctx.quadraticCurveTo(-94, 12, -88, 34 + kick * 8); ctx.stroke();
+  // body
+  var bg = ctx.createLinearGradient(0, -44, 0, 44);
+  bg.addColorStop(0, b.col); bg.addColorStop(1, b.dark);
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.ellipse(0, 0, 82, 42, 0, 0, 7); ctx.fill();
+  // hump
+  ctx.beginPath(); ctx.ellipse(28, -34, 30, 16, 0, 0, 7); ctx.fill();
+  // head (right, lowered, mad)
+  ctx.fillStyle = b.col; ctx.beginPath(); ctx.ellipse(88, 8, 26, 20, 0.3, 0, 7); ctx.fill();
+  ctx.fillStyle = b.dark; ctx.beginPath(); ctx.ellipse(104, 16, 12, 9, 0.3, 0, 7); ctx.fill(); // muzzle
+  ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(99, 13, 2.2, 0, 7); ctx.arc(108, 19, 2.2, 0, 7); ctx.fill();
+  ctx.fillStyle = "#ff5252"; ctx.beginPath(); ctx.arc(84, 0, 3.4, 0, 7); ctx.fill(); // eye
+  // horns
+  ctx.strokeStyle = "#e8dcc0"; ctx.lineWidth = 6; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(74, -8); ctx.quadraticCurveTo(62, -26, 50, -24); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(92, -10); ctx.quadraticCurveTo(88, -30, 78, -34); ctx.stroke();
+  ctx.lineCap = "butt";
+  // rope around the middle
+  ctx.strokeStyle = "#c9a227"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-6, -40); ctx.lineTo(-2, 40); ctx.stroke();
+  ctx.restore();
+
+  // rider (or the flying version of him)
+  if(fly) drawRiderFigure(fly.x, fly.y, fly.rot, true);
+  else if(state === "ride" || state === "between") drawRiderFigure(bx + 2, by - 66 + bullY * 0.4, balance / 100 * 0.62, false);
+}
+function drawRiderFigure(x, y, lean, airborne){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(lean);
+  // legs / chaps
+  ctx.fillStyle = "#6d4c41"; ctx.fillRect(-16, -6, 9, 30); ctx.fillRect(8, -6, 9, 30);
+  ctx.fillStyle = "#4e342e"; ctx.fillRect(-17, 20, 11, 7); ctx.fillRect(7, 20, 11, 7); // boots
+  // torso — green shirt
+  ctx.fillStyle = "#1faa44"; ctx.beginPath(); ctx.ellipse(0, -22, 13, 17, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = "#157a30"; ctx.fillRect(-13, -14, 26, 5); // belt line
+  // grip arm down to the rope
+  ctx.strokeStyle = "#1faa44"; ctx.lineWidth = 7; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(4, -16); ctx.lineTo(10, 2); ctx.stroke();
+  // free arm — waving for balance
+  var wave = airborne ? 2.4 : Math.sin(performance.now() / 130) * 0.55 - lean * 1.2;
+  ctx.beginPath(); ctx.moveTo(-6, -32);
+  ctx.lineTo(-6 + Math.cos(-2.2 + wave * 0.5) * 26, -32 + Math.sin(-2.2 + wave * 0.5) * 26); ctx.stroke();
+  ctx.lineCap = "butt";
+  ctx.fillStyle = "#e8b98a"; // hand
+  ctx.beginPath(); ctx.arc(-6 + Math.cos(-2.2 + wave * 0.5) * 28, -32 + Math.sin(-2.2 + wave * 0.5) * 28, 4.5, 0, 7); ctx.fill();
+  // head + cowboy hat
+  ctx.fillStyle = "#e8b98a"; ctx.beginPath(); ctx.arc(1, -46, 9.5, 0, 7); ctx.fill();
+  if(!airborne || fly.vy < 60){
+    ctx.fillStyle = "#f5e9d5";
+    ctx.beginPath(); ctx.ellipse(1, -53, 16, 5, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(1, -56, 8.5, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#39d353"; ctx.fillRect(-5, -54.5, 12, 3); // green hat band
+  }
+  ctx.restore();
+}
+function drawHUD(){
+  var b = BULLS[bullIdx];
+  // top-left: bull + clock
+  ctx.fillStyle = "rgba(15,5,2,.6)"; roundRect(10, 10, 252, 66, 9); ctx.fill();
+  ctx.fillStyle = "#ffb59d"; ctx.font = "bold 19px Arial"; ctx.textAlign = "left";
+  ctx.fillText("🐂 " + b.name, 22, 36);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 17px Arial";
+  ctx.fillText("⏱ " + Math.min(8, t).toFixed(1) + "s / 8.0s", 22, 62);
+  // top-right: style + total
+  ctx.fillStyle = "rgba(15,5,2,.6)"; roundRect(W - 222, 10, 212, 66, 9); ctx.fill();
+  ctx.fillStyle = "#ffd54f"; ctx.font = "bold 17px Arial"; ctx.textAlign = "right";
+  ctx.fillText("⭐ STYLE " + style, W - 22, 36);
+  ctx.fillStyle = "#fff";
+  ctx.fillText("TOTAL " + total, W - 22, 62);
+  // balance meter
+  var mw = 430, mx = W / 2 - mw / 2, my = 16;
+  ctx.fillStyle = "rgba(15,5,2,.65)"; roundRect(mx - 12, my - 6, mw + 24, 58, 10); ctx.fill();
+  var grad = ctx.createLinearGradient(mx, 0, mx + mw, 0);
+  grad.addColorStop(0, "#c62828"); grad.addColorStop(0.32, "#ffb340"); grad.addColorStop(0.5, "#39d353"); grad.addColorStop(0.68, "#ffb340"); grad.addColorStop(1, "#c62828");
+  ctx.fillStyle = grad; roundRect(mx, my + 8, mw, 16, 8); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(W / 2 - 1.5, my + 4, 3, 24);
+  // needle
+  var nx = W / 2 + (balance / 100) * (mw / 2);
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.moveTo(nx, my + 2); ctx.lineTo(nx - 8, my - 8 + 8); ctx.lineTo(nx + 8, my + 2); ctx.closePath(); ctx.fill();
+  ctx.fillRect(nx - 2.5, my + 2, 5, 28);
+  ctx.fillStyle = "#fff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+  ctx.fillText("◀ BALANCE ▶", W / 2, my + 46);
+  // announcer
+  ctx.fillStyle = "rgba(15,5,2,.7)"; roundRect(W / 2 - 330, H - 52, 660, 38, 9); ctx.fill();
+  ctx.fillStyle = "#ffe9b0"; ctx.font = "bold 18px Arial";
+  ctx.fillText(announce, W / 2, H - 27);
+}
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+/* ---------------- loop ---------------- */
+var last = performance.now();
+function loop(now){
+  var dt = Math.min(0.033, (now - last) / 1000); last = now;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------------- screens ---------------- */
+var menuEl = document.getElementById("menu");
+function startGame(){
+  bullIdx = 0; total = 0; results = [];
+  menuEl.style.display = "none";
+  document.getElementById("end").style.display = "none";
+  startRide();
+}
+function nextBull(){
+  if(state !== "between") return;
+  bullIdx = Math.min(BULLS.length - 1, bullIdx + 1);
+  document.getElementById("mid").style.display = "none";
+  startRide();
+}
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("againBtn").addEventListener("click", startGame);
+document.getElementById("nextBtn").addEventListener("click", nextBull);
+window.__game = {state:"menu", bull:"BONES", bullIdx:0, t:0, balance:0, balanceVel:0, style:0, rideScore:0, total:0, qualified:false, buckCount:0, lastBuckAt:-9, announce:""};
+})();
+</script>
+</body>
+</html>
