@@ -269,6 +269,7 @@ function collectEdits(){
   return edits;
 }
 function saveNow(){
+  if(window.__ddMpOnline && window.__ddMpOnline()) return;
   if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; }
   if(saveDisabled) return;
   try{
@@ -486,6 +487,7 @@ function doBreak(){
   var hit=raycast(eyePos(),lookDir(),9);
   if(!hit) return;
   setB(hit.x,hit.y,hit.z,EMPTY);
+  if(window.__ddOnBreak) window.__ddOnBreak(hit.x,hit.y,hit.z);
   buildWorldMesh();
   scheduleSave();
   blip(140,0.07);
@@ -499,6 +501,7 @@ function doPlace(){
   var r=0.3;
   if(x+1>player.pos.x-r && x<player.pos.x+r && z+1>player.pos.z-r && z<player.pos.z+r && y+1>player.pos.y && y<player.pos.y+1.8) return;
   setB(x,y,z,selBlock);
+  if(window.__ddOnPlace) window.__ddOnPlace(x,y,z,selBlock);
   buildWorldMesh();
   scheduleSave();
   blip(320,0.05);
@@ -833,7 +836,369 @@ addEventListener("resize",function(){
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
+
+/* ---- multiplayer bridge (shared-world layer, migration 068) ----
+   The online layer spliced at the bottom of this page reads and
+   nudges the world through these hooks. Offline they sit unused
+   and nothing about the game changes. */
+window.__ddHooks = {
+  player: function(){ return player; },
+  scene: function(){ return scene; },
+  started: function(){ return started; },
+  selBlock: function(){ return selBlock; },
+  setB: setB, getBfast: getBfast, buildWorldMesh: buildWorldMesh,
+  raycast: raycast, eyePos: eyePos, lookDir: lookDir,
+  doPlace: doPlace, doBreak: doBreak,
+  blocks: function(){ return blocks; },
+  pristine: function(){ return pristine; },
+  bidx: bidx, NAMES: NAMES, EMPTY: EMPTY
+};
 })();
 </script>
+<!-- ================= DD CRAFT MULTIPLAYER v1 =================
+     Shared world on the DD Chat backend (Supabase project
+     wwqorezsjerwpizvindp). Presence + movement + live block events
+     ride Realtime broadcast on channel "ddcraft-world"; the shared
+     world's memory is the game_blocks table (migration 068) —
+     REST upserts as blocks change, REST load on join.
+     Offline play is untouched: nothing here runs unless the player
+     arms ONLINE on the menu before starting. Talks to the game
+     through window.__ddHooks and the __ddOn* callbacks. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+  #mpRow { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #mpName { font-family: inherit; font-size: 16px; padding: 10px 14px; border-radius: 8px;
+    border: 2px solid #39d353; background: rgba(10,25,12,.85); color: #e8f5e9; text-align: center; width: 240px; }
+  #mpOnlineBtn { background: #123524; color: #b9f6ca; border: 2px solid #39d353; font-weight: bold;
+    font-size: 15px; padding: 11px 26px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  #mpOnlineBtn.on { background: #39d353; color: #04150a; }
+  #mpStatus { color: #cfe8d4; font-size: 13px; max-width: 300px; text-align: center; min-height: 16px; }
+  #mpBadge { position: fixed; top: 10px; left: 10px; z-index: 9; display: none;
+    background: rgba(10,25,12,.7); color: #b9f6ca; border: 2px solid #39d353; border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; font-family: inherit; }
+</style>
+<script>
+(function(){
+"use strict";
+var H = window.__ddHooks;
+var SB_URL = "https://wwqorezsjerwpizvindp.supabase.co";
+var SB_KEY = "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+var CH_NAME = "ddcraft-world";
+var SHARED_CAP = 6000;      /* newest shared edits loaded on join */
+var MAX_AVATARS = 8;        /* most other hands drawn at once */
+var OWNER_UIDS = ["49b7c1aa-ab10-46e0-ac98-121d18500a9e",
+                  "506bd3d7-a41d-484f-a025-750751cc3a37"];
+var EMPTY = H ? H.EMPTY : 0;
+
+var mpArmed = false;        /* ONLINE toggled on the menu */
+var mpOnline = false;       /* channel live */
+var mpName = "";
+var mpCid = "";
+var mpClient = null, mpChannel = null;
+var mpStash = null;         /* offline world, held while online */
+var mpSharedApplied = 0;
+var mpPersistOk = true;     /* false once game_blocks answers 404 */
+var mpPeers = {};           /* cid -> {name, group, tx,ty,tz, tyaw} */
+var mpLastSent = { x: 0, y: 0, z: 0, yaw: 0 };
+var mpMoveTimer = null;
+
+var nameById = {}, idByName = {};
+if (H) for (var id in H.NAMES) { nameById[id] = String(H.NAMES[id]).toLowerCase(); idByName[nameById[id]] = parseInt(id, 10); }
+
+function $(i){ return document.getElementById(i); }
+function mpSetStatus(t){ var s = $("mpStatus"); if (s) s.textContent = t || ""; }
+function mpBadge(){
+  var b = $("mpBadge"); if (!b) return;
+  if (!mpOnline){ b.style.display = "none"; return; }
+  var n = Object.keys(mpPeers).length;
+  b.textContent = "ONLINE \u2022 " + (n + 1) + (n === 0 ? " hand" : " hands") + " \u2022 " + mpName;
+  b.style.display = "block";
+}
+
+/* ---------- menu: name box + ONLINE toggle ---------- */
+function mpDefaultName(){
+  try {
+    var saved = localStorage.getItem("ddcraft_name");
+    if (saved) return saved;
+    var uid = localStorage.getItem("ddchat_uid");
+    if (uid && OWNER_UIDS.indexOf(uid) >= 0) return "Cowboy DD";
+    var chatName = localStorage.getItem("ddchat_name");
+    if (chatName) return chatName;
+    if (/[?&]host(=|&|$)/.test(location.search)) return "Cowboy DD";
+  } catch (e) {}
+  return "";
+}
+function mpInitMenu(){
+  var menu = $("menu"); if (!menu || $("mpRow")) return;
+  var row = document.createElement("div"); row.id = "mpRow";
+  var inp = document.createElement("input");
+  inp.id = "mpName"; inp.type = "text"; inp.maxLength = 20;
+  inp.placeholder = "Your name"; inp.value = mpDefaultName();
+  var btn = document.createElement("button");
+  btn.id = "mpOnlineBtn"; btn.type = "button"; btn.textContent = "ONLINE: OFF";
+  var st = document.createElement("div"); st.id = "mpStatus";
+  st.textContent = "Offline is your own yard. Online shares one world with every hand in it.";
+  btn.addEventListener("click", function(){
+    mpArmed = !mpArmed;
+    btn.classList.toggle("on", mpArmed);
+    btn.textContent = mpArmed ? "ONLINE: ON \u2014 TAP START" : "ONLINE: OFF";
+    mpSetStatus(mpArmed ? "You will join the shared world when you start."
+                        : "Offline is your own yard. Online shares one world with every hand in it.");
+  });
+  row.appendChild(inp); row.appendChild(btn); row.appendChild(st);
+  menu.appendChild(row);
+  var badge = document.createElement("div"); badge.id = "mpBadge";
+  document.body.appendChild(badge);
+}
+
+/* ---------- shared world: REST load + persist ---------- */
+function mpHeaders(extra){
+  var h = { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY };
+  if (extra) for (var k in extra) h[k] = extra[k];
+  return h;
+}
+function mpLoadShared(){
+  return fetch(SB_URL + "/rest/v1/game_blocks?select=x,y,z,block_type&order=updated_at.desc&limit=" + SHARED_CAP,
+               { headers: mpHeaders() })
+    .then(function(r){
+      if (!r.ok){ mpPersistOk = false; return []; }
+      return r.json();
+    })
+    .catch(function(){ mpPersistOk = false; return []; });
+}
+function mpPersistPlace(x, y, z, typeName){
+  if (!mpPersistOk) return;
+  fetch(SB_URL + "/rest/v1/game_blocks", {
+    method: "POST",
+    headers: mpHeaders({ "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" }),
+    body: JSON.stringify({ x: x, y: y, z: z, block_type: typeName, placed_by: mpName })
+  }).then(function(r){ if (r.status === 404) mpPersistOk = false; }).catch(function(){});
+}
+function mpPersistBreak(x, y, z){
+  if (!mpPersistOk) return;
+  if (H.pristine()[H.bidx(x, y, z)] === EMPTY) {
+    /* the cell was empty in the seed yard: the block there was a
+       hand's own, so its row simply goes away */
+    fetch(SB_URL + "/rest/v1/game_blocks?x=eq." + x + "&y=eq." + y + "&z=eq." + z,
+          { method: "DELETE", headers: mpHeaders() })
+      .then(function(r){ if (r.status === 404) mpPersistOk = false; }).catch(function(){});
+  } else {
+    /* a seed-yard block was cleared: leave a tombstone row so the
+       next hand to join sees the hole too */
+    mpPersistPlace(x, y, z, "empty");
+  }
+}
+
+/* ---------- avatars ---------- */
+var AV_COLORS = [0x39d353, 0xf0bd2a, 0x4fc3f7, 0xef5350, 0xba68c8, 0xffa726, 0x9ccc65, 0xf48fb1];
+function mpColorFor(name){
+  var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  return AV_COLORS[Math.abs(h) % AV_COLORS.length];
+}
+function mpNameSprite(name){
+  var c = document.createElement("canvas"); c.width = 256; c.height = 64;
+  var g = c.getContext("2d");
+  g.fillStyle = "rgba(6,20,10,0.65)"; g.fillRect(28, 10, 200, 44);
+  g.font = "bold 30px monospace"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "#eaffef"; g.fillText(name.slice(0, 16), 128, 33);
+  var tex = new THREE.CanvasTexture(c);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sp.scale.set(1.7, 0.42, 1); sp.position.y = 2.15;
+  return sp;
+}
+function mpMakeAvatar(name){
+  var grp = new THREE.Group();
+  var col = new THREE.MeshLambertMaterial({ color: mpColorFor(name) });
+  var dark = new THREE.MeshLambertMaterial({ color: 0x2b2118 });
+  var skin = new THREE.MeshLambertMaterial({ color: 0xd9a066 });
+  var legs = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.32), dark);
+  legs.position.y = 0.35;
+  var torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.65, 0.36), col);
+  torso.position.y = 1.02;
+  var head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.46), skin);
+  head.position.y = 1.57;
+  var brim = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.07, 0.3), dark);
+  brim.position.set(0, 1.72, 0.32);
+  var cap = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.5), col);
+  cap.position.y = 1.83;
+  grp.add(legs); grp.add(torso); grp.add(head); grp.add(brim); grp.add(cap);
+  grp.add(mpNameSprite(name));
+  return grp;
+}
+function mpSyncRoster(){
+  if (!mpChannel) return;
+  var state = mpChannel.presenceState();
+  var seen = {};
+  var keys = Object.keys(state);
+  var shown = 0;
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    if (k === mpCid) continue;
+    var meta = state[k] && state[k][0];
+    if (!meta || !meta.name) continue;
+    seen[k] = true;
+    var p = mpPeers[k];
+    if (!p) {
+      if (shown >= MAX_AVATARS) continue;
+      p = mpPeers[k] = { name: meta.name, group: mpMakeAvatar(meta.name),
+                         tx: meta.x || 0, ty: meta.y || 0, tz: meta.z || 0, tyaw: meta.yaw || 0 };
+      p.group.position.set(p.tx, p.ty, p.tz);
+      H.scene().add(p.group);
+    }
+    p.name = meta.name;
+    shown++;
+  }
+  for (var cid in mpPeers) {
+    if (!seen[cid]) { H.scene().remove(mpPeers[cid].group); delete mpPeers[cid]; }
+  }
+  var fresh = false;
+  for (var k2 in seen) if (!mpKnownPeers[k2]) { mpKnownPeers[k2] = true; fresh = true; }
+  for (var k3 in mpKnownPeers) if (!seen[k3] && k3 !== mpCid) delete mpKnownPeers[k3];
+  if (fresh && mpEditLog.length) setTimeout(mpCatchUp, 800);
+  mpBadge();
+}
+
+/* ---------- block events ---------- */
+function mpApplyRemote(x, y, z, typeName){
+  var t = (typeName === "empty") ? EMPTY : idByName[typeName];
+  if (t === undefined) return;
+  H.setB(x, y, z, t);
+  H.buildWorldMesh();
+}
+var mpEditLog = [];        /* my recent edits, for catch-up */
+var mpKnownPeers = {};     /* cids already caught up */
+function mpBroadcastBlock(op, x, y, z, typeName){
+  if (!mpChannel) return;
+  var msg = { type: "broadcast", event: "block",
+    payload: { op: op, x: x, y: y, z: z, t: typeName, by: mpName } };
+  mpChannel.send(msg);
+  /* broadcast is fire-and-forget: say it three times (0 / 0.7 / 2 s).
+     Setting the same cell again is harmless, and a dropped packet
+     no longer loses the block. (The game_blocks table is the deep
+     memory once migration 068 is in.) */
+  setTimeout(function(){ if (mpChannel) mpChannel.send(msg); }, 700);
+  setTimeout(function(){ if (mpChannel) mpChannel.send(msg); }, 2000);
+}
+function mpCatchUp(){
+  /* a new hand just walked in: hand them my recent edits so their
+     yard matches mine even if they missed the first saying */
+  var recent = mpEditLog.slice(-20);
+  for (var i = 0; i < recent.length; i++) {
+    var e = recent[i];
+    mpChannel.send({ type: "broadcast", event: "block",
+      payload: { op: e.t === "empty" ? "break" : "place", x: e.x, y: e.y, z: e.z, t: e.t, by: mpName } });
+  }
+}
+
+/* the game's own hands call these (see the bridge hooks) */
+window.__ddMpOnline = function(){ return mpOnline; };
+window.__ddOnPlace = function(x, y, z, t){
+  if (!mpOnline) return;
+  mpEditLog.push({ x: x, y: y, z: z, t: nameById[t] });
+  if (mpEditLog.length > 60) mpEditLog.shift();
+  mpBroadcastBlock("place", x, y, z, nameById[t]);
+  mpPersistPlace(x, y, z, nameById[t]);
+};
+window.__ddOnBreak = function(x, y, z){
+  if (!mpOnline) return;
+  mpEditLog.push({ x: x, y: y, z: z, t: "empty" });
+  if (mpEditLog.length > 60) mpEditLog.shift();
+  mpBroadcastBlock("break", x, y, z, "empty");
+  mpPersistBreak(x, y, z);
+};
+
+/* ---------- connect ---------- */
+function mpConnect(){
+  var inp = $("mpName");
+  mpName = (inp && inp.value || "").trim().slice(0, 20);
+  if (!mpName) mpName = "Hand #" + (1000 + Math.floor(Math.random() * 9000));
+  try { localStorage.setItem("ddcraft_name", mpName); } catch (e) {}
+  mpCid = mpName + ":" + Math.random().toString(36).slice(2, 8);
+  mpSetStatus("Joining the shared world...");
+  /* the shared world is the seed yard + every hand's edits:
+     hold the offline yard aside, start from the seed */
+  mpStash = H.blocks().slice();
+  H.blocks().set(H.pristine());
+  mpLoadShared().then(function(rows){
+    for (var i = 0; i < rows.length; i++) {
+      var t = (rows[i].block_type === "empty") ? EMPTY : idByName[rows[i].block_type];
+      if (t !== undefined) H.setB(rows[i].x, rows[i].y, rows[i].z, t);
+    }
+    mpSharedApplied = rows.length;
+    H.buildWorldMesh();
+    if (!mpPersistOk) mpSetStatus("Shared save is not switched on yet \u2014 building live only, this visit.");
+  });
+  if (!window.supabase) { mpSetStatus("Could not load the online engine \u2014 check your connection. Playing offline."); return; }
+  mpClient = window.supabase.createClient(SB_URL, SB_KEY, { realtime: { params: { eventsPerSecond: 20 } } });
+  mpChannel = mpClient.channel(CH_NAME, { config: { presence: { key: mpCid }, broadcast: { self: false } } });
+  mpChannel.on("presence", { event: "sync" }, mpSyncRoster);
+  mpChannel.on("broadcast", { event: "block" }, function(msg){
+    var p = msg.payload || {};
+    if (typeof p.x === "number") mpApplyRemote(p.x, p.y, p.z, p.t);
+  });
+  mpChannel.on("broadcast", { event: "move" }, function(msg){
+    var p = msg.payload || {};
+    if (!p.cid || p.cid === mpCid) return;
+    var peer = mpPeers[p.cid];
+    if (peer) { peer.tx = p.x; peer.ty = p.y; peer.tz = p.z; peer.tyaw = p.yaw; }
+  });
+  mpChannel.subscribe(function(status){
+    if (status === "SUBSCRIBED") {
+      mpOnline = true;
+      var s = window.__dd();
+      mpChannel.track({ name: mpName, x: s.x, y: s.y, z: s.z, yaw: s.yaw });
+      mpSetStatus("Online \u2014 one shared world. Everybody gets in.");
+      mpBadge();
+      if (mpMoveTimer) clearInterval(mpMoveTimer);
+      mpMoveTimer = setInterval(mpSendMove, 120);
+    }
+  });
+  requestAnimationFrame(mpAvatarStep);
+}
+function mpSendMove(){
+  if (!mpOnline || !mpChannel || !H.started()) return;
+  var s = window.__dd();
+  if (Math.abs(s.x - mpLastSent.x) < 0.05 && Math.abs(s.y - mpLastSent.y) < 0.05 &&
+      Math.abs(s.z - mpLastSent.z) < 0.05 && Math.abs(s.yaw - mpLastSent.yaw) < 0.02) return;
+  mpLastSent = { x: s.x, y: s.y, z: s.z, yaw: s.yaw };
+  mpChannel.send({ type: "broadcast", event: "move",
+    payload: { cid: mpCid, name: mpName, x: s.x, y: s.y, z: s.z, yaw: s.yaw } });
+  mpChannel.track({ name: mpName, x: s.x, y: s.y, z: s.z, yaw: s.yaw });
+}
+var mpLastFrame = performance.now();
+function mpAvatarStep(now){
+  requestAnimationFrame(mpAvatarStep);
+  var dt = Math.min(0.05, (now - mpLastFrame) / 1000); mpLastFrame = now;
+  if (!mpOnline) return;
+  var k = 1 - Math.pow(0.0001, dt); /* smooth chase on a ~8 Hz feed */
+  for (var cid in mpPeers) {
+    var p = mpPeers[cid], g = p.group;
+    g.position.x += (p.tx - g.position.x) * k;
+    g.position.y += (p.ty - g.position.y) * k;
+    g.position.z += (p.tz - g.position.z) * k;
+    g.rotation.y = p.tyaw + Math.PI;
+  }
+}
+
+/* read-only peek for automated checks */
+window.__ddMp = function(){
+  var peers = [];
+  for (var cid in mpPeers) {
+    var p = mpPeers[cid];
+    peers.push({ name: p.name, x: +p.group.position.x.toFixed(2),
+                 y: +p.group.position.y.toFixed(2), z: +p.group.position.z.toFixed(2) });
+  }
+  return { armed: mpArmed, online: mpOnline, name: mpName, peers: peers,
+           sharedApplied: mpSharedApplied, persistOk: mpPersistOk };
+};
+
+if (H) {
+  mpInitMenu();
+  $("startBtn").addEventListener("click", function(){ if (mpArmed && !mpOnline) mpConnect(); });
+}
+})();
+</script>
+<!-- =============== /DD CRAFT MULTIPLAYER v1 =============== -->
+
 </body>
 </html>
