@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DD JUMP — Dismukes Recruiting</title>
+<meta name="description" content="DD JUMP — a run-and-jump platform game for the DD Trade Network. Stomp the grumps, bump the blocks, raise the flag.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: #07090c; color: #e8f5e9; font-family: Arial, Helvetica, sans-serif; }
+  body { max-width: 980px; margin: 0 auto; padding: 10px; }
+  h1.logo { text-align: center; color: #39d353; font-size: 30px; letter-spacing: 2px; margin: 6px 0 2px; text-shadow: 0 0 18px rgba(57,211,83,.55); }
+  p.sub { text-align: center; color: #9ccc9c; font-size: 14px; margin-bottom: 8px; }
+  #wrap { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #0b0e14; border: 3px solid #39d353; border-radius: 10px; touch-action: none; }
+  .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(3,6,4,.85); border-radius: 10px; padding: 14px; text-align: center; }
+  .overlay h2 { color: #39d353; font-size: 30px; letter-spacing: 1px; }
+  .overlay p { color: #cfe8cf; font-size: 15px; max-width: 520px; line-height: 1.55; }
+  .bigbtn { background: #39d353; color: #04150a; border: none; font-weight: bold; font-size: 19px; padding: 14px 30px; border-radius: 10px; cursor: pointer; font-family: inherit; letter-spacing: 1px; }
+  .bigbtn:active { transform: scale(.96); }
+  #controls { display: none; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .cluster { display: flex; gap: 8px; align-items: flex-end; }
+  .cbtn { width: 62px; height: 62px; border-radius: 50%; border: 3px solid #39d353; background: #101c10; color: #e8f5e9; font-size: 13px; font-weight: bold; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cbtn small { display: block; font-size: 9px; color: #9ccc9c; font-weight: normal; }
+  .cbtn.on { background: #39d353; color: #04150a; transform: scale(.93); }
+  .cbtn.big { width: 70px; height: 70px; border-color: #ffd54f; color: #ffd54f; }
+  .cbtn.big.on { background: #ffd54f; color: #04150a; }
+  .links { text-align: center; margin-top: 14px; font-size: 15px; }
+  .links a { color: #39d353; font-weight: bold; }
+  .keys { text-align: center; color: #7a9a7a; font-size: 12px; margin-top: 8px; }
+  @media (max-width: 560px) { .cbtn { width: 54px; height: 54px; font-size: 11px; } .cbtn.big { width: 60px; height: 60px; } h1.logo { font-size: 24px; } .overlay h2 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<h1 class="logo">🖌️ DD JUMP</h1>
+<p class="sub">One painter, one roller, one long yard. Run it. Jump it. Flag it.</p>
+<div id="wrap">
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="overlay" id="menu">
+    <h2>DD JUMP</h2>
+    <p>Run the yard, stomp the grump-blobs flat, and bump the gold blocks from below to shake coins loose. Mind the pits — and run it all the way home to the <b>DISMUKES</b> flag.</p>
+    <p style="color:#9ccc9c">For the DD Trade Network — everybody gets in, everybody gets connected.</p>
+    <button class="bigbtn" id="startBtn">▶ START RUNNING</button>
+  </div>
+
+  <div class="overlay" id="end" style="display:none">
+    <h2 id="endTitle">🏆 FLAG RAISED!</h2>
+    <p id="endText"></p>
+    <button class="bigbtn" id="againBtn">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="cluster">
+    <button class="cbtn" id="bLeft">◀<small>MOVE</small></button>
+    <button class="cbtn" id="bRight">▶<small>MOVE</small></button>
+  </div>
+  <div class="cluster">
+    <button class="cbtn big" id="bJump">▲<small>JUMP</small></button>
+  </div>
+</div>
+
+<p class="keys">Computer: ◀ ▶ or A / D to run &bull; SPACE, W, or ▲ to jump &bull; land on grumps to stomp them &bull; hit gold blocks from below for coins.</p>
+<p class="links"><a href="../network/">&larr; Back to the Trade Network</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+
+<script>
+(function(){
+"use strict";
+var cv = document.getElementById("game"), ctx = cv.getContext("2d");
+var W = 960, H = 540, WORLD = 3400, GROUND_Y = 470, TILE = 40;
+
+/* ---------------- sound: tiny blips, no files ---------------- */
+var AC = null;
+function beep(f, d, type, v){
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || "square"; o.frequency.value = f;
+    g.gain.value = v || 0.05;
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + (d || 0.1));
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + (d || 0.1));
+  }catch(e){}
+}
+
+/* ---------------- level ---------------- */
+var SOLIDS = [
+  {x:0,    y:GROUND_Y, w:1000, h:70, ground:true},
+  {x:1090, y:GROUND_Y, w:910,  h:70, ground:true},
+  {x:2090, y:GROUND_Y, w:1310, h:70, ground:true},
+  // floating brick runs
+  {x:420,  y:330, w:40, h:40, brick:true}, {x:500, y:330, w:40, h:40, brick:true},
+  {x:1240, y:330, w:40, h:40, brick:true}, {x:1360, y:330, w:40, h:40, brick:true},
+  {x:2240, y:330, w:40, h:40, brick:true}, {x:2360, y:330, w:40, h:40, brick:true},
+  {x:2640, y:350, w:120, h:20, plat:true}, {x:2820, y:270, w:120, h:20, plat:true}
+];
+var COINBLOCKS = [
+  {x:460, y:330}, {x:1300, y:330}, {x:1320, y:230}, {x:2300, y:330}, {x:2680, y:310}, {x:2860, y:230}
+];
+var COIN_SPOTS = [
+  [620,400],[660,385],[700,400],[1020,330],[1050,300],[1560,400],[1600,385],[1640,400],
+  [2040,320],[2700,300],[2880,200],[3050,400],[3090,385]
+];
+var FOES = [
+  {x0:560,  x1:880,  x:640,  base:GROUND_Y},
+  {x0:1200, x1:1750, x:1450, base:GROUND_Y},
+  {x0:2150, x1:2550, x:2300, base:GROUND_Y},
+  {x0:2900, x1:3180, x:2980, base:GROUND_Y}
+];
+var FLAG = {x:3260, top:190, base:GROUND_Y};
+var CHECKS = [60, 1150, 2150];
+
+/* ---------------- state ---------------- */
+var state = "menu"; // menu | play | won | over
+var P, foes, coins, blocks, pops, parts, hearts, coinCount, score, camX, invuln, startT, winT;
+
+function reset(){
+  P = {x:60, y:GROUND_Y - 48, w:34, h:48, vx:0, vy:0, face:1, ground:false, run:0};
+  foes = FOES.map(function(f){
+    return {x:f.x, y:f.base - 30, w:38, h:30, x0:f.x0, x1:f.x1, base:f.base, vx:62, dead:false, squash:0, ph:Math.random()*6};
+  });
+  coins = COIN_SPOTS.map(function(c){ return {x:c[0], y:c[1], got:false, ph:Math.random()*6}; });
+  blocks = COINBLOCKS.map(function(b){ return {x:b.x, y:b.y, w:40, h:40, used:false, bump:0}; });
+  pops = []; parts = [];
+  hearts = 3; coinCount = 0; score = 0; camX = 0; invuln = 0;
+  startT = performance.now(); winT = 0;
+}
+reset();
+function allSolids(){ return SOLIDS.concat(blocks); }
+
+/* ---------------- input ---------------- */
+var In = {left:false, right:false, jump:false};
+var prevJump = false;
+function key(code, down){
+  if(code === "ArrowLeft"  || code === "KeyA") In.left = down;
+  else if(code === "ArrowRight" || code === "KeyD") In.right = down;
+  else if(code === "ArrowUp" || code === "KeyW" || code === "Space") In.jump = down;
+  else if(code === "Enter" && down && state !== "play") startGame();
+}
+window.addEventListener("keydown", function(e){
+  if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].indexOf(e.code) >= 0) e.preventDefault();
+  if(!e.repeat) key(e.code, true);
+});
+window.addEventListener("keyup", function(e){ key(e.code, false); });
+
+function holdBtn(id, prop){
+  var el = document.getElementById(id);
+  function on(e){ e.preventDefault(); In[prop] = true; el.classList.add("on"); }
+  function off(e){ if(e) e.preventDefault(); In[prop] = false; el.classList.remove("on"); }
+  el.addEventListener("pointerdown", on);
+  el.addEventListener("pointerup", off);
+  el.addEventListener("pointercancel", off);
+  el.addEventListener("pointerleave", off);
+  el.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+}
+holdBtn("bLeft", "left"); holdBtn("bRight", "right"); holdBtn("bJump", "jump");
+cv.addEventListener("touchstart", function(e){ e.preventDefault(); }, {passive:false});
+
+/* ---------------- helpers ---------------- */
+function overlap(a, b){ return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+function burst(x, y, n, col){
+  for(var i = 0; i < n; i++){
+    var a = Math.random() * 6.283, s = 60 + Math.random() * 150;
+    parts.push({x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s - 40, t:0.45, col:col});
+  }
+}
+function hurt(fromX){
+  hearts--; beep(140, 0.25, "sawtooth", 0.07);
+  burst(P.x + 17, P.y + 24, 10, "#ff8a80");
+  if(hearts <= 0){ state = "over"; showEnd(false); return; }
+  invuln = 1.6;
+  P.vx = (P.x + 17 < fromX ? -1 : 1) * 230; P.vy = -320;
+}
+function respawn(){
+  var cx = CHECKS[0];
+  for(var i = 0; i < CHECKS.length; i++) if(CHECKS[i] <= P.x) cx = CHECKS[i];
+  P.x = cx; P.y = GROUND_Y - 80; P.vx = 0; P.vy = 0; invuln = 1.6;
+}
+function bumpBlock(b){
+  if(b.used) { beep(180, 0.05, "square", 0.03); return; }
+  b.used = true; b.bump = 0.16;
+  coinCount++; score += 100;
+  pops.push({x:b.x + 20, y:b.y - 6, vy:-330, t:0.55});
+  beep(1180, 0.09, "sine", 0.06); setTimeout(function(){ beep(1560, 0.12, "sine", 0.05); }, 70);
+}
+
+/* ---------------- physics ---------------- */
+function movePlayer(dt){
+  var solids = allSolids();
+  P.x += P.vx * dt;
+  for(var i = 0; i < solids.length; i++){
+    var p = solids[i];
+    if(overlap(P, p)){
+      if(P.vx > 0) P.x = p.x - P.w; else if(P.vx < 0) P.x = p.x + p.w;
+    }
+  }
+  P.y += P.vy * dt;
+  P.ground = false;
+  for(var j = 0; j < solids.length; j++){
+    var q = solids[j];
+    if(overlap(P, q)){
+      if(P.vy > 0){ P.y = q.y - P.h; P.vy = 0; P.ground = true; }
+      else if(P.vy < 0){
+        P.y = q.y + q.h; P.vy = 0;
+        if(q.used !== undefined) bumpBlock(q);   // it is a coin block
+      }
+    }
+  }
+}
+
+function update(dt){
+  if(In.left){ P.vx = -255; P.face = -1; }
+  else if(In.right){ P.vx = 255; P.face = 1; }
+  else P.vx = 0;
+  if(P.ground && P.vx !== 0) P.run += dt * 11; else P.run = 0;
+
+  if(In.jump && !prevJump && P.ground){ P.vy = -690; beep(500, 0.08, "square", 0.04); }
+  prevJump = In.jump;
+
+  P.vy = Math.min(P.vy + 1750 * dt, 720);
+  movePlayer(dt);
+  if(P.x < 0) P.x = 0;
+  if(P.x > WORLD - P.w) P.x = WORLD - P.w;
+  if(P.y > 640){ hearts--; beep(120, 0.3, "sawtooth", 0.07); if(hearts <= 0){ state = "over"; showEnd(false); } else respawn(); }
+  if(invuln > 0) invuln -= dt;
+
+  blocks.forEach(function(b){ if(b.bump > 0) b.bump -= dt; });
+
+  foes.forEach(function(f){
+    if(f.dead) return;
+    f.x += f.vx * dt;
+    if(f.x < f.x0){ f.x = f.x0; f.vx = 62; }
+    if(f.x > f.x1){ f.x = f.x1; f.vx = -62; }
+    f.y = f.base - 30;
+    if(overlap(P, f)){
+      var stomp = P.vy > 60 && (P.y + P.h) - f.y < 20;
+      if(stomp){
+        f.dead = true; P.vy = -500; score += 100; beep(760, 0.1, "square", 0.06);
+        burst(f.x + 19, f.y + 10, 10, "#a1887f");
+      } else if(invuln <= 0){
+        hurt(f.x + 19);
+      }
+    }
+  });
+
+  coins.forEach(function(c){
+    if(c.got) return;
+    var dx = (P.x + 17) - c.x, dy = (P.y + 24) - c.y;
+    if(dx * dx + dy * dy < 36 * 36){
+      c.got = true; coinCount++; score += 100; beep(1320, 0.09, "sine", 0.06);
+      burst(c.x, c.y, 6, "#ffd54f");
+    }
+  });
+
+  for(var i = pops.length - 1; i >= 0; i--){
+    var pp = pops[i]; pp.t -= dt; pp.y += pp.vy * dt; pp.vy += 900 * dt;
+    if(pp.t <= 0) pops.splice(i, 1);
+  }
+  for(var k = parts.length - 1; k >= 0; k--){
+    var pt = parts[k]; pt.t -= dt;
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vy += 300 * dt;
+    if(pt.t <= 0) parts.splice(k, 1);
+  }
+
+  if(P.x + P.w >= FLAG.x - 4 && P.x <= FLAG.x + 10){
+    state = "won"; winT = (performance.now() - startT) / 1000; showEnd(true);
+  }
+
+  camX = Math.max(0, Math.min(WORLD - W, P.x + 17 - W / 2));
+  window.__game = {x: Math.round(P.x), y: Math.round(P.y), state: state, hearts: hearts, coins: coinCount, score: score, ground: P.ground};
+}
+
+/* ---------------- drawing ---------------- */
+function drawCoin(x, y, r, ph){
+  var sq = Math.abs(Math.cos(performance.now() / 240 + ph));
+  ctx.fillStyle = "#ffd54f";
+  ctx.beginPath(); ctx.ellipse(x, y, Math.max(2.5, r * sq), r, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#c89212"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(x, y, Math.max(2.5, r * sq), r, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = "#c89212"; ctx.font = "bold " + Math.round(r * 1.1) + "px Arial"; ctx.textAlign = "center";
+  if(sq > 0.35) ctx.fillText("$", x, y + r * 0.4);
+}
+function draw(){
+  var sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#79bdf0"); sky.addColorStop(0.75, "#c4e7ff"); sky.addColorStop(1, "#e6f5d8");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  for(var c = 0; c < 6; c++){
+    var cx = ((c * 470 + 130 - camX * 0.25) % (W + 220) + W + 220) % (W + 220) - 110, cy = 48 + (c % 3) * 42;
+    ctx.beginPath(); ctx.arc(cx, cy, 23, 0, 7); ctx.arc(cx + 25, cy + 5, 17, 0, 7); ctx.arc(cx - 26, cy + 6, 15, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = "#93c47d";
+  ctx.beginPath(); ctx.arc(300 - camX * 0.4, 490, 280, Math.PI, 0); ctx.arc(880 - camX * 0.4, 505, 330, Math.PI, 0); ctx.fill();
+
+  ctx.save(); ctx.translate(-camX, 0);
+
+  SOLIDS.forEach(function(p){
+    if(p.ground){
+      ctx.fillStyle = "#5da244"; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#79c25c"; ctx.fillRect(p.x, p.y, p.w, 14);
+      ctx.fillStyle = "#7a5230"; ctx.fillRect(p.x, p.y + 14, p.w, p.h - 14);
+      ctx.fillStyle = "#654321";
+      for(var d = p.x + 24; d < p.x + p.w - 10; d += 64) ctx.fillRect(d, p.y + 38, 14, 8);
+    } else if(p.brick){
+      ctx.fillStyle = "#b56545"; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = "#7c3f27"; ctx.lineWidth = 2; ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y + 20); ctx.lineTo(p.x + p.w, p.y + 20);
+      ctx.moveTo(p.x + 20, p.y); ctx.lineTo(p.x + 20, p.y + 20);
+      ctx.moveTo(p.x + 10, p.y + 20); ctx.lineTo(p.x + 10, p.y + 40);
+      ctx.moveTo(p.x + 30, p.y + 20); ctx.lineTo(p.x + 30, p.y + 40); ctx.stroke();
+    } else {
+      ctx.fillStyle = "#79c25c"; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#7a5230"; ctx.fillRect(p.x, p.y + 8, p.w, p.h - 8);
+      ctx.strokeStyle = "#3e6b2f"; ctx.lineWidth = 2; ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+    }
+  });
+
+  blocks.forEach(function(b){
+    var dy = b.bump > 0 ? -Math.sin((0.16 - b.bump) / 0.16 * Math.PI) * 8 : 0;
+    ctx.fillStyle = b.used ? "#a8873a" : "#f2b921";
+    ctx.fillRect(b.x, b.y + dy, b.w, b.h);
+    ctx.strokeStyle = b.used ? "#6f5620" : "#c89212"; ctx.lineWidth = 3;
+    ctx.strokeRect(b.x + 2, b.y + dy + 2, b.w - 4, b.h - 4);
+    ctx.fillStyle = b.used ? "#6f5620" : "#fff3c4";
+    ctx.font = "bold 24px Arial"; ctx.textAlign = "center";
+    ctx.fillText(b.used ? "·" : "?", b.x + 20, b.y + dy + 29);
+  });
+
+  coins.forEach(function(c){ if(!c.got) drawCoin(c.x, c.y + Math.sin(performance.now() / 380 + c.ph) * 3, 11, c.ph); });
+  pops.forEach(function(pp){ drawCoin(pp.x, pp.y, 11, 0); });
+
+  // flag pole + DISMUKES flag
+  ctx.fillStyle = "#9e9e9e"; ctx.fillRect(FLAG.x - 3, FLAG.top, 6, FLAG.base - FLAG.top);
+  ctx.fillStyle = "#ffd54f"; ctx.beginPath(); ctx.arc(FLAG.x, FLAG.top - 6, 7, 0, 7); ctx.fill();
+  var wave = Math.sin(performance.now() / 200) * 4;
+  ctx.fillStyle = "#1b7a33";
+  ctx.beginPath();
+  ctx.moveTo(FLAG.x + 3, FLAG.top + 2);
+  ctx.lineTo(FLAG.x + 118, FLAG.top + 12 + wave);
+  ctx.lineTo(FLAG.x + 3, FLAG.top + 34);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "bold 15px Arial"; ctx.textAlign = "left";
+  ctx.fillText("DISMUKES", FLAG.x + 12, FLAG.top + 23 + wave * 0.4);
+  ctx.fillStyle = "#5d4037"; ctx.fillRect(FLAG.x - 26, FLAG.base - 12, 52, 12);
+
+  foes.forEach(function(f){ if(!f.dead) drawGrump(f); });
+  drawPainter();
+
+  parts.forEach(function(pt){
+    ctx.globalAlpha = Math.max(0, pt.t * 2);
+    ctx.fillStyle = pt.col; ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+    ctx.globalAlpha = 1;
+  });
+  ctx.restore();
+
+  // HUD
+  ctx.font = "bold 24px Arial"; ctx.textAlign = "left";
+  for(var hh = 0; hh < 3; hh++){
+    ctx.fillStyle = hh < hearts ? "#ef5350" : "rgba(255,255,255,.25)";
+    ctx.fillText("♥", 16 + hh * 30, 34);
+  }
+  ctx.fillStyle = "#fff"; ctx.font = "bold 19px Arial";
+  ctx.fillText("SCORE " + score, 130, 33);
+  drawCoin(320, 25, 10, 0);
+  ctx.fillText("× " + coinCount, 336, 33);
+  ctx.textAlign = "right"; ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.font = "bold 15px Arial";
+  ctx.fillText("REACH THE FLAG ➜", W - 14, 30);
+}
+function drawGrump(f){
+  var cxp = f.x + 19, by = f.y + 30;
+  ctx.fillStyle = "#6d4c41";
+  ctx.beginPath(); ctx.arc(cxp, by - 4, 19, Math.PI, 0); ctx.fill();
+  ctx.fillRect(cxp - 19, by - 4, 38, 4);
+  ctx.fillStyle = "#4e342e";
+  ctx.fillRect(cxp - 14, by, 10, 5); ctx.fillRect(cxp + 4, by, 10, 5);
+  ctx.fillStyle = "#fff";
+  ctx.beginPath(); ctx.arc(cxp - 7, by - 13, 5.5, 0, 7); ctx.arc(cxp + 7, by - 13, 5.5, 0, 7); ctx.fill();
+  ctx.fillStyle = "#222";
+  var look = f.vx >= 0 ? 2 : -2;
+  ctx.beginPath(); ctx.arc(cxp - 7 + look, by - 12, 2.6, 0, 7); ctx.arc(cxp + 7 + look, by - 12, 2.6, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#2b1c16"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(cxp - 12, by - 22); ctx.lineTo(cxp - 2, by - 18);
+  ctx.moveTo(cxp + 12, by - 22); ctx.lineTo(cxp + 2, by - 18); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cxp, by - 2, 5, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+}
+function drawPainter(){
+  if(invuln > 0 && Math.floor(performance.now() / 90) % 2) return;
+  var x = P.x, y = P.y, f = P.face;
+  var legSwing = P.ground && P.vx !== 0 ? Math.sin(P.run) * 6 : 0;
+  // legs — overalls blue
+  ctx.fillStyle = "#2456a6";
+  ctx.fillRect(x + 6, y + 30, 9, 13 + (legSwing > 0 ? legSwing * 0.4 : 0));
+  ctx.fillRect(x + 19, y + 30, 9, 13 + (legSwing < 0 ? -legSwing * 0.4 : 0));
+  // boots
+  ctx.fillStyle = "#3e2723";
+  ctx.fillRect(x + 4, y + 43, 12, 5); ctx.fillRect(x + 18, y + 43, 12, 5);
+  // torso: green shirt + overall bib
+  ctx.fillStyle = "#39d353"; ctx.fillRect(x + 4, y + 14, 26, 18);
+  ctx.fillStyle = "#2456a6"; ctx.fillRect(x + 9, y + 20, 16, 12);
+  ctx.fillStyle = "#f2b921"; ctx.fillRect(x + 11, y + 22, 3, 3); ctx.fillRect(x + 20, y + 22, 3, 3);
+  // arm + roller, out front
+  ctx.strokeStyle = "#e8b08a"; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(x + 17, y + 18); ctx.lineTo(x + 17 + 13 * f, y + 24); ctx.stroke();
+  ctx.strokeStyle = "#5d4037"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x + 17 + 13 * f, y + 24); ctx.lineTo(x + 17 + 19 * f, y + 16); ctx.stroke();
+  ctx.fillStyle = "#f5f5f5";
+  ctx.fillRect(x + 17 + 19 * f - (f > 0 ? 2 : 9), y + 4, 11, 13);
+  ctx.fillStyle = "#d7ffd7";
+  ctx.fillRect(x + 17 + 19 * f - (f > 0 ? 2 : 9), y + 13, 11, 4);
+  // head
+  ctx.fillStyle = "#e8b08a";
+  ctx.beginPath(); ctx.arc(x + 17, y + 8, 9, 0, 7); ctx.fill();
+  // cap — green, brim toward facing
+  ctx.fillStyle = "#1b7a33";
+  ctx.beginPath(); ctx.arc(x + 17, y + 5, 10, Math.PI, 0); ctx.fill();
+  ctx.fillRect(x + 17 + (f > 0 ? 2 : -20), y + 3, 18, 4);
+  ctx.fillStyle = "#17301c";
+  ctx.beginPath(); ctx.arc(x + 17 + 4 * f, y + 9, 1.8, 0, 7); ctx.fill();
+}
+
+/* ---------------- loop ---------------- */
+var last = performance.now();
+function loop(now){
+  var dt = Math.min(0.033, (now - last) / 1000); last = now;
+  if(state === "play") update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------------- screens ---------------- */
+var menuEl = document.getElementById("menu"), endEl = document.getElementById("end");
+function startGame(){
+  reset();
+  state = "play";
+  menuEl.style.display = "none"; endEl.style.display = "none";
+  document.getElementById("controls").style.display = "flex";
+  beep(660, 0.09, "square", 0.05);
+}
+function showEnd(wonGame){
+  document.getElementById("endTitle").textContent = wonGame ? "🏆 FLAG RAISED!" : "💚 OUT OF HEARTS";
+  document.getElementById("endText").textContent = wonGame
+    ? "You reached the DISMUKES flag with " + coinCount + " coins and a score of " + score + " in " + winT.toFixed(1) + " seconds. Clean run, painter."
+    : "The painter ran out of hearts — " + coinCount + " coins and a score of " + score + " on the board. Dust off and run it again.";
+  endEl.style.display = "flex";
+}
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("againBtn").addEventListener("click", startGame);
+window.__game = {x: 60, y: GROUND_Y - 48, state: "menu", hearts: 3, coins: 0, score: 0, ground: false};
+})();
+</script>
+</body>
+</html>
