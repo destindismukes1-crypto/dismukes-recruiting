@@ -67,7 +67,7 @@
     <b>Phone:</b> left stick to move &bull; drag to look &bull; tap to break &bull; buttons to jump, fly, and place.<br>
     <b>Computer:</b> WASD to move &bull; mouse to look &bull; SPACE to jump &bull; F to fly &bull; click to break &bull; right-click to place &bull; keys 1&ndash;6 pick a block.
   </p>
-  <p id="err">The 3D engine could not load. Check your connection, then reload this page.</p>
+  <p id="err">The 3D engine could not load or start on this phone. Check your connection, then reload this page. If it keeps failing, open the page in Chrome.</p>
   <button class="bigbtn" id="startBtn" type="button">START BUILDING</button>
   <a href="../network/">&larr; Back to the Trade Network</a>
   <a href="../">dismukesrecruiting.com</a>
@@ -234,7 +234,14 @@ var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x87bfe8);
 scene.fog=new THREE.Fog(0x87bfe8,34,95);
 var camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,0.1,300);
-var renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
+var renderer;
+try{
+  renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"high-performance"});
+}catch(e){
+  document.getElementById("err").style.display="block";
+  document.getElementById("startBtn").style.display="none";
+  return;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 renderer.setSize(innerWidth,innerHeight);
 document.getElementById("game").appendChild(renderer.domElement);
@@ -243,7 +250,7 @@ var sun=new THREE.DirectionalLight(0xffffff,0.75);
 sun.position.set(30,50,20);
 scene.add(sun);
 
-var atlasTex=new THREE.Texture(atlasCanvas);
+var atlasTex=new THREE.CanvasTexture(atlasCanvas);
 atlasTex.magFilter=THREE.NearestFilter;
 atlasTex.minFilter=THREE.NearestFilter;
 atlasTex.generateMipmaps=false;
@@ -306,7 +313,7 @@ buildWorldMesh();
   g.fillText("DISMUKES RECRUITING",512,118);
   g.font="bold 54px Arial, sans-serif";
   g.fillText("EVERYBODY GETS IN",512,196);
-  var tex=new THREE.Texture(c); tex.magFilter=THREE.LinearFilter;
+  var tex=new THREE.CanvasTexture(c); tex.magFilter=THREE.LinearFilter;
   var sx=11, sz=13, gy=topY(sx,sz);
   var postMat=new THREE.MeshLambertMaterial({color:0x6b5232});
   var p1=new THREE.Mesh(new THREE.BoxGeometry(0.35,3.4,0.35),postMat);
