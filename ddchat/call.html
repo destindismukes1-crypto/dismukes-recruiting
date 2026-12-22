@@ -306,9 +306,57 @@ function ringStart(){
 }
 function ringStop(){
   ringing = false;
+  ringbackStop();
   var a = $("ringAudio");
   try { a.pause(); a.removeAttribute("src"); a.load(); } catch(e){}
   if (bridge) { try { bridge.callState("stopped"); } catch(e){} }
+}
+/* Ringback (2026-12-22 fix): the sound the CALLER hears
+   while the other side rings. ringStart() covers the app
+   (the bridge rings the phone) and a picked tone file on
+   the web; a web caller whose pick lives outside this
+   page (phone default) would still hear silence, so the
+   page falls back to a real US ringback — 440+480 Hz,
+   2 seconds on, 4 seconds off — made with WebAudio, no
+   file needed. ringStop() silences it like every tone. */
+var rbCtx = null, rbTimer = null;
+function ringbackStart(){
+  if (bridge || rbCtx) return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    rbCtx = new AC();
+    var gain = rbCtx.createGain();
+    gain.gain.value = 0;
+    gain.connect(rbCtx.destination);
+    [440, 480].forEach(function(f){
+      var o = rbCtx.createOscillator();
+      o.frequency.value = f;
+      o.connect(gain);
+      o.start();
+    });
+    var cycle = function(){
+      if (!rbCtx) return;
+      var t = rbCtx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(0.05, t);
+      gain.gain.setValueAtTime(0.05, t + 2);
+      gain.gain.linearRampToValueAtTime(0, t + 2.05);
+    };
+    cycle();
+    rbTimer = setInterval(cycle, 6000);
+  } catch(e){ rbCtx = null; }
+}
+function ringbackStop(){
+  if (rbTimer) { clearInterval(rbTimer); rbTimer = null; }
+  if (rbCtx) { try { rbCtx.close(); } catch(e){} rbCtx = null; }
+}
+function ringOutStart(){
+  ringStart();
+  if (bridge) return;
+  var choice = lsGet("ringtone") || "default";
+  if ({ hawk: 1, ring: 1, chime: 1, knock: 1, whistle: 1 }[choice]) return;
+  ringbackStart();
 }
 
 var call = null, muted = false, camOff = false, talkStart = 0, timerIv = null;
@@ -436,7 +484,7 @@ function onState(st, info){
     return;
   }
   if (st === "outgoing") { s.textContent = "Calling " + peerName + "…"; $("endBtn").classList.remove("hidden"); }
-  else if (st === "ringing-out") { s.textContent = "Ringing…"; }
+  else if (st === "ringing-out") { s.textContent = "Ringing…"; ringOutStart(); }
   else if (st === "incoming-wait") { s.textContent = "Getting the call ready…"; }
   else if (st === "incoming") {
     s.textContent = (callType === "video" ? "📹 " : "📞 ") + peerName + " is calling you";
