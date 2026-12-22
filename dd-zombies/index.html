@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="icon" href="data:,">
 <title>DD ZOMBIES — Dismukes Recruiting</title>
 <meta name="description" content="DD ZOMBIES — a phone-playable wave survival game for the DD Trade Network. One night watchman, one dark yard, round after round.">
 <style>
@@ -56,8 +57,8 @@
 
   <div class="overlay" id="menu">
     <h2>DD ZOMBIES</h2>
-    <p>Night shift at the yard. The dead come through the gates in <b>rounds</b> — every round, more of them, a step quicker. Drop them for <b style="color:#ffd54f">POINTS</b>, then spend those points at the glowing supply crate between rounds: faster fire, bigger magazine, harder hits.</p>
-    <p>📱 <b>Phone:</b> left thumb stick moves • hold the gold FIRE button — he aims at the nearest one in range for you.<br>🖥 <b>Desktop:</b> WASD move • mouse aims • click or SPACE fires • R reloads.</p>
+    <p>Night shift at the yard. The dead come through the gates in <b>rounds</b> — every round, more of them, a step quicker. From <b>Round 3</b> watch for <b style="color:#ff7043">RUNNERS</b>: lean, fast, orange-shirted, and frailer than the regular walkers. Drop them for <b style="color:#ffd54f">POINTS</b>, then spend those points at the glowing supply crate between rounds: faster fire, bigger magazine, harder hits — or save up 1500 for the <b>SHOTGUN</b>.</p>
+    <p>📱 <b>Phone:</b> left thumb stick moves • hold the gold FIRE button — he aims at the nearest one in range for you.<br>🖥 <b>Desktop:</b> WASD move • mouse aims • click or SPACE fires • R reloads • 1 base gun • 2 shotgun (once bought).</p>
     <button class="bigbtn" id="startBtn">START THE NIGHT SHIFT</button>
     <p style="color:#9ccc9c">For the DD Trade Network — everybody gets in, everybody gets connected.</p>
   </div>
@@ -73,6 +74,7 @@
 <div id="controls">
   <div class="hint">◀ LEFT STICK on the yard moves you.<br>He aims at the nearest one in range.</div>
   <div class="cluster">
+    <button class="cbtn" id="bSwap" disabled style="opacity:.45">SWAP<small id="swapInfo">NO SHOTGUN</small></button>
     <button class="cbtn" id="bReload">↻<small>RELOAD</small></button>
     <button class="cbtn fire" id="bFire">FIRE<small>HOLD</small></button>
   </div>
@@ -85,12 +87,13 @@
     <button class="shopbtn" id="buyRate">⚡ FASTER FIRE<small id="rateInfo"></small></button>
     <button class="shopbtn" id="buyMag">🔋 BIGGER MAGAZINE<small id="magInfo"></small></button>
     <button class="shopbtn" id="buyDmg">💥 HARDER HITS<small id="dmgInfo"></small></button>
+    <button class="shopbtn" id="buyShotgun">🔫 SHOTGUN<small id="sgInfo"></small></button>
     <button class="shopbtn next" id="nextRound">▶ NEXT ROUND</button>
   </div>
 </div>
 
 <p class="links"><a href="/network/">→ Back to the DD Trade Network</a> &nbsp;•&nbsp; <a href="/">→ Dismukes Recruiting home</a></p>
-<p class="keys">Keyboard: WASD / arrows move • mouse aim • click or SPACE fire • R reload • 1/2/3 buy at the crate • ENTER next round • P pause</p>
+<p class="keys">Keyboard: WASD / arrows move • mouse aim • click or SPACE fire • R reload • 1 base gun • 2 shotgun (once bought) • ENTER next round • P pause • Buy at the crate with the buttons above</p>
 
 <script>
 "use strict";
@@ -179,6 +182,8 @@ var bg = document.createElement('canvas'); bg.width = W; bg.height = H;
 /* ---------- game state ---------- */
 var RATE = [0.17, 0.125, 0.095, 0.07], MAG = [8, 12, 18, 26], DMG = [34, 50, 75, 110];
 var PRICE = { rate: [300, 450, 650], mag: [350, 500, 750], dmg: [400, 600, 900] };
+var SG_PRICE = 1500, SG_MAG = 6, SG_COOL = 0.75, SG_PELLETS = 5, SG_RELOAD = 1.6;
+var lastShot = { weapon: '', pellets: 0, spread: 0, at: 0 };
 var mode = 'menu'; /* menu | play | shop | over */
 var paused = false;
 var P = null, zombies = [], parts = [], tracers = [];
@@ -192,6 +197,7 @@ function newPlayer() {
   return {
     x: W / 2, y: H / 2 + 40, r: 15, hp: 100, maxhp: 100, face: -Math.PI / 2,
     ammo: MAG[0], reloading: 0, cool: 0, hurtT: 0,
+    weapon: 'gun', hasShotgun: false, sgAmmo: SG_MAG, sgReloading: 0,
     up: { rate: 0, mag: 0, dmg: 0 }
   };
 }
@@ -202,6 +208,7 @@ function startGame() {
   document.getElementById('end').style.display = 'none';
   document.getElementById('controls').style.display = 'flex';
   document.getElementById('quitBtn').style.display = '';
+  refreshSwapBtn();
   nextRound();
 }
 function nextRound() {
@@ -264,12 +271,42 @@ function refreshShop() {
   document.getElementById('dmgInfo').textContent = shopLine('dmg');
   var at = nearCrate();
   document.getElementById('shopInfo').textContent = at
-    ? 'You are at the crate. Points: ' + points + ' — tap a track to buy (or keys 1 / 2 / 3).'
+    ? 'You are at the crate. Points: ' + points + ' — tap a track or the shotgun to buy.'
     : 'Walk to the glowing crate in the yard to spend points. Points: ' + points + '. Next round starts on its own.';
   ['rate', 'mag', 'dmg'].forEach(function (k) {
     var btn = document.getElementById('buy' + k.charAt(0).toUpperCase() + k.slice(1));
     btn.disabled = !at || P.up[k] >= 3 || points < PRICE[k][P.up[k]];
   });
+  document.getElementById('sgInfo').textContent = P.hasShotgun
+    ? 'OWNED — press 2 or SWAP to carry it'
+    : 'One-time buy: 5-pellet spread, 6 shells — ' + SG_PRICE + ' pts';
+  document.getElementById('buyShotgun').disabled = !at || P.hasShotgun || points < SG_PRICE;
+  refreshSwapBtn();
+}
+function refreshSwapBtn() {
+  var b = document.getElementById('bSwap');
+  if (!b || !P) return;
+  b.disabled = !P.hasShotgun;
+  b.style.opacity = P.hasShotgun ? '1' : '.45';
+  document.getElementById('swapInfo').textContent = !P.hasShotgun ? 'NO SHOTGUN' : (P.weapon === 'shotgun' ? 'TO GUN (1)' : 'TO SHOTGUN (2)');
+}
+function buyShotgun() {
+  if (mode !== 'shop' || !nearCrate()) return;
+  if (!P || P.hasShotgun || points < SG_PRICE) return;
+  points -= SG_PRICE; P.hasShotgun = true; P.sgAmmo = SG_MAG;
+  buySnd(); refreshShop();
+}
+function swapWeapon(w) {
+  if (!P) return;
+  if (w === 'shotgun' && !P.hasShotgun) return;
+  if (w !== 'gun' && w !== 'shotgun') return;
+  if (P.weapon === w) return;
+  P.weapon = w; P.reloading = 0; P.sgReloading = 0; P.cool = Math.max(P.cool, 0.12);
+  tone(620, .06, 'square', .08); refreshSwapBtn();
+}
+function toggleWeapon() {
+  if (!P || !P.hasShotgun) return;
+  swapWeapon(P.weapon === 'shotgun' ? 'gun' : 'shotgun');
 }
 function buy(kind) {
   if (mode !== 'shop' || !nearCrate()) return;
@@ -282,17 +319,37 @@ function buy(kind) {
 document.getElementById('buyRate').addEventListener('click', function () { buy('rate'); });
 document.getElementById('buyMag').addEventListener('click', function () { buy('mag'); });
 document.getElementById('buyDmg').addEventListener('click', function () { buy('dmg'); });
+document.getElementById('buyShotgun').addEventListener('click', function () { buyShotgun(); });
 document.getElementById('nextRound').addEventListener('click', function () { if (mode === 'shop') nextRound(); });
 
 /* ---------- combat ---------- */
 function spawnZombie() {
   var g = GATES[Math.floor(Math.random() * GATES.length)];
-  zombies.push({
-    x: g.x + (Math.random() * 16 - 8), y: g.y + (Math.random() * 30 - 15), r: 15,
-    hp: 80 + round * 22, maxhp: 80 + round * 22,
-    sp: Math.min(138, 62 + round * 5 + Math.random() * 16),
-    ph: Math.random() * 6.28, biteT: 0
-  });
+  var baseHp = 80 + round * 22;
+  var baseSp = Math.min(138, 62 + round * 5 + Math.random() * 16);
+  var isRunner = false;
+  if (round >= 3) {
+    var share = Math.min(0.45, 0.18 + (round - 3) * 0.06);
+    isRunner = Math.random() < share;
+  }
+  if (isRunner) {
+    var rHp = Math.round(baseHp * 0.55);
+    zombies.push({
+      x: g.x + (Math.random() * 16 - 8), y: g.y + (Math.random() * 30 - 15), r: 12,
+      type: 'runner',
+      hp: rHp, maxhp: rHp,
+      sp: Math.min(230, baseSp * 1.6 + 18),
+      ph: Math.random() * 6.28, biteT: 0
+    });
+  } else {
+    zombies.push({
+      x: g.x + (Math.random() * 16 - 8), y: g.y + (Math.random() * 30 - 15), r: 15,
+      type: 'walker',
+      hp: baseHp, maxhp: baseHp,
+      sp: baseSp,
+      ph: Math.random() * 6.28, biteT: 0
+    });
+  }
 }
 function burst(x, y, col, n) {
   for (var i = 0; i < n; i++) {
@@ -301,11 +358,27 @@ function burst(x, y, col, n) {
   }
 }
 function startReload() {
-  if (!P || P.reloading > 0 || P.ammo >= MAG[P.up.mag]) return;
+  if (!P) return;
+  if (P.weapon === 'shotgun') {
+    if (P.sgReloading > 0 || P.sgAmmo >= SG_MAG) return;
+    P.sgReloading = SG_RELOAD; reloadSnd(); return;
+  }
+  if (P.reloading > 0 || P.ammo >= MAG[P.up.mag]) return;
   P.reloading = 1.1; reloadSnd();
 }
-function fire() {
-  var dx = Math.cos(P.face), dy = Math.sin(P.face), range = 470;
+function damageZombie(z, dmg) {
+  if (zombies.indexOf(z) === -1) return;
+  z.hp -= dmg; points += 10;
+  burst(z.x, z.y, '#5d7a3a', 5); hitSnd();
+  if (z.hp <= 0) {
+    points += 100; kills++;
+    burst(z.x, z.y, '#42591f', 14);
+    zombies.splice(zombies.indexOf(z), 1);
+    dieSnd();
+  }
+}
+function fireOne(angle, dmg, isPellet) {
+  var dx = Math.cos(angle), dy = Math.sin(angle), range = 470;
   var best = null, bestT = range;
   for (var i = 0; i < zombies.length; i++) {
     var z = zombies[i], rx = z.x - P.x, ry = z.y - P.y;
@@ -315,18 +388,24 @@ function fire() {
     if (Math.hypot(z.x - px, z.y - py) < z.r + 3 && t < bestT) { best = z; bestT = t; }
   }
   var ex = P.x + dx * (best ? bestT : range), ey = P.y + dy * (best ? bestT : range);
-  tracers.push({ x1: P.x + dx * 20, y1: P.y + dy * 20, x2: ex, y2: ey, life: 0.06 });
-  burst(P.x + dx * 24, P.y + dy * 24, '#ffd54f', 2);
+  tracers.push({ x1: P.x + dx * 20, y1: P.y + dy * 20, x2: ex, y2: ey, life: 0.09, pellet: !!isPellet, angle: angle });
+  if (best) damageZombie(best, dmg);
+  return best;
+}
+function fire() {
+  burst(P.x + Math.cos(P.face) * 24, P.y + Math.sin(P.face) * 24, '#ffd54f', 2);
   shotSnd();
-  if (best) {
-    best.hp -= DMG[P.up.dmg]; points += 10;
-    burst(best.x, best.y, '#5d7a3a', 5); hitSnd();
-    if (best.hp <= 0) {
-      points += 100; kills++;
-      burst(best.x, best.y, '#42591f', 14);
-      zombies.splice(zombies.indexOf(best), 1);
-      dieSnd();
-    }
+  lastShot = { weapon: 'gun', pellets: 1, spread: 0, at: timeNow };
+  fireOne(P.face, DMG[P.up.dmg], false);
+}
+function fireShotgun() {
+  burst(P.x + Math.cos(P.face) * 24, P.y + Math.sin(P.face) * 24, '#ffd54f', 5);
+  tone(120, .12, 'square', .22, 40); tone(70, .16, 'sine', .25, 35);
+  var offsets = [-0.16, -0.08, 0, 0.08, 0.16];
+  var pelletDmg = Math.max(10, Math.round(DMG[P.up.dmg] * 0.5));
+  lastShot = { weapon: 'shotgun', pellets: SG_PELLETS, spread: offsets[4] - offsets[0], at: timeNow };
+  for (var i = 0; i < offsets.length; i++) {
+    fireOne(P.face + offsets[i] + (Math.random() * 0.02 - 0.01), pelletDmg, true);
   }
 }
 
@@ -383,11 +462,18 @@ function update(dt) {
 
   /* reload + fire */
   if (P.reloading > 0) { P.reloading -= dt; if (P.reloading <= 0) P.ammo = MAG[P.up.mag]; }
+  if (P.sgReloading > 0) { P.sgReloading -= dt; if (P.sgReloading <= 0) P.sgAmmo = SG_MAG; }
   if (P.cool > 0) P.cool -= dt;
   if (P.hurtT > 0) P.hurtT -= dt;
-  if (firing && P.reloading <= 0) {
-    if (P.ammo <= 0) startReload();
-    else if (P.cool <= 0) { P.ammo--; P.cool = RATE[P.up.rate]; fire(); }
+  var anyReload = P.reloading > 0 || P.sgReloading > 0;
+  if (firing && !anyReload) {
+    if (P.weapon === 'shotgun') {
+      if (P.sgAmmo <= 0) startReload();
+      else if (P.cool <= 0) { P.sgAmmo--; P.cool = SG_COOL; fireShotgun(); }
+    } else {
+      if (P.ammo <= 0) startReload();
+      else if (P.cool <= 0) { P.ammo--; P.cool = RATE[P.up.rate]; fire(); }
+    }
   }
 
   if (mode === 'play') {
@@ -426,20 +512,22 @@ function update(dt) {
 
 /* ---------- draw ---------- */
 function drawZombie(z) {
-  var wob = Math.sin(timeNow * 7 + z.ph) * 0.14;
+  var runner = z.type === 'runner';
+  var wob = Math.sin(timeNow * (runner ? 13 : 7) + z.ph) * 0.14;
   var ang = Math.atan2(P.y - z.y, P.x - z.x);
   ctx.save(); ctx.translate(z.x, z.y);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(0, 5, 15, 6, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 5, runner ? 12 : 15, 6, 0, 0, 6.29); ctx.fill();
   ctx.rotate(ang);
-  ctx.strokeStyle = '#5d7050'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  if (runner) ctx.scale(1.15, 0.82);
+  ctx.strokeStyle = runner ? '#a83a1f' : '#5d7050'; ctx.lineWidth = runner ? 4 : 6; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(4, -8); ctx.lineTo(16 + Math.sin(timeNow * 7 + z.ph) * 2, -6);
   ctx.moveTo(4, 8); ctx.lineTo(16 - Math.sin(timeNow * 7 + z.ph) * 2, 6);
   ctx.stroke();
-  ctx.fillStyle = '#66795c'; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#55684e'; ctx.beginPath(); ctx.arc(-2, 0, 10, 0, 6.29); ctx.fill();
-  ctx.fillStyle = '#79896f'; ctx.beginPath(); ctx.arc(4 + wob * 6, 0, 8.5, 0, 6.29); ctx.fill();
+  ctx.fillStyle = runner ? '#e65100' : '#66795c'; ctx.beginPath(); ctx.arc(0, 0, runner ? 11.5 : 14, 0, 6.29); ctx.fill();
+  ctx.fillStyle = runner ? '#bf360c' : '#55684e'; ctx.beginPath(); ctx.arc(-2, 0, runner ? 8 : 10, 0, 6.29); ctx.fill();
+  ctx.fillStyle = runner ? '#ff8a50' : '#79896f'; ctx.beginPath(); ctx.arc(4 + wob * 6, 0, runner ? 7 : 8.5, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#ff3b30';
   ctx.beginPath(); ctx.arc(8, -3, 1.7, 0, 6.29); ctx.arc(8, 3, 1.7, 0, 6.29); ctx.fill();
   ctx.restore();
@@ -458,8 +546,8 @@ function drawPlayer() {
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.beginPath(); ctx.ellipse(0, 5, 15, 6, 0, 0, 6.29); ctx.fill();
   ctx.rotate(P.face);
-  ctx.strokeStyle = '#222'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(8, 5); ctx.lineTo(26, 4); ctx.stroke();
+  ctx.strokeStyle = '#222'; ctx.lineWidth = P.weapon === 'shotgun' ? 8 : 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(8, 5); ctx.lineTo(P.weapon === 'shotgun' ? 32 : 26, 4); ctx.stroke();
   if (touchFire || mouse.down || keys[' ']) { ctx.fillStyle = '#263238'; ctx.fillRect(14, -3, 12, 6); }
   ctx.fillStyle = P.hurtT > 0 ? '#c62828' : '#39d353';
   ctx.beginPath(); ctx.arc(0, 0, 14, 0, 6.29); ctx.fill();
@@ -510,7 +598,11 @@ function draw() {
     ctx.font = 'bold 15px Arial'; ctx.fillStyle = '#e8f5e9';
     ctx.fillText(mode === 'shop' ? 'CRATE OPEN' : 'ROUND ' + round, W / 2, 56);
     ctx.textAlign = 'right'; ctx.font = 'bold 15px Arial';
-    ctx.fillText(P.reloading > 0 ? 'RELOADING…' : 'AMMO ' + P.ammo + ' / ' + MAG[P.up.mag], W - 18, 27);
+    if (P.weapon === 'shotgun') {
+      ctx.fillText(P.sgReloading > 0 ? 'SHOTGUN RELOADING…' : 'SHOTGUN ' + P.sgAmmo + ' / ' + SG_MAG, W - 18, 27);
+    } else {
+      ctx.fillText(P.reloading > 0 ? 'RELOADING…' : 'GUN AMMO ' + P.ammo + ' / ' + MAG[P.up.mag], W - 18, 27);
+    }
     ctx.font = '13px Arial'; ctx.fillStyle = '#9ccc9c';
     ctx.fillText('LEFT: ' + (zombies.length + toSpawn) + ' • DOWN: ' + kills, W - 18, 48);
     if (mode === 'shop') {
@@ -592,6 +684,7 @@ function holdBtn(id, on, off) {
 }
 holdBtn('bFire', function () { touchFire = true; }, function () { touchFire = false; });
 holdBtn('bReload', function () { startReload(); }, null);
+document.getElementById('bSwap').addEventListener('click', function () { toggleWeapon(); });
 
 window.addEventListener('keydown', function (e) {
   var k = e.key.toLowerCase();
@@ -599,10 +692,11 @@ window.addEventListener('keydown', function (e) {
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].indexOf(k) !== -1) e.preventDefault();
   if (k === 'r') startReload();
   if (k === 'p' && P && mode !== 'menu' && mode !== 'over') paused = !paused;
+  if (P && mode !== 'menu' && mode !== 'over') {
+    if (k === '1') swapWeapon('gun');
+    if (k === '2') swapWeapon('shotgun');
+  }
   if (mode === 'shop') {
-    if (k === '1') buy('rate');
-    if (k === '2') buy('mag');
-    if (k === '3') buy('dmg');
     if (k === 'enter') nextRound();
   }
 });
@@ -630,8 +724,23 @@ window.__ddz = function () {
     zombies: zombies.length, toSpawn: toSpawn,
     hp: P ? P.hp : 0, ammo: P ? P.ammo : 0,
     px: P ? Math.round(P.x) : 0, py: P ? Math.round(P.y) : 0,
-    up: P ? { rate: P.up.rate, mag: P.up.mag, dmg: P.up.dmg } : null
+    up: P ? { rate: P.up.rate, mag: P.up.mag, dmg: P.up.dmg } : null,
+    weapon: P ? P.weapon : null, hasShotgun: P ? P.hasShotgun : false,
+    sgAmmo: P ? P.sgAmmo : 0, sgMag: SG_MAG, sgPrice: SG_PRICE,
+    tracers: tracers.length,
+    tracerAngles: tracers.map(function (t) { return t.angle; }),
+    lastShot: { weapon: lastShot.weapon, pellets: lastShot.pellets, spread: lastShot.spread },
+    zombieList: zombies.map(function (z) { return { type: z.type || 'walker', hp: z.hp, maxhp: z.maxhp, sp: Math.round(z.sp * 10) / 10, r: z.r, x: Math.round(z.x), y: Math.round(z.y) }; }),
+    nearCrate: nearCrate(),
+    swapBtn: (function () { var b = document.getElementById('bSwap'); return b ? { exists: true, disabled: b.disabled } : { exists: false }; })(),
+    buyShotgunDisabled: (function () { var b = document.getElementById('buyShotgun'); return b ? b.disabled : null; })()
   };
+};
+/* test hook: round/points setup only, spawning and combat stay in game code */
+window.__ddzSet = function (o) {
+  if (!o) return;
+  if (typeof o.round === 'number') round = o.round;
+  if (typeof o.points === 'number') points = o.points;
 };
 </script>
 </body>
