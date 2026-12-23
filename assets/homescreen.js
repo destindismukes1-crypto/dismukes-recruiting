@@ -26,6 +26,15 @@
    The last taps — Share, then "Add to Home Screen", then
    "Add" — are always the person's own. Everything around
    those taps is what this file makes easy.
+   LATE DEC 22 — EVEN EASIER (Destin: "make it easier for
+   them to put it on their home screen for both, and
+   upgrade both"): on Android, when the browser is holding
+   a real one-tap install offer, the strip's own button
+   fires it directly — the guide card in between is gone.
+   Once a phone says the app was installed, the strip and
+   every home-screen button on the page go away for good;
+   inside the installed app they never show at all, so no
+   button ever sits dead.
    ============================================================ */
 (function(){
   "use strict";
@@ -45,11 +54,32 @@
     window.navigator.standalone === true;
   var inApp = /(FBAN|FBAV|FB_IAB|Instagram|Messenger|CriOS|FxiOS|EdgiOS|Twitter|Line\/|Snapchat|TikTok)/i.test(ua);
   var isAndroid = /android/i.test(ua);
-  if (isStandalone) { window.DDHomeScreen = { open: function(){} }; return; }
+  if (isStandalone) {
+    /* Already on the home screen: no install button anywhere
+       on the page may sit there dead. */
+    var hst = document.createElement("style");
+    hst.textContent = ".dd-homescreen-btn{display:none!important}";
+    document.head.appendChild(hst);
+    window.DDHomeScreen = { open: function(){} };
+    return;
+  }
 
   var deferredInstall = null;
+  var stripGo = null;      /* the strip's action button, once painted */
+  function stripGoPaint(){
+    if (!stripGo) return;
+    stripGo.textContent = deferredInstall ? "PUT IT ON MY HOME SCREEN" : "SHOW ME";
+  }
   window.addEventListener("beforeinstallprompt", function(e){
-    e.preventDefault(); deferredInstall = e;
+    e.preventDefault(); deferredInstall = e; stripGoPaint();
+  });
+  window.addEventListener("appinstalled", function(){
+    /* The phone itself said "installed" — believe it, and
+       take every install ask on the page down for good. */
+    try { localStorage.setItem(LS_KEY, "1"); } catch(e){}
+    dismissed = true;
+    if (strip) { strip.remove(); strip = null; }
+    document.documentElement.classList.add("ddhs-done");
   });
 
   /* ---------- styles (self-contained, house colors) ---------- */
@@ -81,7 +111,8 @@
   + "font-size:52px;color:#1DB954;display:none;animation:ddhsbounce 1s ease-in-out infinite;"
   + "text-shadow:0 2px 12px rgba(0,0,0,.6);pointer-events:none}"
   + ".ddhs-arrow.on{display:block}"
-  + "@keyframes ddhsbounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(12px)}}";
+  + "@keyframes ddhsbounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(12px)}}"
+  + "html.ddhs-done .dd-homescreen-btn{display:none!important}";
   var st = document.createElement("style"); st.textContent = css;
   document.head.appendChild(st);
 
@@ -95,12 +126,24 @@
     strip = document.createElement("div");
     strip.className = "ddhs-strip";
     var words = (isIOS && inApp)
-      ? "📲 You're inside another app's browser — it can't put " + appName + " on your home screen. Tap SHOW ME for the way into Safari."
-      : "📲 Put " + appName + " on your home screen — like an app, no store, no download.";
+      ? "📲 You're inside another app's browser — it can't add to the home screen. SHOW ME shows the way into Safari."
+      : "📲 Put " + appName + " on your home screen — like an app, no store.";
     strip.innerHTML = '<div class="t">' + words + '</div>' +
       '<button class="go" type="button">SHOW ME</button>' +
       '<button class="x" type="button" aria-label="Close">✕</button>';
-    strip.querySelector(".go").addEventListener("click", openGuide);
+    stripGo = strip.querySelector(".go");
+    stripGoPaint();
+    stripGo.addEventListener("click", function(){
+      /* Android holding a real install offer: the strip tap
+         IS the install — no guide card standing in between. */
+      if (deferredInstall) {
+        var offer = deferredInstall; deferredInstall = null; stripGoPaint();
+        offer.prompt();
+        offer.userChoice.then(function(){}, function(){});
+        return;
+      }
+      openGuide();
+    });
     strip.querySelector(".x").addEventListener("click", function(){
       try { localStorage.setItem(LS_KEY, "1"); } catch(e){}
       dismissed = true; strip.remove(); strip = null;
