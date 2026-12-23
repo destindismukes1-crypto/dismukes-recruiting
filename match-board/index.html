@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Match Board — Dismukes Recruiting</title>
+<meta name="description" content="Match Board: Destin's crew desk. Owner sign-in only. By Dismukes Recruiting.">
+<meta property="og:title" content="Match Board — Dismukes Recruiting">
+<meta property="og:description" content="Match Board is the owner's crew desk — hands grouped by trade and place, matched to a company's need. Owner sign-in only.">
+<meta property="og:url" content="https://dismukesrecruiting.com/match-board/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="canonical" href="https://dismukesrecruiting.com/match-board/">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { text-align:center; font-size: 40px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
+  h2 { color:#39FF14; font-size: 26px; margin: 32px 0 8px; }
+  h3 { color:#FF6A00; margin: 20px 0 6px; font-size: 21px; }
+  p { font-size: 18px; margin: 10px 0; }
+  label { display:block; font-weight:bold; font-size:18px; margin:16px 0 6px; }
+  input, select { width:100%; padding:13px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:18px; font-family:inherit; }
+  input:focus, select:focus { outline:3px solid #FF6A00; }
+  .bigbtn { display:block; width:100%; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:20px; padding:15px 18px; border:none; border-radius:12px; cursor:pointer; margin:18px 0 6px; font-family:inherit; }
+  .bigbtn:disabled { opacity:.55; }
+  .clearbtn { background:#000; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:9px 12px; font-size:15px; cursor:pointer; font-family:inherit; margin:4px 4px 0 0; }
+  .status { min-height:24px; color:#39FF14; font-weight:bold; font-size:16px; }
+  .status.bad { color:#ff7b6b; }
+  .count-strip { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin:16px 0; }
+  .count-box { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:12px 8px; text-align:center; }
+  .count-box .num { display:block; font-size:32px; font-weight:bold; color:#39FF14; line-height:1.1; }
+  .count-box .lbl { font-size:14px; color:#ddd; }
+  .cluster { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:12px 16px; margin:12px 0; font-size:17px; }
+  .cluster .chead { font-size:19px; font-weight:bold; color:#fff; margin:0 0 6px; }
+  .cluster .chead .cnum { color:#39FF14; }
+  .region-line { margin:6px 0 6px 10px; font-size:16px; }
+  .region-line b { color:#FF6A00; }
+  .hand-row { background:#0d0d0d; border:1px solid #333; border-radius:10px; padding:12px 16px; margin:10px 0; font-size:16px; }
+  .hand-row .who { font-size:18px; }
+  .pill { display:inline-block; font-weight:bold; font-size:13px; padding:2px 9px; border-radius:20px; border:2px solid #39FF14; color:#39FF14; margin-left:6px; white-space:nowrap; }
+  .pill.gold { border-color:#FFD21F; color:#FFD21F; }
+  .pill.reply { border-color:#FF6A00; color:#FF6A00; }
+  .note { color:#bbb; font-size:16px; }
+  a { color:#39FF14; }
+  .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+</style>
+<link rel="stylesheet" href="../assets/site/easy-boards.css">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>if(!window.supabase)document.write('<script src="https:\/\/unpkg.com\/@supabase\/supabase-js@2"><\/script>');</script>
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="easy-board">
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script><script src="/assets/site/app-tabs.js?v=20261217-fluent3"></script>
+<div class="wrap">
+
+  <!-- THE DOOR — all a signed-out or non-owner visitor ever sees. -->
+  <div id="mbLocked">
+    <h1>🎯 MATCH BOARD — OWNER'S CREW DESK</h1>
+    <p class="byline">by Dismukes Recruiting</p>
+    <p style="text-align:center;">This room is Destin's. Sign in with the owner account to enter.</p>
+    <p class="status" id="mbLockStatus" role="status" aria-live="polite" style="text-align:center;">Checking your sign-in…</p>
+    <form id="mbLoginForm">
+      <label for="mbEmail">Owner email</label>
+      <input type="email" id="mbEmail" autocomplete="username" placeholder="the owner account email">
+      <label for="mbPass">Password</label>
+      <input type="password" id="mbPass" autocomplete="current-password" placeholder="the owner account password">
+      <button type="submit" class="bigbtn" id="mbLoginBtn">SIGN IN</button>
+    </form>
+    <p class="note" style="text-align:center;">Everybody else gets the door, not the room.</p>
+  </div>
+
+  <!-- THE ROOM — revealed only after the owner check passes. -->
+  <div id="mbRoom" hidden>
+  <h1>🎯 MATCH BOARD</h1>
+  <p class="byline">OWNER — Destin's crew desk · by Dismukes Recruiting</p>
+
+  <p>The big social sites suggest people to each other out of a machine. <strong>This is that machine, built for one business — yours.</strong> Every hand in the Trade Network wrote his own card: his trade, his town, his years. Match Board reads those real cards and lines the hands up by trade and by place, so the day a company signs and says <em>"I need painters near the Gulf,"</em> the answer is already standing in rows.</p>
+  <p class="note"><strong>Owner's eyes only.</strong> This board reads the same owner-only people list the network keeps for Destin alone. Members never see it, and nobody outside sees it. Every count on this page is counted live from the real cards — nothing is padded, and nobody is made up to fill a row.</p>
+
+  <p class="status" id="mbStatus" role="status" aria-live="polite">Signed in as the owner.</p>
+
+  <div class="count-strip" id="mbCounts" aria-label="The count">
+    <div class="count-box"><span class="num" id="mbCountHands">…</span><span class="lbl">HANDS ON THE BOARD</span></div>
+    <div class="count-box"><span class="num" id="mbCountCompanies">…</span><span class="lbl">COMPANIES IN THE NETWORK</span></div>
+    <div class="count-box"><span class="num" id="mbCountResumes">…</span><span class="lbl">HANDS WITH A RESUME ON FILE</span></div>
+  </div>
+  <p class="note" id="mbLoadNote">Loading the board…</p>
+
+  <h2>🆕 NEWEST HANDS</h2>
+  <p>The latest cards to land on the board, newest first — a fresh signup shows here the day he joins. (The date is the day his card was made or last touched up.)</p>
+  <div id="mbNewest"><p class="note">Loading…</p></div>
+
+  <h2>🧑‍🏭 CREW-READY CLUSTERS</h2>
+  <p>Hands lined up by trade, then by part of the country. A hand stands in <strong>every</strong> trade his own card names — his trade and his listed skills — so one man can be counted as a blaster <em>and</em> a painter, the same way he'd tell it himself. The names under each part of the country are the cluster.</p>
+  <div id="mbClusters"><p class="note">Loading…</p></div>
+
+  <h2>🎯 THE MATCHER</h2>
+  <p>A company names a trade and a place — this is the answer. Pick the trade and the where, and the matching hands line up by name. This is the piece to open the day a company signs.</p>
+  <label for="mbTrade">Trade needed</label>
+  <select id="mbTrade"></select>
+  <label for="mbWhere">Where — region or state</label>
+  <select id="mbWhere"></select>
+  <button type="button" class="bigbtn" id="mbFind">🎯 FIND HANDS</button>
+  <button type="button" class="bigbtn" id="mbRead" style="background:#FF6A00;">🔊 READ THE MATCHES TO ME</button>
+  <button type="button" class="clearbtn" id="mbReadStop" hidden>⏹ STOP READING</button>
+  <p class="status" id="mbMatchStatus" role="status" aria-live="polite"></p>
+  <div id="mbResults"></div>
+
+  <h2>🏢 COMPANIES</h2>
+  <p>Company cards that live in the network stand here, with what each one says it needs — in their own words. There is no signed-company list behind this page yet: when a company signs, it lands in Destin's hands first, and the matcher above is how its crew gets answered.</p>
+  <div id="mbCompanies"><p class="note">Loading…</p></div>
+
+  <p class="note">Straight words, like the rest of the house: a match on this board is a hand whose own card names that trade and place. It is not a promise the man is free that week — Destin makes the call and the intro, the way it has always worked here. Workers free, always. No job is guaranteed.</p>
+  </div>
+
+  <p class="foot">© 2026 Destin Alexander Dismukes — All Rights Reserved<br>
+  Dismukes Recruiting · (423) 523-9361 · destindismukes1@gmail.com</p>
+</div>
+<script>
+(function () {
+  var statusEl = document.getElementById("mbStatus");
+  var lockStatusEl = document.getElementById("mbLockStatus");
+  var loadNote = document.getElementById("mbLoadNote");
+  var matchStatus = document.getElementById("mbMatchStatus");
+  var db = null, session = null, roomOpen = false;
+  var hands = [], companies = [];
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function lockSay(t, bad) { lockStatusEl.textContent = t; lockStatusEl.className = "status" + (bad ? " bad" : ""); }
+  function sayM(t, bad) { matchStatus.textContent = t; matchStatus.className = "status" + (bad ? " bad" : ""); }
+
+  /* ---------- states & regions: read off each hand's own place words ---------- */
+  var STATES = { AL:"Alabama", AK:"Alaska", AZ:"Arizona", AR:"Arkansas", CA:"California", CO:"Colorado", CT:"Connecticut", DE:"Delaware", DC:"District of Columbia", FL:"Florida", GA:"Georgia", HI:"Hawaii", ID:"Idaho", IL:"Illinois", IN:"Indiana", IA:"Iowa", KS:"Kansas", KY:"Kentucky", LA:"Louisiana", ME:"Maine", MD:"Maryland", MA:"Massachusetts", MI:"Michigan", MN:"Minnesota", MS:"Mississippi", MO:"Missouri", MT:"Montana", NE:"Nebraska", NV:"Nevada", NH:"New Hampshire", NJ:"New Jersey", NM:"New Mexico", NY:"New York", NC:"North Carolina", ND:"North Dakota", OH:"Ohio", OK:"Oklahoma", OR:"Oregon", PA:"Pennsylvania", RI:"Rhode Island", SC:"South Carolina", SD:"South Dakota", TN:"Tennessee", TX:"Texas", UT:"Utah", VT:"Vermont", VA:"Virginia", WA:"Washington", WV:"West Virginia", WI:"Wisconsin", WY:"Wyoming" };
+  var NAME2ABBR = {}; Object.keys(STATES).forEach(function (k) { NAME2ABBR[STATES[k].toLowerCase()] = k; });
+  NAME2ABBR["tenn"] = "TN"; NAME2ABBR["ga"] = "GA"; NAME2ABBR["va"] = "VA";
+  function stateOf(place) {
+    var raw = String(place || "").trim();
+    if (!raw || /^not listed$/i.test(raw)) return null;
+    var low = raw.toLowerCase();
+    var names = Object.keys(NAME2ABBR).sort(function (a, b) { return b.length - a.length; });
+    for (var i = 0; i < names.length; i++) {
+      var nm = names[i];
+      if (nm.length > 2 && low.indexOf(nm) !== -1) return NAME2ABBR[nm];
+    }
+    var toks = raw.replace(/[^A-Za-z ]/g, " ").split(/\s+/).filter(Boolean);
+    for (var j = toks.length - 1; j >= 0; j--) {
+      var t = toks[j].toUpperCase();
+      if (STATES[t]) return t;
+      var tl = toks[j].toLowerCase();
+      if (NAME2ABBR[tl] && NAME2ABBR[tl].length === 2) return NAME2ABBR[tl];
+    }
+    return null;
+  }
+  var REGIONS = [
+    { name: "Gulf Coast", states: ["TX", "LA", "MS", "AL", "FL"] },
+    { name: "Southeast", states: ["TN", "KY", "GA", "NC", "SC", "VA", "WV"] },
+    { name: "Midwest", states: ["OH", "IN", "IL", "MI", "WI", "MN", "IA", "MO", "KS", "NE", "SD", "ND"] },
+    { name: "Northeast", states: ["ME", "NH", "VT", "MA", "RI", "CT", "NY", "NJ", "PA", "DE", "MD", "DC"] },
+    { name: "West", states: ["WA", "OR", "CA", "NV", "ID", "MT", "WY", "UT", "CO", "AZ", "NM", "AK", "HI"] }
+  ];
+  function regionOf(st) {
+    if (!st) return "Place not stated";
+    for (var i = 0; i < REGIONS.length; i++) if (REGIONS[i].states.indexOf(st) !== -1) return REGIONS[i].name;
+    return "Place not stated";
+  }
+
+  /* ---------- trade buckets: counted from the words on each man's own card ---------- */
+  var BUCKETS = [
+    { id: "blaster", label: "Blasters", icon: "💥", re: /blast/i },
+    { id: "painter", label: "Painters & Coaters", icon: "🎨", re: /paint|coat/i },
+    { id: "welder", label: "Welders", icon: "🔥", re: /weld/i },
+    { id: "fitter", label: "Fitters", icon: "🔧", re: /fitter|pipefit/i },
+    { id: "insulator", label: "Insulators", icon: "🧣", re: /insulat/i },
+    { id: "electrician", label: "Electricians", icon: "⚡", re: /electric/i },
+    { id: "mechanic", label: "Mechanics", icon: "🛠️", re: /mechanic/i },
+    { id: "operator", label: "Operators", icon: "🚜", re: /operator/i },
+    { id: "scaffold", label: "Scaffold Hands", icon: "🏗️", re: /scaffold|scalfold/i },
+    { id: "plaster", label: "Plaster & Drywall", icon: "🧱", re: /plaster|drywall|stucco/i },
+    { id: "construction", label: "Construction & General Hands", icon: "👷", re: /construction|labor|warehouse|clean/i },
+    { id: "industrial", label: "Industrial Hands", icon: "🏭", re: /industrial/i, fallback: true }
+  ];
+  function bucketsOf(p) {
+    var text = ((p.trade || "") + " " + (p.skills || "")).trim();
+    var hit = [];
+    BUCKETS.forEach(function (b) { if (!b.fallback && b.re.test(text)) hit.push(b.id); });
+    if (!hit.length) {
+      var fb = BUCKETS.filter(function (b) { return b.fallback && b.re.test(text); })[0];
+      hit.push(fb ? fb.id : "other");
+    }
+    return hit;
+  }
+  function bucketById(id) {
+    if (id === "other") return { id: "other", label: "Other Hands — his card in his own words", icon: "🧑‍🏭" };
+    return BUCKETS.filter(function (b) { return b.id === id; })[0];
+  }
+
+  function fmtDate(ts) {
+    if (!ts) return "";
+    var d = new Date(ts);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  }
+  function handFacts(p) {
+    var bits = [];
+    if (p.trade) bits.push(esc(p.trade));
+    if (p.place) bits.push(esc(p.place));
+    if (p.years != null && p.years !== "") bits.push(esc(p.years) + " yrs");
+    if (p.certs) bits.push(esc(p.certs));
+    if (p.travel) bits.push("Travel: " + esc(p.travel));
+    return bits.join(" · ");
+  }
+  function handRow(p, extra) {
+    return "<div class='hand-row'><span class='who'><b>" + esc(p.display_name) + "</b></span>" +
+      (p.resume_on_file ? "<span class='pill gold'>📄 RESUME ON FILE</span>" : "") +
+      (p.is_friend ? "<span class='pill reply'>FRIEND</span>" : "") +
+      (extra || "") +
+      "<br><span class='note'>" + handFacts(p) + "</span></div>";
+  }
+
+  /* ---------- the board ---------- */
+  function renderBoard() {
+    document.getElementById("mbCountHands").textContent = hands.length;
+    document.getElementById("mbCountCompanies").textContent = companies.length;
+    document.getElementById("mbCountResumes").textContent = hands.filter(function (p) { return p.resume_on_file; }).length;
+    loadNote.textContent = "Counted live from the real cards on " + fmtDate(new Date().toISOString()) + " — the same people list only the owner sees.";
+
+    /* newest hands: freshest card first */
+    var newest = hands.slice().sort(function (a, b) { return String(b.updated_at || "").localeCompare(String(a.updated_at || "")); }).slice(0, 6);
+    var nEl = document.getElementById("mbNewest");
+    if (!newest.length) { nEl.innerHTML = "<p class='note'>No hands on the board yet. Nothing is made up to fill it.</p>"; }
+    else nEl.innerHTML = newest.map(function (p) {
+      return handRow(p, p.updated_at ? "<span class='pill'>" + esc(fmtDate(p.updated_at)) + "</span>" : "");
+    }).join("");
+
+    /* crew-ready clusters: trade bucket × region */
+    var byBucket = {};
+    hands.forEach(function (p) {
+      bucketsOf(p).forEach(function (bid) {
+        (byBucket[bid] = byBucket[bid] || []).push(p);
+      });
+    });
+    var order = BUCKETS.map(function (b) { return b.id; }).concat(["other"]);
+    var cEl = document.getElementById("mbClusters");
+    var html = "";
+    order.forEach(function (bid) {
+      var list = byBucket[bid];
+      if (!list || !list.length) return;
+      var b = bucketById(bid);
+      var byRegion = {};
+      list.forEach(function (p) { var r = regionOf(stateOf(p.place)); (byRegion[r] = byRegion[r] || []).push(p); });
+      var regionNames = Object.keys(byRegion).sort(function (a, c) { return byRegion[c].length - byRegion[a].length; });
+      html += "<div class='cluster'><p class='chead'>" + b.icon + " " + esc(b.label) + " — <span class='cnum'>" + list.length + (list.length === 1 ? " hand" : " hands") + "</span></p>";
+      regionNames.forEach(function (r) {
+        var names = byRegion[r].map(function (p) { return esc(p.display_name) + " (" + esc(p.place || "place not stated") + ")"; }).join(", ");
+        html += "<p class='region-line'><b>" + esc(r) + " — " + byRegion[r].length + ":</b> " + names + "</p>";
+      });
+      html += "</div>";
+    });
+    cEl.innerHTML = html || "<p class='note'>No clusters yet — the board fills as hands join.</p>";
+
+    /* matcher dropdowns: trades with live counts, regions & states that really occur */
+    var tSel = document.getElementById("mbTrade");
+    var tHtml = "<option value='any'>Any trade</option>";
+    order.forEach(function (bid) {
+      var b = bucketById(bid);
+      var n = (byBucket[bid] || []).length;
+      tHtml += "<option value='" + bid + "'>" + esc(b.label) + " (" + n + ")</option>";
+    });
+    tSel.innerHTML = tHtml;
+
+    var wSel = document.getElementById("mbWhere");
+    var presentRegions = {}, presentStates = {};
+    hands.forEach(function (p) { var st = stateOf(p.place); presentRegions[regionOf(st)] = true; if (st) presentStates[st] = true; });
+    var wHtml = "<option value='any'>Anywhere</option>";
+    REGIONS.forEach(function (r) { if (presentRegions[r.name]) wHtml += "<option value='region:" + esc(r.name) + "'>" + esc(r.name) + "</option>"; });
+    Object.keys(presentStates).sort().forEach(function (st) { wHtml += "<option value='state:" + st + "'>" + esc(STATES[st]) + " (" + st + ")</option>"; });
+    if (presentRegions["Place not stated"]) wHtml += "<option value='region:Place not stated'>Place not stated</option>";
+    wSel.innerHTML = wHtml;
+
+    /* companies */
+    var coEl = document.getElementById("mbCompanies");
+    if (!companies.length) {
+      coEl.innerHTML = "<p class='note'>No company cards in the network yet — that is the honest count today. The first company that joins or signs lands here, and the matcher above answers it.</p>";
+    } else {
+      coEl.innerHTML = companies.map(function (p) {
+        return "<div class='hand-row'><span class='who'><b>" + esc(p.display_name) + "</b></span><span class='pill'>COMPANY</span>" +
+          "<br><span class='note'>" + handFacts(p) + "</span>" +
+          (p.looking ? "<br>Says it needs: " + esc(p.looking) : "") + "</div>";
+      }).join("");
+    }
+
+    runMatch();
+  }
+
+  function currentMatches() {
+    var t = document.getElementById("mbTrade").value;
+    var w = document.getElementById("mbWhere").value;
+    return hands.filter(function (p) {
+      if (t !== "any" && bucketsOf(p).indexOf(t) === -1) return false;
+      if (w !== "any") {
+        var parts = w.split(":"), kind = parts[0], val = parts.slice(1).join(":");
+        var st = stateOf(p.place);
+        if (kind === "state" && st !== val) return false;
+        if (kind === "region" && regionOf(st) !== val) return false;
+      }
+      return true;
+    }).sort(function (a, b) { return String(b.updated_at || "").localeCompare(String(a.updated_at || "")); });
+  }
+  function matchSentence(list) {
+    var t = document.getElementById("mbTrade");
+    var w = document.getElementById("mbWhere");
+    var tLabel = t.options[t.selectedIndex] ? t.options[t.selectedIndex].textContent.replace(/\s*\(\d+\)\s*$/, "") : "Any trade";
+    var wLabel = w.options[w.selectedIndex] ? w.options[w.selectedIndex].textContent : "Anywhere";
+    return list.length + (list.length === 1 ? " hand matches" : " hands match") + " — " + tLabel + " · " + wLabel + ".";
+  }
+  function runMatch() {
+    var list = currentMatches();
+    var rEl = document.getElementById("mbResults");
+    if (!list.length) {
+      rEl.innerHTML = "<p class='note'>No hands match that yet — that is the honest count, not a broken board. When a hand with that trade or place joins, he lands here on his own.</p>";
+    } else {
+      rEl.innerHTML = list.map(function (p) { return handRow(p); }).join("");
+    }
+    sayM("✅ " + matchSentence(list));
+  }
+  document.getElementById("mbTrade").addEventListener("change", runMatch);
+  document.getElementById("mbWhere").addEventListener("change", runMatch);
+  document.getElementById("mbFind").addEventListener("click", function () {
+    runMatch();
+    document.getElementById("mbResults").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  /* ---------- read the matches to me (man's voice only, same rule as the house) ---------- */
+  function manVoice() {
+    if (!window.speechSynthesis) return null;
+    var vs = speechSynthesis.getVoices() || [];
+    var male = /\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
+    var en = vs.filter(function (x) { return /^en/i.test(x.lang || ""); });
+    return en.filter(function (x) { return male.test(x.name || ""); })[0] || null;
+  }
+  var readStop = document.getElementById("mbReadStop");
+  readStop.addEventListener("click", function () { if (window.speechSynthesis) speechSynthesis.cancel(); sayM("Stopped."); readStop.hidden = true; });
+  document.getElementById("mbRead").addEventListener("click", function () {
+    if (!window.speechSynthesis) { sayM("This phone browser cannot read out loud.", true); return; }
+    var voice = manVoice();
+    if (!voice) { sayM("No man's voice found on this phone yet, so I will not use the wrong voice. Add a man's English voice in your phone speech settings, then tap again.", true); return; }
+    var list = currentMatches();
+    var text = matchSentence(list);
+    list.forEach(function (p) {
+      text += " " + p.display_name + ". " + (p.trade || "") + ". " + (p.place || "") + (p.years != null && p.years !== "" ? ". " + p.years + " years." : ".") + (p.resume_on_file ? " Resume on file." : "");
+    });
+    var u = new SpeechSynthesisUtterance(text);
+    u.voice = voice; u.lang = voice.lang; u.rate = 1;
+    u.onend = function () { sayM("Done reading."); readStop.hidden = true; };
+    u.onerror = function () { sayM("The reading stopped. Tap READ THE MATCHES again.", true); readStop.hidden = true; };
+    speechSynthesis.cancel(); readStop.hidden = false;
+    sayM("Reading in " + voice.name + " — tap STOP READING any time.");
+    speechSynthesis.speak(u);
+  });
+  if (window.speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = function () {};
+
+  /* ---------- load the board from the owner-only people list ---------- */
+  function loadBoard() {
+    loadNote.textContent = "Loading the board…";
+    db.rpc("network_people_owner").then(function (r) {
+      if (r.error) {
+        loadNote.textContent = "The board could not load just now — nobody was counted or made up.";
+        document.getElementById("mbNewest").innerHTML = "<p class='note'><strong>The board could not load.</strong></p><button type='button' class='clearbtn' id='mbRetry'>🔄 TRY AGAIN</button>";
+        var rb = document.getElementById("mbRetry");
+        if (rb) rb.addEventListener("click", function () { rb.disabled = true; rb.textContent = "⏳ TRYING AGAIN…"; loadBoard(); });
+        return;
+      }
+      var rows = (r.data || []).filter(function (p) { return p.kind === "owner" || p.kind === "worker" || p.kind === "company" || p.is_friend; });
+      hands = rows.filter(function (p) { return p.kind === "worker"; });
+      companies = rows.filter(function (p) { return p.kind === "company"; });
+      renderBoard();
+    });
+  }
+
+  /* ---------- the gate: the room opens for the owner account alone ----------
+     Same pattern as Pitch Hawk and the site's other owner tools: a Supabase
+     session, then the caller's own network profile must be the one Owner
+     profile (kind = "owner"). The people list itself is owner-only on the
+     server too (network_people_owner returns rows only to the owner), so
+     the data never leaves the back office even if this door is picked at. */
+  function openRoom() {
+    if (roomOpen) return;
+    roomOpen = true;
+    document.getElementById("mbLocked").hidden = true;
+    document.getElementById("mbRoom").hidden = false;
+    statusEl.textContent = "Signed in as Destin — Match Board is open, and the board is yours alone.";
+    loadBoard();
+  }
+  function checkGate() {
+    if (!db) { lockSay("Sign-in could not load here — the room stays locked.", true); return; }
+    db.auth.getSession().then(function (r) {
+      session = (r.data && r.data.session) || null;
+      if (!session) { lockSay("Sign in with the owner account to enter."); return; }
+      db.from("network_profiles").select("kind").eq("owner_id", session.user.id).maybeSingle().then(function (pr) {
+        if (!pr.error && pr.data && pr.data.kind === "owner") { openRoom(); }
+        else { lockSay("That account is signed in, but it is not the owner account. This room is Destin's.", true); }
+      });
+    });
+  }
+  document.getElementById("mbLoginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!db) { lockSay("Sign-in could not load here — the room stays locked.", true); return; }
+    var email = document.getElementById("mbEmail").value.trim();
+    var pass = document.getElementById("mbPass").value;
+    if (!email || !pass) { lockSay("Put the owner email and the password, then tap SIGN IN.", true); return; }
+    var btn = document.getElementById("mbLoginBtn");
+    btn.disabled = true; lockSay("Signing in…");
+    db.auth.signInWithPassword({ email: email, password: pass }).then(function (r) {
+      btn.disabled = false;
+      if (r.error) { lockSay("That sign-in did not take — check the email and password and try again.", true); return; }
+      checkGate();
+    });
+  });
+  function init() {
+    if (window.supabase) {
+      try { db = window.supabase.createClient("https://wwqorezsjerwpizvindp.supabase.co", "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu", { auth: { flowType: "implicit", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } }); } catch (e) { db = null; }
+    }
+    checkGate();
+  }
+  init();
+})();
+</script>
+<footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
+</body>
+</html>
