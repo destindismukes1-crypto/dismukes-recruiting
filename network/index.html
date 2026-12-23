@@ -856,6 +856,17 @@ body.dd-sun .start-go{background:#fff!important;color:#000!important;border-colo
 .invite-row{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}
 body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invite-row a{background:#fff!important;color:#000!important;border-color:#000!important}
 @media(max-width:560px){.invite-row{grid-template-columns:repeat(3,1fr);gap:7px}.invite-row button,.invite-row a{font-size:14px;padding:9px 4px;min-height:52px}.start-step{align-items:flex-start}}
+/* Dec 23, 2026 - Discovery + self-sharing: suggested people,
+   companies to follow, share-out buttons. Public profiles only,
+   contact never shows, contact goes through Destin. */
+.sugg-card{border:3px solid #39FF14}
+.sugg-note{font-size:.95rem}
+.sugg-reason{color:#39FF14;font-weight:700}
+.share-out-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.share-out-row button:active{transform:scale(.97);filter:brightness(1.4)}
+.share-out-row button{min-height:48px;flex:1 1 30%;display:flex;align-items:center;justify-content:center;border:2px solid #39FF14;border-radius:12px;background:#071207;color:#fff;font:900 15px Arial,sans-serif;padding:9px 6px;cursor:pointer;text-align:center}
+#myInviteQr{display:block;margin:10px auto;background:#fff;padding:8px;border-radius:10px;max-width:220px;width:100%;height:auto}
+#myInviteLink{word-break:break-all;font-weight:700}
 /* Dec 23: the Me invite card rides small — one glance, three taps.
    Tight padding and type, a short one-line heading, and an empty
    status line that takes no room until it has words. */
@@ -1052,6 +1063,16 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 <p class="small">Tap a trade. These are real filters inside the network, not groups with made-up counts.</p>
 <div class="trade-rooms" id="tradeRooms"><p>Loading real trades…</p></div>
 <div id="exploreResults" hidden></div>
+</div>
+<div class="card sugg-card" id="suggestCard" hidden>
+<h3>👥 PEOPLE YOU MAY KNOW</h3>
+<p class="sugg-note">Real members who published a public profile, lined up with you by trade, town, and work you both touched. <strong>Profiles are self-published and unchecked. Contact goes through Destin</strong> — nobody here can message each other, and no phone or email ever shows.</p>
+<div id="suggestList"><p>Loading suggestions…</p></div>
+</div>
+<div class="card sugg-card" id="companiesCard" hidden>
+<h3>🏭 COMPANIES TO FOLLOW</h3>
+<p class="sugg-note">Real companies with a public profile in the network. Follow one and their posts land in your 👥 FOLLOWING feed. <strong>Contact goes through Destin.</strong></p>
+<div id="companiesList"><p>Loading companies…</p></div>
 </div>
 <div class="card" id="crewMapCard">
 <h3>📍 CREW MAP</h3>
@@ -2404,7 +2425,11 @@ function renderProfilePage(p){
       :followBtn(p,true)
        +'<p class="small">Following only puts their real posts in your 👥 FOLLOWING feed. No messages, no contact — hiring and connections go through Dismukes Recruiting.</p>'
        +endorseBtn(p)
-       +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
+       +'<div class="share-out-row"><button type="button" data-share-out-profile="'+esc(p.profile_id)+'">📣 Share this page</button>'
+       +'<button type="button" data-share-fb-profile="'+esc(p.profile_id)+'">📘 Share on Facebook</button>'
+       +'<button type="button" data-share-sms-profile="'+esc(p.profile_id)+'">💬 Send in a text</button></div>'
+  +'<p class="status" data-share-out-status role="status" aria-live="polite"></p>'
+  +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
   +(myProfile&&myProfile.kind==="owner"&&!own?ownerResumeHtml(p.profile_id):"")
   +(myProfile&&myProfile.kind==="owner"&&!own?'<button class="crown-btn" type="button" data-crew-week="'+esc(p.profile_id)+'">'+(crewWeek&&crewWeek.profile_id===p.profile_id?"👑 CREW OF THE WEEK — TAP TO CLEAR":"🏆 PICK CREW OF THE WEEK")+'</button>':"")
   +'<p class="status" data-crown-status role="status" aria-live="polite"></p>'
@@ -3248,6 +3273,9 @@ function postCards(posts,empty){
   +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
   +'<button type="button" data-superlike="'+esc(x.post_id)+'" aria-pressed="'+!!(superLikes[x.post_id]&&superLikes[x.post_id].mine)+'">🔥 Super Like ('+esc(superLikes[x.post_id]?superLikes[x.post_id].count:0)+')</button>'
   +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button>'
+  +'<button type="button" data-share-out="'+esc(x.post_id)+'">📣 Share this post</button>'
+  +'<button type="button" data-share-fb="'+esc(x.post_id)+'">📘 Share on Facebook</button>'
+  +'<button type="button" data-share-sms="'+esc(x.post_id)+'">💬 Send in a text</button>'
   +'<button type="button" data-send-post="'+esc(x.profile_id)+'" data-send-name="'+esc(x.display_name)+'">📤 SEND</button></div>'
   +'<button class="comments-btn" type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comments ('+esc(commentCounts[x.post_id]||0)+')</button>'
   +saveBtn("post",x.post_id)
@@ -6488,6 +6516,206 @@ function ddOfflinePaint(){
 window.addEventListener("offline",ddOfflinePaint);
 window.addEventListener("online",ddOfflinePaint);
 if(!navigator.onLine)ddOfflinePaint();
+
+ /* ================================================================
+   DISCOVERY + SELF-SHARING (Dec 23, 2026) — People You May Know,
+   Companies To Follow, share-out buttons, personal invite links.
+   Rules held: only PUBLIC profiles a member chose to publish
+   (network_directory — contact is always null on that door); no
+   phone, no email, ever; members still cannot message each other —
+   every card says contact goes through Destin; nobody is labeled
+   verified; no job is promised. Suggestions are figured on this
+   phone from real rows the page already loads (public directory,
+   ready list, the feed, crew board, my trade follows). Migration
+   075 (network_suggestions) can take the scoring server-side once
+   Destin pastes it; until then this block tries that door first
+   and falls back to the on-phone scoring — either way the rows
+   shown are real public profiles or nothing shows. */
+ var ddDiscLoaded=false,ddDiscBusy=false;
+ function ddDiscWords(p){return [p.trade,p.skills,p.certs,p.looking].join(" ").toLowerCase();}
+ function ddDiscTown(p){var t=(p.place||"").toLowerCase();var st=t.split(",").pop().trim();return {full:t,state:st};}
+ function ddMyInviteUrl(){if(myProfile&&myProfile.profile_id)
+   return "https://dismukesrecruiting.com/network/?ref="+myProfile.profile_id+"#make-my-profile";
+  return DD_JOIN;}
+ var DD_INVITE_WORDS="Real people bring real people. Join DD Trade Network free \u2014 make your account, post your work. Workers never pay. No job is guaranteed. Contact stays private \u2014 Destin makes the intro.";
+ function ddShareOut(title,words,url,note){
+  async function copyIt(){return await ddCopyAny(words+" "+url);}
+  if(note)note.textContent="Opening your share choices\u2026";
+  if(navigator.share){navigator.share({title:title,text:words,url:url}).then(function(){
+    if(note)note.textContent="Thank you for passing it on.";}).catch(async function(e){
+    if(note)note.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
+     :((await copyIt())?"Link copied. Paste it anywhere.":"Copy this link: "+url);});}
+  else if(note){copyIt().then(function(ok){note.textContent=ok?"Link copied. Paste it anywhere.":"Copy this link: "+url;});}}
+ function ddFbUrl(url){return "https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(url);}
+ function ddSmsHref(words,url){return "sms:?&body="+encodeURIComponent(words+" "+url);}
+ function ddPostShareData(postId){
+  var x=feedPosts.filter(function(y){return y.post_id===postId;})[0];
+  if(!x)return null;
+  var url="https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(x.profile_id);
+  var words=(x.display_name||"A member")+" \u00b7 "+(x.trade||"")+" on DD Trade Network"
+   +(x.body?": \u201c"+String(x.body).slice(0,120)+"\u201d":"")
+   +". Workers free, workers never pay. Contact stays private \u2014 Destin makes the intro. No job is guaranteed.";
+  return {url:url,words:words,title:(x.display_name||"DD Trade Network")+" \u2014 DD Trade Network"};}
+ function ddProfileShareData(id){
+  var p=null;
+  [profiles,ddDiscDir||[]].forEach(function(list){(list||[]).forEach(function(y){if(y.profile_id===id)p=y;});});
+  var url="https://dismukesrecruiting.com/profile/?p="+encodeURIComponent(id);
+  var words=((p&&p.display_name)||"A member")+((p&&p.trade)?" \u00b7 "+p.trade:"")
+   +" is on DD Trade Network by Dismukes Recruiting. Workers free, workers never pay. Contact stays private \u2014 Destin makes the intro. No job is guaranteed.";
+  return {url:url,words:words,title:((p&&p.display_name)||"DD Trade Network")+" \u2014 DD Trade Network"};}
+ document.addEventListener("click",function(e){
+  var t=e.target.closest?e.target.closest("[data-share-out],[data-share-fb],[data-share-sms],[data-share-out-profile],[data-share-fb-profile],[data-share-sms-profile]"):null;
+  if(!t)return;
+  var isPost=!!(t.dataset.shareOut||t.dataset.shareFb||t.dataset.shareSms);
+  var d=isPost?ddPostShareData(t.dataset.shareOut||t.dataset.shareFb||t.dataset.shareSms)
+             :ddProfileShareData(t.dataset.shareOutProfile||t.dataset.shareFbProfile||t.dataset.shareSmsProfile);
+  if(!d)return;
+  var card=t.closest("[data-post-card]")||t.closest("#profilePage")||t.parentElement;
+  var note=card?card.querySelector("[data-share-status],[data-share-out-status]"):null;
+  e.preventDefault();
+  if(t.dataset.shareFb||t.dataset.shareFbProfile){window.open(ddFbUrl(d.url),"_blank","noopener");if(note)note.textContent="Facebook opened with the link in it. Nothing posts until you tap Post there.";return;}
+  if(t.dataset.shareSms||t.dataset.shareSmsProfile){location.href=ddSmsHref(d.words,d.url);return;}
+  ddShareOut(d.title,d.words,d.url,note);});
+ /* ---- personal invite link capture: ?ref=<profile_id> ---- */
+ (function(){try{
+   var ref=new URLSearchParams(location.search).get("ref")||"";
+   if(/^[0-9a-f-]{36}$/i.test(ref))localStorage.setItem("dd-ref-id",ref.toLowerCase());
+  }catch(e){}})();
+ var ddRefTried=false;
+ async function ddApplyRef(){
+  if(ddRefTried||!user||!myProfile||myProfile.referred_by_profile_id)return;
+  var ref="";try{ref=localStorage.getItem("dd-ref-id")||"";}catch(e){}
+  if(!ref||ref===myProfile.profile_id)return;
+  ddRefTried=true;
+  var r=await db.rpc("network_set_my_referrer",{p_referrer:ref});
+  if(!r.error){myProfile.referred_by_profile_id=ref;
+   try{localStorage.removeItem("dd-ref-id");}catch(e){}}
+  /* On error the 072 door is not pasted yet (or the pick is already
+     set): the manual "Who sent you?" pick on the profile form is
+     still there and still works the same. Nothing is faked. */}
+ /* ---- my invite row: personal link + QR + Facebook + text ---- */
+ var ddInviteRowDone=false;
+ function ddPaintMyInvite(){
+  if(ddInviteRowDone||!myProfile||!myProfile.profile_id)return;
+  var card=el("meInviteCard");if(!card)return;
+  ddInviteRowDone=true;
+  var url=ddMyInviteUrl();
+  var row=document.createElement("div");row.id="myInviteRow";
+  row.innerHTML='<p class="small"><strong>YOUR OWN INVITE LINK</strong> \u2014 this one credits you for the hands you bring (your Hands You Brought count lives in Me). The buttons above share the plain join door; this link is yours.</p>'
+   +'<p id="myInviteLink">'+esc(url)+'</p>'
+   +'<div class="share-out-row"><button type="button" id="myInviteShare">\uD83D\uDCE3 Share my invite link</button>'
+   +'<button type="button" id="myInviteFb">\uD83D\uDCD8 Share on Facebook</button>'
+   +'<button type="button" id="myInviteSms">\uD83D\uDCAC Send in a text</button>'
+   +'<button type="button" id="myInviteCopy">\uD83D\uDD17 Copy my invite link</button></div>'
+   +'<canvas id="myInviteQr" width="220" height="220" aria-label="QR code for your own invite link"></canvas>'
+   +'<p class="status" id="myInviteStatus" role="status" aria-live="polite"></p>';
+  card.appendChild(row);
+  var st=el("myInviteStatus");
+  el("myInviteShare").onclick=function(){ddShareOut("Join DD Trade Network",DD_INVITE_WORDS,url,st);};
+  el("myInviteFb").onclick=function(){window.open(ddFbUrl(url),"_blank","noopener");st.textContent="Facebook opened with your invite link in it. Nothing posts until you tap Post there.";};
+  el("myInviteSms").onclick=function(){location.href=ddSmsHref(DD_INVITE_WORDS,url);};
+  el("myInviteCopy").onclick=async function(){st.textContent=(await ddCopyAny(url))?"\u2705 Your invite link copied.":"Copy this link: "+url;};
+  try{
+   if(typeof qrcode==="function"){
+    var qr=qrcode(0,"M");qr.addData(url);qr.make();
+    var cv=el("myInviteQr"),ctx=cv.getContext("2d"),n=qr.getModuleCount(),cell=Math.floor(220/(n+2));
+    var size=cell*(n+2);cv.width=size;cv.height=size;
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,size,size);ctx.fillStyle="#000000";
+    for(var r2=0;r2<n;r2++)for(var c2=0;c2<n;c2++)if(qr.isDark(r2,c2))ctx.fillRect((c2+1)*cell,(r2+1)*cell,cell,cell);
+   }else{var cv2=el("myInviteQr");if(cv2)cv2.hidden=true;}
+  }catch(e){var cv3=el("myInviteQr");if(cv3)cv3.hidden=true;}}
+ /* ---- suggestions + companies rail ---- */
+ var ddDiscDir=null,ddDiscServer=false;
+ async function ddLoadDisc(){
+  if(ddDiscBusy)return;ddDiscBusy=true;
+  try{
+   if(!user||!myProfile||!myProfile.is_public){var sc=el("suggestCard"),cc=el("companiesCard");if(sc)sc.hidden=true;if(cc)cc.hidden=true;return;}
+   if(followCounts===null)await loadFollows();
+   /* Best road first: the 075 server door, once Destin pastes it. */
+   var srv=await db.rpc("network_suggestions",{p_limit:12});
+   if(!srv.error&&Array.isArray(srv.data)){ddDiscServer=true;ddDiscDir=srv.data;ddPaintDisc(srv.data);return;}
+   var both=await Promise.all([db.rpc("network_directory"),db.rpc("network_ready_profiles")]);
+   if(both[0].error){var sl=el("suggestList");if(sl)sl.innerHTML="<p><strong>Suggestions could not load.</strong> Nobody was counted or made up.</p>";return;}
+   var ready={};if(!both[1].error)(both[1].data||[]).forEach(function(x){ready[x.profile_id]=true;});
+   ddDiscDir=(both[0].data||[]).map(function(p){var q={};for(var k in p)q[k]=p[k];q._ready=!!ready[p.profile_id];return q;});
+   ddPaintDisc(ddDiscScore(ddDiscDir));
+  }finally{ddDiscBusy=false;}}
+ function ddDiscScore(dir){
+  var mine=ddDiscWords(myProfile),myTown=ddDiscTown(myProfile);
+  var myTokens={};mine.split(/[^a-z0-9]+/).forEach(function(w){if(w.length>2)myTokens[w]=1;});
+  var myState=myTown.state,myTownName=myTown.full.split(",")[0].trim();
+  var reacted={},crewTrades={};
+  feedPosts.forEach(function(x){
+   if(x.i_respected||x.i_shared)reacted[x.profile_id]=1;
+   if(x.item_kind==="share"&&(x.i_respected||x.i_shared))reacted[x.sharer_profile_id]=1;});
+  crewRequests.forEach(function(x){if(x.i_am_in){reacted[x.profile_id]=1;crewTrades[(x.trade||"").toLowerCase()]=1;}});
+  var followedTrades={};
+  if(window._ddMyTradeFollows)window._ddMyTradeFollows.forEach(function(k){followedTrades[k]=1;});
+  var out=[];
+  dir.forEach(function(p){
+   if(p.profile_id===myProfile.profile_id||p.kind==="owner")return;
+   if(hidden.indexOf(p.profile_id)>=0)return;
+   var f=followOf(p.profile_id);if(f&&f.mine)return;
+   var score=0,reasons=[];
+   var theirTokens={};ddDiscWords(p).split(/[^a-z0-9]+/).forEach(function(w){if(w.length>2)theirTokens[w]=1;});
+   var sharedTrade=Object.keys(theirTokens).some(function(w){return myTokens[w];});
+   if(p.trade&&myProfile.trade&&p.trade.toLowerCase()===String(myProfile.trade).toLowerCase()){score+=5;reasons.push("Same trade: "+p.trade);}
+   else if(sharedTrade){score+=3;reasons.push("Same trade ground: "+(p.trade||""));}
+   var tt=ddDiscTown(p);
+   if(tt.full&&myTown.full&&tt.full===myTown.full){score+=4;reasons.push("Same town: "+p.place);}
+   else if(tt.state&&myState&&tt.state===myState&&tt.state.length>=2){score+=2;reasons.push("Same state: "+p.place);}
+   if(reacted[p.profile_id]){score+=4;reasons.push("You tapped in on their work here");}
+   if(p.trade&&crewTrades[p.trade.toLowerCase()]){score+=2;reasons.push("Works a crew board you joined");}
+   if(p.trade&&followedTrades[p.trade.toLowerCase()]){score+=2;reasons.push("In a trade room you follow");}
+   if(p._ready){score+=1;reasons.push("\uD83D\uDFE2 Ready to work");}
+   if(score>0)out.push({p:p,score:score,reasons:reasons});});
+  out.sort(function(a,b){return b.score-a.score||String(b.p.updated_at||"").localeCompare(String(a.p.updated_at||""));});
+  return out.slice(0,8);}
+ function ddSuggCard(p,reasons){
+  return '<div class="worker-card"><button class="worker-card-main" type="button" data-go-profile="'+esc(p.profile_id)+'" aria-label="Open '+esc(p.display_name)+' page">'
+   +avatar(p.display_name,p.avatar_path)
+   +'<span class="worker-main"><strong>'+esc(p.display_name)+'</strong>'
+   +'<span><b>'+esc(p.trade||"")+'</b> \u00b7 '+kindLabel(p.kind)+'</span>'
+   +(p.place&&p.place!=="Not listed"?'<span>\uD83D\uDCCD '+esc(p.place)+'</span>':"")
+   +(p._ready||p.ready_to_work?'<span class="ready-light">\uD83D\uDFE2 READY TO WORK</span>':"")
+   +(reasons&&reasons.length?'<span class="sugg-reason">'+esc(reasons.slice(0,2).join(" \u00b7 "))+'</span>':"")
+   +'<span class="worker-open">THEIR<br>PAGE \u203a</span></button>'
+   +followBtn(p,false)
+   +'<button type="button" data-message-destin data-prefill="'+esc("Destin, I want to connect through Dismukes Recruiting with "+p.display_name+" \u2014 "+(p.trade||"")+". What I need: ")+'">\uD83E\uDD1D Ask Destin to connect us</button>'
+   +'<p class="small">Contact goes through Destin. No phone or email shows here, ever.</p></div>';}
+ function ddPaintDisc(rows){
+  var sc=el("suggestCard"),cc=el("companiesCard");if(!sc||!cc)return;
+  var people=[],companies=[];
+  if(ddDiscServer){
+   (rows||[]).forEach(function(r){
+    var p={profile_id:r.profile_id,kind:r.kind,display_name:r.display_name,trade:r.trade,place:r.place,avatar_path:r.avatar_path,ready_to_work:r.ready_to_work,updated_at:r.updated_at};
+    var rs=[];if(r.reason_trade)rs.push("Same trade ground: "+(r.trade||""));if(r.reason_town)rs.push("Near you: "+(r.place||""));if(r.reason_shared)rs.push("You both touched the same work here");if(r.ready_to_work)rs.push("\uD83D\uDFE2 Ready to work");
+    if(p.kind==="company")companies.push({p:p,reasons:rs});else people.push({p:p,reasons:rs});});
+  }else{
+   people=rows||[];
+   companies=(ddDiscDir||[]).filter(function(p){
+     if(p.kind!=="company"||p.profile_id===myProfile.profile_id)return false;
+     var f=followOf(p.profile_id);return !(f&&f.mine);})
+    .slice(0,6).map(function(p){return {p:p,reasons:[]};});}
+  sc.hidden=false;cc.hidden=false;
+  el("suggestList").innerHTML=people.length?people.map(function(x){return ddSuggCard(x.p,x.reasons);}).join("")
+   :"<p><strong>No lined-up members yet.</strong> When real members publish profiles in your trade or town, they show up here. Nobody was made up.</p>";
+  el("companiesList").innerHTML=companies.length?companies.map(function(x){return ddSuggCard(x.p,x.reasons);}).join("")
+   :"<p><strong>No companies to line up yet.</strong> When a real company publishes its profile, it shows up here.</p>";
+  hydrateImages(sc);hydrateImages(cc);}
+ /* Trade follows feed the "trade room you follow" reason. The 071
+    door may not be pasted yet — an error just means no reason. */
+ async function ddLoadMyTradeFollows(){
+  var r=await db.rpc("network_my_trade_follows");
+  window._ddMyTradeFollows=r.error?[]:(r.data||[]).map(function(x){return x.trade_key;});}
+ var ddDiscTimer=setInterval(function(){
+  ddApplyRef();ddPaintMyInvite();
+  if(user&&myProfile&&myProfile.is_public&&!ddDiscLoaded){
+   ddDiscLoaded=true;
+   ddLoadMyTradeFollows().then(function(){ddLoadDisc();});}
+  if(ddDiscLoaded&&ddInviteRowDone)clearInterval(ddDiscTimer);
+ },2500);
+ setTimeout(function(){clearInterval(ddDiscTimer);},180000);
 
  /* ================================================================
    TOP TIER REVOLUTION (Dec 23, 2026) — Ready-Hands board, Hands You
