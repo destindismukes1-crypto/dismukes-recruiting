@@ -532,6 +532,12 @@ body[data-auth="checking"] #ddChecking{display:block}
 .command-tile b{display:block;font-size:34px;line-height:1;color:#39FF14}
 .command-tile span{display:block;font-weight:900;margin-top:6px}
 .command-tile small{display:block;color:#d9d9d9;font-size:14px;margin-top:3px}
+.rb-trades{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.rb-trades button{min-height:48px;border:2px solid #39FF14;border-radius:99px;background:#071207;color:#fff;font:800 15px Arial,sans-serif;padding:8px 14px;cursor:pointer}
+.rb-trades button[aria-pressed="true"]{background:#39FF14;color:#000}
+.sun-line{font-size:18px;margin:7px 0;line-height:1.35}
+.tt-qpin{border:3px solid #FFD21F;border-radius:14px;background:#171200;padding:12px 14px;margin:0 0 12px}
+.tt-qpin p{margin:4px 0}
 .ready-lines p{margin:8px 0}
 img.post-media{aspect-ratio:4/3}
 #feedRefreshBtn{width:100%;min-height:56px;border:2px solid #39FF14;border-radius:999px;background:#0d0d0d;color:#fff;font:900 18px Arial,sans-serif;cursor:pointer;margin:4px 0 10px}
@@ -946,6 +952,7 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 
 <section id="my-profile-first" hidden>
 <div id="ownerCommand"></div>
+<div id="sunUpCard"></div>
 <div class="card orange" id="lightSignalCard" hidden>
 <p class="explore-section">🚦 LIGHT SIGNALS — DESTIN ONLY</p>
 <p class="small">Something with light, to reach everyone in time. Tap a color and every member who opens the network sees that light fill their whole screen, with your few words under it. A light lives 24 hours. Keep it rare — a light has to mean something.</p>
@@ -966,12 +973,14 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
 <div id="companyNext"></div>
+<div id="readyBoardCard"></div>
 <div id="finishFlow"></div>
 <div id="myResume"></div>
 <button class="bigbtn" type="button" id="profilePostBtn">➕ What work are you doing?</button>
 <div id="myPosts"></div>
 <div id="myHours"></div>
 <div id="mySaved"></div>
+<div id="meExtras"></div>
 </section>
 
 
@@ -994,6 +1003,7 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 <label for="storyCaption">CAPTION — you can leave this empty</label>
 <div class="talk-row"><textarea id="storyCaption" rows="2" maxlength="200" placeholder="Write your caption here."></textarea><button class="mic-btn" type="button" id="storyTalk" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button></div>
 <p class="status" id="storyTalkStatus" role="status" aria-live="polite"></p>
+<div id="hiredTemplate" style="border:3px dashed #FFD21F;border-radius:14px;padding:12px;margin:12px 0"><p style="margin-top:0"><strong>🎉 I GOT HIRED — a story template</strong></p><p class="small">Fill these three in with your own true words and this fills the caption box for you. You read it, change anything, and tap POST MY STORY yourself. Nothing posts by itself, and no employer name is ever filled in for you.</p><label for="hiredTrade">Your trade</label><input id="hiredTrade" maxlength="100" placeholder="Example: Industrial painter"><label for="hiredTown">Town</label><input id="hiredTown" maxlength="100" placeholder="Example: Morristown, TN"><label for="hiredWho">Who hired you — your words, nobody fills this in for you</label><input id="hiredWho" maxlength="120" placeholder="The company or person who hired you"><button class="bigbtn" type="button" id="hiredFillBtn">🎉 FILL MY STORY WORDS</button><p class="small" id="hiredNote" role="status" aria-live="polite"></p></div>
 <div id="storyTagPicker"></div>
 <button class="bigbtn" type="button" id="storySubmit">✅ POST MY STORY</button>
 </div>
@@ -1219,6 +1229,7 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 <p class="small">You need a published public profile first. One picture or one video per post. Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show.</p>
 </form>
 <p class="status" id="postStatus" role="status" aria-live="polite"></p>
+<div id="postQueueBox"></div>
 <p class="small">No contact details; messages and connections go through Dismukes Recruiting.</p>
 </div>
 <div class="card" id="crewCard" hidden>
@@ -1378,6 +1389,11 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 </div>
 <input id="trade" required maxlength="100" placeholder="Example: Industrial painter and blaster">
 <label for="place">Your town and state</label><input id="place" maxlength="100" placeholder="Example: Morristown, TN">
+<div id="referralWrap" hidden>
+<label for="referredBy">Who sent you? — you can skip this</label>
+<select id="referredBy"><option value="">Nobody / found it myself</option></select>
+<p class="small" id="referralNote">One pick, one time only. Once it is saved it cannot be changed. It only counts real members who joined — no money and no promise rides on it.</p>
+</div>
 <label for="looking" id="lookingLabel">What work are you looking for?</label>
 <div class="chips"><button type="button" id="lookingQuick">Tap for simple words — then change them if you want</button></div>
 <div class="talk-row"><textarea id="looking" rows="3" maxlength="600" placeholder="Leave it blank and we put simple words in."></textarea><button class="mic-btn" type="button" id="lookingTalk" aria-label="Talk instead of type" title="Talk instead of type">🎙️</button></div>
@@ -1785,7 +1801,28 @@ setTimeout(function(){if(window.__ddAuthReady)return;
  "Pay — exactly as you offer it, or leave empty for Not Stated":"Pago — exacto como lo ofreces, o déjalo vacío para No declarado","Per diem — exactly as you offer it, or leave empty for Not Stated":"Viáticos — exacto como lo ofreces, o déjalo vacío para No declarado",
  "👷 SEND CREW ORDER TO DESTIN":"👷 MANDAR ORDEN DE CUADRILLA A DESTIN","✕ CLOSE MY ORDER":"✕ CERRAR MI ORDEN","0 crew orders from you yet.":"Todavía no tienes órdenes de cuadrilla.",
  "Handshake Requests could not load.":"Las Solicitudes de Apretón de Manos no pudieron cargar.","No count was made up.":"Ninguna cuenta se inventó.","Nothing was made up.":"Nada se inventó.",
- "Stories could not load.":"Las historias no pudieron cargar.","People could not load.":"La gente no pudo cargar.","Nobody was counted or made up.":"Nadie se contó ni se inventó."
+ "Stories could not load.":"Las historias no pudieron cargar.","People could not load.":"La gente no pudo cargar.","Nobody was counted or made up.":"Nadie se contó ni se inventó.",
+ "STEP 1 OF 2 — EMAIL + PASSWORD":"PASO 1 DE 2 — CORREO + CONTRASEÑA","STEP 2 OF 2 — YOUR NAME, TRADE, AND TOWN. ONE MINUTE.":"PASO 2 DE 2 — TU NOMBRE, OFICIO Y PUEBLO. UN MINUTO.",
+ "Free. Email + a password you make. That is all.":"Gratis. Correo + una contraseña que tú haces. Eso es todo.","Then one short step 2: your name, trade, and town.":"Luego un paso 2 corto: tu nombre, oficio y pueblo.",
+ "Your name — whatever you want people to see":"Tu nombre — el que quieras que la gente vea","Tap for simple words — then change them if you want":"Toca para palabras simples — y cámbialas si quieres","Leave it blank and we put simple words in.":"Déjalo vacío y ponemos palabras simples.","Worker picked. Free.":"Trabajador elegido. Gratis.","Company picked. Free.":"Compañía elegida. Gratis.","Type your trade.":"Escribe tu oficio.",
+ "Who sent you? — you can skip this":"¿Quién te mandó? — puedes saltar esto","Nobody / found it myself":"Nadie / lo encontré yo solo","One pick, one time only. Once it is saved it cannot be changed. It only counts real members who joined — no money and no promise rides on it.":"Una elección, una sola vez. Cuando se guarda ya no se puede cambiar. Solo cuenta miembros reales que se unieron — no hay dinero ni promesa en esto.",
+ "Change anything here, then tap the big green SAVE at the bottom. Your name changes everywhere — profile, feed, stories, and people.":"Cambia lo que quieras aquí y toca el GUARDAR verde grande abajo. Tu nombre cambia en todas partes — perfil, trabajo, historias y gente.",
+ "📷 CHANGE MY PICTURE":"📷 CAMBIAR MI FOTO","🖼️ CHANGE MY COVER":"🖼️ CAMBIAR MI PORTADA","🟢 READY TO WORK — ON (TAP TO TURN OFF)":"🟢 LISTO PARA TRABAJAR — ENCENDIDO (TOCA PARA APAGAR)","🟢 READY TO WORK — OFF (TAP TO TURN ON)":"🟢 LISTO PARA TRABAJAR — APAGADO (TOCA PARA ENCENDER)",
+ "One tap puts a green light on your profile so companies see a real ready hand. Contact still only goes through Dismukes.":"Un toque pone una luz verde en tu perfil para que las compañías vean una mano lista de verdad. El contacto sigue pasando solo por Dismukes.",
+ "✅ Published — this is your profile.":"✅ Publicado — este es tu perfil.","Private — only you can see it.":"Privado — solo tú puedes verlo.",
+ "You are signed in.":"Ya entraste.","No profile yet — name, tap your trade, publish. Then add your picture and wallpaper here.":"Todavía no tienes perfil — nombre, toca tu oficio, publica. Luego agrega tu foto y portada aquí.","MAKE MY PROFILE":"HACER MI PERFIL",
+ "Your story. One picture or one video, gone in 24 hours.":"Tu historia. Una foto o un video, se va en 24 horas.","CAPTION — you can leave this empty":"TEXTO — puedes dejarlo vacío","Write your caption here.":"Escribe tu texto aquí.","✅ POST MY STORY":"✅ PUBLICAR MI HISTORIA","🗑 CLEAR SAVED CAPTION":"🗑 BORRAR TEXTO GUARDADO",
+ "🎉 I GOT HIRED — a story template":"🎉 ME CONTRATARON — una plantilla de historia","Fill these three in with your own true words and this fills the caption box for you. You read it, change anything, and tap POST MY STORY yourself. Nothing posts by itself, and no employer name is ever filled in for you.":"Llena estos tres con tus propias palabras verdaderas y esto llena la caja de texto por ti. Tú lo lees, cambias lo que quieras, y tocas PUBLICAR MI HISTORIA tú mismo. Nada se publica solo, y ningún nombre de empleador se llena por ti.","Your trade":"Tu oficio","Town":"Pueblo","Who hired you — your words, nobody fills this in for you":"Quién te contrató — tus palabras, nadie llena esto por ti","The company or person who hired you":"La compañía o persona que te contrató","🎉 FILL MY STORY WORDS":"🎉 LLENAR LAS PALABRAS DE MI HISTORIA",
+ "🤲 Your post is up. Bring 2 Hands.":"🤲 Tu publicación ya subió. Trae 2 Manos.","Know two good hands who belong here? You pick who gets the join link. Nothing sends by itself, and no contact shows.":"¿Conoces dos buenas manos que pertenecen aquí? Tú eliges quién recibe el enlace. Nada se manda solo, y ningún contacto se muestra.","NOT NOW":"AHORA NO","📣 SHARE":"📣 COMPARTIR","💬 TEXT LINK":"💬 ENLACE POR TEXTO","🔗 COPY LINK":"🔗 COPIAR ENLACE","Join link copied.":"Enlace copiado.","Thank you for passing it on.":"Gracias por pasarlo.","Share closed. Nothing was sent.":"Compartir cerrado. Nada se mandó.","Opening your share choices…":"Abriendo tus opciones para compartir…",
+ "🤲 Bring 2 Hands":"🤲 Trae 2 Manos","🤲 INVITE YOUR CREW":"🤲 INVITA A TU CUADRILLA","Real people bring real people. Send two good hands the join link.":"Gente real trae gente real. Manda el enlace a dos buenas manos.","Free. Workers never pay. No job is guaranteed.":"Gratis. Los trabajadores nunca pagan. Ningún trabajo está garantizado.","Shares the link only — never your posts, your contact, or anybody else's.":"Comparte solo el enlace — nunca tus publicaciones, tu contacto, ni el de nadie más.",
+ "Tap a trade. These are real filters inside the network, not groups with made-up counts.":"Toca un oficio. Estos son filtros reales dentro de la red, no grupos con cuentas inventadas.","Loading real trades…":"Cargando oficios reales…","People, trades, towns, posts, or crew jobs":"Gente, oficios, pueblos, publicaciones o trabajos de cuadrilla","Real public people and the newest loaded posts and crew requests only. Contact never shows.":"Solo gente pública real y las publicaciones y pedidos de cuadrilla más nuevos ya cargados. El contacto nunca se muestra.",
+ "Pick one.":"Escoge uno.","You need a published public profile first. One picture or one video per post. Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in words, pictures, or videos; only post work you have the right to show.":"Necesitas primero un perfil público publicado. Una foto o un video por publicación. Video: MP4 o WebM, hasta 60 segundos y 25 MB. Nada de teléfono, correo, enlace o red social en palabras, fotos o videos; publica solo trabajo que tienes derecho de mostrar.","CAPTION — write under it. You can leave this empty.":"TEXTO — escribe debajo. Puedes dejarlo vacío.","🗑 CLEAR SAVED WORDS":"🗑 BORRAR PALABRAS GUARDADAS","Your picture":"Tu foto","Your video":"Tu video","TAKE THIS OFF":"QUITAR ESTO",
+ "Video: MP4 or WebM, up to 60 seconds and 25 MB. No phone number, email, link, or social handle in the caption, picture, or video; only show work you have the right to show.":"Video: MP4 o WebM, hasta 60 segundos y 25 MB. Nada de teléfono, correo, enlace o red social en el texto, la foto o el video; muestra solo trabajo que tienes derecho de mostrar.",
+ "✉️ SEND":"✉️ MANDAR","YOUR REPLY":"TU RESPUESTA","Write here…":"Escribe aquí…","Loading your messages…":"Cargando tus mensajes…","No messages yet. Write the first one below.":"Todavía no hay mensajes. Escribe el primero abajo.","Private — only you and this member can read this. Contact stays through Dismukes Recruiting.":"Privado — solo tú y este miembro pueden leer esto. El contacto sigue por medio de Dismukes Recruiting.",
+ "Companies: put the real job up. Workers tap 🙋 I'M IN and":"Compañías: publiquen el trabajo real. Los trabajadores tocan 🙋 YO VOY y","Dismukes connects you":"Dismukes los conecta","— no contact shows, ever. To take a crew, companies sign first:":"— ningún contacto se muestra, nunca. Para llevarse una cuadrilla, las compañías firman primero:","Honest pay up front. No phone number, email, link, or social handle — connections go through Dismukes Recruiting.":"Pago honesto por adelantado. Nada de teléfono, correo, enlace o red social — las conexiones pasan por Dismukes Recruiting.",
+ "Loading today…":"Cargando hoy…","Loading the Crew Map…":"Cargando el Mapa de Cuadrillas…","Ready hands and crew requests people posted, grouped by the town and state they wrote. Profiles are self-published and unchecked. No pins, no exact addresses, nothing guessed.":"Manos listas y pedidos de cuadrilla que la gente publicó, agrupados por el pueblo y estado que escribieron. Los perfiles los publica cada quien y no están revisados. Sin marcadores, sin direcciones exactas, nada adivinado.","Loading the job doors…":"Cargando las puertas de trabajo…","Pick one door.":"Escoge una puerta.",
+ "✅ Your first 5 minutes":"✅ Tus primeros 5 minutos","Tap one. Skip any you want.":"Toca uno. Salta los que quieras.","Add your picture":"Agrega tu foto","Your trade + town":"Tu oficio + pueblo","Ready to Work: ON":"Listo para Trabajar: ENCENDIDO","First post or story":"Primera publicación o historia","Bring 2 hands":"Trae 2 manos","HIDE THIS — IT'S IN THE ☰ MENU":"OCULTAR ESTO — ESTÁ EN EL MENÚ ☰",
+ "🌅 SUN-UP — DESTIN ONLY":"🌅 SUN-UP — SOLO DESTIN","📍 I'M ON THE YARD":"📍 ESTOY EN EL PATIO","This only records your tap — no location is tracked.":"Esto solo registra tu toque — no se rastrea ninguna ubicación.","💬 OPEN DD CHAT AS ME":"💬 ABRIR DD CHAT COMO YO","💬 OPEN DD CHAT":"💬 ABRIR DD CHAT","🤲 Hands you brought:":"🤲 Manos que trajiste:","📵 Waiting for signal":"📵 Esperando señal","🗑 DELETE BEFORE IT SENDS":"🗑 BORRAR ANTES DE QUE SE MANDE","✍️ ANSWER":"✍️ RESPONDER","❓ THIS WEEK'S QUESTION":"❓ PREGUNTA DE ESTA SEMANA","🟢 READY HANDS — FOR COMPANIES":"🟢 MANOS LISTAS — PARA COMPAÑÍAS","🤝 ASK DESTIN FOR AN INTRO":"🤝 PEDIR A DESTIN UNA PRESENTACIÓN","All trades":"Todos los oficios","CAN'T TELL":"NO SE PUEDE SABER"
  };
  var P=[
   [/^🟢 READY TODAY \((\d+)\)$/,"🟢 LISTOS HOY ($1)"],
@@ -1802,9 +1839,20 @@ setTimeout(function(){if(window.__ddAuthReady)return;
   [/^(\d+) public profiles?\. Tap anybody for just their page\.$/,"$1 perfiles públicos. Toca a cualquiera para ver su página."],
   [/^👷 YOUR CREW ORDERS \((\d+)\)$/,"👷 TUS ÓRDENES DE CUADRILLA ($1)"],
   [/^🚨 JOBS FIRST \((\d+)\)$/,"🚨 TRABAJOS PRIMERO ($1)"],
-  [/^🕸️ BACK TO NEWEST FIRST$/,"🕸️ VOLVER A LO MÁS NUEVO"]
+  [/^🕸️ BACK TO NEWEST FIRST$/,"🕸️ VOLVER A LO MÁS NUEVO"],
+  [/^🤲 Hands you brought: (\d+)$/,"🤲 Manos que trajiste: $1"],
+  [/^✅ CHECKED IN TODAY(?: · (.+))?$/,"✅ REGISTRADO HOY$1"],
+  [/^🌅 New hands since yesterday: (\d+)$/,"🌅 Manos nuevas desde ayer: $1"],
+  [/^🏭 New companies since yesterday: (\d+)$/,"🏭 Compañías nuevas desde ayer: $1"],
+  [/^✉️ Unread messages: (\d+)$/,"✉️ Mensajes sin leer: $1"],
+  [/^📵 WAITING FOR SIGNAL \((\d+)\)$/,"📵 ESPERANDO SEÑAL ($1)"],
+  [/^(\d+) people · (\d+) posts · (\d+) crew jobs$/,"$1 gente · $2 publicaciones · $3 trabajos de cuadrilla"],
+  [/^👷 PEOPLE \((\d+)\)$/,"👷 GENTE ($1)"],
+  [/^🕸️ POSTS \((\d+)\)$/,"🕸️ PUBLICACIONES ($1)"],
+  [/^🚨 CREW JOBS \((\d+)\)$/,"🚨 TRABAJOS DE CUADRILLA ($1)"],
+  [/^Destin, I want an intro to (.+) — (.+)\. What I need: $/,"Destin, quiero una presentación de $1 — $2. Lo que necesito: "]
  ];
- var PH={"Jobs, games, a truck, anything":"Trabajos, juegos, una troca, lo que sea","Example: blaster Tennessee":"Ejemplo: arenador Tennessee","Name, trade, skill, or city":"Nombre, oficio, habilidad o ciudad","Name, trade, or town":"Nombre, oficio o pueblo","At least 6 characters":"Por lo menos 6 caracteres","Example: Industrial painter and blaster":"Ejemplo: Pintor industrial y arenador","Example: Morristown, TN":"Ejemplo: Morristown, TN","Phone or email":"Teléfono o correo","Destin, I need...":"Destin, necesito...","Industrial painters and blasters":"Pintores y arenadores industriales","Monday, January 5":"Lunes, 5 de enero"};
+ var PH={"Jobs, games, a truck, anything":"Trabajos, juegos, una troca, lo que sea","Example: Industrial painter":"Ejemplo: Pintor industrial","Example: Morristown, TN":"Ejemplo: Morristown, TN","The company or person who hired you":"La compañía o persona que te contrató","Example: Finished a tank coating job in Tennessee. Ready to travel for the next one.":"Ejemplo: Terminé un trabajo de recubrimiento de tanque en Tennessee. Listo para viajar al siguiente.","Write your caption here.":"Escribe tu texto aquí.","Hours, how long the job runs, certs needed.":"Horas, cuánto dura el trabajo, certificaciones que se necesitan.","Example: Call about the job":"Ejemplo: Llamar por el trabajo","Example: $28 an hour":"Ejemplo: $28 la hora","Example: $100 a day, or none":"Ejemplo: $100 al día, o nada","Example: Monday, or January 5":"Ejemplo: Lunes, o 5 de enero","Example: 6":"Ejemplo: 6","Example: Industrial painters and blasters":"Ejemplo: Pintores y arenadores industriales","Example: Morristown, Tennessee":"Ejemplo: Morristown, Tennessee","Example: blaster Tennessee":"Ejemplo: arenador Tennessee","Name, trade, skill, or city":"Nombre, oficio, habilidad o ciudad","Name, trade, or town":"Nombre, oficio o pueblo","At least 6 characters":"Por lo menos 6 caracteres","Example: Industrial painter and blaster":"Ejemplo: Pintor industrial y arenador","Example: Morristown, TN":"Ejemplo: Morristown, TN","Phone or email":"Teléfono o correo","Destin, I need...":"Destin, necesito...","Industrial painters and blasters":"Pintores y arenadores industriales","Monday, January 5":"Lunes, 5 de enero"};
  function skip(n){var e=n.parentElement;if(!e)return true;
   if(/^(SCRIPT|STYLE|TEXTAREA)$/.test(e.tagName))return true;
   return !!e.closest(".post-body,.story-name,.post-person h3,#msgChatBody,#messageDestinInbox .small");}
@@ -2945,7 +2993,7 @@ function paintCompanyNext(){var box=el("companyNext");if(!box)return;
  var pb=box.querySelector("[data-company-publish]");
  if(pb)pb.onclick=function(){saveProfile(true);};}
 function renderMine(p){ddPeopleGate();renderPostIdentity();
- el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); renderJobDoors(); renderHoursLog(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
+ el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); renderJobDoors(); renderHoursLog(); paintSunUp(); paintReadyBoard(); paintMeExtras(); ddPaintReferral(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
@@ -3093,6 +3141,7 @@ async function saveProfile(makePublic){if(!user)return;
  var r=await db.from("network_profiles").upsert(row,{onConflict:"owner_id"});
  sb.disabled=false;sb.textContent="✅ SAVE MY PROFILE";
  if(r.error){showProblem("Did not save — your words are still here. "+ddPlainError(r.error));return;}
+ await ddSaveReferral();
  await refreshMine();await loadDir();await loadFeed();await loadStories();if(myProfile)renderMine(myProfile);
  el("formStatus").className="status";
  el("formStatus").textContent=makePublic?"✅ Saved. Your new name and words are up everywhere.":"✅ Saved private. Only you can see it.";
@@ -3449,7 +3498,7 @@ function renderExplore(){
  if(back)back.onclick=function(){activeRoom=null;input.value="";renderExplore();
   el("exploreCard").scrollIntoView({behavior:"smooth",block:"start"});};
  bindPosts(box);bindCrew(box);hydrateImages(box);
- if(activeRoom&&!q)ddPaintRoomFollow(box,room);}
+ if(activeRoom&&!q){ddPaintRoomFollow(box,room);ddPaintRoomQuestion(box,room);} }
 el("networkSearch").addEventListener("input",function(){
  if(this.value.trim())activeRoom=null;
  renderExplore();});
@@ -5851,12 +5900,16 @@ el("postVideoFile").onchange=async function(){var file=this.files&&this.files[0]
   postSay("Looks good? Tap POST.");
  }catch(e){postSay(plainError(e,"That video did not work."),true);}};
 el("postForm").addEventListener("submit",async function(e){e.preventDefault(); if(!user)return;
- if(!navigator.onLine){postSay(ddOfflineWords(),true);return;}
+ if(!navigator.onLine){var offWords=v("postBody");
+  if(!pendingPostMedia&&offWords.length>=2&&myProfile){ddQueueAdd(offWords);el("postBody").value="";ddDraftClear("post");
+   postSay(ddT("\uD83D\uDCF5 No signal \u2014 your words are saved under WAITING FOR SIGNAL below. They post by themselves when the signal comes back, and you can delete them before they send.","\uD83D\uDCF5 Sin se\u00f1al \u2014 tus palabras est\u00e1n guardadas en ESPERANDO SE\u00d1AL abajo. Se publican solas cuando vuelva la se\u00f1al, y puedes borrarlas antes de que se manden."),true);}
+  else postSay(ddOfflineWords(),true);return;}
  var words=v("postBody");
  if(!pendingPostMedia&&words.length<2){postSay("Write a little first, or pick a picture or video.",true);return;}
  if(!myProfile){postSay(mineLoaded?"Make your profile first — tap Me below — then you can post here.":"Your profile has not loaded yet — wait a moment or reload this page, then tap POST again.",true);return;}
  if(words&&postContactBad(words)){postSay("Take the phone number, email, link, or social handle out of that post. Contact is never public \u2014 connections go through Dismukes.",true);return;}
  var firstPost=!!(myProfile&&!profileOriginals(myProfile.profile_id).length&&!stories.some(function(x){return x.profile_id===myProfile.profile_id;}));
+ var wasMedia=!!pendingPostMedia;
  el("postSubmit").disabled=true;postSay(pendingPostMedia?"Sending your "+pendingPostMedia.kind+"\u2026":"Posting\u2026");
  var r;
  if(pendingPostMedia){
@@ -5868,12 +5921,15 @@ el("postForm").addEventListener("submit",async function(e){e.preventDefault(); i
   if(r.error)await db.storage.from("network-post-media").remove([path]);
  }else r=await db.rpc("network_create_post",{p_body:words});
  el("postSubmit").disabled=false;
- if(r.error){postSay("Did not post: "+ddPlainError(r.error),true);return;}
+ if(r.error){if(!wasMedia&&words&&(!navigator.onLine||/fetch|network|load failed/i.test(String((r.error&&r.error.message)||r.error)))){
+   ddQueueAdd(words);el("postBody").value="";ddDraftClear("post");clearPostMedia();clearTagPicker(el("postTagPicker"));el("postWords").hidden=true;
+   postSay(ddT("\uD83D\uDCF5 That send failed with no signal \u2014 your words are saved under WAITING FOR SIGNAL below. They post by themselves when the signal comes back, and you can delete them before they send.","\uD83D\uDCF5 Ese env\u00edo fall\u00f3 sin se\u00f1al \u2014 tus palabras est\u00e1n guardadas en ESPERANDO SE\u00d1AL abajo. Se publican solas cuando vuelva la se\u00f1al, y puedes borrarlas antes de que se manden."),true);}
+  else postSay("Did not post: "+ddPlainError(r.error),true);return;}
  var tagError=await saveTags("post",r.data,el("postTagPicker"));
  el("postBody").value="";ddDraftClear("post");clearPostMedia();clearTagPicker(el("postTagPicker"));el("postWords").hidden=true;
  await loadFeed();
  if(tagError)postSay("Your post is up, but the tags did not go on: "+tagError,true);
- else{postSay("✅ Posted.");showTab("feed");if(firstPost)showFirstPostInvite();}});
+ else{postSay("✅ Posted.");showTab("feed");showPostInvite();}});
 
 el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if(!user)return;
  function say(m,bad){var x=el("crewStatus");x.className=bad?"status error":"status";x.textContent=m;
@@ -5894,7 +5950,7 @@ el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if
  if(r.error){say("Did not post: "+ddPlainError(r.error),true);return;}
  fields.concat(["crewCount"]).forEach(function(id){el(id).value="";});
  say("✅ Crew request posted. Workers tap I'M IN and Dismukes connects you.");
- await loadFeed();showTab("feed");});
+ await loadFeed();showTab("feed");showPostInvite();});
 /* v16 Stories: real circles up top, last 24 hours only. The server
    decides expiry (network_stories_feed + the storage read helper); this page
    only groups what came back, one circle per person. One tap opens the
@@ -6380,6 +6436,343 @@ window.addEventListener("offline",ddOfflinePaint);
 window.addEventListener("online",ddOfflinePaint);
 if(!navigator.onLine)ddOfflinePaint();
 
+ /* ================================================================
+   TOP TIER REVOLUTION (Dec 23, 2026) — Ready-Hands board, Hands You
+   Brought, I GOT HIRED story door, Yard Check-In, weekly room
+   question, offline post queue, Owner Sun-Up, DD Chat bridge.
+   Doors that depend on migration 072+ (network_my_brought,
+   network_brought_owner, network_yard_checkin,
+   network_my_checkin_today, network_yard_today_owner,
+   network_room_question, network_set_room_question,
+   referred_by_profile_id) say plainly they are being switched on
+   until the database answers — nothing is faked, ever. */
+ function ddPendingWords(){return ddT("being switched on \u2014 that door is waiting on a one-time setup on our end. It is not on yet, and nothing here is counted or made up until it is.",
+   "se est\u00e1 activando \u2014 esa puerta espera una activaci\u00f3n \u00fanica de nuestro lado. Todav\u00eda no est\u00e1, y nada aqu\u00ed se cuenta ni se inventa hasta que est\u00e9.");}
+ function ddCountOf(data){
+  if(data==null)return null;
+  if(typeof data==="number")return data;
+  if(Array.isArray(data)){if(!data.length)return 0;return ddCountOf(data[0]);}
+  if(typeof data==="object"){var keys=["count","brought","total","n","brought_count"];
+   for(var i=0;i<keys.length;i++)if(typeof data[keys[i]]==="number")return data[keys[i]];
+   for(var k in data)if(typeof data[k]==="number")return data[k];}
+  return null;}
+ function ddTimeOf(row){
+  if(!row||typeof row!=="object")return "";
+  var keys=["checked_in_at","checkin_at","created_at","at","time","when_at"];
+  for(var i=0;i<keys.length;i++){var v=row[keys[i]];
+   if(v){var d=new Date(v);if(!isNaN(d))return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});}}
+  return "";}
+
+ /* ---- 2. WHO SENT YOU (one pick, first save only) ---- */
+ var ddRefLoaded=false;
+ async function ddPaintReferral(){var wrap=el("referralWrap");if(!wrap||!user)return;
+  if(myProfile&&myProfile.referred_by_profile_id){wrap.hidden=true;return;}
+  wrap.hidden=false;
+  if(ddRefLoaded)return;ddRefLoaded=true;
+  var sel=el("referredBy");if(!sel)return;
+  var r=await db.rpc("network_directory");
+  if(r.error)return;
+  (r.data||[]).forEach(function(pp){
+   if(myProfile&&pp.profile_id===myProfile.profile_id)return;
+   if(pp.kind!=="worker"&&pp.kind!=="company"&&pp.kind!=="owner")return;
+   var o=document.createElement("option");o.value=pp.profile_id;
+   o.textContent=pp.display_name+(pp.trade?" \u2014 "+pp.trade:"");
+   sel.appendChild(o);});}
+ async function ddSaveReferral(){var sel=el("referredBy");if(!sel||!sel.value)return;
+  if(myProfile&&myProfile.referred_by_profile_id)return;
+  var r=await db.from("network_profiles").update({referred_by_profile_id:sel.value}).eq("owner_id",user.id);
+  if(r.error){var n=el("referralNote");
+   if(n)n.textContent=ddT("Who sent you is ","Qui\u00e9n te mand\u00f3 est\u00e1 ")+ddPendingWords()
+    +" "+ddT("Your profile saved fine.","Tu perfil se guard\u00f3 bien.");return;}
+  if(myProfile)myProfile.referred_by_profile_id=sel.value;
+  var w=el("referralWrap");if(w)w.hidden=true;}
+
+ /* ---- 1. READY-HANDS COMPANY BOARD ---- */
+ var ddReadyBoard=null,ddReadyBoardBad=false,ddReadyBoardTrade="";
+ async function ddLoadReadyBoard(){
+  if(ddReadyBoard||ddReadyBoardBad)return;
+  var both=await Promise.all([db.rpc("network_directory"),db.rpc("network_ready_profiles")]);
+  if(both[0].error||both[1].error){ddReadyBoardBad=true;return;}
+  var ready={};(both[1].data||[]).forEach(function(x){ready[x.profile_id]=true;});
+  ddReadyBoard=(both[0].data||[]).filter(function(pp){
+   return pp.kind==="worker"&&ready[pp.profile_id];});}
+ async function paintReadyBoard(){var box=el("readyBoardCard");if(!box)return;
+  if(!user||!myProfile||(myProfile.kind!=="company"&&myProfile.kind!=="owner")){box.innerHTML="";return;}
+  if(!ddReadyBoard&&!ddReadyBoardBad){
+   box.innerHTML='<div class="card"><h3>\uD83D\uDFE2 '+ddT("READY HANDS","MANOS LISTAS")+'</h3><p>'+ddT("Loading ready hands\u2026","Cargando manos listas\u2026")+'</p></div>';
+   await ddLoadReadyBoard();paintReadyBoard();return;}
+  if(ddReadyBoardBad){box.innerHTML='<div class="card"><h3>\uD83D\uDFE2 '+ddT("READY HANDS","MANOS LISTAS")
+   +'</h3><p><strong>'+ddT("Ready Hands could not load.","Las Manos Listas no pudieron cargar.")+'</strong> '
+   +ddT("Nothing was counted or made up.","Nada se cont\u00f3 ni se invent\u00f3.")+'</p></div>';return;}
+  var trades=[];ddReadyBoard.forEach(function(pp){
+   var t=String(pp.trade||"").trim();if(t&&trades.indexOf(t)<0)trades.push(t);});
+  trades.sort();
+  if(ddReadyBoardTrade&&trades.indexOf(ddReadyBoardTrade)<0)ddReadyBoardTrade="";
+  var rows=ddReadyBoard.filter(function(pp){return !ddReadyBoardTrade||String(pp.trade||"").trim()===ddReadyBoardTrade;});
+  box.innerHTML='<div class="card" style="border:3px solid #39FF14"><h3>\uD83D\uDFE2 '
+   +ddT("READY HANDS \u2014 FOR COMPANIES","MANOS LISTAS \u2014 PARA COMPA\u00d1\u00cdAS")+'</h3>'
+   +'<p class="small">'+ddT("Only workers whose own green READY TO WORK light is on. Contact never shows \u2014 tap the button and Destin makes the intro.",
+     "Solo trabajadores con su propia luz verde de LISTO PARA TRABAJAR encendida. El contacto nunca se muestra \u2014 toca el bot\u00f3n y Destin hace la presentaci\u00f3n.")+'</p>'
+   +(trades.length>1?'<div class="rb-trades" role="group" aria-label="'+ddT("Filter by trade","Filtrar por oficio")+'">'
+     +'<button type="button" data-rb-trade="" aria-pressed="'+(ddReadyBoardTrade==="")+'">'+ddT("All trades","Todos los oficios")+'</button>'
+     +trades.map(function(t){return '<button type="button" data-rb-trade="'+esc(t)+'" aria-pressed="'+(ddReadyBoardTrade===t)+'">'+esc(t)+'</button>';}).join("")+'</div>':"")
+   +(rows.length?rows.map(function(pp){
+     return '<div class="worker-card"><div class="worker-card-main" style="cursor:default">'
+      +avatar(pp.display_name,pp.avatar_path)
+      +'<span class="worker-main"><strong>'+esc(pp.display_name)+'</strong>'
+      +'<span><b>'+esc(pp.trade)+'</b>'+(pp.place&&pp.place!=="Not listed"?' \u00b7 \uD83D\uDCCD '+esc(pp.place):"")+'</span>'
+      +'<span class="ready-light">\uD83D\uDFE2 '+ddT("READY TO WORK","LISTO PARA TRABAJAR")+'</span></span></div>'
+      +'<button type="button" data-rb-intro="'+esc(pp.profile_id)+'" data-rb-name="'+esc(pp.display_name)+'" data-rb-trade-name="'+esc(pp.trade)+'">\uD83E\uDD1D '
+      +ddT("ASK DESTIN FOR AN INTRO","PEDIR A DESTIN UNA PRESENTACI\u00d3N")+'</button></div>';}).join("")
+    :'<p><strong>'+ddT("No ready hands here yet.","Todav\u00eda no hay manos listas aqu\u00ed.")+'</strong> '
+     +ddT("When a worker turns on READY TO WORK, they stand here.","Cuando un trabajador enciende LISTO PARA TRABAJAR, aparece aqu\u00ed.")+'</p>')
+   +'</div>';
+  hydrateImages(box);
+  [].forEach.call(box.querySelectorAll("[data-rb-trade]"),function(b){
+   b.onclick=function(){ddReadyBoardTrade=b.dataset.rbTrade;paintReadyBoard();};});
+  [].forEach.call(box.querySelectorAll("[data-rb-intro]"),function(b){
+   b.onclick=function(){
+    if(ddIsOwner()){goProfile(b.dataset.rbIntro);return;}
+    openMessages(ddT("Destin, I want an intro to ","Destin, quiero una presentaci\u00f3n de ")
+     +b.dataset.rbName+" \u2014 "+b.dataset.rbTradeName+". "+ddT("What I need: ","Lo que necesito: "));
+    var t=el("msgChatText");if(t)t.focus();};});}
+
+ /* ---- 2+4+8+10. ME EXTRAS: brought, yard, sun-up data, DD Chat ---- */
+ var ddBrought=null,ddBroughtBad=false,ddLeader=null,ddLeaderBad=false;
+ var ddYardState="unknown",ddYardTime="",ddYardList=null,ddYardListBad=false;
+ async function ddLoadBrought(){
+  if(ddBrought!==null||ddBroughtBad)return;
+  var r=await db.rpc("network_my_brought");
+  if(r.error){ddBroughtBad=true;return;}
+  ddBrought=ddCountOf(r.data);
+  if(ddBrought===null)ddBroughtBad=true;}
+ async function ddLoadLeader(){
+  if(ddLeader!==null||ddLeaderBad||!ddIsOwner())return;
+  var r=await db.rpc("network_brought_owner");
+  if(r.error){ddLeaderBad=true;return;}
+  ddLeader=Array.isArray(r.data)?r.data:[];}
+ async function ddLoadYard(){
+  if(ddYardState!=="unknown")return;
+  var r=await db.rpc("network_my_checkin_today");
+  if(r.error){ddYardState="pending";return;}
+  var row=Array.isArray(r.data)?r.data[0]:r.data;
+  if(row){ddYardState="in";ddYardTime=ddTimeOf(row);}
+  else ddYardState="out";}
+ async function ddLoadYardList(){
+  if(ddYardList!==null||ddYardListBad||!ddIsOwner())return;
+  var r=await db.rpc("network_yard_today_owner");
+  if(r.error){ddYardListBad=true;return;}
+  ddYardList=Array.isArray(r.data)?r.data:[];}
+ function paintMeExtras(){var box=el("meExtras");if(!box)return;
+  if(!user||!myProfile){box.innerHTML="";return;}
+  var owner=ddIsOwner(),worker=myProfile.kind==="worker";
+  var html='<div class="card"><h3>\uD83E\uDD32 '+ddT("HANDS YOU BROUGHT","MANOS QUE TRAJISTE")+'</h3>'
+   +'<p class="sun-line" id="broughtLine">'
+   +(ddBroughtBad?ddT("\uD83E\uDD32 Hands you brought: ","\uD83E\uDD32 Manos que trajiste: ")+ddPendingWords()
+     :ddBrought===null?"\u23F3 "+ddT("Counting the real hands you brought\u2026","Contando las manos reales que trajiste\u2026")
+     :"\uD83E\uDD32 "+ddT("Hands you brought: ","Manos que trajiste: ")+"<strong>"+ddBrought+"</strong>")
+   +'</p><p class="small">'+ddT("Only real members who joined and named you at signup count. Nobody is guessed or made up.",
+     "Solo cuentan miembros reales que se unieron y te nombraron al registrarse. Nadie se adivina ni se inventa.")+'</p>'
+   +(owner?'<div id="broughtBoard">'
+     +(ddLeaderBad?'<p class="small">'+ddT("The brought leaderboard is ","El tablero de tra\u00eddos est\u00e1 ")+ddPendingWords()+'</p>'
+      :ddLeader===null?'<p class="small">\u23F3 '+ddT("Loading the brought leaderboard\u2026","Cargando el tablero\u2026")+'</p>'
+      :ddLeader.length?'<p class="explore-section">'+ddT("\uD83C\uDFC6 BROUGHT LEADERBOARD \u2014 DESTIN ONLY","\uD83C\uDFC6 TABLERO DE TRA\u00cdDOS \u2014 SOLO DESTIN")+'</p>'
+        +ddLeader.slice(0,25).map(function(x){
+          return '<p class="sun-line">'+esc(x.display_name||x.name||"")+' \u00b7 <strong>'+(ddCountOf(x)===null?"":ddCountOf(x))+'</strong></p>';}).join("")
+      :'<p class="small">'+ddT("Nobody has brought a hand yet that the count can see.","Todav\u00eda nadie ha tra\u00eddo una mano que la cuenta pueda ver.")+'</p>')
+     +'</div>':"")
+   +'</div>';
+  if(worker){
+   html+='<div class="card"><h3>\uD83D\uDCCD '+ddT("YARD CHECK-IN","REGISTRO EN EL PATIO")+'</h3>'
+    +(ddYardState==="in"
+      ?'<button class="ready-today-btn" type="button" disabled aria-pressed="true">\u2705 '+ddT("CHECKED IN TODAY","REGISTRADO HOY")+(ddYardTime?" \u00b7 "+esc(ddYardTime):"")+'</button>'
+      :ddYardState==="pending"
+      ?'<button class="ready-today-btn" type="button" id="yardBtn" aria-pressed="false">\uD83D\uDCCD '+ddT("I'M ON THE YARD","ESTOY EN EL PATIO")+'</button>'
+       +'<p class="small">'+ddT("Yard check-in is ","El registro en el patio se est\u00e1 ")+ddPendingWords()+'</p>'
+      :ddYardState==="unknown"
+      ?'<p class="small">\u23F3 '+ddT("Checking today\u2019s yard list\u2026","Revisando la lista del patio de hoy\u2026")+'</p>'
+      :'<button class="ready-today-btn" type="button" id="yardBtn" aria-pressed="false">\uD83D\uDCCD '+ddT("I'M ON THE YARD","ESTOY EN EL PATIO")+'</button>')
+    +'<p class="status" id="yardStatus" role="status" aria-live="polite"></p>'
+    +'<p class="small">'+ddT("This only records your tap \u2014 no location is tracked.","Esto solo registra tu toque \u2014 no se rastrea ninguna ubicaci\u00f3n.")+'</p></div>';}
+  if(owner){
+   html+='<div class="card"><h3>\uD83D\uDCCD '+ddT("ON THE YARD TODAY \u2014 DESTIN ONLY","EN EL PATIO HOY \u2014 SOLO DESTIN")+'</h3>'
+    +(ddYardListBad?'<p class="small">'+ddT("Today\u2019s yard list is ","La lista del patio de hoy se est\u00e1 ")+ddPendingWords()+'</p>'
+     :ddYardList===null?'<p class="small">\u23F3 '+ddT("Loading today\u2019s yard list\u2026","Cargando la lista del patio de hoy\u2026")+'</p>'
+     :ddYardList.length?ddYardList.map(function(x){
+        return '<p class="sun-line">\u2705 '+esc(x.display_name||x.name||"")+(ddTimeOf(x)?' \u00b7 '+esc(ddTimeOf(x)):"")+'</p>';}).join("")
+     :'<p><strong>'+ddT("Nobody has checked in on the yard today yet.","Todav\u00eda nadie se ha registrado en el patio hoy.")+'</strong></p>')
+    +'</div>';}
+  var chatOpened=false;try{chatOpened=localStorage.getItem("dd-ddchat-opened")==="1";}catch(e){}
+  html+='<div class="card"><h3>\uD83D\uDCAC DD CHAT</h3>'
+   +'<p class="small">'+ddT("Open DD Chat with your network name and picture already filled in at its door. Your DD Chat account stays yours \u2014 this never logs you out and never touches it.",
+     "Abre DD Chat con tu nombre y foto de la red ya llenos en su puerta. Tu cuenta de DD Chat sigue siendo tuya \u2014 esto nunca te saca ni la toca.")+'</p>'
+   +'<button class="bigbtn" type="button" id="ddChatBridgeBtn">\uD83D\uDCAC '
+   +(chatOpened?ddT("OPEN DD CHAT","ABRIR DD CHAT"):ddT("OPEN DD CHAT AS ME","ABRIR DD CHAT COMO YO"))+'</button>'
+   +'<p class="status" id="ddChatBridgeStatus" role="status" aria-live="polite"></p></div>';
+  box.innerHTML=html;
+  var yb=el("yardBtn");
+  if(yb)yb.onclick=async function(){yb.disabled=true;
+   var st=el("yardStatus");
+   var r=await db.rpc("network_yard_checkin");
+   if(r.error){yb.disabled=false;ddYardState="pending";
+    if(st){st.className="status error";st.textContent=ddT("Yard check-in is ","El registro en el patio se est\u00e1 ")+ddPendingWords();}
+    paintMeExtras();return;}
+   var row=Array.isArray(r.data)?r.data[0]:r.data;
+   ddYardState="in";ddYardTime=ddTimeOf(row)||new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+   paintMeExtras();};
+  var cb=el("ddChatBridgeBtn");
+  if(cb)cb.onclick=async function(){cb.disabled=true;
+   var st=el("ddChatBridgeStatus");if(st)st.textContent=ddT("Opening DD Chat\u2026","Abriendo DD Chat\u2026");
+   var photo="";
+   if(myProfile.avatar_path){var pr=await privateImage(myProfile.avatar_path);photo=(pr&&pr.url)||"";}
+   try{localStorage.setItem("dd-ddchat-opened","1");}catch(e){}
+   var u="https://dismukesrecruiting.com/ddchat/?name="+encodeURIComponent(myProfile.display_name||"")
+    +(photo?"&photo="+encodeURIComponent(photo):"");
+   window.open(u,"_blank");
+   cb.disabled=false;cb.textContent="\uD83D\uDCAC "+ddT("OPEN DD CHAT","ABRIR DD CHAT");
+   if(st)st.textContent=ddT("DD Chat opened in a new tab with your name"+(photo?" and picture":"")+" at its door.","DD Chat se abri\u00f3 en una pesta\u00f1a nueva con tu nombre"+(photo?" y tu foto":"")+" en su puerta.");};
+  if(ddBrought===null&&!ddBroughtBad)ddLoadBrought().then(function(){if(el("broughtLine"))paintMeExtras();});
+  if(owner&&ddLeader===null&&!ddLeaderBad)ddLoadLeader().then(function(){if(el("broughtBoard"))paintMeExtras();});
+  if(worker&&ddYardState==="unknown")ddLoadYard().then(function(){paintMeExtras();});
+  if(owner&&ddYardList===null&&!ddYardListBad)ddLoadYardList().then(function(){paintMeExtras();});}
+
+ /* ---- 8. OWNER'S SUN-UP CARD ---- */
+ var ddSunUpCache=null;
+ async function ddSunUpCounts(){
+  if(ddSunUpCache)return ddSunUpCache;
+  var since=new Date();since.setHours(0,0,0,0);since.setDate(since.getDate()-1);
+  var iso=since.toISOString();
+  async function cnt(k){try{
+    var r=await db.from("network_profiles").select("profile_id",{count:"exact",head:true}).eq("kind",k).gte("created_at",iso);
+    return r.error?null:(typeof r.count==="number"?r.count:null);}catch(e){return null;}}
+  var w=await cnt("worker"),c=await cnt("company");
+  ddSunUpCache={workers:w,companies:c};return ddSunUpCache;}
+ async function paintSunUp(){var box=el("sunUpCard");if(!box)return;
+  if(!user||!myProfile||myProfile.kind!=="owner"){box.innerHTML="";return;}
+  var cant=ddT("CAN'T TELL","NO SE PUEDE SABER");
+  var counts=await ddSunUpCounts();
+  if(!el("sunUpCard")||!ddIsOwner())return;
+  var readyNames=readyToday?readyToday.filter(function(x){return hidden.indexOf(x.profile_id)<0;})
+    .map(function(x){return x.display_name;}):null;
+  box.innerHTML='<div class="card orange"><p class="explore-section">\uD83C\uDF05 '
+   +ddT("SUN-UP \u2014 DESTIN ONLY","SUN-UP \u2014 SOLO DESTIN")+'</p>'
+   +'<p class="sun-line">\uD83C\uDD95 '+ddT("New hands since yesterday: ","Manos nuevas desde ayer: ")
+    +(counts.workers===null?"<strong>"+cant+"</strong>":"<strong>"+counts.workers+"</strong>")+'</p>'
+   +'<p class="sun-line">\uD83C\uDFED '+ddT("New companies since yesterday: ","Compa\u00f1\u00edas nuevas desde ayer: ")
+    +(counts.companies===null?"<strong>"+cant+"</strong>":"<strong>"+counts.companies+"</strong>")+'</p>'
+   +'<p class="sun-line">\u2709\uFE0F '+ddT("Unread messages: ","Mensajes sin leer: ")
+    +(ownerInboxBad||ownerInboxUnread==null?"<strong>"+cant+"</strong>":"<strong>"+ownerInboxUnread+"</strong>")+'</p>'
+   +'<p class="sun-line">\uD83D\uDFE2 '+ddT("Turned Ready today: ","Se pusieron Listos hoy: ")
+    +(readyNames===null?"<strong>"+cant+"</strong>"
+      :"<strong>"+readyNames.length+"</strong>"+(readyNames.length?" \u00b7 "+readyNames.slice(0,12).map(esc).join(", ")+(readyNames.length>12?" +"+(readyNames.length-12):""):""))
+   +'</p><p class="small">'+ddT("Real rows only. A line that cannot be counted honestly says CAN'T TELL \u2014 no number is ever made up.",
+     "Solo datos reales. Una l\u00ednea que no se puede contar honestamente dice NO SE PUEDE SABER \u2014 nunca se inventa un n\u00famero.")+'</p></div>';}
+
+ /* ---- 5. WEEKLY TRADE-ROOM QUESTION ---- */
+ var ddRoomQ={};
+ async function ddLoadRoomQ(key){
+  if(ddRoomQ[key])return;ddRoomQ[key]={state:"loading"};
+  var r=await db.rpc("network_room_question",{p_room_key:key});
+  if(r.error){ddRoomQ[key]={state:"pending"};}
+  else{var row=Array.isArray(r.data)?r.data[0]:r.data;
+   var q="";if(typeof row==="string")q=row;
+   else if(row)q=row.question||row.q||row.text||"";
+   ddRoomQ[key]=q?{state:"q",text:String(q)}:{state:"none"};}
+  if(activeRoom===key)renderExplore();}
+ function ddPaintRoomQuestion(box,room){
+  if(!room||!box)return;var key=room.key,st=ddRoomQ[key];
+  if(!st){ddLoadRoomQ(key);return;}
+  if(st.state==="loading")return;
+  var owner=ddIsOwner();
+  if(st.state==="none"&&!owner)return;
+  var wrap=document.createElement("div");wrap.className="tt-qpin";
+  if(st.state==="pending"){
+   wrap.innerHTML='<p>\u2753 <strong>'+ddT("WEEKLY QUESTION","PREGUNTA DE LA SEMANA")+'</strong> \u00b7 '
+    +ddT("This room\u2019s weekly question is ","La pregunta semanal de esta sala se est\u00e1 ")+ddPendingWords()+'</p>';
+   box.insertBefore(wrap,box.firstChild);return;}
+  wrap.innerHTML='<p>\u2753 <strong>'+ddT("THIS WEEK\u2019S QUESTION","PREGUNTA DE ESTA SEMANA")+'</strong></p>'
+   +(st.state==="q"?'<p style="font-size:19px"><strong>'+esc(st.text)+'</strong></p>'
+     +'<button class="bigbtn" type="button" data-room-answer>\u270D\uFE0F '+ddT("ANSWER","RESPONDER")+'</button>':"")
+   +(owner?'<label>'+ddT("Set this week\u2019s question for this room \u2014 Destin only","Pon la pregunta de esta semana para esta sala \u2014 solo Destin")
+     +'<input data-room-q-input maxlength="200" value="'+(st.state==="q"?esc(st.text):"")+'" placeholder="'
+     +ddT("Example: What cert did the last job ask for?","Ejemplo: \u00bfQu\u00e9 certificaci\u00f3n pidi\u00f3 el \u00faltimo trabajo?")+'"></label>'
+     +'<button class="btn orange" type="button" data-room-q-save>'+ddT("\u2705 SET THIS WEEK\u2019S QUESTION","\u2705 PONER LA PREGUNTA DE ESTA SEMANA")+'</button>'
+     +'<p class="status" data-room-q-status role="status" aria-live="polite"></p>':"");
+  box.insertBefore(wrap,box.firstChild);
+  var ab=wrap.querySelector("[data-room-answer]");
+  if(ab)ab.onclick=function(){showTab("post");
+   if(el("postWords").hidden)el("chooseWords").click();
+   postSay(ddT("Answering this week\u2019s question: ","Respondiendo la pregunta de esta semana: ")+st.text);
+   var pb=el("postBody");if(pb)pb.focus();};
+  var sv=wrap.querySelector("[data-room-q-save]");
+  if(sv)sv.onclick=async function(){var inp=wrap.querySelector("[data-room-q-input]");
+   var note=wrap.querySelector("[data-room-q-status]");var val=inp?inp.value.trim():"";
+   if(val.length<2){if(note)note.textContent=ddT("Write the question first.","Escribe la pregunta primero.");return;}
+   sv.disabled=true;
+   var r=await db.rpc("network_set_room_question",{p_room_key:key,p_question:val});
+   sv.disabled=false;
+   if(r.error){if(note){note.className="status error";
+     note.textContent=ddT("This room\u2019s weekly question is ","La pregunta semanal de esta sala se est\u00e1 ")+ddPendingWords();}
+    return;}
+   ddRoomQ[key]={state:"q",text:val};renderExplore();};}
+
+ /* ---- 3. I GOT HIRED story door ---- */
+ (function(){var hb=el("hiredFillBtn");if(!hb)return;
+  hb.onclick=function(){
+   var note=el("hiredNote");
+   var who=v("hiredWho");
+   var trade=v("hiredTrade")||(myProfile?myProfile.trade||"":"");
+   var town=v("hiredTown")||(myProfile&&myProfile.place&&myProfile.place!=="Not listed"?myProfile.place:"");
+   if(!who){if(note)note.textContent=ddT("Put who hired you, in your own words \u2014 that box is never filled in for you.","Pon qui\u00e9n te contrat\u00f3, con tus propias palabras \u2014 esa caja nunca se llena por ti.");
+    el("hiredWho").focus();return;}
+   var words="\uD83C\uDF89 "+ddT("I GOT HIRED!","\u00a1ME CONTRATARON!");
+   if(trade)words+="\n"+ddT("Trade: ","Oficio: ")+trade;
+   if(town)words+="\n"+ddT("Town: ","Pueblo: ")+town;
+   words+="\n"+who+" "+ddT("hired me through Dismukes Recruiting.","me contrat\u00f3 por medio de Dismukes Recruiting.");
+   var cap=el("storyCaption");cap.value=words.slice(0,200);
+   cap.dispatchEvent(new Event("input",{bubbles:true}));
+   if(note)note.textContent=ddT("Your words are in the caption box above. Read them, change anything, then tap POST MY STORY \u2014 nothing posts until you do.","Tus palabras est\u00e1n en la caja de arriba. L\u00e9elas, cambia lo que quieras, y toca PUBLICAR MI HISTORIA \u2014 nada se publica hasta que t\u00fa lo hagas.");
+   cap.focus();};})();
+
+ /* ---- 7. OFFLINE POST DRAFTS QUEUE ---- */
+ function ddQueueKey(){return user?"dd-offline-post-queue:"+user.id:"";}
+ function ddQueueLoad(){if(!user)return[];
+  try{var a=JSON.parse(localStorage.getItem(ddQueueKey())||"[]");
+   return Array.isArray(a)?a.filter(function(x){return x&&typeof x.body==="string"&&x.body.trim();}):[];}
+  catch(e){return[];}}
+ function ddQueueSave(a){if(!user)return;
+  try{localStorage.setItem(ddQueueKey(),JSON.stringify(a.slice(0,20)));}catch(e){}}
+ function ddQueueAdd(words){if(!user||!words)return;
+  var a=ddQueueLoad();a.push({body:words,at:new Date().toISOString()});
+  ddQueueSave(a);paintPostQueue();}
+ function paintPostQueue(){var box=el("postQueueBox");if(!box)return;
+  if(!user){box.innerHTML="";return;}
+  var a=ddQueueLoad();
+  box.innerHTML=a.length?'<div class="card" style="border:3px solid #FF6A00"><h3>\uD83D\uDCF5 '
+   +ddT("WAITING FOR SIGNAL","ESPERANDO SE\u00d1AL")+' ('+a.length+')</h3>'
+   +'<p class="small">'+ddT("Your own words, saved on this phone. They post by themselves when the signal comes back \u2014 and you can delete one before it sends. Nothing here has posted yet.",
+     "Tus propias palabras, guardadas en este tel\u00e9fono. Se publican solas cuando vuelva la se\u00f1al \u2014 y puedes borrar una antes de que se mande. Nada de esto se ha publicado todav\u00eda.")+'</p>'
+   +a.map(function(x,i){return '<div class="rem-row"><p>'+esc(x.body)+'</p>'
+     +'<p class="small">\uD83D\uDCF5 '+ddT("Waiting for signal","Esperando se\u00f1al")+' \u00b7 '+esc(new Date(x.at).toLocaleString())+'</p>'
+     +'<button class="clear" type="button" data-queue-del="'+i+'">\uD83D\uDDD1 '+ddT("DELETE BEFORE IT SENDS","BORRAR ANTES DE QUE SE MANDE")+'</button></div>';}).join("")
+   +'</div>':"";
+  [].forEach.call(box.querySelectorAll("[data-queue-del]"),function(b){
+   b.onclick=function(){var q=ddQueueLoad();q.splice(Number(b.dataset.queueDel),1);
+    ddQueueSave(q);paintPostQueue();};});}
+ var ddFlushing=false;
+ async function ddFlushPostQueue(){
+  if(ddFlushing||!user||!navigator.onLine)return;
+  var a=ddQueueLoad();if(!a.length){paintPostQueue();return;}
+  ddFlushing=true;var left=[],sent=0;
+  for(var i=0;i<a.length;i++){
+   var r=await db.rpc("network_create_post",{p_body:a[i].body});
+   if(r.error)left.push(a[i]);else sent++;}
+  ddQueueSave(left);ddFlushing=false;paintPostQueue();
+  if(sent){postSay(ddT("\u2705 Your waiting post went up.","\u2705 Tu publicaci\u00f3n en espera ya subi\u00f3."));
+   await loadFeed();}}
+ window.addEventListener("online",function(){setTimeout(ddFlushPostQueue,900);});
+
+
 /* v41/v42: private reminders are the one system behind Bell and
    My Work Calendar. In-app only; .ics is the phone-calendar road. */
 var REM_CATS={reminder:"⏰ Reminder",job_start:"👷 Job start",shutdown:"🏭 Shutdown",bid_deadline:"📨 Bid deadline",cert:"📜 Cert date",payday:"💵 Payday",hotel:"🏨 Hotel",other:"📌 Other"};
@@ -6861,13 +7254,20 @@ function renderStartChecklist(){var box=el("startChecklist");if(!box)return;
   showTab("me");var target=b.dataset.start==="profile"||!myProfile?"make-my-profile":"myProfileCard";
   setTimeout(function(){var x=el(target);if(x)x.scrollIntoView({behavior:"smooth",block:"start"});},50);};});
  el("startHide").onclick=function(){try{localStorage.setItem(ddStartKey(),"1");}catch(e){}box.hidden=true;};}
-function showFirstPostInvite(){if(!user)return;
- var key="dd-first-post-invite-"+user.id;
- try{if(localStorage.getItem(key)==="1")return;localStorage.setItem(key,"1");}catch(e){}
- var box=el("firstPostInvite");el("firstPostInviteTools").innerHTML=ddInviteHtml();
+/* Top Tier: the invite row now follows EVERY new post this session
+   (feed post, room post, crew post), not just the first one ever.
+   The close tap sticks for the session only. It never sends
+   anything by itself — the member picks share, text, or copy. */
+function showPostInvite(){if(!user)return;
+ try{if(sessionStorage.getItem("dd-post-invite-closed")==="1")return;}catch(e){}
+ var box=el("firstPostInvite");if(!box)return;
+ el("firstPostInviteTools").innerHTML=ddInviteHtml();
  delete el("firstPostInviteTools").dataset.inviteBound;bindInvite(el("firstPostInviteTools"));
  box.hidden=false;box.scrollIntoView({behavior:"smooth",block:"center"});}
-el("firstPostInviteClose").onclick=function(){el("firstPostInvite").hidden=true;};
+function showFirstPostInvite(){showPostInvite();}
+el("firstPostInviteClose").onclick=function(){
+ try{sessionStorage.setItem("dd-post-invite-closed","1");}catch(e){}
+ el("firstPostInvite").hidden=true;};
 el("bringHandsTools").innerHTML=ddInviteHtml();bindInvite(el("bringHandsTools"));
 el("meInviteTools").innerHTML=ddInviteHtml();bindInvite(el("meInviteTools"));
 el("successInviteTools").innerHTML=ddInviteHtml();bindInvite(el("successInviteTools"));
@@ -7451,7 +7851,7 @@ async function applySession(session){
      instead of flashing Feed while everything loads. */
   showTab(ddWantedTab||(!mine||cameFromLink||goStraight?"me":"feed"),true);cameFromLink=false;goStraight=false;}
  else{renderMine(null);showTab(ddWantedTab||"me",true);}
- await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();
+ await loadDir();await loadFeed();if(myProfile)renderMine(myProfile);await loadStories();await loadNotices();paintPostQueue();ddFlushPostQueue();
  if(ddHandleIntro())return;
  if(ddHandleMessageLink())return;
  if(user&&ddWantedTab)showTab(ddWantedTab,true);

@@ -421,6 +421,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <input class="field" id="nameInput" type="text" maxlength="40" autocomplete="off"
       placeholder="Type your name" enterkeyhint="go">
     <div class="msgline" id="nameMsg"></div>
+    <div class="msgline" id="bridgeNote"></div>
     <button class="btn green" id="nameGo">START CHATTING</button>
     <div class="card"><div class="howtext">
       <h3>ALREADY HAVE A CODE?</h3>
@@ -3242,12 +3243,14 @@ function startWithName(){
       LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
       return { ok: true };
     }
+    window.__ddBridgeMadeNew = true;
     return apiCreateProfile(name);
   }).then(function(r){
     $("nameGo").disabled = false;
     if (r.ok) {
       msg.textContent = "";
       renderProfile(); show("home"); loadPeople(); flushOutbox(); ddPushSync();
+      ddBridgeApplyPhoto();
     } else msg.textContent = "That did not go. " + (r.why || "Check the internet and try again.");
   }).catch(function(){
     $("nameGo").disabled = false;
@@ -3345,6 +3348,48 @@ function crewConfettiCheck(msgs){
     LS.set("confetti_crew_seen", String(newest));
     confettiBurst();
   } catch(e){}
+}
+/* ================= identity bridge: DD Trade Network -> DD Chat =================
+   (Top Tier Revolution, Dec 23, 2026.) The network's Me screen links
+   here with ?name= and ?photo= so a network member opening DD Chat
+   for the FIRST time starts as himself: his name is typed in for
+   him and his picture rides over onto his brand-new profile.
+   SAFE HALF ONLY, on purpose:
+   - It never makes an account by itself — he still taps START CHATTING.
+   - It never signs anybody in, and never touches the share-code /
+     recovery-word road — a returning member uses his code as before.
+   - It is ignored completely when this browser already holds a
+     DD Chat name, and the picture is only put on when a brand-new
+     profile was just made in this same visit (see startWithName). */
+var ddBridge = { name: "", photo: "" };
+(function(){
+  try {
+    var q = new URLSearchParams(window.location.search || "");
+    var n = (q.get("name") || "").trim().substring(0, 40);
+    var p = (q.get("photo") || "").trim();
+    if (p && !/^https:\/\//i.test(p)) p = "";
+    if (p.length > 1000) p = "";
+    if (!n && !p) return;
+    if (myName()) return; /* this browser already holds a DD Chat identity — never rename or re-picture him */
+    ddBridge.name = n; ddBridge.photo = p;
+    try { history.replaceState(null, "", window.location.pathname); } catch(e){}
+    var input = $("nameInput");
+    if (n && input && !input.value) input.value = n;
+    var note = $("bridgeNote");
+    if (note && n) note.textContent = "From the DD Trade Network — your name is filled in. Tap START CHATTING and you are in as yourself.";
+  } catch(e){}
+})();
+function ddBridgeApplyPhoto(){
+  if (!ddBridge.photo || !window.__ddBridgeMadeNew) return;
+  var url = ddBridge.photo; ddBridge.photo = "";
+  fetch(url).then(function(r){
+    if (!(r.status >= 200 && r.status < 300)) throw new Error("photo");
+    return r.blob();
+  }).then(function(b){ return avatarToJpeg(b); }).then(function(blob){
+    return storageUpload(uid() + "/avatar.jpg", blob, "image/jpeg", true).then(function(){ return blob; });
+  }).then(blobToDataUrl).then(function(u){
+    if (u) { avatarSave(uid(), u); renderProfile(); }
+  }).catch(function(){ /* the picture did not ride over — he can put his own on MY PROFILE */ });
 }
 boot();
 </script>
