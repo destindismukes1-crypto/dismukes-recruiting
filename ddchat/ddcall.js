@@ -280,6 +280,38 @@ var FILTERS = [
   { id: "cool",    label: "Cool",          kind: "grade",   css: "saturate(0.84) contrast(1.07) brightness(1.06) hue-rotate(8deg)" },
   { id: "vivid",   label: "Vivid",         kind: "grade",   css: "saturate(1.72) contrast(1.13) brightness(1.02)" },
   { id: "bw",      label: "Black & White", kind: "grade",   css: "grayscale(1) contrast(1.22) brightness(1.06)" },
+  /* v3.8.0, second wave (Destin's word, Dec 22: "Do night
+     vision filter and heat temp filter and more like
+     that"): THE SENSOR LOOKS. The honesty rule rides with
+     them, in the words on the filter sheet itself: these
+     are LOOKS laid over the regular camera picture. The
+     phone has NO heat sensor — the Heat Look colors the
+     picture by light and dark, it does NOT measure
+     temperature — and the Night Look is a brightened
+     picture, not true night vision. They are named Looks,
+     and the app never claims a reading.
+     Night: a grade chain (free cost class) — real
+     brightness gain, then the classic green.
+     Heat: kind "lut" — every pixel's light-or-dark is
+     mapped through the thermal palette (black/purple ->
+     red -> orange -> yellow -> white) in the pump. It is
+     the one per-pixel look; the pump's own governor steps
+     the picture down a rung if the drawing ever eats the
+     frame budget, and a busy frame is skipped, never
+     queued — the look gets lighter before it gets choppy.
+     White-Hot: the same family by grade — light-or-dark
+     as black-to-white with the contrast stretched.
+     Outline: kind "edge" — the picture differenced
+     against itself shifted two pixels: flat areas fall
+     black, edges light up. Three GPU draws, the same
+     class as Clean Up's two passes. (A true Sobel edge
+     trace was CUT: ~9x the Heat Look's per-frame cost,
+     the governor would shrink it to a stamp first.) */
+  { id: "night",   label: "Night Look",    kind: "grade",   css: "brightness(1.45) contrast(1.05) sepia(1) hue-rotate(58deg) saturate(2.6)" },
+  { id: "heat",    label: "Heat Look",     kind: "lut",     lut: "heat",
+    css: "saturate(2.4) hue-rotate(-28deg) contrast(1.18) brightness(1.05)" },
+  { id: "whitehot", label: "White-Hot",    kind: "grade",   css: "grayscale(1) contrast(1.38) brightness(1.12)" },
+  { id: "outline", label: "Outline",       kind: "edge",    css: "contrast(1.06) brightness(1.03)" },
   { id: "cowboy",  label: "Cowboy",        kind: "overlay", art: "cowboy",
     css: "sepia(0.22) saturate(1.25) contrast(1.05) brightness(1.04) hue-rotate(-10deg)" },
   { id: "hardhat", label: "Hard Hat",      kind: "overlay", art: "hardhat",
@@ -289,6 +321,30 @@ var FILTERS = [
    down: Golden Hour is Sunlight now, Studio folded into
    Clean Up */
 var FILTER_ALIAS = { golden: "sunlight", studio: "clean" };
+/* The Heat Look's palette, built once: 256 shades of
+   light-or-dark mapped black -> purple -> red -> orange
+   -> yellow -> white, the classic thermal ramp. A LOOK
+   table — it reads the picture's brightness, never a
+   temperature, because the camera cannot see heat. */
+var HEAT_LUT = (function(){
+  var stops = [
+    [0.00,   0,   0,   0], [0.20,  59,  15,  79],
+    [0.40, 163,  19,  60], [0.55, 208,   0,   0],
+    [0.70, 255, 109,   0], [0.85, 255, 183,   0],
+    [1.00, 255, 255, 255]
+  ];
+  var r = new Uint8Array(256), g = new Uint8Array(256), b = new Uint8Array(256);
+  for (var i = 0; i < 256; i++) {
+    var x = i / 255, s = 0;
+    while (s < stops.length - 2 && x > stops[s + 1][0]) s++;
+    var a = stops[s], c = stops[s + 1];
+    var t = (x - a[0]) / Math.max(0.0001, c[0] - a[0]);
+    r[i] = Math.round(a[1] + (c[1] - a[1]) * t);
+    g[i] = Math.round(a[2] + (c[2] - a[2]) * t);
+    b[i] = Math.round(a[3] + (c[3] - a[3]) * t);
+  }
+  return { r: r, g: g, b: b };
+})();
 /* Smart step-down rungs for the filter pump (v3.4): if a
    phone cannot hold the full picture through the filter,
    the canvas steps down these scales — the SAME look (the
@@ -992,7 +1048,66 @@ Call.prototype.startFilterPump = function(f){
     try {
       var af = self.activeFilter || f;
       var W = canvas.width, H = canvas.height;
-      if (af.kind === "smooth") {
+      if (af.kind === "lut") {
+        /* The Heat Look: draw the frame plain onto its
+           own bench canvas, read the pixels back, and
+           re-color every one by its light-or-dark through
+           the palette table. A LOOK — the table reads
+           brightness, never temperature. The governor
+           below watches this branch hardest: if the draw
+           eats the frame budget the canvas steps down a
+           rung, same colors, lighter math. */
+        if (!self.lutCanvas) {
+          self.lutCanvas = document.createElement("canvas");
+          self.lutCtx = self.lutCanvas.getContext("2d", { willReadFrequently: true });
+        }
+        if (self.lutCanvas.width !== W || self.lutCanvas.height !== H) {
+          self.lutCanvas.width = W; self.lutCanvas.height = H;
+        }
+        var lctx = self.lutCtx;
+        try { lctx.filter = "none"; } catch(e){}
+        lctx.globalAlpha = 1;
+        lctx.drawImage(vid, 0, 0, W, H);
+        var img = lctx.getImageData(0, 0, W, H), px = img.data;
+        var LR = HEAT_LUT.r, LG = HEAT_LUT.g, LB = HEAT_LUT.b;
+        for (var i = 0; i < px.length; i += 4) {
+          var lum = (px[i] * 77 + px[i + 1] * 150 + px[i + 2] * 29) >> 8;
+          px[i] = LR[lum]; px[i + 1] = LG[lum]; px[i + 2] = LB[lum];
+        }
+        lctx.putImageData(img, 0, 0);
+        try { ctx.filter = "none"; } catch(e){}
+        ctx.globalAlpha = 1;
+        ctx.drawImage(self.lutCanvas, 0, 0);
+      } else if (af.kind === "edge") {
+        /* Outline: keep a copy of the frame, lay it back
+           shifted two pixels under "difference" — flat
+           ground cancels to black, every edge lights up —
+           then add the picture to itself once so the lines
+           stand up. Three GPU draws, no per-pixel work. */
+        if (!self.edgeCanvas) {
+          self.edgeCanvas = document.createElement("canvas");
+          self.edgeCtx = self.edgeCanvas.getContext("2d");
+        }
+        if (self.edgeCanvas.width !== W || self.edgeCanvas.height !== H) {
+          self.edgeCanvas.width = W; self.edgeCanvas.height = H;
+        }
+        var ectx = self.edgeCtx;
+        try { ectx.filter = "none"; } catch(e){}
+        ectx.globalAlpha = 1;
+        ectx.globalCompositeOperation = "source-over";
+        ectx.drawImage(vid, 0, 0, W, H);
+        try { ctx.filter = "none"; } catch(e){}
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.drawImage(vid, 0, 0, W, H);
+        ctx.globalCompositeOperation = "difference";
+        ctx.drawImage(self.edgeCanvas, 2, 0);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(canvas, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+      } else if (af.kind === "smooth") {
         /* Clean Up: keep a small copy of the picture; draw
            the sharp frame, then the small copy stretched
            back over it at a whisper of strength — the
