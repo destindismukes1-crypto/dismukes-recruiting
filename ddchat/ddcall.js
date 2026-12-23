@@ -240,6 +240,16 @@ var QUALITY = {
            degradation: "maintain-framerate" }
 };
 var qualityDefault = "clear";   /* Destin's word: spotless first */
+/* v3.8.0 polish: the mic ask, said in full. Bare
+   { audio: true } leaves the browser's sound cleaning to
+   chance; naming the three cleaners asks for the best
+   default voice the stack supports — echo cancelled (no
+   speaker bleed back into the mic), noise hushed (road
+   and room rumble down), gain steadied (quiet voices
+   lifted, loud ones not clipping). Every getUserMedia
+   call in this engine asks with this same object. */
+var DD_AUDIO = { echoCancellation: true, noiseSuppression: true,
+                 autoGainControl: true };
 /* v3.4: REAL filters — stacked curves (contrast, saturation,
    warmth, brightness working together), not a tint wash.
    v3.5.6: the set grows up. Three kinds, all plainly named,
@@ -255,6 +265,16 @@ var qualityDefault = "clear";   /* Destin's word: spotless first */
 var FILTERS = [
   { id: "none",    label: "None",          kind: "grade",   css: "" },
   { id: "clean",   label: "Clean Up",      kind: "smooth",  css: "brightness(1.05) contrast(1.03) saturate(1.10)" },
+  /* v3.8.0 (Destin's word, Dec 22: "More filters too"): the
+     low-light lift — for a dark room, a cab at night, a
+     yard at dusk. A plain grade chain, the same cost class
+     as Warm and Cool (one GPU filter pass), so it runs
+     smooth mid-call on a moto g. Background blur was asked
+     for and is CUT, on the record: it needs person
+     segmentation, which this stack does not carry, and
+     bolting it on would risk the picture stuttering —
+     the top-notch rule cuts it instead. */
+  { id: "brighten", label: "Brighten",     kind: "grade",   css: "brightness(1.30) contrast(0.94) saturate(1.06)" },
   { id: "warm",    label: "Warm",          kind: "grade",   css: "sepia(0.34) saturate(1.32) contrast(1.06) brightness(1.04) hue-rotate(-12deg)" },
   { id: "sunlight",label: "Sunlight",      kind: "grade",   css: "sepia(0.44) saturate(1.42) contrast(1.05) brightness(1.07) hue-rotate(-16deg)" },
   { id: "cool",    label: "Cool",          kind: "grade",   css: "saturate(0.84) contrast(1.07) brightness(1.06) hue-rotate(8deg)" },
@@ -732,7 +752,7 @@ Call.prototype.getMedia = function(){
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
     return Promise.reject(new Error("nomic"));
   if (self.type !== "video")
-    return navigator.mediaDevices.getUserMedia({ audio: true });
+    return navigator.mediaDevices.getUserMedia({ audio: DD_AUDIO });
   /* "Don't show me": the camera track is negotiated (so the
      CAMERA button can open it mid-call with no new
      handshake) but dark from the first frame. */
@@ -749,12 +769,12 @@ Call.prototype.getMedia = function(){
   if (self.previewStream && self.previewStream.getVideoTracks &&
       self.previewStream.getVideoTracks().length) {
     var ps = self.previewStream;
-    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function(as){
+    return navigator.mediaDevices.getUserMedia({ audio: DD_AUDIO }).then(function(as){
       as.getAudioTracks().forEach(function(t){ try { ps.addTrack(t); } catch(e){} });
       return useStream(ps);
     });
   }
-  return navigator.mediaDevices.getUserMedia({ audio: true, video: self.videoConstraints() })
+  return navigator.mediaDevices.getUserMedia({ audio: DD_AUDIO, video: self.videoConstraints() })
     .then(useStream)
     .catch(function(err){
       /* The camera said no, or there is no camera: the call
@@ -763,7 +783,7 @@ Call.prototype.getMedia = function(){
          only"). Only a dead mic ends the call here. */
       self.videoDenied = true;
       self.setState("video-off", { reason: "camera" });
-      return navigator.mediaDevices.getUserMedia({ audio: true });
+      return navigator.mediaDevices.getUserMedia({ audio: DD_AUDIO });
     });
 };
 Call.prototype.tuneVideoSender = function(){
