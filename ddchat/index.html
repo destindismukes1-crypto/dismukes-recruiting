@@ -456,7 +456,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       One tap downloads it straight from this page. No store.</p>
     </div>
     <a class="btn green" style="text-decoration:none" href="ddchat.apk" download>⬇ DOWNLOAD THE DD CHAT APP (ANDROID)</a>
-    <p class="foot">Version 4.0.0 — SIGNAL LOOKS: call filters that run off your phone's own senses (voice glow, signal look, motion look, compass tint, dark sense auto, steady shot), best signal + wave motion in Signal Waves, echo sense, the body senses (fingertip pulse, breath pacer, voice weather, hearing sweep, steady hand) and the fusions (body panel, yard radar, storm watch), plus the seven senses, stay connected, calls that stay with you, text a phone number, voice notes, SOS, beacon — the newest build.<br>
+    <p class="foot">Version 4.0.1 — the owner's 👑 ALL DD CHAT ACCOUNTS list opens with no dashboard step (every account: name, share code, day made), plus SIGNAL LOOKS: call filters that run off your phone's own senses (voice glow, signal look, motion look, compass tint, dark sense auto, steady shot), best signal + wave motion in Signal Waves, echo sense, the body senses (fingertip pulse, breath pacer, voice weather, hearing sweep, steady hand) and the fusions (body panel, yard radar, storm watch), plus the seven senses, stay connected, calls that stay with you, text a phone number, voice notes, SOS, beacon — the newest build.<br>
     When it lands, tap the file and tap Install. If your phone asks,
     allow installs from your browser just this once. Already have DD Chat?
     This goes right over it — your name, your code and your chats stay put.</p>
@@ -595,6 +595,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="msgline center" id="avatarMsg"></div>
     <button class="btn" id="startBtn">🤠 START HERE — HOW THIS WORKS</button>
     <button class="btn" id="hsBtn">📲 PUT DD CHAT ON MY HOME SCREEN</button>
+    <button class="btn" id="accountsBtn" style="display:none">👑 ALL DD CHAT ACCOUNTS</button>
     <div class="card">
       <div class="togglewrap">
         <button class="toggle" id="notifyToggle" aria-label="Notifications"></button>
@@ -709,6 +710,26 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <p>On an Android phone: tap the three dots at the top right, then tap <b>Add to Home screen</b>.</p>
     </div></div>
     <p class="foot">© 2026 Destin Alexander Dismukes</p>
+  </section>
+
+  <!-- ============ ALL ACCOUNTS (OWNER ONLY) ============
+       Destin's order, Dec 23, 2026: "It's my network, I should
+       be able to see all accounts that was made in my app."
+       The button above only shows on the owner's own accounts
+       (isOwner), this screen refuses anybody else, and the
+       list is read two ways, best first: the owner server
+       door (migration 069) when it exists, else the ordinary
+       profiles directory — name, code, the day made — the
+       same read FIND PEOPLE already walks. Talk counts and
+       last-active ride in only with 069; until then the
+       screen says so and shows none of it. View only. -->
+  <section class="screen" id="scr-accounts">
+    <button class="backbtn" id="accountsBack">← BACK</button>
+    <h1 class="big">👑 All DD Chat Accounts</h1>
+    <p class="sub">Every account ever made on DD Chat. This screen only opens on the owner's own phone or browser, and it only reads: nothing here can change or remove an account.</p>
+    <div class="msgline" id="accountsStatus"></div>
+    <button class="btn" id="accountsRetry">CHECK AGAIN</button>
+    <div id="accountsList"></div>
   </section>
 </main>
 
@@ -899,6 +920,10 @@ function apiCreateProfile(name, attempt){
 }
 function apiMyContacts(){ return authed("GET", "/rest/v1/ddchat_contacts?owner_id=eq." + uid() + "&select=contact_id,created_at&order=created_at.desc", null); }
 function apiProfilesByIds(ids){ return authed("GET", "/rest/v1/ddchat_profiles?id=in.(" + ids.join(",") + ")&select=id,display_name,share_code", null); }
+/* All accounts (OWNER ONLY): the 069 server door first; the
+   no-paste directory read as the standing fallback. */
+function apiAccountsOwner(){ return authed("POST", "/rest/v1/rpc/ddchat_accounts_owner", {}); }
+function apiAccountsDirectory(){ return authed("GET", "/rest/v1/ddchat_profiles?select=id,display_name,share_code,created_at&order=created_at.asc&limit=1000", null); }
 function isDup(res){ return res.status === 409 || /duplicate|unique|23505/.test(errText(res)); }
 function apiAddContact(otherId){
   /* Two single rows, one after the other — never a combined
@@ -1288,7 +1313,7 @@ function saveSeen(){
 }
 
 /* ================= screens ================= */
-var NAVMAP = { home: "scr-home", find: "scr-find", crew: "scr-crew", profile: "scr-profile", chat: "scr-chat", name: "scr-name" };
+var NAVMAP = { home: "scr-home", find: "scr-find", crew: "scr-crew", profile: "scr-profile", chat: "scr-chat", name: "scr-name", accounts: "scr-accounts" };
 function show(name){
   state.screen = name;
   Object.keys(NAVMAP).forEach(function(k){ $(NAVMAP[k]).classList.toggle("on", k === name); });
@@ -1313,6 +1338,85 @@ document.querySelectorAll("nav.bottombar button").forEach(function(b){
   b.addEventListener("click", function(){ buzz(); show(b.getAttribute("data-nav")); if (b.getAttribute("data-nav") === "home") loadPeople(); });
 });
 $("topProfileBtn").addEventListener("click", function(){ buzz(); renderProfile(); show("profile"); });
+
+/* ================= all accounts (OWNER ONLY) =================
+   Same two roads as the Android app (v4.0.1): try the 069
+   owner door; while it is unpasted (404), read the ordinary
+   directory — every name, code, and the day it was made.
+   The extras (talk counts, last active, phone buzz) render
+   ONLY from the 069 road; the directory road never invents
+   them and says plainly that they wait on the dashboard step. */
+var DESTIN_CODES = { "DD-C7PM67": 1, "DD-C9Y2Y7": 1, "DD-8FC5Y2": 1 };
+var MORGAN_CODES = { "DD-GWKUWX": 1, "DD-S34A6T": 1, "DD-7AGNMJ": 1 };
+function accountBadge(p, full){
+  if (OWNER_UIDS.indexOf(p.id) >= 0) return "👑 OWNER — DESTIN";
+  if (DESTIN_CODES[p.share_code]) return "DESTIN";
+  if (MORGAN_CODES[p.share_code]) return "MORGAN";
+  if (full && !(Number(p.messages_count) > 0) && !p.last_active) return "LOOKS LIKE A TEST";
+  return "MEMBER";
+}
+function accountDay(iso){
+  if (!iso) return "";
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+function paintAccounts(rows, full){
+  var st = $("accountsStatus"), list = $("accountsList");
+  if (full) {
+    var talked = 0, quiet = 0;
+    rows.forEach(function(p){ if (Number(p.messages_count) > 0 || p.last_active) talked++; else quiet++; });
+    st.textContent = rows.length + " accounts in all. " + talked + " have talked on DD Chat. " +
+      quiet + " have never sent or got a message — they look like test accounts from building days.";
+  } else {
+    st.textContent = rows.length + " accounts in all. Every name, code, and the day it was made — read from the same directory your people use to find each other. " +
+      "Talk counts and last-active switch on with the dashboard step — not shown until they're real.";
+  }
+  list.innerHTML = rows.map(function(p){
+    var lines = accountBadge(p, full);
+    var made = accountDay(p.created_at);
+    if (made) lines += "\nMade: " + made;
+    if (full) {
+      var last = accountDay(p.last_active);
+      lines += last ? "\nLast active: " + last : "\nLast active: never";
+      lines += "\nMessages: " + (Number(p.messages_count) || 0);
+      lines += "\nPhone buzz set up: " + (Number(p.push_subs) > 0 ? "yes" : "no");
+    }
+    return '<div class="tile"><div class="tinfo">' +
+      '<div class="tname">' + esc(p.display_name || "?") + '</div>' +
+      '<div class="tcode">' + esc(p.share_code || "") + '</div>' +
+      '<div class="tprev" style="white-space:pre-line">' + esc(lines) + '</div>' +
+      '</div></div>';
+  }).join("");
+}
+function loadAccountsDirectory(){
+  var st = $("accountsStatus");
+  apiAccountsDirectory().then(function(res){
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.data)) { paintAccounts(res.data, false); return; }
+    st.textContent = "Could not get the accounts. " + errText(res);
+  }).catch(function(){ st.textContent = "Could not get the accounts. Check the internet and try again."; });
+}
+function loadAccounts(){
+  var st = $("accountsStatus"), list = $("accountsList");
+  st.textContent = "Getting every account…"; list.innerHTML = "";
+  apiAccountsOwner().then(function(res){
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.data)) { paintAccounts(res.data, true); return; }
+    if (res.status === 404) { loadAccountsDirectory(); return; }
+    st.textContent = "Could not get the accounts. " + errText(res);
+  }).catch(function(){ loadAccountsDirectory(); });
+}
+function openAccounts(){
+  show("accounts");
+  if (!isOwner()) {
+    $("accountsStatus").textContent = "This list is the owner's alone, and this browser is not signed in as the owner. Nothing is shown.";
+    $("accountsList").innerHTML = "";
+    return;
+  }
+  loadAccounts();
+}
+$("accountsBtn").addEventListener("click", function(){ buzz(); openAccounts(); });
+$("accountsBack").addEventListener("click", function(){ buzz(); show("profile"); });
+$("accountsRetry").addEventListener("click", function(){ buzz(); if (isOwner()) loadAccounts(); });
 
 /* ================= home-screen guide + start here =================
    iPhone (Safari, not yet on the home screen): the guide
@@ -2198,6 +2302,7 @@ function renderProfile(){
   $("profName").textContent = myName() || "My Profile";
   $("profCode").textContent = myCode() || "DD-______";
   applyAvatar($("profAvatar"), uid(), myName());
+  $("accountsBtn").style.display = isOwner() ? "" : "none";
 }
 
 /* PUT MY PICTURE — pick a photo, shrink it square, put it at

@@ -714,6 +714,10 @@ body[data-auth="in"] #ddTopBar{background:rgba(0,0,0,.94);backdrop-filter:blur(1
  .today-minute{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+/* Dec 23, 2026 — DD Chat accounts block (owner-only; it lives
+   inside #directory, which CSS shows only to the owner). */
+.ddacc-row{border-top:1px solid var(--line,#2a2a2a);padding:9px 2px}
+.ddacc-row:first-child{border-top:none}
 </style>
 
 <style>
@@ -1307,6 +1311,13 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 </div>
 <button class="clear" id="fClear" type="button">CLEAR THE FILTERS</button>
 <p class="count" id="dirCount" role="status" aria-live="polite">0 public profiles yet.</p>
+<div id="ddChatAccWrap">
+<h3>👑 DD CHAT ACCOUNTS — OWNER ONLY</h3>
+<p class="small">Every account ever made in DD Chat — name, share code, and the day it was made, read from the DD Chat directory itself. This whole People section only ever shows to you, the owner. Talk counts and last-active switch on with the dashboard step — not shown until they're real.</p>
+<button class="btn" type="button" id="ddChatAccBtn">👑 SEE DD CHAT ACCOUNTS</button>
+<p class="count" id="ddChatAccStatus" role="status" aria-live="polite"></p>
+<div id="ddChatAccList"></div>
+</div>
 <div id="dirList"><p>Loading the directory…</p><div class="skel" aria-hidden="true"><div class="skel-row"><div class="skel-dot"></div><div class="skel-lines"><div class="skel-bar w45"></div><div class="skel-bar w75"></div></div></div><div class="skel-row"><div class="skel-dot"></div><div class="skel-lines"><div class="skel-bar w60"></div><div class="skel-bar w90"></div></div></div><div class="skel-row"><div class="skel-dot"></div><div class="skel-lines"><div class="skel-bar w45"></div><div class="skel-bar w60"></div></div></div></div></div>
 </div>
 </section>
@@ -2631,6 +2642,48 @@ async function loadDir(){await loadRespectCounts();await loadFollows();await loa
  profiles=(r.data||[]).filter(function(p){return p.kind==="owner"||p.kind==="worker"||p.kind==="company"||p.is_friend;});
  ddOwnerNewHands();
  render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();}
+/* Dec 23, 2026 — DD Chat accounts on the owner's network side
+   (Destin: "It's my network, I should be able to see all
+   accounts that was made in my app"). The block lives inside
+   #directory, which CSS shows ONLY when the signed-in profile
+   is the owner, and this loader re-checks ddIsOwner() before
+   it asks for anything. Two roads, best first: the 069 owner
+   door (ddchat_accounts_owner) when it exists, else the DD
+   Chat profiles directory — name, share code, the day made —
+   the same read DD Chat's own find-by-code walks. The extras
+   (talk counts, last active, phone buzz) render ONLY from
+   the 069 road; the directory road never invents them. */
+var DDCHAT_OWNER_UIDS=["49b7c1aa-ab10-46e0-ac98-121d18500a9e","506bd3d7-a41d-484f-a025-750751cc3a37"];
+var DDCHAT_DESTIN_CODES={"DD-C7PM67":1,"DD-C9Y2Y7":1,"DD-8FC5Y2":1};
+var DDCHAT_MORGAN_CODES={"DD-GWKUWX":1,"DD-S34A6T":1,"DD-7AGNMJ":1};
+function ddChatAccBadge(p,full){
+ if(DDCHAT_OWNER_UIDS.indexOf(p.id)>=0)return "👑 OWNER — DESTIN";
+ if(DDCHAT_DESTIN_CODES[p.share_code])return "DESTIN";
+ if(DDCHAT_MORGAN_CODES[p.share_code])return "MORGAN";
+ if(full&&!(Number(p.messages_count)>0)&&!p.last_active)return "LOOKS LIKE A TEST";
+ return "MEMBER";}
+function ddChatAccDay(iso){if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";
+ return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}
+async function loadDdChatAccounts(){
+ var st=el("ddChatAccStatus"),list=el("ddChatAccList"),btn=el("ddChatAccBtn");
+ if(!ddIsOwner()){st.textContent="Owner only.";return;}
+ btn.disabled=true;btn.textContent="⏳ GETTING EVERY ACCOUNT…";st.textContent="";list.innerHTML="";
+ var full=false,rows=null;
+ var r=await db.rpc("ddchat_accounts_owner");
+ if(!r.error&&Array.isArray(r.data)){rows=r.data;full=true;}
+ else{
+  var q=await db.from("ddchat_profiles").select("id,display_name,share_code,created_at").order("created_at",{ascending:true}).limit(1000);
+  if(!q.error&&Array.isArray(q.data))rows=q.data;}
+ btn.disabled=false;btn.textContent="👑 SEE DD CHAT ACCOUNTS";
+ if(!rows){st.textContent="DD Chat accounts could not load. Nobody was counted or made up.";return;}
+ st.textContent=rows.length+" DD Chat accounts in all."+(full?"":" Talk counts and last-active switch on with the dashboard step — not shown until they're real.");
+ list.innerHTML=rows.map(function(p){
+  var lines=ddChatAccBadge(p,full);
+  var made=ddChatAccDay(p.created_at);if(made)lines+=" · Made: "+made;
+  if(full){var last=ddChatAccDay(p.last_active);lines+=last?" · Last active: "+last:" · Last active: never";
+   lines+=" · Messages: "+(Number(p.messages_count)||0)+" · Phone buzz set up: "+(Number(p.push_subs)>0?"yes":"no");}
+  return '<div class="ddacc-row"><strong>'+esc(p.display_name||"?")+'</strong> · '+esc(p.share_code||"")+'<br><span class="small">'+esc(lines)+'</span></div>';}).join("");}
+el("ddChatAccBtn").onclick=function(){loadDdChatAccounts();};
 ["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
 el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});setCoat("");};
 function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
