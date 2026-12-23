@@ -76,6 +76,28 @@
    chips, the look on DD's face, the name under each, None
    first — instead of tapping blind through a cycle.
 
+   SIGNAL LOOKS (v4.0.0, Destin's word Dec 23: "brand new
+   filters that have never been made, that go off signals
+   or something you can use from the software/hardware of
+   the phone"): a fourth kind of filter — LIVE. A Signal
+   Look is driven, frame by frame, by a REAL reading off
+   the phone's own senses: his voice in the mic (Voice
+   Glow), the signal his call is riding (Signal Look), how
+   the phone moves (Motion Look), which way he faces
+   (Compass Tint), the light in the room (Dark Sense Auto —
+   the one look that adjusts itself, and only because he
+   switched it on), and the phone's lean (Steady Shot,
+   which holds the picture level by his gravity line).
+   Every driver value is a real read or it is null, and
+   null says CAN'T TELL out loud and the look turns itself
+   off — no look ever runs on a made-up number. In the app
+   the signal driver reads the phone's real Wi-Fi/cell
+   strength across the DDApp bridge; on the web door it
+   reads the browser's own connection report, and where
+   neither exists it says CAN'T TELL. The drivers live in
+   the Drivers engine under the filters; they start when a
+   Signal Look is picked and stop the moment it is not.
+
    ICE servers: Google's free STUN, plus the free Open Relay
    TURN (openrelayproject). Honest limit: a free TURN is a
    shared public gift, not a promise — on some networks a
@@ -315,7 +337,29 @@ var FILTERS = [
   { id: "cowboy",  label: "Cowboy",        kind: "overlay", art: "cowboy",
     css: "sepia(0.22) saturate(1.25) contrast(1.05) brightness(1.04) hue-rotate(-10deg)" },
   { id: "hardhat", label: "Hard Hat",      kind: "overlay", art: "hardhat",
-    css: "contrast(1.06) brightness(1.04) saturate(1.08)" }
+    css: "contrast(1.06) brightness(1.04) saturate(1.08)" },
+  /* v4.0.0: THE SIGNAL LOOKS — kind "live", fam "signal".
+     Each is driven by one real sense of the phone (its
+     dyn), read live by the Drivers engine below. The css
+     here is only the look's resting face — what the picker
+     chip wears and what a preview-only door can show; the
+     pump computes the true frame-by-frame look from the
+     reading itself. Dark Sense Auto is the family's one
+     self-adjusting look, and it is a switch he turns on:
+     picking it IS the switch, its name says AUTO, and
+     picking None turns it off like any other look. */
+  { id: "voiceglow", label: "Voice Glow",   kind: "live", dyn: "mic",     fam: "signal",
+    css: "brightness(1.05) saturate(1.10)" },
+  { id: "signal",    label: "Signal Look",  kind: "live", dyn: "signal",  fam: "signal",
+    css: "brightness(1.04) contrast(1.04) saturate(1.06)" },
+  { id: "motion",    label: "Motion Look",  kind: "live", dyn: "motion",  fam: "signal",
+    css: "brightness(1.04) saturate(1.08)" },
+  { id: "compass",   label: "Compass Tint", kind: "live", dyn: "heading", fam: "signal",
+    css: "sepia(0.18) saturate(1.12) brightness(1.03)" },
+  { id: "darkauto",  label: "Dark Sense Auto", kind: "live", dyn: "dark", fam: "signal", auto: true,
+    css: "brightness(1.10) contrast(0.98)" },
+  { id: "steady",    label: "Steady Shot",  kind: "live", dyn: "steady",  fam: "signal",
+    css: "brightness(1.03) saturate(1.05)" }
 ];
 /* the v3.4 names keep working wherever they were written
    down: Golden Hour is Sunlight now, Studio folded into
@@ -355,6 +399,461 @@ function filterById(id){
   if (FILTER_ALIAS[id]) id = FILTER_ALIAS[id];
   for (var i = 0; i < FILTERS.length; i++) if (FILTERS[i].id === id) return FILTERS[i];
   return FILTERS[0];
+}
+
+/* ---------- SIGNAL LOOKS drivers (v4.0.0) ----------
+   The senses a Signal Look runs on. Each driver value is
+   a REAL reading off this phone, or null — and null is a
+   word, not a zero: a look whose sense cannot be read
+   says CAN'T TELL out loud (a "canttell" state) and turns
+   itself off rather than run on a made-up number.
+   - mic:     the loudness of his own voice, tapped off
+              the call's own microphone stream (a WebAudio
+              meter — it listens to the level, records
+              nothing, and closes with the look).
+   - motion:  how hard the phone is moving, off the motion
+              sensor; roll is the phone's lean off the
+              gravity line, the same event's other half.
+   - heading: which way the phone faces, off the compass
+              events (the iPhone's own heading where it
+              offers one, the alpha needle everywhere else).
+   - dark:    how dark the room is — the light sensor
+              where the phone has one, else the camera's
+              own picture measured small and often (a real
+              read of the room's light, through the lens).
+   - signal:  how strong the road under the call is. In
+              the app, the DDApp bridge hands over the
+              phone's real Wi-Fi / cell strength in dBm.
+              On the web door, the browser's connection
+              report (its own honest summary — kind and
+              speed, never a fake dBm). Neither: CAN'T TELL.
+   One call can be live at a time in this engine, so the
+   drivers serve the one active look: use() starts what
+   the look needs, stopAll() lets every sense go. */
+/* pure driver math — the node checks run these exact
+   functions on made-up readings */
+function sigQualityWifi(dbm){
+  if (typeof dbm !== "number" || isNaN(dbm)) return null;
+  var q = (dbm + 90) / 45;                 /* -90 dBm -> 0, -45 dBm -> 1 */
+  return q < 0 ? 0 : q > 1 ? 1 : q;
+}
+function sigQualityCell(dbm){
+  if (typeof dbm !== "number" || isNaN(dbm)) return null;
+  var q = (dbm + 125) / 50;                /* -125 dBm -> 0, -75 dBm -> 1 */
+  return q < 0 ? 0 : q > 1 ? 1 : q;
+}
+function sigQualityFromConn(c){
+  if (!c || !c.effectiveType) return null;
+  var base = { "slow-2g": 0.08, "2g": 0.25, "3g": 0.50, "4g": 0.85 };
+  var q = base[c.effectiveType];
+  if (q == null) return null;
+  if (typeof c.downlink === "number" && c.downlink > 0)
+    q = q * 0.6 + Math.min(1, c.downlink / 10) * 0.4;
+  return q < 0.03 ? 0.03 : q > 1 ? 1 : q;
+}
+function tintForHeading(h){
+  if (typeof h !== "number" || isNaN(h)) return null;
+  var w = Math.cos(h * Math.PI / 180);     /* +1 facing north, -1 facing south */
+  return { warm: w, sepia: Math.max(0, w) * 0.38,
+           hue: -16 * w, sat: 1.10 + Math.abs(w) * 0.06 };
+}
+function darkLift(d){
+  if (typeof d !== "number" || isNaN(d)) return 1;
+  if (d < 0) d = 0; if (d > 1) d = 1;
+  return 1 + d * 0.55;                     /* a dark room lifts the picture up to +55% */
+}
+var DRV_NEEDS = { mic: ["mic"], signal: ["signal"], motion: ["motion"],
+                  heading: ["heading"], dark: ["dark"], steady: ["motion", "heading"] };
+var DRV_NAMES = { mic: "your voice", signal: "your signal",
+                  motion: "how the phone moves", heading: "which way you face",
+                  dark: "the light in the room", steady: "the phone's lean" };
+var Drivers = {
+  v: { mic: null, motion: null, roll: null, dark: null, signal: null, heading: null },
+  raw: { signalDbm: null, signalKind: "" },
+  src: {}, forCall: null, forFilter: null, watch: null,
+  darkAlsAt: 0, darkCamAt: 0, darkRoad: "", darkCv: null, darkCx: null,
+  driveWord: function(dyn){
+    var v = Drivers.v;
+    if (dyn === "mic")
+      return v.mic == null ? "CAN'T TELL" :
+        v.mic > 0.55 ? "your voice is loud right now" :
+        v.mic > 0.22 ? "your voice is mid right now" : "your voice is quiet right now";
+    if (dyn === "signal") {
+      if (Drivers.raw.signalDbm != null)
+        return Drivers.raw.signalKind + " at " + Drivers.raw.signalDbm + " dBm";
+      return v.signal == null ? "CAN'T TELL" :
+        "this connection at about " + Math.round(v.signal * 100) + " of 100";
+    }
+    if (dyn === "motion")
+      return v.motion == null ? "CAN'T TELL" :
+        v.motion > 0.6 ? "moving hard" : v.motion > 0.22 ? "moving" : "holding still";
+    if (dyn === "heading")
+      return v.heading == null ? "CAN'T TELL" : "facing " + Math.round(v.heading) + "°";
+    if (dyn === "dark")
+      return v.dark == null ? "CAN'T TELL" :
+        v.dark > 0.66 ? "a dark room" : v.dark > 0.33 ? "a dim room" : "a bright room";
+    if (dyn === "steady")
+      return v.roll == null ? "CAN'T TELL" : "leaning " + Math.round(v.roll) + "°";
+    return "";
+  },
+  /* the camera road for the dark driver: measure the
+     room's light off the pump's own picture, small and
+     throttled — only while the light sensor is silent */
+  noteDarkFrame: function(vid){
+    var now = Date.now();
+    if (Drivers.darkAlsAt && now - Drivers.darkAlsAt < 2500) return;
+    if (Drivers.darkCamAt && now - Drivers.darkCamAt < 500) return;
+    Drivers.darkCamAt = now;
+    try {
+      if (!Drivers.darkCv) {
+        Drivers.darkCv = document.createElement("canvas");
+        Drivers.darkCv.width = 16; Drivers.darkCv.height = 16;
+        Drivers.darkCx = Drivers.darkCv.getContext("2d", { willReadFrequently: true });
+      }
+      var c = Drivers.darkCx; if (!c || !vid || vid.readyState < 2) return;
+      c.drawImage(vid, 0, 0, 16, 16);
+      var img = c.getImageData(0, 0, 16, 16).data, sum = 0;
+      for (var i = 0; i < img.length; i += 4)
+        sum += (img[i] * 77 + img[i + 1] * 150 + img[i + 2] * 29) >> 8;
+      var avg = sum / (img.length / 4);
+      var d = 1 - Math.min(1, avg / 165);
+      Drivers.v.dark = (Drivers.v.dark == null) ? d : Drivers.v.dark * 0.65 + d * 0.35;
+      Drivers.darkRoad = "the camera's own light";
+    } catch(e){}
+  },
+  use: function(call, f){
+    Drivers.stopAll();
+    if (!call || !f || f.kind !== "live") return;
+    Drivers.forCall = call; Drivers.forFilter = f;
+    drvAskMotionOk();
+    var needs = DRV_NEEDS[f.dyn] || [f.dyn];
+    for (var i = 0; i < needs.length; i++) drvStart(needs[i], call);
+    var dyn = f.dyn, fid = f.id;
+    Drivers.watch = setTimeout(function(){
+      Drivers.watch = null;
+      if (Drivers.forCall !== call || !call.activeFilter || call.activeFilter.id !== fid) return;
+      var val = (dyn === "steady") ? Drivers.v.roll : Drivers.v[dyn];
+      if (val == null) {
+        /* the sense never spoke: say so, and hand him
+           back his plain face — never a look running
+           on nothing */
+        call.setState("canttell", { driver: dyn, label: f.label,
+          driveName: DRV_NAMES[dyn] || "that sense" });
+        call.setFilter("none");
+      }
+    }, 2400);
+  },
+  syncTo: function(call, f){
+    if (f && f.kind === "live") Drivers.use(call, f);
+    else Drivers.stopAll();
+  },
+  stopAll: function(){
+    if (Drivers.watch) { clearTimeout(Drivers.watch); Drivers.watch = null; }
+    for (var k in Drivers.src) {
+      try { Drivers.src[k].stop(); } catch(e){}
+    }
+    Drivers.src = {};
+    Drivers.v = { mic: null, motion: null, roll: null, dark: null, signal: null, heading: null };
+    Drivers.raw = { signalDbm: null, signalKind: "" };
+    Drivers.forCall = null; Drivers.forFilter = null;
+    Drivers.darkAlsAt = 0; Drivers.darkCamAt = 0; Drivers.darkRoad = "";
+  }
+};
+function drvAskMotionOk(){
+  /* the iPhone doors ask by name; the ask rides the
+     picker's own tap, which is the gesture they demand */
+  try {
+    if (window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission === "function")
+      window.DeviceMotionEvent.requestPermission().catch(function(){});
+    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === "function")
+      window.DeviceOrientationEvent.requestPermission().catch(function(){});
+  } catch(e){}
+}
+function drvStart(name, call){
+  if (Drivers.src[name]) return;
+  if (name === "mic") {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !call.stream || !call.stream.getAudioTracks ||
+          !call.stream.getAudioTracks().length) return;
+      var ctx = new AC();
+      var srcNode = ctx.createMediaStreamSource(call.stream);
+      var an = ctx.createAnalyser(); an.fftSize = 512;
+      srcNode.connect(an);
+      var buf = new Float32Array(an.fftSize);
+      var timer = setInterval(function(){
+        try {
+          an.getFloatTimeDomainData(buf);
+          var sum = 0;
+          for (var i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+          var lvl = Math.min(1, Math.sqrt(sum / buf.length) * 3.4);
+          Drivers.v.mic = (Drivers.v.mic == null) ? lvl : Drivers.v.mic * 0.55 + lvl * 0.45;
+        } catch(e){}
+      }, 90);
+      if (ctx.resume) ctx.resume();
+      Drivers.src.mic = { stop: function(){
+        clearInterval(timer);
+        try { srcNode.disconnect(); } catch(e){}
+        try { ctx.close(); } catch(e){}
+      } };
+    } catch(e){}
+    return;
+  }
+  if (name === "motion") {
+    if (!window.DeviceMotionEvent) return;
+    var hm = function(ev){
+      var a = ev.accelerationIncludingGravity;
+      if (!a || a.x == null || a.y == null || a.z == null) return;
+      var mag = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+      var dev = Math.abs(mag - 9.81) / 9.81;
+      var rr = 0;
+      if (ev.rotationRate)
+        rr = (Math.abs(ev.rotationRate.alpha || 0) + Math.abs(ev.rotationRate.beta || 0) +
+              Math.abs(ev.rotationRate.gamma || 0)) / 270;
+      var m = Math.min(1.6, dev * 1.6 + rr);
+      Drivers.v.motion = (Drivers.v.motion == null) ? m : Drivers.v.motion * 0.6 + m * 0.4;
+      /* the lean: gravity's line through the phone's own
+         frame — how far the top of the phone tips from
+         straight up, in degrees */
+      var roll = Math.atan2(-a.x, a.y) * 180 / Math.PI;
+      Drivers.v.roll = (Drivers.v.roll == null) ? roll : Drivers.v.roll * 0.7 + roll * 0.3;
+    };
+    window.addEventListener("devicemotion", hm);
+    Drivers.src.motion = { stop: function(){ window.removeEventListener("devicemotion", hm); } };
+    return;
+  }
+  if (name === "heading") {
+    if (!window.DeviceOrientationEvent) return;
+    var ho = function(ev){
+      var hd = null;
+      if (typeof ev.webkitCompassHeading === "number") hd = ev.webkitCompassHeading;
+      else if (ev.alpha != null) hd = (360 - ev.alpha) % 360;
+      if (hd != null && !isNaN(hd)) Drivers.v.heading = hd;
+      /* Steady Shot's second road to the lean: the
+         left-right tilt the compass events carry */
+      if (Drivers.v.roll == null && ev.gamma != null && !isNaN(ev.gamma))
+        Drivers.v.roll = ev.gamma;
+    };
+    window.addEventListener("deviceorientation", ho);
+    Drivers.src.heading = { stop: function(){ window.removeEventListener("deviceorientation", ho); } };
+    return;
+  }
+  if (name === "dark") {
+    /* the light sensor where the phone offers one; the
+       camera road (noteDarkFrame, fed by the pump) is
+       the fallback and needs no starter at all */
+    try {
+      if (typeof window.AmbientLightSensor === "function") {
+        var s = new window.AmbientLightSensor({ frequency: 2 });
+        s.onreading = function(){
+          if (typeof s.illuminance === "number") {
+            var d = 1 - Math.min(1, Math.log10(s.illuminance + 1) / 3);
+            Drivers.v.dark = (Drivers.v.dark == null) ? d : Drivers.v.dark * 0.6 + d * 0.4;
+            Drivers.darkAlsAt = Date.now();
+            Drivers.darkRoad = "the light sensor";
+          }
+        };
+        s.onerror = function(){};
+        s.start();
+        Drivers.src.dark = { stop: function(){ try { s.stop(); } catch(e){} } };
+      }
+    } catch(e){}
+    return;
+  }
+  if (name === "signal") {
+    var read = function(){
+      var got = false;
+      try {
+        if (window.DDApp && typeof window.DDApp.getSignal === "function") {
+          var o = JSON.parse(window.DDApp.getSignal() || "{}"), qs = [];
+          var qw = sigQualityWifi(o.wifi), qc = sigQualityCell(o.cell);
+          if (qw != null) qs.push(qw);
+          if (qc != null) qs.push(qc);
+          if (qs.length) {
+            var q = Math.max.apply(null, qs);
+            Drivers.v.signal = (Drivers.v.signal == null) ? q : Drivers.v.signal * 0.5 + q * 0.5;
+            if (typeof o.wifi === "number") { Drivers.raw.signalDbm = o.wifi; Drivers.raw.signalKind = "Wi-Fi"; }
+            else if (typeof o.cell === "number") { Drivers.raw.signalDbm = o.cell; Drivers.raw.signalKind = "Cell"; }
+            got = true;
+          }
+        }
+      } catch(e){}
+      if (!got) {
+        var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        var q2 = sigQualityFromConn(c);
+        if (q2 != null) {
+          Drivers.v.signal = (Drivers.v.signal == null) ? q2 : Drivers.v.signal * 0.5 + q2 * 0.5;
+          Drivers.raw.signalDbm = null; Drivers.raw.signalKind = "";
+        }
+      }
+    };
+    read();
+    var t = setInterval(read, 2000);
+    Drivers.src.signal = { stop: function(){ clearInterval(t); } };
+    return;
+  }
+}
+/* One Signal Look frame. The base picture is drawn with
+   a look computed from the LIVE reading; everything here
+   is a handful of canvas moves — no per-pixel work — so
+   the pump's own governor still rules the frame budget,
+   and a busy frame is skipped, never queued. */
+function drawLive(self, af, vid, ctx, W, H){
+  var canvas = ctx.canvas, dyn = af.dyn;
+  function plain(css){
+    try { ctx.filter = css; } catch(e){}
+    ctx.globalAlpha = 1;
+    ctx.drawImage(vid, 0, 0, W, H);
+    try { ctx.filter = "none"; } catch(e){}
+  }
+  if (dyn === "mic") {
+    var g = (Drivers.v.mic == null) ? 0 : Drivers.v.mic;
+    if (g > 0.02) {
+      var sc = 1 + g * 0.03;
+      try { ctx.filter = "brightness(" + (1.03 + g * 0.22).toFixed(3) +
+             ") saturate(" + (1.06 + g * 0.15).toFixed(3) + ")"; } catch(e){}
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc);
+      ctx.drawImage(vid, -W / 2, -H / 2, W, H); ctx.restore();
+      try { ctx.filter = "none"; } catch(e){}
+    } else plain(af.css);
+    if (g > 0.03) {
+      /* the glow pools at the edges as his voice rises */
+      if (!self.glowGrad || self.glowW !== W || self.glowH !== H) {
+        var gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42,
+                                          W / 2, H / 2, Math.max(W, H) * 0.72);
+        gr.addColorStop(0, "rgba(255,190,90,0)");
+        gr.addColorStop(1, "rgba(255,190,90,0.55)");
+        self.glowGrad = gr; self.glowW = W; self.glowH = H;
+      }
+      ctx.globalAlpha = g * 0.55;
+      ctx.fillStyle = self.glowGrad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+  if (dyn === "signal") {
+    var q = Drivers.v.signal;
+    if (q == null) { plain(af.css); return; }
+    var rough = 1 - q;
+    if (rough <= 0.18) { plain("brightness(1.05) contrast(1.05) saturate(1.08)"); return; }
+    try { ctx.filter = "saturate(" + (1 - rough * 0.55).toFixed(3) +
+           ") contrast(" + (1 + rough * 0.12).toFixed(3) +
+           ") brightness(" + (1 - rough * 0.05).toFixed(3) + ")"; } catch(e){}
+    ctx.globalAlpha = 1;
+    ctx.drawImage(vid, 0, 0, W, H);
+    try { ctx.filter = "none"; } catch(e){}
+    self.sigFrame = (self.sigFrame || 0) + 1;
+    /* a torn slice when the road is truly rough — the
+       old-broadcast tear, laid on by the real reading */
+    if (rough > 0.5 && (self.sigFrame % 41) < 2) {
+      var sy = Math.floor(H * (0.2 + 0.6 * ((self.sigFrame * 37) % 10) / 10));
+      var sh = Math.max(4, Math.floor(H * 0.06));
+      var off = Math.round((rough - 0.4) * 26) * ((self.sigFrame % 2) ? 1 : -1);
+      ctx.drawImage(canvas, 0, sy, W, sh, off, sy, W, sh);
+    }
+    if (self.sigFrame % 3 === 0 || !self.noiseCanvas) {
+      if (!self.noiseCanvas) {
+        self.noiseCanvas = document.createElement("canvas");
+        self.noiseCanvas.width = 144; self.noiseCanvas.height = 81;
+        self.noiseCtx = self.noiseCanvas.getContext("2d");
+      }
+      var nc = self.noiseCtx, nimg = nc.createImageData(144, 81), nd = nimg.data;
+      for (var ni = 0; ni < nd.length; ni += 4) {
+        var nv = (Math.random() * 255) | 0;
+        nd[ni] = nv; nd[ni + 1] = nv; nd[ni + 2] = nv; nd[ni + 3] = 255;
+      }
+      nc.putImageData(nimg, 0, 0);
+    }
+    ctx.globalAlpha = rough * 0.32;
+    ctx.drawImage(self.noiseCanvas, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+    if (!self.scanCanvas || self.scanW !== W || self.scanH !== H) {
+      self.scanCanvas = document.createElement("canvas");
+      self.scanCanvas.width = W; self.scanCanvas.height = H;
+      var sx = self.scanCanvas.getContext("2d");
+      sx.clearRect(0, 0, W, H);
+      sx.fillStyle = "rgba(0,0,0,0.55)";
+      for (var yy = 0; yy < H; yy += 3) sx.fillRect(0, yy, W, 1);
+      self.scanW = W; self.scanH = H;
+    }
+    ctx.globalAlpha = rough * 0.30;
+    ctx.drawImage(self.scanCanvas, 0, 0);
+    ctx.globalAlpha = 1;
+    return;
+  }
+  if (dyn === "motion") {
+    var m = (Drivers.v.motion == null) ? 0 : Drivers.v.motion;
+    if (m < 0.25) {
+      /* still hands: a calm, steady glow — the picture
+         sits settled, like a camera on a tripod */
+      plain("brightness(1.05) saturate(1.08)");
+      if (!self.glowGrad || self.glowW !== W || self.glowH !== H) {
+        var gr2 = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42,
+                                           W / 2, H / 2, Math.max(W, H) * 0.72);
+        gr2.addColorStop(0, "rgba(255,190,90,0)");
+        gr2.addColorStop(1, "rgba(255,190,90,0.55)");
+        self.glowGrad = gr2; self.glowW = W; self.glowH = H;
+      }
+      ctx.globalAlpha = 0.10;
+      ctx.fillStyle = self.glowGrad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    /* a hard shake tears the picture into bands that
+       jump — the harder the shake, the wider the jump */
+    var j = Math.min(1, (m - 0.25) / 0.9);
+    var bands = 6, bh = Math.ceil(H / bands);
+    try { ctx.filter = "saturate(" + (1 + j * 0.3).toFixed(3) +
+           ") contrast(" + (1 + j * 0.08).toFixed(3) + ")"; } catch(e){}
+    ctx.globalAlpha = 1;
+    for (var bi = 0; bi < bands; bi++) {
+      var off2 = Math.round(Math.sin((self.pumpFrames + bi * 7) * 1.7) * j * 16);
+      ctx.drawImage(vid, 0, bi * bh, W, bh, off2, bi * bh, W, bh);
+    }
+    try { ctx.filter = "none"; } catch(e){}
+    return;
+  }
+  if (dyn === "heading") {
+    var t = tintForHeading(Drivers.v.heading);
+    if (!t) { plain(af.css); return; }
+    plain("brightness(1.03) sepia(" + t.sepia.toFixed(3) +
+          ") hue-rotate(" + t.hue.toFixed(1) + "deg) saturate(" + t.sat.toFixed(3) + ")");
+    return;
+  }
+  if (dyn === "dark") {
+    Drivers.noteDarkFrame(vid);
+    var d = (Drivers.v.dark == null) ? 0 : Drivers.v.dark;
+    plain("brightness(" + darkLift(d).toFixed(3) +
+          ") contrast(" + (1 - d * 0.07).toFixed(3) +
+          ") saturate(" + (1 + d * 0.05).toFixed(3) + ")");
+    return;
+  }
+  if (dyn === "steady") {
+    /* the picture turns AGAINST the phone's lean, a
+       little past level never — clamped at 12 degrees,
+       and the frame swells a touch so the corners
+       never show. The lean it reads is the gravity
+       line's own number, never a guess. */
+    var roll = Drivers.v.roll;
+    var ang = (roll == null) ? 0 : Math.max(-12, Math.min(12, -roll));
+    try { ctx.filter = af.css; } catch(e){}
+    ctx.globalAlpha = 1;
+    if (ang) {
+      var scs = 1.03 + Math.abs(ang) * 0.012;
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(ang * Math.PI / 180);
+      ctx.scale(scs, scs);
+      ctx.drawImage(vid, -W / 2, -H / 2, W, H);
+      ctx.restore();
+    } else ctx.drawImage(vid, 0, 0, W, H);
+    try { ctx.filter = "none"; } catch(e){}
+    return;
+  }
+  plain(af.css);
 }
 
 /* ---------- face tracking (v3.5.6) ----------
@@ -939,6 +1438,13 @@ Call.prototype.filterStateInfo = function(f){
            w: this.filterW, h: this.filterH, fps: this.filterFps,
            stepped: (this.filterScaleIdx || 0) > 0 };
   if (f.kind === "overlay") info.face = !!(this.tracker && this.tracker.found);
+  if (f.kind === "live") {
+    /* the screen can name the sense and its live word —
+       the reading itself, never a decoration */
+    info.dyn = f.dyn;
+    info.driveName = DRV_NAMES[f.dyn] || "the phone's senses";
+    info.drive = Drivers.driveWord(f.dyn);
+  }
   return info;
 };
 /* the tracker's found/lost word reaches the screen, so the
@@ -960,6 +1466,10 @@ Call.prototype.syncTracker = function(){
 };
 Call.prototype.stopFilterPump = function(restore){
   var self = this;
+  /* v4.0.0: whatever senses the look was borrowing go
+     back — mic meter closed, motion/compass ears off,
+     signal polling stopped */
+  Drivers.stopAll();
   self.pumpAlive = false;
   if (self.pumpDriver === "interval" && self.pumpTimer) { clearInterval(self.pumpTimer); self.pumpTimer = null; }
   if (self.pumpDriver === "raf" && self.pumpHandle && typeof cancelAnimationFrame === "function")
@@ -1138,6 +1648,11 @@ Call.prototype.startFilterPump = function(f){
         ctx.drawImage(vid, 0, 0, W, H);
         try { ctx.filter = "none"; } catch(e){}
       }
+      if (af.kind === "live") {
+        /* v4.0.0: a Signal Look — the frame is computed
+           from the live reading by drawLive */
+        drawLive(self, af, vid, ctx, W, H);
+      }
       if (af.kind === "overlay" && self.tracker) {
         var face = self.tracker.sample(Date.now());
         if (face && face.alpha > 0.03)
@@ -1218,6 +1733,10 @@ Call.prototype.startFilterPump = function(f){
     self.tuneVideoSender();
     self.onLocalStream(new MediaStream([ct]));   /* preview shows the sent look */
     self.syncTracker();
+    /* v4.0.0: a Signal Look's senses start only now —
+       the pump is truly sending, so the drivers have a
+       call to serve */
+    if (f.kind === "live") Drivers.use(self, f);
     self.setState("filter", self.filterStateInfo(f));
   }).catch(function(){
     self.stopFilterPump(false);
@@ -1242,10 +1761,13 @@ Call.prototype.setFilter = function(id){
        naming the new one: it lands on the very next frame,
        grade, Clean Up or Cowboy alike, and the tracker
        starts or stops to match. No rebuild, no frozen
-       frame, no renegotiation. */
+       frame, no renegotiation. v4.0.0: the drivers swap
+       the same way — the old look's senses close, the
+       new look's open. */
     self.activeFilter = f;
     try { self.filterCtx.filter = f.css; } catch(e){}
     self.syncTracker();
+    Drivers.syncTo(self, f);
     self.setState("filter", self.filterStateInfo(f));
     return;
   }
@@ -1698,7 +2220,16 @@ window.DDCall = {
        math on made-up frames — same reason as the clocks */
     skinFaceBox: skinFaceBox,
     OneEuro: OneEuro,
-    FaceTracker: FaceTracker
+    FaceTracker: FaceTracker,
+    /* v4.0.0: the Signal Looks' driver math, same deal —
+       the checks feed made-up readings to the exact
+       functions the pump runs on */
+    sigQualityWifi: sigQualityWifi,
+    sigQualityCell: sigQualityCell,
+    sigQualityFromConn: sigQualityFromConn,
+    tintForHeading: tintForHeading,
+    darkLift: darkLift,
+    Drivers: Drivers
   },
   setDefaultQuality: function(q){ if (q === "clear" || q === "lean") qualityDefault = q; },
   getDefaultQuality: function(){ return qualityDefault; },

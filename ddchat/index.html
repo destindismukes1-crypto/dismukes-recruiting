@@ -289,6 +289,10 @@ nav.bottombar button.on{color:var(--green-bright);}
 #callFilterSheet .fsTitle{font-size:17px;font-weight:800;letter-spacing:.04em;color:var(--light);}
 #callFilterRow{display:flex;gap:12px;width:100%;max-width:640px;overflow-x:auto;
   padding:4px 2px 8px;-webkit-overflow-scrolling:touch;}
+#callFilterRow .fhead{flex:0 0 auto;width:150px;display:flex;flex-direction:column;justify-content:center;
+  gap:5px;padding:4px 2px;color:var(--light);}
+#callFilterRow .fhead .fhT{font-size:15px;font-weight:800;letter-spacing:.03em;line-height:1.25;}
+#callFilterRow .fhead .fhS{font-size:12.5px;line-height:1.35;opacity:.85;}
 #callFilterSheet .fchip{flex:0 0 auto;width:88px;background:var(--card);border:3px solid transparent;
   border-radius:16px;padding:8px 4px 7px;cursor:pointer;font-family:inherit;color:var(--light);}
 #callFilterSheet .fchip.sel{border-color:var(--green-bright);background:var(--card2);}
@@ -452,7 +456,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       One tap downloads it straight from this page. No store.</p>
     </div>
     <a class="btn green" style="text-decoration:none" href="ddchat.apk" download>⬇ DOWNLOAD THE DD CHAT APP (ANDROID)</a>
-    <p class="foot">Version 3.9.0 — seven senses: walk-the-line land measure, quake sense, metal sense, thunder counter, sun map, sound sight and the plumb-true gravity level, plus stay connected, calls that stay with you, text a phone number, voice notes, SOS, beacon — the newest build.<br>
+    <p class="foot">Version 4.0.0 — SIGNAL LOOKS: call filters that run off your phone's own senses (voice glow, signal look, motion look, compass tint, dark sense auto, steady shot), best signal + wave motion in Signal Waves, echo sense, the body senses (fingertip pulse, breath pacer, voice weather, hearing sweep, steady hand) and the fusions (body panel, yard radar, storm watch), plus the seven senses, stay connected, calls that stay with you, text a phone number, voice notes, SOS, beacon — the newest build.<br>
     When it lands, tap the file and tap Install. If your phone asks,
     allow installs from your browser just this once. Already have DD Chat?
     This goes right over it — your name, your code and your chats stay put.</p>
@@ -2367,6 +2371,14 @@ function callOnState(st, info){
         : "The data caps changed now. The full picture change lands on your next call.";
     return;
   }
+  if (st === "canttell") {
+    /* v4.0.0: a Signal Look whose sense never spoke —
+       the engine turned it off rather than fake it */
+    $("callNote").textContent = "CAN'T TELL — " + info.label + " runs off " +
+      (info.driveName || "a sense") +
+      ", and this phone isn't reading it here, so the look stayed off. Your picture is plain.";
+    return;
+  }
   if (st === "filter") {
     var f = DDCall.filterById(info.filter);
     $("callFilter").textContent = "FILTER: " + f.label.toUpperCase();
@@ -2379,6 +2391,13 @@ function callOnState(st, info){
       $("callNote").textContent = info.face
         ? "Filter on: " + f.label + " — it rides your face as you move. That is the picture they see."
         : "Filter on: " + f.label + " — looking for your face to set it on… face the camera in good light.";
+    }
+    else if (info.sent && f.kind === "live") {
+      /* v4.0.0: a Signal Look — name the sense driving it
+         and its live word, straight from the reading */
+      $("callVideoLocal").style.filter = "";
+      $("callNote").textContent = "Filter on: " + f.label + " — it runs live off " +
+        (info.driveName || "the phone's senses") + " (" + (info.drive || "…") + "). That is the picture they see.";
     }
     else if (info.sent && info.stepped) { $("callVideoLocal").style.filter = ""; $("callNote").textContent = "Filter on: " + f.label + " — same look, running a touch lighter so your phone keeps up. That is the picture they see."; }
     else if (info.sent) { $("callVideoLocal").style.filter = ""; $("callNote").textContent = "Filter on: " + f.label + " — that is the picture they see."; }
@@ -2612,7 +2631,18 @@ var CALL_ART_SVG = {
 function callBuildFilterChips(){
   var row = $("callFilterRow");
   row.innerHTML = "";
+  var famSeen = "";
   DDCall.FILTERS.forEach(function(f){
+    if (f.fam === "signal" && famSeen !== "signal") {
+      /* v4.0.0: the Signal Looks get their name over the
+         door — plain words, the family honesty with them */
+      famSeen = "signal";
+      var hd = document.createElement("div");
+      hd.className = "fhead";
+      hd.innerHTML = '<span class="fhT">SIGNAL LOOKS</span>' +
+        '<span class="fhS">Driven live by your phone\'s senses. A sense this phone can\'t read says CAN\'T TELL and the look stays off.</span>';
+      row.appendChild(hd);
+    }
     var b = document.createElement("button");
     b.className = "fchip"; b.dataset.fid = f.id;
     var art = (f.kind === "overlay" && CALL_ART_SVG[f.art]) ? CALL_ART_SVG[f.art] : "";

@@ -129,6 +129,10 @@ body.videocall.incall .ptimer{top:calc(108px + env(safe-area-inset-top));font-si
 #filterSheet .fsTitle{font-size:17px;font-weight:800;letter-spacing:.04em;}
 #filterRow{display:flex;gap:12px;width:100%;max-width:640px;overflow-x:auto;
   padding:4px 2px 8px;-webkit-overflow-scrolling:touch;}
+#filterRow .fhead{flex:0 0 auto;width:150px;display:flex;flex-direction:column;justify-content:center;
+  gap:5px;padding:4px 2px;}
+#filterRow .fhead .fhT{font-size:15px;font-weight:800;letter-spacing:.03em;line-height:1.25;}
+#filterRow .fhead .fhS{font-size:12.5px;line-height:1.35;opacity:.85;}
 .fchip{flex:0 0 auto;width:88px;background:var(--card);border:3px solid transparent;
   border-radius:16px;padding:8px 4px 7px;cursor:pointer;font-family:inherit;color:var(--light);}
 .fchip.sel{border-color:var(--green-bright);background:var(--card2);}
@@ -454,6 +458,14 @@ function onState(st, info){
         : "The data caps changed now. The full picture change lands on your next call.";
     return;
   }
+  if (st === "canttell") {
+    /* v4.0.0: a Signal Look whose sense never spoke —
+       the engine turned it off rather than fake it */
+    $("pNote").textContent = "CAN'T TELL — " + info.label + " runs off " +
+      (info.driveName || "a sense") +
+      ", and this phone isn't reading it here, so the look stayed off. Your picture is plain.";
+    return;
+  }
   if (st === "filter") {
     var f = DDCall.filterById(info.filter);
     filterLabel = f.label;
@@ -467,6 +479,13 @@ function onState(st, info){
       $("pNote").textContent = info.face
         ? "Filter on: " + f.label + " — it rides your face as you move. That is the picture they see."
         : "Filter on: " + f.label + " — looking for your face to set it on… face the camera in good light.";
+    }
+    else if (info.sent && f.kind === "live") {
+      /* v4.0.0: a Signal Look — name the sense driving it
+         and its live word, straight from the reading */
+      $("localVideo").style.filter = "";
+      $("pNote").textContent = "Filter on: " + f.label + " — it runs live off " +
+        (info.driveName || "the phone's senses") + " (" + (info.drive || "…") + "). That is the picture they see.";
     }
     else if (info.sent && info.stepped) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — same look, running a touch lighter so your phone keeps up. That is the picture they see."; }
     else if (info.sent) { $("localVideo").style.filter = ""; $("pNote").textContent = "Filter on: " + f.label + " — full picture, that is the picture they see."; }
@@ -671,7 +690,18 @@ var ART_SVG = {
 function buildFilterChips(){
   var row = $("filterRow");
   row.innerHTML = "";
+  var famSeen = "";
   DDCall.FILTERS.forEach(function(f){
+    if (f.fam === "signal" && famSeen !== "signal") {
+      /* v4.0.0: the Signal Looks get their name over the
+         door — plain words, the family honesty with them */
+      famSeen = "signal";
+      var hd = document.createElement("div");
+      hd.className = "fhead";
+      hd.innerHTML = '<span class="fhT">SIGNAL LOOKS</span>' +
+        '<span class="fhS">Driven live by your phone\'s senses. A sense this phone can\'t read says CAN\'T TELL and the look stays off.</span>';
+      row.appendChild(hd);
+    }
     var b = document.createElement("button");
     b.className = "fchip"; b.dataset.fid = f.id;
     var art = (f.kind === "overlay" && ART_SVG[f.art]) ? ART_SVG[f.art] : "";
