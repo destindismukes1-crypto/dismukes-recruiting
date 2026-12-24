@@ -35,7 +35,8 @@
   function draw(st) {
     var ctx = st.ctx, cv = st.cv;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var S = Math.round(48 * dpr);
+    /* size follows the seat: 48px in the top bar, big in the Doors view */
+    var S = Math.round((st.span.clientWidth || 48) * dpr);
     if (cv.width !== S) { cv.width = S; cv.height = S; }
     var R = S / 2;
     ctx.clearRect(0, 0, S, S);
@@ -57,14 +58,22 @@
     ctx.restore();
   }
 
+  /* Dec 24, 2026 (Destin): "Make the fucking world at the top spin." The
+     ball now turns ON ITS OWN, slow and continuous — a flick still spins
+     it faster and eases back down to the idle turn, never to a stop.
+     rAF pauses by itself when the tab is hidden, so no battery burn
+     in the background. One small canvas per ball; cheap on his moto. */
+  var IDLE = 0.0022; /* rad/frame ≈ one full turn in ~48 seconds */
   function tick() {
     raf = 0;
     var alive = false;
     balls.forEach(function (st) {
-      if (st.dragging || Math.abs(st.vel) > 0.002) {
-        if (!st.dragging) { st.rot += st.vel; st.vel *= 0.965; /* ease-out spin-down */ }
-        draw(st); alive = true;
+      if (!st.ready) return;
+      if (!st.dragging) {
+        st.rot += st.vel;
+        st.vel += (IDLE - st.vel) * 0.03; /* ease flick speed back to the idle turn */
       }
+      draw(st); alive = true;
     });
     if (alive) kick();
   }
