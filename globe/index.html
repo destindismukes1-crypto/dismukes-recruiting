@@ -59,6 +59,14 @@
   .streetbox iframe { display:block; width:100%; height:430px; border:0; }
   .attrib { font-size:14px; color:#bbb; padding:8px 12px; margin:0; }
   .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+  /* ---------- MINI-COMPASS: pinned top-left, always on, both modes ---------- */
+  #miniCompass { position:fixed; top:calc(78px + env(safe-area-inset-top)); left:8px; z-index:9500;
+    width:86px; padding:5px 4px 4px; text-align:center; cursor:pointer;
+    background:rgba(0,0,0,.78); border:2px solid #39FF14; border-radius:14px;
+    box-shadow:0 0 14px rgba(57,255,20,.35); -webkit-tap-highlight-color:transparent; }
+  #miniCompass svg { display:block; margin:0 auto; }
+  #compassSrc { font-family:Arial,Helvetica,sans-serif; font-size:9.5px; font-weight:800; letter-spacing:.4px; color:#FFD21F; margin-top:2px; line-height:1.25; }
+  #compassDeg { font-family:Arial,Helvetica,sans-serif; font-size:11px; font-weight:700; color:#fff; line-height:1.25; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
@@ -66,6 +74,28 @@
 </head>
 <body class="easy-board">
 <script src="/assets/site/back-bar.js?v=20261217-fluent3"></script><script src="/assets/site/app-tabs.js?v=20261217-fluent3"></script>
+
+<!-- MINI-COMPASS — pinned top-left, up at all times in both modes.
+     The globe is the compass body; the needle tracks the phone's real
+     heading where the browser grants it, else the globe's own facing.
+     GLOBE FACING is always computable, so the needle is never dead. -->
+<div id="miniCompass" role="button" tabindex="0" aria-label="Mini compass. Tap to ask for the phone heading where your browser requires permission.">
+  <svg width="62" height="62" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="47" fill="#050505" stroke="#39FF14" stroke-width="3"/>
+    <text x="50" y="17" text-anchor="middle" fill="#FF6A00" font-family="Arial,sans-serif" font-size="15" font-weight="800">N</text>
+    <text x="50" y="93" text-anchor="middle" fill="#bbb" font-family="Arial,sans-serif" font-size="12" font-weight="700">S</text>
+    <text x="88" y="55" text-anchor="middle" fill="#bbb" font-family="Arial,sans-serif" font-size="12" font-weight="700">E</text>
+    <text x="12" y="55" text-anchor="middle" fill="#bbb" font-family="Arial,sans-serif" font-size="12" font-weight="700">W</text>
+    <g id="compassNeedle">
+      <polygon points="50,24 55,50 45,50" fill="#FF3B30"/>
+      <polygon points="50,76 55,50 45,50" fill="#f2f2f2"/>
+    </g>
+    <circle cx="50" cy="50" r="4.5" fill="#FFD21F" stroke="#000" stroke-width="1.5"/>
+  </svg>
+  <div id="compassSrc">GLOBE FACING</div>
+  <div id="compassDeg">—°</div>
+</div>
+
 <div class="wrap">
 
   <h1>🌍 THE WORLD IN YOUR HANDS</h1>
@@ -114,6 +144,8 @@
       <button class="bigbtn" id="backGlobeBtn" type="button" style="margin:0;border-radius:0;">🌍 BACK TO THE GLOBE</button>
     </div>
 
+    <h2>🧭 THE LITTLE COMPASS</h2>
+    <p>The little compass pinned at the <strong>top left</strong> never sleeps — it stays up in both modes, even when the ball skins black. The globe itself is the compass body. Where your phone hands over its real heading, the needle rides <strong>PHONE HEADING</strong>; everywhere else it rides <strong>GLOBE FACING</strong> — the spin bearing of the globe itself — and the label under the needle always says which one is live. Tap the compass to ask your phone for its heading where your browser requires permission. (Its big brother, the full compass instrument, lives in DD Chat.)</p>
     <h2>☀️ DAY AND NIGHT, FOR REAL</h2>
     <p>The dark half of the globe is the night side of the Earth <strong>right now</strong>. It is computed from the date and time — where the sun stands over the Earth at this minute — and it is approximate, the way a paper map is approximate. It is not a photo from space.</p>
     <h2>🔥 THE THERMAL LOOK</h2>
@@ -344,6 +376,7 @@ function drawDots(m){
 var sunCache=null, sunAt=0;
 function frame(){
   requestAnimationFrame(frame);
+  drawCompass();
   if(eightOn) return;
   var now=Date.now();
   if(!interacting && now-lastTouchEnd>4000){ centerLon+=0.045; if(centerLon>180)centerLon-=360; }
@@ -417,6 +450,42 @@ function endPointer(e){ delete pointers[e.pointerId]; if(!Object.keys(pointers).
 wrap.addEventListener("pointerup",endPointer);
 wrap.addEventListener("pointercancel",endPointer);
 wrap.addEventListener("wheel",function(e){ e.preventDefault(); setZoom(zoom*(e.deltaY<0?1.12:0.89)); },{passive:false});
+
+/* ================= MINI-COMPASS =================
+   Two live sources, never a fake needle:
+   1) PHONE HEADING — deviceorientation (webkitCompassHeading on iOS,
+      else 360-alpha), used while its events are fresh.
+   2) GLOBE FACING — the renderer's own spin bearing, -centerLon,
+      always computable, so the needle is alive from first paint.
+   Tap the compass to run the standard permission ask where the
+   browser requires one (iOS DeviceOrientationEvent.requestPermission). */
+var phoneHeading=null, phoneHeadingAt=0, compassShown=-1;
+function onOrient(e){
+  var h=null;
+  if(typeof e.webkitCompassHeading==="number" && isFinite(e.webkitCompassHeading)) h=e.webkitCompassHeading;
+  else if(typeof e.alpha==="number" && isFinite(e.alpha)) h=(360-e.alpha)%360;
+  if(h!==null){ phoneHeading=h; phoneHeadingAt=Date.now(); }
+}
+window.addEventListener("deviceorientation",onOrient,true);
+window.addEventListener("deviceorientationabsolute",onOrient,true);
+function drawCompass(){
+  var usePhone = phoneHeading!==null && (Date.now()-phoneHeadingAt)<5000;
+  var deg = usePhone ? phoneHeading : (( -centerLon % 360)+360)%360;
+  if(Math.abs(deg-compassShown)<0.4 && ((deg-compassShown+540)%360-180)<0.4 && drawCompass._src===usePhone) return;
+  compassShown=deg; drawCompass._src=usePhone;
+  var n=$("compassNeedle"); if(!n) return;
+  n.setAttribute("transform","rotate("+deg.toFixed(1)+" 50 50)");
+  $("compassSrc").textContent=usePhone?"PHONE HEADING":"GLOBE FACING";
+  $("compassDeg").textContent=Math.round(deg)+"°";
+}
+$("miniCompass").addEventListener("click",function(){
+  if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function"){
+    DeviceOrientationEvent.requestPermission().catch(function(){});
+  }
+  if(typeof DeviceMotionEvent!=="undefined" && typeof DeviceMotionEvent.requestPermission==="function"){
+    DeviceMotionEvent.requestPermission().catch(function(){});
+  }
+});
 
 /* ================= 8-BALL ================= */
 var ANSWERS=[
