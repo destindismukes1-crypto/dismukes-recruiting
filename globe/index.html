@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The World in Your Hands — Globe &amp; 8-Ball — Dismukes Recruiting</title>
+<meta name="description" content="A spinnable world globe in your hands: real day and night, a thermal look, street maps, and the people lights — plus a for-fun 8-ball mode. By Dismukes Recruiting.">
+<meta property="og:title" content="The World in Your Hands — Dismukes Recruiting">
+<meta property="og:description" content="Spin the real Earth, see day and night, the thermal look, street maps, and the towns lit by the DD Trade Network. Or flip it to the 8-ball, just for fun.">
+<meta property="og:url" content="https://dismukesrecruiting.com/globe/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="canonical" href="https://dismukesrecruiting.com/globe/">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { text-align:center; font-size: 38px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 18px; font-weight: bold; }
+  h2 { color:#39FF14; font-size: 26px; margin: 30px 0 8px; }
+  p { font-size: 18px; margin: 10px 0; }
+  .note { color:#bbb; font-size:16px; }
+  a { color:#39FF14; }
+  .bigbtn { display:block; width:100%; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:20px; padding:15px 18px; border:none; border-radius:12px; cursor:pointer; margin:12px 0 6px; font-family:inherit; text-decoration:none; }
+  .bigbtn.orange { background:#FF6A00; }
+  .bigbtn.dark { background:#111; color:#39FF14; border:2px solid #39FF14; }
+  .bigbtn.on { background:#FFD21F; color:#000; border-color:#FFD21F; }
+  .bigbtn:active { transform: translateY(1px); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; }
+  .row .bigbtn { flex:1 1 46%; margin:6px 0; font-size:18px; padding:13px 10px; }
+  .ballstage { position:relative; width:min(92vw,560px); margin:14px auto 4px; }
+  .globe-wrap { position:relative; width:100%; aspect-ratio:1/1; border-radius:50%; touch-action:none; cursor:grab; }
+  .globe-wrap:active { cursor:grabbing; }
+  .globe-wrap canvas { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; }
+  #dotsCv { pointer-events:none; }
+  .facing { text-align:center; color:#bbb; font-size:16px; margin:6px 0 0; }
+  .countline { text-align:center; font-size:19px; font-weight:bold; color:#FFD21F; margin:12px 0 2px; }
+  .townlist { text-align:center; color:#bbb; font-size:15px; margin:2px 0 0; }
+  /* ---------- 8-BALL ---------- */
+  .eightball { position:relative; width:100%; aspect-ratio:1/1; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #4a4a4a 0%, #161616 45%, #000 78%);
+    box-shadow:0 0 34px rgba(255,255,255,.14), inset 0 0 60px rgba(0,0,0,.9); overflow:hidden; }
+  .eightball .eight { position:absolute; top:9%; left:50%; transform:translateX(-50%);
+    width:27%; aspect-ratio:1/1; border-radius:50%; background:#fff; color:#000;
+    display:flex; align-items:center; justify-content:center; font-size:clamp(38px,11vw,64px); font-weight:bold; font-family:Georgia,serif; }
+  .eightball .window { position:absolute; top:44%; left:50%; transform:translateX(-50%);
+    width:52%; aspect-ratio:1/1; border-radius:50%;
+    background:radial-gradient(circle at 50% 42%, #1c4fd6 0%, #0b2a7a 55%, #04123d 100%);
+    border:4px solid #222; box-shadow:inset 0 0 26px rgba(0,0,0,.75);
+    display:flex; align-items:center; justify-content:center; text-align:center; padding:11%; }
+  .eightball .answer { color:#dbe9ff; font-size:clamp(16px,4.6vw,24px); font-weight:bold; line-height:1.3; text-shadow:0 1px 4px #000; }
+  .eightball .funlabel { position:absolute; bottom:5.5%; left:8%; right:8%; text-align:center; color:#eee; font-size:clamp(11px,3vw,14px); letter-spacing:.4px; }
+  @keyframes rattle { 0%{transform:translate(0,0) rotate(0)} 15%{transform:translate(-9px,4px) rotate(-3deg)} 30%{transform:translate(8px,-5px) rotate(3deg)} 45%{transform:translate(-7px,-4px) rotate(-2deg)} 60%{transform:translate(7px,5px) rotate(2deg)} 75%{transform:translate(-4px,2px) rotate(-1deg)} 100%{transform:translate(0,0) rotate(0)} }
+  .rattling { animation:rattle .6s ease-in-out; }
+  @keyframes floatup { from { opacity:0; transform:translateY(14px) scale(.92);} to { opacity:1; transform:translateY(0) scale(1);} }
+  .floatup { animation:floatup .5s ease-out; }
+  .streetbox { margin:14px 0; border:2px solid #39FF14; border-radius:12px; overflow:hidden; background:#0d0d0d; }
+  .streetbox iframe { display:block; width:100%; height:430px; border:0; }
+  .attrib { font-size:14px; color:#bbb; padding:8px 12px; margin:0; }
+  .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+</style>
+<link rel="stylesheet" href="../assets/site/easy-boards.css">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="easy-board">
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script><script src="/assets/site/app-tabs.js?v=20261217-fluent3"></script>
+<div class="wrap">
+
+  <h1>🌍 THE WORLD IN YOUR HANDS</h1>
+  <p class="byline">One ball, two natures · by Dismukes Recruiting</p>
+  <p>Drag the Earth to spin it. Pinch it or tap the zoom buttons to get closer. It turns slow on its own and stops when you touch it. Or flip the switch and the same ball turns into the eight ball.</p>
+
+  <button class="bigbtn dark" id="modeBtn" type="button">🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL</button>
+
+  <!-- ============ THE BALL STAGE ============ -->
+  <div class="ballstage">
+    <div class="globe-wrap" id="globeWrap" aria-label="Spinning Earth globe. Drag to spin.">
+      <canvas id="glCv"></canvas>
+      <canvas id="dotsCv"></canvas>
+    </div>
+    <div class="eightball" id="eightBall" hidden>
+      <div class="eight" aria-hidden="true">8</div>
+      <div class="window"><div class="answer" id="eightAnswer">Ask a question in your head, then shake it.</div></div>
+      <div class="funlabel">FOR FUN — random answers, a toy, not a fortune teller and not advice.</div>
+    </div>
+  </div>
+  <p class="facing" id="facingLine">Facing: the middle of the Earth</p>
+  <p class="facing" id="glFallback" hidden>The 3D globe could not start on this phone. The street map button below still works, and the counts below are still true.</p>
+
+  <!-- ============ REAL GLOBE CONTROLS ============ -->
+  <div id="realControls">
+    <div class="row">
+      <button class="bigbtn on" id="dayNightBtn" type="button">☀️🌙 DAY / NIGHT LOOK</button>
+      <button class="bigbtn dark" id="thermalBtn" type="button">🔥 THERMAL LOOK</button>
+    </div>
+    <div class="row">
+      <button class="bigbtn dark on" id="peopleBtn" type="button">💡 PEOPLE LIGHTS: ON</button>
+      <button class="bigbtn orange" id="streetBtn" type="button">🗺️ STREETS — SEE THIS SPOT FLAT</button>
+    </div>
+    <div class="row">
+      <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
+      <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
+    </div>
+    <button class="bigbtn orange" id="zoomMaxBtn" type="button" hidden>🗺️ YOU ARE ZOOMED ALL THE WAY IN — TAP TO SEE THE STREETS HERE</button>
+
+    <p class="countline" id="peopleCount">Seed lights: 0 · Member towns lit: checking…</p>
+    <p class="townlist" id="townList"></p>
+
+    <div class="streetbox" id="streetBox" hidden>
+      <iframe id="streetFrame" title="Street map from OpenStreetMap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      <p class="attrib">Street map from OpenStreetMap — © OpenStreetMap contributors. It shows the spot the globe was facing, flat and close.</p>
+      <button class="bigbtn" id="backGlobeBtn" type="button" style="margin:0;border-radius:0;">🌍 BACK TO THE GLOBE</button>
+    </div>
+
+    <h2>☀️ DAY AND NIGHT, FOR REAL</h2>
+    <p>The dark half of the globe is the night side of the Earth <strong>right now</strong>. It is computed from the date and time — where the sun stands over the Earth at this minute — and it is approximate, the way a paper map is approximate. It is not a photo from space.</p>
+    <h2>🔥 THE THERMAL LOOK</h2>
+    <p><strong>THERMAL LOOK — a look, not live temperatures.</strong> The colors are a heat-style picture painted over the same Earth map, hot colors where the land picture runs bright, cold colors where it runs dark. There are no temperature numbers on this page because it does not measure any.</p>
+    <h2>💡 PEOPLE LIGHTS</h2>
+    <p>The glowing dots are <strong>towns</strong>, never addresses and never a person's spot: the seed points from the <a href="../seed-lights/">Seed Lights</a> board, and the towns that public members of the <a href="../network/">DD Trade Network</a> wrote on their own public profiles. A dot names its town only — no names, no phone, no email. Contact goes through Destin, the same as everywhere here.</p>
+    <p class="note">Earth picture: NASA Blue Marble (public domain), saved right on this site — no hotlink. Street maps: OpenStreetMap. Nothing on this page is a promise of work, weather, or anything else.</p>
+  </div>
+
+  <!-- ============ 8-BALL CONTROLS ============ -->
+  <div id="eightControls" hidden>
+    <button class="bigbtn" id="shakeBtn" type="button">🎱 SHAKE IT</button>
+    <button class="bigbtn dark" id="motionBtn" type="button" hidden>📳 TURN ON PHONE SHAKE</button>
+    <p class="note" style="text-align:center;">Hold a question in your head. Shake the phone where your browser allows it, or tap SHAKE IT — the answer floats up in the blue window.</p>
+    <p class="note" style="text-align:center;"><strong>FOR FUN</strong> — random answers, a toy, not a fortune teller and not advice.</p>
+    <button class="bigbtn orange" id="backRealBtn" type="button">🌍 TURN IT OFF — BACK TO THE REAL GLOBE</button>
+  </div>
+
+  <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.<br>
+  Dismukes Recruiting · (423) 523-9361 · <a href="../network/">DD Trade Network</a></p>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+
+/* ================= STATE ================= */
+var centerLon=-83.3, centerLat=24, zoom=1, ZMAX=2.6;
+var mode="daynight";           /* "daynight" | "thermal" */
+var peopleOn=true;
+var eightOn=false;
+var interacting=false, lastTouchEnd=0;
+
+/* ================= SUN (low-precision, approximate) ================= */
+function sunPoint(now){
+  var start=Date.UTC(now.getUTCFullYear(),0,0);
+  var doy=Math.floor((now.getTime()-start)/86400000);
+  var decl=-23.44*Math.cos((2*Math.PI/365)*(doy+10));           /* degrees */
+  var utcH=now.getUTCHours()+now.getUTCMinutes()/60+now.getUTCSeconds()/3600;
+  var lon=-15*(utcH-12);                                        /* subsolar longitude, approx (no equation-of-time) */
+  while(lon>180)lon-=360; while(lon<-180)lon+=360;
+  return {lat:decl, lon:lon};
+}
+function llToVec(lat,lon){
+  var la=lat*Math.PI/180, lo=lon*Math.PI/180;
+  return [Math.cos(la)*Math.sin(lo), Math.sin(la), Math.cos(la)*Math.cos(lo)];
+}
+
+/* ================= ROTATION ================= */
+/* R = Rx(centerLat) * Ry(-centerLon), row-major; brings (centerLat,centerLon) to the front. */
+function rotMatrix(){
+  var b=centerLat*Math.PI/180, a=-centerLon*Math.PI/180;
+  var cb=Math.cos(b), sb=Math.sin(b), ca=Math.cos(a), sa=Math.sin(a);
+  /* Ry(a) then Rx(b) */
+  return [ ca,0,sa,  sb*sa,cb,-sb*ca,  -cb*sa,sb,cb*ca ];
+  /* rows: [Ry row combined] computed as Rx*Ry:
+     Rx(b)*Ry(a) = [ca, 0, sa; sb*sa, cb, -sb*ca; -cb*sa, sb, cb*ca] */
+}
+function applyR(m,v){
+  return [ m[0]*v[0]+m[1]*v[1]+m[2]*v[2],
+           m[3]*v[0]+m[4]*v[1]+m[5]*v[2],
+           m[6]*v[0]+m[7]*v[1]+m[8]*v[2] ];
+}
+
+/* ================= FALLBACK TEXTURE (drawn continents) =================
+   Only used if earth.jpg cannot load. Rough continent shapes on an
+   equirectangular canvas — a stand-in, never passed off as the photo. */
+function fallbackTextureCanvas(){
+  var c=document.createElement("canvas"); c.width=1024; c.height=512;
+  var x=c.getContext("2d");
+  x.fillStyle="#123a6e"; x.fillRect(0,0,1024,512);
+  x.fillStyle="#3d7a3a";
+  function poly(pts){ x.beginPath(); pts.forEach(function(p,i){ var px=(p[0]+180)/360*1024, py=(90-p[1])/180*512; i?x.lineTo(px,py):x.moveTo(px,py); }); x.closePath(); x.fill(); }
+  poly([[-168,66],[-140,70],[-125,72],[-110,68],[-95,69],[-85,66],[-80,62],[-76,58],[-70,50],[-66,45],[-70,42],[-74,39],[-76,35],[-80,31],[-81,26],[-84,29],[-89,29],[-94,29],[-97,26],[-97,22],[-94,18],[-90,15],[-86,13],[-83,9],[-79,9],[-83,13],[-87,16],[-92,15],[-97,16],[-102,18],[-105,22],[-110,24],[-114,29],[-117,33],[-122,37],[-124,46],[-130,55],[-145,60],[-160,58],[-168,66]]);
+  poly([[-79,9],[-75,11],[-72,12],[-64,10],[-60,8],[-52,5],[-50,0],[-44,-3],[-35,-8],[-39,-13],[-40,-20],[-48,-26],[-56,-33],[-62,-39],[-65,-45],[-67,-52],[-69,-54],[-73,-50],[-73,-40],[-72,-30],[-70,-20],[-70,-15],[-75,-10],[-79,-6],[-80,-1],[-77,4],[-79,9]]);
+  poly([[-17,15],[-10,30],[0,35],[10,37],[20,32],[30,31],[35,28],[40,20],[43,12],[48,11],[51,12],[44,5],[40,-5],[40,-15],[38,-22],[35,-28],[30,-33],[22,-35],[18,-32],[15,-27],[13,-18],[12,-10],[13,-2],[9,4],[-8,4],[-13,8],[-17,15]]);
+  poly([[-9,43],[-2,44],[0,46],[-5,48],[-2,50],[5,53],[8,55],[18,56],[21,60],[18,65],[25,68],[40,68],[60,69],[90,72],[120,72],[150,70],[170,66],[178,65],[170,60],[160,55],[150,50],[142,45],[135,40],[128,38],[122,32],[115,25],[108,18],[105,10],[103,5],[100,8],[97,15],[92,18],[88,22],[80,15],[77,8],[72,20],[66,25],[58,25],[52,26],[48,29],[44,29],[40,31],[35,36],[30,36],[22,37],[15,38],[10,38],[3,37],[-2,37],[-9,37],[-9,43]]);
+  poly([[113,-22],[114,-28],[115,-33],[118,-35],[124,-33],[129,-32],[132,-32],[135,-35],[138,-35],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[151,-20],[146,-15],[142,-11],[136,-12],[132,-11],[126,-12],[122,-14],[117,-16],[113,-22]]);
+  x.fillStyle="#e8e8e8"; x.fillRect(0,478,1024,34); x.fillRect(330,6,120,16);
+  return c;
+}
+
+/* ================= WEBGL GLOBE ================= */
+var wrap=$("globeWrap"), glCv=$("glCv"), dotsCv=$("dotsCv");
+var gl=null, prog=null, texObj=null, uLoc={}, sphereCount=0;
+var sizeCss=300, DPR=1;
+
+function initGL(){
+  gl=glCv.getContext("webgl",{antialias:true,alpha:false})||glCv.getContext("experimental-webgl");
+  if(!gl) return false;
+  var vs="attribute vec3 aPos;attribute vec2 aUV;uniform mat3 uRot;uniform float uScale;varying vec2 vUV;varying vec3 vObj;varying vec3 vW;"
+       +"void main(){vUV=aUV;vObj=aPos;vec3 w=uRot*aPos;vW=w;gl_Position=vec4(w.xy*uScale,0.0,1.0);}";
+  var fs="precision mediump float;uniform sampler2D uTex;uniform vec3 uSun;uniform int uMode;varying vec2 vUV;varying vec3 vObj;varying vec3 vW;"
+       +"vec3 pal(float t){t=clamp(t,0.0,1.0);vec3 c=mix(vec3(0.05,0.0,0.15),vec3(0.35,0.0,0.65),smoothstep(0.0,0.3,t));"
+       +"c=mix(c,vec3(0.85,0.05,0.1),smoothstep(0.3,0.55,t));c=mix(c,vec3(1.0,0.45,0.0),smoothstep(0.55,0.75,t));"
+       +"c=mix(c,vec3(1.0,0.9,0.2),smoothstep(0.75,0.92,t));c=mix(c,vec3(1.0,1.0,1.0),smoothstep(0.92,1.0,t));return c;}"
+       +"void main(){if(vW.z<0.0)discard;vec3 base=texture2D(uTex,vUV).rgb;vec3 col;"
+       +"if(uMode==1){float lum=dot(base,vec3(0.299,0.587,0.114));float t=clamp(lum*1.25+(1.0-abs(vObj.y))*0.12,0.0,1.0);col=pal(t);}"
+       +"else{float d=dot(normalize(vObj),uSun);float day=smoothstep(-0.12,0.30,d);col=base*(0.10+0.95*day);"
+       +"float term=exp(-abs(d)*7.0);col+=vec3(0.30,0.12,0.0)*term*0.35;}"
+       +"float edge=smoothstep(0.0,0.06,vW.z);col*= (0.25+0.75*edge);gl_FragColor=vec4(col,1.0);}";
+  function sh(t,s){var h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);return h;}
+  prog=gl.createProgram();
+  gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs)); gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(prog); if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) return false;
+  gl.useProgram(prog);
+  uLoc.rot=gl.getUniformLocation(prog,"uRot"); uLoc.scale=gl.getUniformLocation(prog,"uScale");
+  uLoc.sun=gl.getUniformLocation(prog,"uSun"); uLoc.mode=gl.getUniformLocation(prog,"uMode");
+  /* sphere */
+  var LAT=48, LON=96, pos=[], uv=[], idx=[];
+  for(var i=0;i<=LAT;i++){ var la=-90+180*i/LAT, lar=la*Math.PI/180;
+    for(var j=0;j<=LON;j++){ var lo=-180+360*j/LON, lor=lo*Math.PI/180;
+      pos.push(Math.cos(lar)*Math.sin(lor), Math.sin(lar), Math.cos(lar)*Math.cos(lor));
+      uv.push(j/LON,(la+90)/180); } }
+  for(var a=0;a<LAT;a++)for(var b=0;b<LON;b++){ var p=a*(LON+1)+b,q=p+LON+1; idx.push(p,q,p+1,q,q+1,p+1); }
+  sphereCount=idx.length;
+  function buf(data,attr,sz){ var bf=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,bf);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+    var l=gl.getAttribLocation(prog,attr); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l,sz,gl.FLOAT,false,0,0); }
+  buf(pos,"aPos",3); buf(uv,"aUV",2);
+  var ib=gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+  texObj=gl.createTexture();
+  return true;
+}
+function setTexture(source){
+  gl.bindTexture(gl.TEXTURE_2D,texObj);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,source);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+}
+var glOK=initGL();
+if(glOK){
+  var img=new Image();
+  img.onload=function(){ setTexture(img); };
+  img.onerror=function(){ setTexture(fallbackTextureCanvas()); };
+  img.src="earth.jpg";
+} else {
+  $("glFallback").hidden=false;
+}
+
+/* ================= PEOPLE LIGHTS ================= */
+/* Seed points: the Seed Lights board's list on record is EMPTY today
+   (SEED_LIGHTS = [] in seed-lights/index.html). Honest count: 0. */
+var SEED_TOWNS=[];
+var TOWNS={
+ "greeneville tn":{name:"Greeneville, TN",lat:36.163,lon:-82.831},
+ "griffin ga":{name:"Griffin, GA",lat:33.247,lon:-84.264},
+ "houston tx":{name:"Houston, TX",lat:29.760,lon:-95.370},
+ "kalamazoo mi":{name:"Kalamazoo, MI",lat:42.292,lon:-85.587},
+ "louisville ga":{name:"Louisville, GA",lat:33.004,lon:-82.404},
+ "mineral well tx":{name:"Mineral Wells, TX",lat:32.808,lon:-98.101},
+ "mineral wells tx":{name:"Mineral Wells, TX",lat:32.808,lon:-98.101},
+ "morristown tn":{name:"Morristown, TN",lat:36.214,lon:-83.295},
+ "newport news va":{name:"Newport News, VA",lat:37.087,lon:-76.473},
+ "newport tn":{name:"Newport, TN",lat:35.967,lon:-83.187},
+ "pascagoula ms":{name:"Pascagoula, MS",lat:30.351,lon:-88.556},
+ "west palm beach fl":{name:"West Palm Beach, FL",lat:26.705,lon:-80.036}
+};
+var STATE_WORDS={tennessee:"tn",texas:"tx",georgia:"ga",michigan:"mi",mississippi:"ms",florida:"fl",virginia:"va"};
+function normPlace(s){
+  var t=String(s||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
+  Object.keys(STATE_WORDS).forEach(function(w){ t=t.replace(new RegExp("\\b"+w+"\\b","g"),STATE_WORDS[w]); });
+  return t;
+}
+var memberTowns=[]; /* {name,lat,lon} deduped by town */
+function loadPeople(){
+  var KEY="sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+  fetch("https://wwqorezsjerwpizvindp.supabase.co/rest/v1/rpc/network_directory",{
+    method:"POST",
+    headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"},
+    body:"{}"
+  }).then(function(r){ if(!r.ok) throw new Error("bad"); return r.json(); })
+  .then(function(rows){
+    var seen={}, out=[];
+    (rows||[]).forEach(function(p){
+      var t=TOWNS[normPlace(p&&p.place)];   /* town field only — nothing else is read off the row */
+      if(t && !seen[t.name]){ seen[t.name]=1; out.push(t); }
+    });
+    memberTowns=out;
+    paintPeopleCount(rows?rows.length:0,true);
+  }).catch(function(){ memberTowns=[]; paintPeopleCount(0,false); });
+}
+function paintPeopleCount(profileCount,loaded){
+  var el=$("peopleCount");
+  el.textContent="Seed lights: "+SEED_TOWNS.length+" · Member towns lit: "+memberTowns.length;
+  var tl=$("townList");
+  if(!loaded){ tl.textContent="The member list could not be read just now, so no towns are lit rather than guessed."; return; }
+  if(memberTowns.length){
+    tl.textContent="Lit towns: "+memberTowns.map(function(t){return t.name;}).join(" · ")
+      +" — from "+profileCount+" public profiles. State-only or blank towns are not dotted: a dot needs a real town.";
+  } else {
+    tl.textContent="No member towns could be dotted yet. Nothing is made up to fill the globe.";
+  }
+}
+
+/* ================= DRAW ================= */
+function resize(){
+  var w=wrap.clientWidth||300; sizeCss=w; DPR=Math.min(window.devicePixelRatio||1,2);
+  [glCv,dotsCv].forEach(function(cv){ cv.width=Math.round(w*DPR); cv.height=Math.round(w*DPR); });
+  if(gl) gl.viewport(0,0,glCv.width,glCv.height);
+}
+window.addEventListener("resize",resize);
+
+function drawDots(m){
+  var ctx=dotsCv.getContext("2d");
+  ctx.clearRect(0,0,dotsCv.width,dotsCv.height);
+  if(!peopleOn||eightOn) return;
+  var R=(sizeCss/2)*0.94*zoom*DPR, cx=dotsCv.width/2, cy=dotsCv.height/2;
+  var dots=SEED_TOWNS.concat(memberTowns);
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
+  dots.forEach(function(t){
+    var v=applyR(m,llToVec(t.lat,t.lon));
+    if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R;
+    var g=ctx.createRadialGradient(x,y,0,x,y,13*DPR);
+    g.addColorStop(0,"rgba(255,230,120,1)"); g.addColorStop(0.35,"rgba(255,210,31,.85)"); g.addColorStop(1,"rgba(255,210,31,0)");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,13*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(x,y,2.6*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#FFD21F"; ctx.shadowColor="#000"; ctx.shadowBlur=4*DPR;
+    ctx.fillText(t.name,x,y-15*DPR); ctx.shadowBlur=0;
+  });
+}
+var sunCache=null, sunAt=0;
+function frame(){
+  requestAnimationFrame(frame);
+  if(eightOn) return;
+  var now=Date.now();
+  if(!interacting && now-lastTouchEnd>4000){ centerLon+=0.045; if(centerLon>180)centerLon-=360; }
+  var m=rotMatrix();
+  if(glOK&&gl){
+    if(now-sunAt>30000){ var sp=sunPoint(new Date()); sunCache=llToVec(sp.lat,sp.lon); sunAt=now; }
+    gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
+    var cm=[m[0],m[3],m[6], m[1],m[4],m[7], m[2],m[5],m[8]]; /* column-major */
+    gl.uniformMatrix3fv(uLoc.rot,false,cm);
+    gl.uniform1f(uLoc.scale,0.94*zoom);
+    gl.uniform3fv(uLoc.sun,sunCache||[0,0,1]);
+    gl.uniform1i(uLoc.mode,mode==="thermal"?1:0);
+    gl.drawElements(gl.TRIANGLES,sphereCount,gl.UNSIGNED_SHORT,0);
+  }
+  drawDots(m);
+  var la=centerLat.toFixed(1), lo=centerLon.toFixed(1);
+  $("facingLine").textContent="Facing: "+Math.abs(la)+"° "+(la>=0?"North":"South")+", "+Math.abs(lo)+"° "+(lo>=0?"East":"West");
+}
+resize(); requestAnimationFrame(frame); loadPeople();
+
+/* ================= CONTROLS: REAL GLOBE ================= */
+function setMode(m){
+  mode=m;
+  $("dayNightBtn").className="bigbtn"+(m==="daynight"?" on":" dark");
+  $("thermalBtn").className="bigbtn"+(m==="thermal"?" on":" dark");
+}
+$("dayNightBtn").onclick=function(){ setMode("daynight"); };
+$("thermalBtn").onclick=function(){ setMode("thermal"); };
+$("peopleBtn").onclick=function(){
+  peopleOn=!peopleOn;
+  this.className="bigbtn dark"+(peopleOn?" on":"");
+  this.textContent=peopleOn?"💡 PEOPLE LIGHTS: ON":"💡 PEOPLE LIGHTS: OFF";
+};
+function setZoom(z){
+  zoom=Math.max(1,Math.min(ZMAX,z));
+  $("zoomMaxBtn").hidden=!(zoom>=ZMAX-0.001);
+}
+$("zoomInBtn").onclick=function(){ setZoom(zoom*1.3); };
+$("zoomOutBtn").onclick=function(){ setZoom(zoom/1.3); };
+$("zoomMaxBtn").onclick=openStreets;
+$("streetBtn").onclick=openStreets;
+function openStreets(){
+  var d=0.055, la=Math.max(-84,Math.min(84,centerLat)), lo=centerLon;
+  var bbox=(lo-d)+","+(la-d)+","+(lo+d)+","+(la+d);
+  $("streetFrame").src="https://www.openstreetmap.org/export/embed.html?bbox="+encodeURIComponent(bbox)+"&layer=mapnik&marker="+encodeURIComponent(la+","+lo);
+  $("streetBox").hidden=false;
+  $("streetBox").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("backGlobeBtn").onclick=function(){ $("streetBox").hidden=true; wrap.scrollIntoView({behavior:"smooth",block:"center"}); };
+
+/* drag + pinch */
+var pointers={}, lastPinch=0, lastX=0, lastY=0;
+wrap.addEventListener("pointerdown",function(e){ wrap.setPointerCapture(e.pointerId); pointers[e.pointerId]={x:e.clientX,y:e.clientY}; lastX=e.clientX; lastY=e.clientY; interacting=true; });
+wrap.addEventListener("pointermove",function(e){
+  if(!pointers[e.pointerId])return;
+  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(pointers);
+  if(ids.length===2){
+    var p=pointers[ids[0]],q=pointers[ids[1]];
+    var dist=Math.hypot(p.x-q.x,p.y-q.y);
+    if(lastPinch) setZoom(zoom*(dist/lastPinch));
+    lastPinch=dist;
+  } else {
+    var dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
+    var degPerPx=110/(sizeCss*zoom);
+    centerLon-=dx*degPerPx; if(centerLon>180)centerLon-=360; if(centerLon<-180)centerLon+=360;
+    centerLat=Math.max(-75,Math.min(75,centerLat+dy*degPerPx));
+  }
+});
+function endPointer(e){ delete pointers[e.pointerId]; if(!Object.keys(pointers).length){ interacting=false; lastTouchEnd=Date.now(); } lastPinch=0; }
+wrap.addEventListener("pointerup",endPointer);
+wrap.addEventListener("pointercancel",endPointer);
+wrap.addEventListener("wheel",function(e){ e.preventDefault(); setZoom(zoom*(e.deltaY<0?1.12:0.89)); },{passive:false});
+
+/* ================= 8-BALL ================= */
+var ANSWERS=[
+ /* classic affirmative (10) */
+ "It is certain","It is decidedly so","Without a doubt","Yes definitely","You may rely on it",
+ "As I see it, yes","Most likely","Outlook good","Yes","Signs point to yes",
+ /* classic non-committal (5) */
+ "Reply hazy, try again","Ask again later","Better not tell you now","Cannot predict now","Concentrate and ask again",
+ /* classic negative (5) */
+ "Don't count on it","My reply is no","My sources say no","Outlook not so good","Very doubtful",
+ /* DD extras (6): 3 yes-leaning, 2 ask-again, 1 no — totals: 13 yes / 7 maybe / 6 no of 26 */
+ "Crew says yes","The seeds say grow","Hawk's watching — proceed",
+ "Not till the ink dries","Ask again after sunup","No road there yet"
+];
+var shaking=false;
+function doShake(){
+  if(!eightOn||shaking) return;
+  shaking=true;
+  var ball=$("eightBall"), ans=$("eightAnswer");
+  ans.textContent="…";
+  ball.classList.remove("rattling"); void ball.offsetWidth; ball.classList.add("rattling");
+  setTimeout(function(){
+    ans.textContent=ANSWERS[Math.floor(Math.random()*ANSWERS.length)];
+    ans.classList.remove("floatup"); void ans.offsetWidth; ans.classList.add("floatup");
+    shaking=false;
+  },380);
+}
+function setEight(on){
+  eightOn=!!on;
+  $("globeWrap").hidden=eightOn;
+  $("eightBall").hidden=!eightOn;
+  $("realControls").hidden=eightOn;
+  $("eightControls").hidden=!eightOn;
+  $("facingLine").hidden=eightOn;
+  $("modeBtn").textContent=eightOn?"🎱 8-BALL MODE: ON — TAP FOR THE REAL GLOBE":"🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL";
+  $("modeBtn").className="bigbtn"+(eightOn?" on":" dark");
+  if(eightOn && typeof DeviceMotionEvent!=="undefined" && typeof DeviceMotionEvent.requestPermission==="function"){
+    $("motionBtn").hidden=false;
+  }
+  if(eightOn) $("eightBall").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("modeBtn").onclick=function(){ setEight(!eightOn); };
+$("backRealBtn").onclick=function(){ setEight(false); };
+$("shakeBtn").onclick=doShake;
+$("eightBall").addEventListener("click",doShake);
+$("motionBtn").onclick=function(){
+  if(typeof DeviceMotionEvent!=="undefined" && typeof DeviceMotionEvent.requestPermission==="function"){
+    DeviceMotionEvent.requestPermission().then(function(r){
+      if(r==="granted") $("motionBtn").textContent="📳 PHONE SHAKE: ON";
+    }).catch(function(){});
+  }
+};
+/* device shake: a hard jolt while 8-ball mode is on */
+var lastAcc=0, lastShakeAt=0;
+window.addEventListener("devicemotion",function(e){
+  if(!eightOn) return;
+  var a=e.accelerationIncludingGravity; if(!a) return;
+  var mag=Math.abs(a.x||0)+Math.abs(a.y||0)+Math.abs(a.z||0);
+  var now=Date.now();
+  if(lastAcc && Math.abs(mag-lastAcc)>24 && now-lastShakeAt>1400){ lastShakeAt=now; doShake(); }
+  lastAcc=mag;
+});
+
+/* ================= JS BRIDGE (DD Chat native door) ================= */
+window.ddSet8Ball=function(on){ setEight(!!on); };
+window.ddShake8Ball=function(){ if(eightOn) doShake(); };
+})();
+</script>
+<footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a><br>© 2026 Destin Alexander Dismukes. All rights reserved.</footer>
+</body>
+</html>
