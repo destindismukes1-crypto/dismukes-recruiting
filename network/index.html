@@ -2266,6 +2266,12 @@ var crewMapOpen=false,crewMapLoaded=false,crewBad=false,directoryBad=false,feedB
 var directoryLoaded=false,readyLoaded=false,ownerDataLoaded=false,ownerInboxBad=false,ownerInboxUnread=null;
 function ddT(en,es){return window.DDLang==="es"?es:en;}
 var jobDoor=null,activeState=null;
+/* Dec 24, 2026 (Destin, live call): a door tap must TAKE you to the
+   door — "it just turns orange and then I have to slide down to go
+   see that shit. I want each one to take you to the page." Set true
+   by every door tap; renderJobDoors lands the open panel at the top
+   of the screen the moment it exists (data may land a beat later). */
+var doorScrollWanted=false;
 var rushRequests=[],rushBad=false,crewWeek=null,crewWeekBad=false;
 var memberBoards=[],boardsBad=false,boardHidden=[],storiesBad=false,storiesLoaded=false;
 var crewBoards=[],crewBoardsBad=false;
@@ -5720,7 +5726,7 @@ function renderJobDoors(){
     :'<p><strong>0 state rooms yet.</strong> The first real person or job with a state we can read opens one.</p>')
    +(states.noPeople||states.noJobs?'<p class="small">'+states.noPeople+' public people and '
       +states.noJobs+' crew jobs did not list a state we can read, so they were not put in a room or guessed at.</p>':"")
-   +(room?'<p class="explore-section">🌎 '+esc(room.name)+' · '+room.people.length+' people · '
+   +(room?'<p class="explore-section" data-state-room-head>🌎 '+esc(room.name)+' · '+room.people.length+' people · '
       +room.jobs.length+' crew jobs</p>'
      +'<p class="explore-section">👷 PEOPLE ('+room.people.length+')</p>'
      +(room.people.length?room.people.map(function(p){
@@ -5834,9 +5840,15 @@ function renderJobDoors(){
    +'<p><strong>See something wrong here?</strong> Use the <strong>Report</strong> link already on that profile, post, comment, or story, and hide it on your phone if you want. A report is a heads-up to check, not a verdict on anybody.</p>'
    +'<p class="small">Profiles and crew jobs are owner-written, not checked or endorsed by Dismukes Recruiting. This checklist cannot prove a job is real or fake.</p></div>';}
  box.innerHTML=html;
+ if(doorScrollWanted){if(window.__ddMenuGoStop)window.__ddMenuGoStop();
+  var dp=box.querySelector(".job-door-panel");
+  if(dp){dp.scrollIntoView({behavior:"instant",block:"start"});doorScrollWanted=false;}}
  [].forEach.call(box.querySelectorAll("[data-job-door]"),function(b){
   b.onclick=function(){
-   jobDoor=jobDoor===b.dataset.jobDoor?null:b.dataset.jobDoor;renderJobDoors();};});
+   var opening=jobDoor!==b.dataset.jobDoor;
+   jobDoor=opening?b.dataset.jobDoor:null;
+   doorScrollWanted=opening;
+   renderJobDoors();};});
  [].forEach.call(box.querySelectorAll("[data-alert-trade]"),function(b){
   b.onclick=function(){var key=b.dataset.alertTrade,i=alertTrades.indexOf(key);
    if(i>-1)alertTrades.splice(i,1);else alertTrades.push(key);
@@ -5849,7 +5861,10 @@ function renderJobDoors(){
   alertSeen.at=new Date().toISOString();saveAlertState();renderJobDoors();};
  [].forEach.call(box.querySelectorAll("[data-state-room]"),function(b){
   b.onclick=function(){
-   activeState=activeState===b.dataset.stateRoom?null:b.dataset.stateRoom;renderJobDoors();};});
+   var opening=activeState!==b.dataset.stateRoom;
+   activeState=opening?b.dataset.stateRoom:null;renderJobDoors();
+   if(opening){var hd=box.querySelector("[data-state-room-head]");
+    if(hd)hd.scrollIntoView({behavior:"instant",block:"start"});}};});
  [].forEach.call(box.querySelectorAll("[data-door-job]"),function(b){
   b.onclick=function(){openCrewJob(b.dataset.doorJob);};});
  [].forEach.call(box.querySelectorAll("[data-board-post]"),function(b){
@@ -7655,6 +7670,7 @@ function menuGo(id){var x=typeof id==="string"?el(id):id;
  var stop=function(){if(stopped)return;stopped=true;clearInterval(iv);
   window.removeEventListener("touchstart",stop);
   window.removeEventListener("wheel",stop);};
+ window.__ddMenuGoStop=stop;
  var iv=setInterval(function(){n++;
   var r=x.getBoundingClientRect();
   if((r.top>=-90&&r.top<140)||n>11)stop();else jump();},260);
@@ -7674,7 +7690,9 @@ function clearExplore(){activeRoom=null;el("networkSearch").value="";renderExplo
    loading, the card says so and the loader re-renders the open door
    the moment the data lands (jobDoor is already set). */
 function menuDoor(key){showTab("doors");
- jobDoor=key;renderJobDoors();menuGo("jobDoorsCard");}
+ jobDoor=key;doorScrollWanted=true;renderJobDoors();
+ var dp=el("jobDoorsBox").querySelector(".job-door-panel");
+ if(dp)menuGo(dp);else menuGo("jobDoorsCard");}
 
 /* Dec 17: Talk Instead of Type, Big Words, Draft Saver.
    Drafts are words only, on this phone/browser (localStorage);
