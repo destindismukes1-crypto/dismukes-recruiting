@@ -122,7 +122,7 @@
   /* ---------- THE MODEL ON THE BALL: spectrum bar canvas ---------- */
   #ringCv { position:absolute; inset:-13%; width:126%; height:126%; pointer-events:none; z-index:5; }
   /* ---------- FLAT MAP VIEW ---------- */
-  .satbox { position:relative; width:100%; height:430px; overflow:hidden; background:#0a0f0a; }
+  .flatbox { position:relative; width:100%; height:430px; overflow:hidden; background:#e9e7de; }
   /* SLOT 86 SEAMLESS DIVE (Destin): the flat map is NOT a
      panel he gets "taken to" — it lives ON the stage, full
      screen, and the zoom dive falls INTO it on the same
@@ -144,7 +144,7 @@
   #streetBox.fullDive { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh;
     z-index:9950; margin:0; border:none; border-radius:0; background:#000;
     display:flex; flex-direction:column; padding:0; overflow:hidden; }
-  #streetBox.fullDive .satbox { flex:1 1 auto; height:auto; min-height:0; width:100%; }
+  #streetBox.fullDive .flatbox { flex:1 1 auto; height:auto; min-height:0; width:100%; }
   #streetBox.fullDive iframe { display:none; }
   #streetBox.fullDive .flatswitch { margin:0; }
   #streetBox.fullDive .row { margin:0; }
@@ -152,7 +152,8 @@
   #streetBox.fullDive #flatTell { margin:0; padding:8px 10px; }
   #streetBox.diving { animation:diveIn .55s ease-out; }
   @keyframes diveIn { from { transform:scale(1.3); opacity:.3; } to { transform:scale(1); opacity:1; } }
-  .satbox img { position:absolute; width:256px; height:256px; border:0; }
+  .flatbox img { position:absolute; width:256px; height:256px; border:0; background:#e9e7de; }
+  .flatbox .radarWrap { position:absolute; width:256px; height:256px; overflow:hidden; pointer-events:none; z-index:3; }
   .flatswitch { display:flex; gap:10px; margin:0 0 10px; }
   .flatswitch .bigbtn { flex:1 1 46%; margin:0; font-size:18px; padding:13px 10px; }
 
@@ -591,7 +592,7 @@
 <body class="easy-board">
 <script src="/assets/site/back-bar.js?v=20261224-nostrip"></script><script src="/assets/site/app-tabs.js?v=20261224-drawn"></script>
 <script>/* Dec 24, 2026: build stamp — if this phone is still holding an older copy of the world page (the copy with the satellites on it), reload ONCE into the fresh build. */
-try{var GB="20261224-drawn";if(localStorage.getItem("globeBuild")!==GB){localStorage.setItem("globeBuild",GB);location.reload();}}catch(e){}
+try{var GB="20261224-streets";if(localStorage.getItem("globeBuild")!==GB){localStorage.setItem("globeBuild",GB);location.reload();}}catch(e){}
 </script>
 <script>/* SLOT 82 DOOR MODE: opened from the DD Chat WORLD door (?door=1 or the #ball anchor) the page wears its door layout — slim bar, full-screen ball, no site bars. */
 if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){document.documentElement.classList.add("door");}</script>
@@ -899,10 +900,10 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
       </div>
       <p id="flatTell" hidden></p>
       <iframe id="streetFrame" title="Street map from OpenStreetMap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-      <div class="satbox" id="satBox" hidden></div>
-      <div class="row" id="satZoomRow" hidden>
-        <button class="bigbtn dark" id="satOutBtn" type="button">➖ WIDER</button>
-        <button class="bigbtn dark" id="satInBtn" type="button">➕ CLOSER</button>
+      <div class="flatbox" id="flatTileBox" hidden></div>
+      <div class="row" id="flatZoomRow" hidden>
+        <button class="bigbtn dark" id="flatOutBtn" type="button">➖ WIDER</button>
+        <button class="bigbtn dark" id="flatInBtn" type="button">➕ CLOSER</button>
       </div>
       <p class="attrib" id="flatAttrib">Street map from OpenStreetMap — © OpenStreetMap contributors. It shows the spot the globe was facing, flat and close.</p>
       <button class="bigbtn" id="backGlobeBtn" type="button" style="margin:0;border-radius:0;">🌍 BACK TO THE GLOBE</button>
@@ -2503,10 +2504,35 @@ var FLAT_ATTR={
    the ball keeps its own skin, and the WEATHER look's line says
    so plainly. */
 var weatherRadar={host:"https://tilecache.rainviewer.com",path:null,time:0,loading:false};
+/* RADAR MAX ZOOM — measured Dec 24, 2026 against the live
+   RainViewer feed: real radar tiles are served at zooms 0–7.
+   At zoom 8 and deeper EVERY tile, everywhere on earth, is the
+   same 1,370-byte placeholder picture (a green tile with a
+   black rounded box reading "Zoom Level Not Supported") — that
+   grid of boxes was the "square" Destin kept landing on. So the
+   radar layer NEVER asks past zoom 7: deeper street zooms
+   over-zoom the zoom-7 radar tile (the maxNativeZoom rule),
+   stretched over the street tiles it belongs to. */
+var RADAR_MAX_Z=7;
 function weatherTile(z,x,y){
   if(!weatherRadar.path) return null;
   var n=Math.pow(2,z), wy=((y%n)+n)%n, wx=((x%n)+n)%n;
   return weatherRadar.host+weatherRadar.path+"/256/"+z+"/"+wx+"/"+wy+"/7/1_1.png";
+}
+/* the radar layer for one street tile at zoom z: at z<=RADAR_MAX_Z
+   it is the tile itself; deeper, it is the zoom-7 parent tile
+   blown up by 2^(z-7) as the .radarWrap box's background, so the
+   weather stays registered to the streets under it and no
+   placeholder tile is ever requested or shown. (A background,
+   not an <img>, so a deep zoom never builds a giant image
+   element; a failed tile is probed and hidden below.) */
+function weatherTileImg(z,tx,ty,left,top){
+  var rz=Math.min(z,RADAR_MAX_Z), sh=z-rz, sc=Math.pow(2,sh);
+  var px=Math.floor(tx/sc), py=Math.floor(ty/sc);
+  var sx=(tx-px*sc)*256, sy=(ty-py*sc)*256;
+  var src=weatherTile(rz,px,py); if(!src) return "";
+  return '<span class="radarWrap" data-src="'+src+'" style="left:'+left+'px;top:'+top+'px;opacity:.55;background-image:url(\''+src+'\');background-size:'+(256*sc)+'px '+(256*sc)+'px;background-position:'+(-sx)+'px '+(-sy)+'px;background-repeat:no-repeat;">'
+    +'</span>';
 }
 function weatherLegend(){
   if(weatherRadar.loading) return "🌧️ WEATHER — reaching for the live radar…";
@@ -2543,7 +2569,7 @@ function flatTell(msg){
   t.hidden=false; t.textContent=msg;
 }
 function renderFlat(){
-  var box=$("satBox"); if(!box) return;
+  var box=$("flatTileBox"); if(!box) return;
   var gen=++flatGen; flatLoaded=0; flatDead=0; flatTell(null);
   var cw=box.clientWidth||wrap.clientWidth||320, ch=box.clientHeight||430;
   var z=flat.z, n=Math.pow(2,z);
@@ -2561,8 +2587,12 @@ function renderFlat(){
     html+='<img alt="" data-z="'+z+'" data-x="'+tx+'" data-y="'+ty+'" data-try="0" style="left:'+left+'px;top:'+top+'px;position:absolute;width:256px;height:256px;">';
     if(flat.view==="weather" && weatherRadar.path){
       /* the radar tile rides ON TOP of its street tile at half
-         strength — the streets stay visible under the weather */
-      html+='<img alt="" class="radarTile" src="'+weatherTile(z,tx,ty)+'" style="left:'+left+'px;top:'+top+'px;position:absolute;width:256px;height:256px;opacity:.55;pointer-events:none;z-index:3;">';
+         strength — the streets stay visible under the weather.
+         Past the radar's real max zoom the zoom-7 tile is
+         over-zoomed instead (see RADAR_MAX_Z) — RainViewer's
+         "Zoom Level Not Supported" placeholder is never asked
+         for and never shown. */
+      html+=weatherTileImg(z,tx,ty,left,top);
     }
   }
   box.innerHTML=html;
@@ -2581,16 +2611,27 @@ function renderFlat(){
   });
   /* a radar tile that fails just steps aside — the street tile
      under it is still true, and the legend never claims weather
-     that is not there */
-  box.querySelectorAll("img.radarTile").forEach(function(rim){
-    rim.onerror=function(){ rim.style.display="none"; };
+     that is not there. Radar rides as a background now, so each
+     unique tile is probed with a throwaway image and its wraps
+     hide if the probe fails. */
+  var probed={};
+  box.querySelectorAll("span.radarWrap").forEach(function(wrap){
+    var src=wrap.getAttribute("data-src");
+    if(!src || probed[src]) return; probed[src]=true;
+    var probe=new Image();
+    probe.onerror=function(){
+      box.querySelectorAll("span.radarWrap").forEach(function(w2){
+        if(w2.getAttribute("data-src")===src) w2.style.display="none";
+      });
+    };
+    probe.src=src;
   });
   if(flat.view==="weather") flatTell(weatherLegend());
   setTimeout(function(){ flatVerdict(gen,true); },2600);
 }
 function flatVerdict(gen,final){
   if(gen!==flatGen) return;
-  var box=$("satBox"); if(!box||box.hidden) return;
+  var box=$("flatTileBox"); if(!box||box.hidden) return;
   var total=box.querySelectorAll("img[data-z]").length;   /* street tiles only — radar tiles ride on top and never count toward the map verdict */
   if(total===0) return;
   if(flatLoaded===0 && (final||flatDead>=total)){
@@ -2598,7 +2639,7 @@ function flatVerdict(gen,final){
     flatTell(msg);
     speakLine(msg);   /* SLOT 86: a tile failure is never a silent stall — it is said out loud too */
   } else if(final && flatDead>0){
-    var gm="Some pictures could not load here \u2014 the dark gaps are real gaps, shown plain, never covered up.";
+    var gm="Some pictures could not load here \u2014 the pale gaps are real gaps, shown plain, never covered up.";
     flatTell(gm); speakLine(gm);
   }
 }
@@ -2622,8 +2663,8 @@ function setFlatView(v){
   ab.hidden=!(flat.lat<-58);
   ab.className="bigbtn dark";
   $("streetFrame").hidden=true;
-  $("satBox").hidden=false;
-  $("satZoomRow").hidden=false;
+  $("flatTileBox").hidden=false;
+  $("flatZoomRow").hidden=false;
   $("flatAttrib").textContent=flat.view==="weather"?FLAT_ATTR.weather:(flat.lat<-58?FLAT_ATTR.antarctica:FLAT_ATTR.streets);
   if(flat.view==="weather") refreshWeather();   /* newest radar frame, every time the look is entered */
   if(!$("streetBox").hidden) renderFlat();
@@ -2639,7 +2680,7 @@ function scheduleFlatRender(){
   flatRaf=requestAnimationFrame(function(){ flatRaf=0; renderFlat(); });
 }
 (function(){
-  var box=$("satBox"); if(!box) return;
+  var box=$("flatTileBox"); if(!box) return;
   var drag=null;
   box.style.touchAction="none";
   box.addEventListener("pointerdown",function(e){ drag={x:e.clientX,y:e.clientY,cx:flat.cx,cy:flat.cy,moved:false}; try{ box.setPointerCapture(e.pointerId); }catch(err){} });
@@ -2657,14 +2698,14 @@ $("flatStreetsBtn").onclick=function(){ setFlatView("streets"); speakLine("Stree
 $("flatWeatherBtn").onclick=function(){ setFlatView("weather"); speakLine("Weather — real radar over the streets: the rain and snow moving through right now."); };
 /* (the SATELLITE button is deleted with the satellite view — Destin’s order, Dec 24, 2026) */
 $("flatAntBtn").onclick=function(){ goAntarctica(); speakLine("Antarctica — the South Pole continent, on the same street map."); };
-$("satInBtn").onclick=function(){
+$("flatInBtn").onclick=function(){
   /* the street map carries the whole dive now — pressing CLOSER
      can never flip to satellite pictures (that auto-switch is
      deleted, Destin's order Dec 24, 2026) */
   if(flat.z<19){ flat.z++; flat.cx=flat.cx==null?null:flat.cx*2; flat.cy=flat.cy==null?null:flat.cy*2; renderFlat(); }
   else speakLine("That's street level \u2014 as close as the open map libraries go.");
 };
-$("satOutBtn").onclick=function(){
+$("flatOutBtn").onclick=function(){
   if(flat.z>11){ flat.z--; flat.cx=flat.cx==null?null:flat.cx/2; flat.cy=flat.cy==null?null:flat.cy/2; renderFlat(); }
   else {
     /* the same smooth ride back out: past the widest flat
