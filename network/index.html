@@ -510,6 +510,7 @@ body:not([data-tab="doors"]) #jobDoorsCard{display:none!important}
 #work-feed>#rushCrewCard{order:4}
 #quickPost button{width:100%;min-height:72px;border:3px solid #39FF14;border-radius:999px;background:#071207;color:#fff;font:900 20px Arial,sans-serif;text-align:left;padding:12px 22px;cursor:pointer}
 .menu-group{margin:22px 4px 8px;color:#39FF14;font-size:22px}
+.menu-full{display:grid;grid-template-columns:1fr;gap:8px}
 .auth-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
 .auth-pick button{min-height:62px;border-radius:14px;border:3px solid #39FF14;background:#000;color:#fff;font:900 17px Arial,sans-serif}
 .auth-pick button[aria-pressed="true"]{background:#39FF14;color:#000}
@@ -623,6 +624,26 @@ body[data-auth="in"] #ddTopBar{background:rgba(0,0,0,.94);backdrop-filter:blur(1
 .post-actions button:last-child,.post-actions button[data-superlike]{background:transparent;border:0}
 .post-actions button[aria-pressed="true"]{background:#123d08;color:var(--dd-green)}
 .post-actions button[data-superlike][aria-pressed="true"]{background:#3a1a00;color:#FF9A3D}
+/* Dec 24, 2026 (Destin): ONE action BAR under every post — reactions
+   with real choice (not a lone Like), Comment, Share, real counts,
+   big tap targets, and a tap that answers on the spot. */
+.post-bar{position:relative;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:2px;border-top:1px solid var(--dd-line);border-bottom:1px solid var(--dd-line);padding:4px 0;margin-top:12px}
+.post-bar>button{min-height:58px;border:0;background:transparent;color:#fff;font:800 17px Arial,sans-serif;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 2px}
+.post-bar>button:active{filter:brightness(1.7)}
+.pb-react{display:flex;position:relative}
+.pb-main{flex:1;min-height:58px;border:0;background:transparent;color:#fff;font:800 17px Arial,sans-serif;border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 2px}
+.pb-main:active{filter:brightness(1.7)}
+.pb-main[aria-pressed="true"]{background:#123d08;color:var(--dd-green)}
+.pb-main.r-super[aria-pressed="true"]{background:#3a1a00;color:#FF9A3D}
+.pb-main.r-love[aria-pressed="true"]{background:#3d0816;color:#FF6B8A}
+.pb-main.r-pray[aria-pressed="true"]{background:#3d3208;color:#FFD21F}
+.pb-more{flex:0 0 46px;min-height:58px;border:0;background:transparent;color:#bbb;font-size:17px;cursor:pointer;border-radius:12px}
+.pb-picker{position:absolute;left:0;bottom:calc(100% + 6px);z-index:60;display:flex;gap:4px;background:#101010;border:2px solid var(--dd-line);border-radius:999px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.65)}
+.pb-picker[hidden]{display:none}
+.pb-picker button{border:0;background:transparent;cursor:pointer;min-width:62px;min-height:62px;border-radius:999px;color:#fff;font:800 11px Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px}
+.pb-picker button .pb-emoji{font-size:27px;line-height:1}
+.pb-picker button[aria-pressed="true"]{background:#123d08}
+.pb-picker button:active{transform:scale(1.12)}
 .comments-btn,.save-btn{border:1px solid var(--dd-line);background:var(--dd-raise);border-radius:14px;min-height:56px}
 .save-btn{border-color:#6b5a00}.save-btn[aria-pressed="true"]{background:#FFD21F;color:#000}
 .comments-btn[aria-expanded="true"]{background:#123d08;color:var(--dd-green)}
@@ -1945,7 +1966,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <a href="../hawks/" aria-label="Hawks — one page, all the hawks"><span>🦅</span>Hawks</a>
 <button type="button" data-app-tab="me" aria-pressed="false"><span>🤠</span>Me</button>
 </nav>
-<script src="../assets/site/world-ball.js?v=20261224-onechrome" defer></script>
+<script src="../assets/site/world-ball.js?v=20261224-tapfix" defer></script>
 <script>
 /* Dec 17 fluent shell: light the door the link asked for before the
    sign-in check finishes, answer a finger at once, and warm one
@@ -3555,8 +3576,96 @@ el("deleteBtn").onclick=async function(){if(!confirm("Delete your profile for go
 
 var feedHidden=[]; try{feedHidden=JSON.parse(localStorage.getItem("dd-feed-hidden")||"[]");}catch(e){}
 var commentCounts={},superLikes={},commentHidden=[]; try{commentHidden=JSON.parse(localStorage.getItem("dd-comment-hidden")||"[]");}catch(e){}
+var postReactions={},reactionsLive=null;
 function profileFeedItems(id){return feedPosts.filter(function(x){return feedHidden.indexOf(x.post_id)<0&&((x.item_kind==="post"&&x.profile_id===id)||(x.item_kind==="share"&&x.sharer_profile_id===id));});}
 function profileOriginals(id){return feedPosts.filter(function(x){return x.item_kind==="post"&&x.profile_id===id&&feedHidden.indexOf(x.post_id)<0;});}
+/* Dec 24, 2026 (Destin): the post action BAR. One reaction per person
+   per post across 👍 respect / 🔥 super / ❤️ love / 🙏 pray. State
+   lives in postReactions (from migration 079's network_reaction_counts
+   once that paste lands); until then it is built honestly from the
+   doors that are live today (feed respect fields + super-like counts)
+   and ❤️/🙏 say so instead of faking a count. */
+var REACT_DEFS=[["respect","👍","Respect"],["super","🔥","Super"],["love","❤️","Love"],["pray","🙏","Pray"]];
+function reactDef(k){for(var i=0;i<REACT_DEFS.length;i++)if(REACT_DEFS[i][0]===k)return REACT_DEFS[i];return REACT_DEFS[0];}
+function reactState(x){
+ if(postReactions[x.post_id])return postReactions[x.post_id];
+ return {respect:+x.respect_count||0,
+  super:superLikes[x.post_id]?superLikes[x.post_id].count:0,love:0,pray:0,
+  mine:x.i_respected?"respect":(superLikes[x.post_id]&&superLikes[x.post_id].mine?"super":null)};}
+function reactTotal(r){return (r.respect||0)+(r.super||0)+(r.love||0)+(r.pray||0);}
+function postBarHtml(x){
+ var r=reactState(x),mine=r.mine,def=mine?reactDef(mine):REACT_DEFS[0];
+ return '<div class="post-bar" data-bar="'+esc(x.post_id)+'">'
+ +'<div class="pb-react"><button type="button" class="pb-main'+(mine?" r-"+mine:"")+'" data-react-main="'+esc(x.post_id)+'" aria-pressed="'+!!mine+'">'
+ +(mine?def[1]+" "+def[2]:"👍 Respect")+' (<span data-react-total>'+reactTotal(r)+'</span>)</button>'
+ +'<button type="button" class="pb-more" data-react-more="'+esc(x.post_id)+'" aria-label="Choose a reaction" aria-expanded="false">▾</button>'
+ +'<div class="pb-picker" data-react-picker hidden>'+REACT_DEFS.map(function(d){
+   return '<button type="button" data-react-pick="'+d[0]+'" data-post="'+esc(x.post_id)+'" aria-pressed="'+(mine===d[0])+'"><span class="pb-emoji">'+d[1]+'</span>'+d[2]+' <span data-pick-count>'+(r[d[0]]||0)+'</span></button>';}).join("")+'</div></div>'
+ +'<button type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comment ('+esc(commentCounts[x.post_id]||0)+')</button>'
+ +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button>'
+ +'</div>';}
+function postById(id){return feedPosts.filter(function(x){return x.post_id===id;})[0];}
+function paintBar(bar){
+ var id=bar.dataset.bar,post=postById(id);
+ var r=post?reactState(post):(postReactions[id]||{respect:0,super:0,love:0,pray:0,mine:null});
+ var main=bar.querySelector("[data-react-main]");if(!main)return;
+ var mine=r.mine,def=mine?reactDef(mine):REACT_DEFS[0];
+ main.className="pb-main"+(mine?" r-"+mine:"");
+ main.setAttribute("aria-pressed",mine?"true":"false");
+ main.innerHTML=(mine?def[1]+" "+def[2]:"👍 Respect")+' (<span data-react-total>'+reactTotal(r)+'</span>)';
+ [].forEach.call(bar.querySelectorAll("[data-react-pick]"),function(b){
+  b.setAttribute("aria-pressed",mine===b.dataset.reactPick?"true":"false");
+  var c=b.querySelector("[data-pick-count]");if(c)c.textContent=r[b.dataset.reactPick]||0;});}
+function paintAllBars(){[].forEach.call(document.querySelectorAll("[data-bar]"),paintBar);}
+function closeReactPickers(except){
+ [].forEach.call(document.querySelectorAll("[data-react-picker]"),function(p){if(p!==except)p.hidden=true;});
+ [].forEach.call(document.querySelectorAll("[data-react-more]"),function(m){m.setAttribute("aria-expanded","false");});}
+function openReactPicker(mainBtn){
+ var bar=mainBtn.closest?mainBtn.closest("[data-bar]"):null;if(!bar)return;
+ var p=bar.querySelector("[data-react-picker]");if(!p)return;
+ var willOpen=p.hidden;closeReactPickers(p);p.hidden=!willOpen;
+ var more=bar.querySelector("[data-react-more]");if(more)more.setAttribute("aria-expanded",String(willOpen));}
+function reactNote(postId,words){
+ var c=document.querySelector('[data-post-card="'+postId+'"]');
+ var n=c?c.querySelector("[data-share-status]"):null;
+ if(n)n.textContent=words;}
+async function reactSet(postId,kind){
+ if(!user){ddGuestAccount("Reactions need your account. Make your free account or log in — workers never pay.");return;}
+ var post=postById(postId);if(!post)return;
+ var prev=reactState(post);
+ var next={respect:prev.respect,super:prev.super,love:prev.love,pray:prev.pray,mine:prev.mine};
+ if(prev.mine)next[prev.mine]=Math.max(0,(next[prev.mine]||0)-1);
+ if(kind)next[kind]=(next[kind]||0)+1;
+ next.mine=kind;
+ postReactions[postId]=next;paintAllBars();closeReactPickers();
+ if(reactionsLive!==false){
+  var r=await db.rpc("network_set_reaction",{p_post:postId,p_reaction:kind});
+  if(!r.error){reactionsLive=true;var d=(r.data||[])[0];
+   if(d)postReactions[postId]={respect:+d.respect_count||0,super:+d.super_count||0,love:+d.love_count||0,pray:+d.pray_count||0,mine:d.my_reaction||null};
+   paintAllBars();return;}
+  reactionsLive=false;}
+ /* Migration 079 not pasted yet: 👍/🔥 go through the doors that are
+    live today (the two old toggles, off-then-on so one reaction per
+    person still holds); ❤️/🙏 roll back and say so — never faked. */
+ if(kind==="love"||kind==="pray"){postReactions[postId]=prev;paintAllBars();
+  reactNote(postId,"❤️ Love and 🙏 Pray switch on with one more Supabase paste (Step 10) — 👍 Respect and 🔥 Super work right now.");return;}
+ if(prev.mine&&(prev.mine==="respect"||prev.mine==="super")&&prev.mine!==kind){
+  var t1=await db.rpc(prev.mine==="respect"?"network_toggle_respect":"network_toggle_super_like",{p_post:postId});
+  if(t1.error){postReactions[postId]=prev;paintAllBars();reactNote(postId,"That reaction did not go through. Nothing was counted.");return;}}
+ if(kind&&(kind==="respect"||kind==="super")&&kind!==prev.mine){
+  var t2=await db.rpc(kind==="respect"?"network_toggle_respect":"network_toggle_super_like",{p_post:postId});
+  if(t2.error){postReactions[postId]=prev;paintAllBars();reactNote(postId,"That reaction did not go through. Nothing was counted.");return;}}
+ loadFeed();}
+function reactTap(postId){
+ var bar=document.querySelector('[data-bar="'+postId+'"]');
+ if(bar&&bar.dataset.lpFired){delete bar.dataset.lpFired;return;}
+ var post=postById(postId);if(!post)return;
+ var cur=reactState(post);
+ reactSet(postId,cur.mine?null:"respect");}
+if(!window.__ddPbDoc){window.__ddPbDoc=true;
+ document.addEventListener("click",function(e){
+  if(!e.target.closest||!e.target.closest(".pb-react"))closeReactPickers();});}
+
 function postCards(posts,empty){
  if(!posts.length)return "<p><strong>"+esc(empty)+"</strong></p>";
  return posts.map(function(x){
@@ -3571,16 +3680,14 @@ function postCards(posts,empty){
   +(readyIds[x.profile_id]?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
   +'<p><strong>'+esc(x.trade)+'</strong> · '+kindLabel(x.kind)+'</p>'
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
-  +'<div class="post-actions"><button type="button" data-like="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_respected+'">👍 Like ('+esc(x.respect_count)+')</button>'
-  +'<button type="button" data-superlike="'+esc(x.post_id)+'" aria-pressed="'+!!(superLikes[x.post_id]&&superLikes[x.post_id].mine)+'">🔥 Super Like ('+esc(superLikes[x.post_id]?superLikes[x.post_id].count:0)+')</button>'
+  +postBarHtml(x)
+  +'<div class="post-actions">'
   +(!mySaves?'<button type="button" disabled>📌 PIN COULD NOT LOAD</button>'
     :'<button type="button" data-pin="'+esc(x.post_id)+'" class="'+(isSaved("post",x.post_id)?"pin-on":"")+'" aria-pressed="'+!!isSaved("post",x.post_id)+'">'+(isSaved("post",x.post_id)?"📌 Pinned":"📌 Pin")+'</button>')
-  +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button>'
   +'<button type="button" data-share-out="'+esc(x.post_id)+'">📣 Share this post</button>'
   +'<button type="button" data-share-fb="'+esc(x.post_id)+'">📘 Share on Facebook</button>'
   +'<button type="button" data-share-sms="'+esc(x.post_id)+'">💬 Send in a text</button>'
   +'<button type="button" data-send-post="'+esc(x.profile_id)+'" data-send-name="'+esc(x.display_name)+'">📤 SEND</button></div>'
-  +'<button class="comments-btn" type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comments ('+esc(commentCounts[x.post_id]||0)+')</button>'
   +saveBtn("post",x.post_id)
   +'<div class="comment-thread" data-comment-thread hidden></div>'
   +'<p class="status" data-share-status role="status" aria-live="polite"></p>'
@@ -3642,11 +3749,16 @@ async function loadSuperLikes(){var r=await db.rpc("network_super_like_counts");
   b.textContent="🔥 Super Like ("+(v?v.count:0)+")";
   b.setAttribute("aria-pressed",!!(v&&v.mine));b.disabled=false;});
  return true;}
+async function loadReactions(){var r=await db.rpc("network_reaction_counts");
+ if(r.error){reactionsLive=false;return false;}
+ reactionsLive=true;postReactions={};
+ (r.data||[]).forEach(function(x){postReactions[x.post_id]={respect:+x.respect_count||0,super:+x.super_count||0,love:+x.love_count||0,pray:+x.pray_count||0,mine:x.my_reaction||null};});
+ paintAllBars();return true;}
 async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
  if(r.error)return false;
  commentCounts={};(r.data||[]).forEach(function(x){commentCounts[x.post_id]=x.comment_count;});
  [].forEach.call(document.querySelectorAll("[data-comments]"),function(b){
-  b.textContent="💬 Comments ("+(commentCounts[b.dataset.comments]||0)+")";});
+  b.textContent="💬 Comment ("+(commentCounts[b.dataset.comments]||0)+")";});
  return true;}
 function commentHtml(c,tags){
  var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network comment report "+c.comment_id);
@@ -3696,6 +3808,26 @@ async function openThread(card,postId){
   openThread(card,postId);};});}
 function bindPosts(root){
  if(!root)return;
+ /* The action BAR (Dec 24, 2026): main button taps = my reaction
+    on/off; ▾ or a 550ms hold opens the reaction picker; a pick sets
+    or switches it. Optimistic paint happens inside reactSet. */
+ [].forEach.call(root.querySelectorAll("[data-react-main]"),function(b){
+  var lp=null;
+  b.addEventListener("pointerdown",function(){lp=setTimeout(function(){lp=null;
+   var bar=b.closest?b.closest("[data-bar]"):null;if(bar)bar.dataset.lpFired="1";
+   openReactPicker(b);},550);});
+  ["pointerup","pointerleave","pointercancel"].forEach(function(n){
+   b.addEventListener(n,function(){if(lp){clearTimeout(lp);lp=null;}});});
+  b.onclick=function(){reactTap(b.dataset.reactMain);};});
+ [].forEach.call(root.querySelectorAll("[data-react-more]"),function(b){
+  b.onclick=function(){var bar=b.closest?b.closest("[data-bar]"):null;
+   var main=bar?bar.querySelector("[data-react-main]"):null;
+   if(main)openReactPicker(main);};});
+ [].forEach.call(root.querySelectorAll("[data-react-pick]"),function(b){
+  b.onclick=function(){var postId=b.dataset.post,kind=b.dataset.reactPick;
+   var post=postById(postId);if(!post)return;
+   var cur=reactState(post);
+   reactSet(postId,cur.mine===kind?null:kind);};});
  [].forEach.call(root.querySelectorAll("[data-like]"),function(b){b.onclick=async function(){
    if(!user){el("feedStatus").textContent="Sign in first, then tap Like.";return;}
    b.disabled=true;
@@ -6157,7 +6289,7 @@ el("feedRefreshBtn").onclick=async function(){var b=this;if(b.disabled)return;
  try{await Promise.all([loadFeed(),loadStories()]);}
  finally{el("feedList").setAttribute("aria-busy","false");b.disabled=false;
   b.textContent=ddT("🔄 REFRESH FEED","🔄 ACTUALIZAR");}};
-async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(),loadRespectCounts(),loadSaves(),loadReadyToday()]);
+async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(),loadReactions(),loadRespectCounts(),loadSaves(),loadReadyToday()]);
  /* Dec 17 speed: independent reads ride together, not one by one. */
  var _b=await Promise.all([db.rpc("network_friday_pick"),db.rpc("network_rush_crew_feed"),
   db.rpc("network_crew_of_week_pick"),db.rpc("network_member_boards_feed"),
@@ -7509,8 +7641,27 @@ function closeMenu(){el("ddMenu").hidden=true;
  el("menuBtn").setAttribute("aria-expanded","false");}
 function menuGo(id){var x=typeof id==="string"?el(id):id;
  if(x&&x.closest&&x.closest("#rushCrewCard,#todayCard,#exploreCard,#crewMapCard,#jobDoorsCard,#feedExtras"))document.body.classList.add("dd-show-extra");
- if(x)requestAnimationFrame(function(){
-  x.scrollIntoView({behavior:"smooth",block:"start"});});}
+ if(!x)return;
+ /* Dec 24, 2026 (Destin, live call — the tap test proved it): the old
+    single SMOOTH scroll lost the landing. The feed is ~30,000px tall,
+    async renders shift it while a smooth scroll is still travelling,
+    and one touch kills the glide — so the tap read on his phone as
+    "dumped on the plain feed" even when the route was right. FIX:
+    jump INSTANTLY, then keep re-checking for ~3s and re-jump while
+    the card sits off-screen (late renders shove it around); the
+    person's own touch or wheel stops the retries at once. */
+ var n=0,stopped=false;
+ var jump=function(){x.scrollIntoView({behavior:"instant",block:"start"});};
+ var stop=function(){if(stopped)return;stopped=true;clearInterval(iv);
+  window.removeEventListener("touchstart",stop);
+  window.removeEventListener("wheel",stop);};
+ var iv=setInterval(function(){n++;
+  var r=x.getBoundingClientRect();
+  if((r.top>=-90&&r.top<140)||n>11)stop();else jump();},260);
+ window.addEventListener("touchstart",stop,{passive:true});
+ window.addEventListener("wheel",stop,{passive:true});
+ setTimeout(stop,3400);
+ jump();}
 function clearExplore(){activeRoom=null;el("networkSearch").value="";renderExplore();}
 /* Dec 24, 2026 (Destin, live call): "I don't like how when you go to
    click something in the menu it takes you to the feed." He was right:
@@ -8191,7 +8342,7 @@ var MENU_ACTIONS={
  people:function(){showTab("people");},
  post:function(){showTab("post");},
  bringhands:function(){showTab("feed");menuGo("bringHandsCard");},
- first5:function(){if(!user)return;try{localStorage.removeItem(ddStartKey());}catch(e){}
+ first5:function(){if(!user){ddGuestAccount("First 5 Minutes walks your first day step by step — make your free account or log in and it opens right up. Workers never pay.");return;}try{localStorage.removeItem(ddStartKey());}catch(e){}
   ddStartSig="";renderStartChecklist();showTab(myProfile?"feed":"me");menuGo("startChecklist");},
  messagedestin:function(){openMessages();},
  jobs:function(){showTab("feed");clearExplore();jobsFirst=true;feedWho="everybody";
@@ -8286,6 +8437,12 @@ el("authHave").onclick=function(){ddAuthMode(true);};
  ["My tools","pdcalc handtools hours certs paycheck weather readme hawksearch search calendar saved break"],
  ["Screen","bigwords glove sun phonenotices"]];
  var buttons={};[].forEach.call(grid.querySelectorAll("[data-menu]"),function(b){buttons[b.dataset.menu]=b;});
+ /* Dec 24, 2026 (tap test caught it): the children WITHOUT data-menu —
+    ✉️ Messages, 🌐 Language and the 📚 Books / 🦅 Hawk / 🏠 Website
+    links — were dropped on the floor by this regrouping, so those
+    menu rows simply did not exist after load. They are kept now and
+    land in their own group at the bottom, untouched. */
+ var others=[].filter.call(grid.children,function(c){return !c.hasAttribute("data-menu");});
  var used={},frag=document.createDocumentFragment();
  groups.forEach(function(g){var h=document.createElement("h3");h.className="menu-group";h.textContent=g[0];
   var d=document.createElement("div");d.className="menu-grid";
@@ -8295,6 +8452,9 @@ el("authHave").onclick=function(){ddAuthMode(true);};
  if(left.length){var h2=document.createElement("h3");h2.className="menu-group";h2.textContent="More";
   var d2=document.createElement("div");d2.className="menu-grid";
   left.forEach(function(k){d2.appendChild(buttons[k]);});frag.appendChild(h2);frag.appendChild(d2);}
+ if(others.length){var h4=document.createElement("h3");h4.className="menu-group";h4.textContent="More doors";
+  var d4=document.createElement("div");d4.className="menu-full";
+  others.forEach(function(c){d4.appendChild(c);});frag.appendChild(h4);frag.appendChild(d4);}
  grid.parentNode.replaceChild(frag,grid);})();
 
 var bellReturnTab="feed",bellReturnProfile=null;
@@ -8305,7 +8465,7 @@ function ddGuestAccount(words){
  var c=el("authCard");if(c)c.scrollIntoView({block:"start"});}
 document.addEventListener("click",function(e){
  if(user||document.body.dataset.auth!=="out"||!e.target.closest)return;
- var action=e.target.closest("#storyAdd,#quickPostBtn,#profilePostBtn,[data-like],[data-superlike],[data-share-post],[data-follow],[data-save],[data-endorse],[data-imin],[data-ready-today],[data-message-destin],[data-lead-connect],[data-handshake-send],[data-board-post],[data-crew-post],[data-gas-post],[data-battle-vote],[data-ba-post],[data-voice-record],[data-send-comment],[data-order-send],[data-crew-week]");
+ var action=e.target.closest("#storyAdd,#quickPostBtn,#profilePostBtn,[data-like],[data-superlike],[data-react-main],[data-react-more],[data-react-pick],[data-share-post],[data-follow],[data-save],[data-endorse],[data-imin],[data-ready-today],[data-message-destin],[data-lead-connect],[data-handshake-send],[data-board-post],[data-crew-post],[data-gas-post],[data-battle-vote],[data-ba-post],[data-voice-record],[data-send-comment],[data-order-send],[data-crew-week]");
  if(action){e.preventDefault();e.stopPropagation();ddGuestAccount();}
 },true);
 function showTab(name,noPush){

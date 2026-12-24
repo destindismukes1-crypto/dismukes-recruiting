@@ -23,7 +23,7 @@
       span: span, cv: cv, ctx: cv.getContext("2d"),
       rot: Math.random() * 6.28, vel: 0.12, dragging: false,
       pitch: 0, velP: 0,                       /* Dec 24, 2026 FULL-DIRECTION SPIN: the up/down tumble */
-      lastX: 0, lastY: 0, lastT: 0, moved: 0, downT: 0, ready: false,
+      lastX: 0, lastY: 0, lastT: 0, moved: 0, downT: 0, downX: 0, downY: 0, ready: false,
     };
     balls.push(st);
     if (window.IntersectionObserver) {
@@ -159,6 +159,7 @@
       pid = e.pointerId;
       st.dragging = true; st.moved = 0; st.vel = 0; st.velP = 0;
       st.lastX = e.clientX; st.lastY = e.clientY; st.lastT = performance.now(); st.downT = st.lastT;
+      st.downX = e.clientX; st.downY = e.clientY;
       try { a.setPointerCapture(pid); } catch (err) {}
     });
     a.addEventListener("pointermove", function (e) {
@@ -166,7 +167,13 @@
       var dx = e.clientX - st.lastX, dy = e.clientY - st.lastY;
       var now = performance.now(), dt = Math.max(1, now - st.lastT);
       st.lastX = e.clientX; st.lastY = e.clientY; st.lastT = now;
-      st.moved += Math.hypot(dx, dy);
+      /* Dec 24, 2026 (Destin: "when you click the doors emoji you gotta
+         click things"): moved used to SUM every tiny segment, so plain
+         thumb tremor on a tap piled past the 7px line and the tap got
+         swallowed as a "spin" — he had to tap around and tap again.
+         Now it is the straight-line distance from where the finger
+         landed: a tap stays a tap, only a real drag counts as a spin. */
+      st.moved = Math.hypot(e.clientX - st.downX, e.clientY - st.downY);
       st.rot += dx * 0.011;               /* sideways: yaw */
       st.pitch += dy * 0.011;             /* up/down: the tumble — the surface follows the finger both ways */
       st.vel = (dx * 0.011) / dt * 16.7;  /* per-frame velocities for the flick */
@@ -176,7 +183,7 @@
     function end(e) {
       if (e.pointerId !== pid) return;
       st.dragging = false; pid = null;
-      if (st.moved > 7) {
+      if (st.moved > 14) {
         /* it was a spin, not a tap: swallow the click that follows */
         a.__ddSuppressClick = true;
         setTimeout(function () { a.__ddSuppressClick = false; }, 350);
