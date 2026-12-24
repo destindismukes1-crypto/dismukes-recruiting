@@ -147,6 +147,7 @@
     <canvas id="ringCv" hidden aria-hidden="true"></canvas>
     <div class="globe-wrap" id="globeWrap" aria-label="Spinning Earth globe. Drag to spin.">
       <canvas id="glCv"></canvas>
+      <canvas id="flatCv" hidden></canvas>
       <canvas id="dotsCv"></canvas>
     </div>
     <div class="eightball" id="eightBall" hidden>
@@ -156,7 +157,7 @@
     </div>
   </div>
   <p class="facing" id="facingLine">Facing: the middle of the Earth</p>
-  <p class="facing" id="glFallback" hidden>The 3D globe could not start on this phone. The street map button below still works, and the counts below are still true.</p>
+  <p class="facing" id="glFallback" hidden>This phone could not start the 3D globe, so the same Earth is drawn a second way — the same picture, the same spin, zoom and shake. Nothing is faked: if this line is showing, you are looking at the drawn ball, not the 3D one.</p>
 
   <!-- ============ REAL GLOBE CONTROLS ============ -->
   <div id="realControls">
@@ -398,7 +399,9 @@ var gl=null, prog=null, texObj=null, uLoc={}, sphereCount=0;
 var sizeCss=300, DPR=1;
 
 function initGL(){
-  gl=glCv.getContext("webgl",{antialias:true,alpha:false})||glCv.getContext("experimental-webgl");
+  gl=glCv.getContext("webgl",{antialias:true,alpha:false})
+   ||glCv.getContext("webgl",{antialias:false,alpha:false,powerPreference:"low-power"})
+   ||glCv.getContext("experimental-webgl",{antialias:false,alpha:false});
   if(!gl) return false;
   var vs="attribute vec3 aPos;attribute vec2 aUV;uniform mat3 uRot;uniform float uScale;varying vec2 vUV;varying vec3 vObj;varying vec3 vW;"
        +"void main(){vUV=aUV;vObj=aPos;vec3 w=uRot*aPos;vW=w;gl_Position=vec4(w.xy*uScale,0.0,1.0);}";
@@ -446,14 +449,108 @@ function setTexture(source){
 }
 var glOK=initGL();
 var earthTexSrc=null;   /* the loaded Blue Marble image (or fallback canvas) */
-if(glOK){
-  var img=new Image();
-  img.onload=function(){ earthTexSrc=img; applyBallTexture(); };
-  img.onerror=function(){ earthTexSrc=fallbackTextureCanvas(); applyBallTexture(); };
-  img.src="earth.jpg";
-} else {
-  $("glFallback").hidden=false;
+var img=new Image();
+img.onload=function(){ earthTexSrc=img; applyBallTexture(); };
+img.onerror=function(){ earthTexSrc=fallbackTextureCanvas(); applyBallTexture(); };
+img.src="earth.jpg";
+
+/* ================= THE DRAWN BALL (2D fallback) =================
+   If WebGL cannot start on this phone — or its context is lost
+   mid-visit, which weak GPUs do — the ball does NOT go blank.
+   The same Earth picture is drawn onto the flat canvas through
+   the same rotation the 3D ball uses: for every pixel of the
+   disc, work out which latitude/longitude faces the viewer,
+   sample the same equirectangular picture, and shade it with
+   the same day/night and thermal math the shader runs. It is
+   the same ball drawn a second way — it spins, zooms and
+   answers taps exactly like the 3D one, because every overlay
+   (people lights, quakes, points) already rides on the shared
+   rotation matrix, not on WebGL. Lower internal resolution is
+   the honest price: the drawn ball is a little softer. */
+var flatCv=$("flatCv"), flatCtx=flatCv.getContext("2d");
+var ball2D=false;
+var tex2D=null;            /* {data,w,h} sampled pixels of the current ball picture */
+var tex2DSrc=null;         /* the image/canvas tex2D was built from */
+var ball2DCanvas=document.createElement("canvas");
+var RES2D=256;             /* internal drawing resolution of the drawn ball */
+ball2DCanvas.width=RES2D; ball2DCanvas.height=RES2D;
+var ball2DCtx=ball2DCanvas.getContext("2d");
+var ball2DImg=ball2DCtx.createImageData(RES2D,RES2D);
+function setTex2D(source){
+  if(!source || source===tex2DSrc) return;
+  try{
+    var w=source.naturalWidth||source.width, h=source.naturalHeight||source.height;
+    if(!w||!h) return;
+    var cap=1024; if(w>cap){ h=Math.round(h*cap/w); w=cap; }
+    var c=document.createElement("canvas"); c.width=w; c.height=h;
+    var x=c.getContext("2d"); x.drawImage(source,0,0,w,h);
+    tex2D={data:x.getImageData(0,0,w,h).data,w:w,h:h}; tex2DSrc=source;
+  }catch(e){ tex2D=null; }
 }
+function palJS(t){
+  t=t<0?0:(t>1?1:t);
+  function ss(a,b,x){ var u=(x-a)/(b-a); u=u<0?0:(u>1?1:u); return u*u*(3-2*u); }
+  function mix3(c1,c2,u){ return [c1[0]+(c2[0]-c1[0])*u, c1[1]+(c2[1]-c1[1])*u, c1[2]+(c2[2]-c1[2])*u]; }
+  var c=mix3([0.05,0.0,0.15],[0.35,0.0,0.65],ss(0.0,0.3,t));
+  c=mix3(c,[0.85,0.05,0.1],ss(0.3,0.55,t));
+  c=mix3(c,[1.0,0.45,0.0],ss(0.55,0.75,t));
+  c=mix3(c,[1.0,0.9,0.2],ss(0.75,0.92,t));
+  c=mix3(c,[1.0,1.0,1.0],ss(0.92,1.0,t));
+  return c;
+}
+function drawBall2D(m){
+  if(!tex2D) return;
+  var W=RES2D, H=RES2D, out=ball2DImg.data, td=tex2D.data, tw=tex2D.w, th=tex2D.h;
+  var scale=0.94*zoom, sun=sunCache||[0,0,1], thermal=(mode==="thermal");
+  /* object vector = R^T * view vector (R is orthonormal) */
+  for(var py=0; py<H; py++){
+    var ny=1-(py+0.5)/H*2;                 /* NDC y, up positive */
+    for(var px=0; px<W; px++){
+      var nx=(px+0.5)/W*2-1, o=(py*W+px)*4;
+      var vx=nx/scale, vy=ny/scale, q=vx*vx+vy*vy;
+      if(q>1){ out[o+3]=0; continue; }
+      var vz=Math.sqrt(1-q);
+      var ax=m[0]*vx+m[3]*vy+m[6]*vz;
+      var ay=m[1]*vx+m[4]*vy+m[7]*vz;
+      var az=m[2]*vx+m[5]*vy+m[8]*vz;
+      var la=Math.asin(ay<-1?-1:(ay>1?1:ay)), lo=Math.atan2(ax,az);
+      var u=(lo+Math.PI)/(2*Math.PI), v=(la+Math.PI/2)/Math.PI;
+      var tx=Math.min(tw-1,Math.max(0,(u*tw)|0));
+      var ty=Math.min(th-1,Math.max(0,(((1-v)*th)|0)));
+      var ti=(ty*tw+tx)*4;
+      var r=td[ti], g=td[ti+1], b=td[ti+2];
+      var cr,cg,cb;
+      if(thermal){
+        var lum=(0.299*r+0.587*g+0.114*b)/255;
+        var t=lum*1.25+(1-Math.abs(ay))*0.12; t=t<0?0:(t>1?1:t);
+        var pc=palJS(t); cr=pc[0]*255; cg=pc[1]*255; cb=pc[2]*255;
+      } else {
+        var d=ax*sun[0]+ay*sun[1]+az*sun[2];
+        var day=(function(x){ var u=(x+0.12)/0.42; u=u<0?0:(u>1?1:u); return u*u*(3-2*u); })(d);
+        var f=0.10+0.95*day, term=Math.exp(-Math.abs(d)*7)*0.35;
+        cr=r*f+76.5*term; cg=g*f+30.6*term; cb=b*f;
+      }
+      var ez=vz<0?0:(vz>0.06?1:vz/0.06), ef=0.25+0.75*(ez*ez*(3-2*ez));
+      out[o]=cr*ef; out[o+1]=cg*ef; out[o+2]=cb*ef; out[o+3]=255;
+    }
+  }
+  ball2DCtx.putImageData(ball2DImg,0,0);
+  flatCtx.clearRect(0,0,flatCv.width,flatCv.height);
+  flatCtx.imageSmoothingEnabled=true;
+  flatCtx.drawImage(ball2DCanvas,0,0,flatCv.width,flatCv.height);
+}
+function activate2D(){
+  if(ball2D) return;
+  ball2D=true; glOK=false;
+  glCv.style.display="none"; flatCv.hidden=false;
+  $("glFallback").hidden=false;
+  applyBallTexture();
+}
+glCv.addEventListener("webglcontextlost",function(e){ e.preventDefault(); activate2D(); },false);
+glCv.addEventListener("webglcontextrestored",function(){
+  if(initGL()){ ball2D=false; glOK=true; flatCv.hidden=true; glCv.style.display=""; $("glFallback").hidden=true; applyBallTexture(); }
+},false);
+if(!glOK) activate2D();
 
 /* ================= PEOPLE LIGHTS ================= */
 /* Seed points: read LIVE off the Seed Lights board's own published page
@@ -753,11 +850,14 @@ function loadHiveTexture(){
 /* One texture road for the ball: THE HIVE wins while it is on, then
    HEIGHT & DEPTH, then the Blue Marble earth. */
 function applyBallTexture(){
-  if(!glOK) return;
-  if(hiveOn && hiveTexState==="ready" && hiveTexImg){ setTexture(hiveTexImg); return; }
-  if(gravityOn && gravTexState==="ready" && gravTexImg){ setTexture(gravTexImg); return; }
-  if(hdOn && hdTexState==="ready" && hdTexImg){ setTexture(hdTexImg); return; }
-  if(earthTexSrc) setTexture(earthTexSrc);
+  var src=null;
+  if(hiveOn && hiveTexState==="ready" && hiveTexImg) src=hiveTexImg;
+  else if(gravityOn && gravTexState==="ready" && gravTexImg) src=gravTexImg;
+  else if(hdOn && hdTexState==="ready" && hdTexImg) src=hdTexImg;
+  else if(earthTexSrc) src=earthTexSrc;
+  if(!src) return;
+  if(ball2D){ setTex2D(src); return; }
+  if(glOK) setTexture(src);
 }
 
 /* ================= THE HOTTEST PLACE + THE COLDEST ================= */
@@ -1090,7 +1190,7 @@ function drawRing(){
 /* ================= DRAW ================= */
 function resize(){
   var w=wrap.clientWidth||300; sizeCss=w; DPR=Math.min(window.devicePixelRatio||1,2);
-  [glCv,dotsCv].forEach(function(cv){ cv.width=Math.round(w*DPR); cv.height=Math.round(w*DPR); });
+  [glCv,flatCv,dotsCv].forEach(function(cv){ cv.width=Math.round(w*DPR); cv.height=Math.round(w*DPR); });
   var rc=$("ringCv"); if(rc){ rc.width=Math.round(w*1.26*DPR); rc.height=Math.round(w*1.26*DPR); }
   if(gl) gl.viewport(0,0,glCv.width,glCv.height);
 }
@@ -1239,8 +1339,9 @@ function frame(){
   var now=Date.now();
   if(!interacting && now-lastTouchEnd>4000){ centerLon+=0.045; if(centerLon>180)centerLon-=360; }
   var m=rotMatrix();
-  if(glOK&&gl){
-    if(now-sunAt>30000){ var sp=sunPoint(new Date()); sunCache=llToVec(sp.lat,sp.lon); sunAt=now; }
+  if(now-sunAt>30000){ var sp=sunPoint(new Date()); sunCache=llToVec(sp.lat,sp.lon); sunAt=now; }
+  if(ball2D){ drawBall2D(m); }
+  else if(glOK&&gl){
     gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT);
     var cm=[m[0],m[3],m[6], m[1],m[4],m[7], m[2],m[5],m[8]]; /* column-major */
     gl.uniformMatrix3fv(uLoc.rot,false,cm);
