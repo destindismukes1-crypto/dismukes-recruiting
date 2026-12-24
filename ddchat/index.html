@@ -1522,6 +1522,13 @@ var NAVMAP = { home: "scr-home", find: "scr-find", crew: "scr-crew", profile: "s
 var BARKEY = { home: "talk", chat: "talk", find: "talk", crew: "talk", tables: "tables", waves: "waves", survival: "survival", profile: "profile", accounts: "profile", name: "" };
 function show(name){
   state.screen = name;
+  /* v7.10.0 WEB SAVED (slot 92 parity with the app):
+     where they are, saved to this device beside their
+     identity — closing and reopening lands right back
+     here (boot's restorePlace). Only a browser holding
+     its code saves a place; the name screen (the
+     make-account / claim road) is never a place. */
+  if (name !== "name" && myName()) LS.set("place", name);
   Object.keys(NAVMAP).forEach(function(k){ $(NAVMAP[k]).classList.toggle("on", k === name); });
   document.querySelectorAll("nav.bottombar button").forEach(function(b){
     b.classList.toggle("on", b.getAttribute("data-nav") === (BARKEY[name] || ""));
@@ -2021,6 +2028,10 @@ function markChatSeen(){
 }
 function openChat(p){
   state.chatWith = p; state.profiles[p.id] = p;
+  /* v7.10.0 WEB SAVED: the talk itself is the place —
+     save who it is with, so a cold start lands back in
+     this same talk, with this same person. */
+  try { LS.set("place_with", JSON.stringify({ id: p.id, display_name: p.display_name, share_code: p.share_code || "" })); } catch(e){}
   $("chatName").textContent = p.display_name;
   /* v3.5.1: the share code rides under the name — two
      people can share a name, and the code is how you know
@@ -3342,6 +3353,13 @@ $("recSetBtn").addEventListener("click", function(){
 $("reclaimGo").addEventListener("click", function(){
   buzz();
   var code = $("reclaimCode").value.trim().toUpperCase(), w = $("reclaimWord").value, msg = $("reclaimMsg");
+  /* v7.10.0 WEB SAVED — ONE PHONE = ONE CODE (Destin,
+     Dec 24, 2026): the claim road exists for a browser
+     with NO code saved — a fresh start or a new phone.
+     A browser already holding its code refuses the tap:
+     it opens straight into its own code, every time,
+     and no tap here can trade it for another account. */
+  if (myCode()) { msg.textContent = "This phone already has its code — it opens straight into it. One phone holds one code."; return; }
   if (!code || !w) { msg.textContent = "Type your share code and your recovery word."; return; }
   msg.textContent = "Getting your chat back…";
   $("reclaimGo").disabled = true;
@@ -3643,10 +3661,34 @@ $("hatToggle").addEventListener("click", function(){
   LS.set("hat", state.hat ? "1" : "0");
   applyPersonal(); renderProfile();
 });
+/* v7.10.0 WEB SAVED — the cold-start landing, the same
+   rule as the app (slot 92): read the place this device
+   saved and go back to it — the talk they left, with its
+   person, or the door they were on. No saved place, or
+   anything unreadable, lands home. This only runs on a
+   browser already holding its code, so a place can never
+   land a stranger anywhere. */
+function restorePlace(){
+  var place = LS.get("place") || "home";
+  if (place === "chat") {
+    var p = null;
+    try { p = JSON.parse(LS.get("place_with") || "null"); } catch(e){}
+    show("home"); loadPeople();
+    if (p && p.id) openChat(p);
+    return;
+  }
+  if (place !== "home" && place !== "name" && NAVMAP[place]) {
+    if (place === "accounts") { openAccounts(); return; }
+    if (place === "profile") renderProfile();
+    show(place);
+    return;
+  }
+  show("home"); loadPeople();
+}
 function boot(){
   buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); refreshRecStatus(); paintPush();
   if (access() && uid() && myName()) {
-    show("home"); loadPeople(); flushOutbox(); ddPushSync();
+    restorePlace(); flushOutbox(); ddPushSync();
     apiMyProfile().then(function(res){
       if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
         LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code); renderProfile();
@@ -3661,7 +3703,7 @@ function boot(){
     apiMyProfile().then(function(res){
       if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
         LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
-        renderProfile(); show("home"); loadPeople(); flushOutbox(); ddPushSync();
+        renderProfile(); restorePlace(); flushOutbox(); ddPushSync();
       } else show("name");
     }).catch(function(){ show("name"); });
     return;
