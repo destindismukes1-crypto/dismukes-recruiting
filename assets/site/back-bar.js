@@ -4,6 +4,17 @@
 (function () {
   if (document.getElementById("ddBackBar")) return;
   var me = document.currentScript;
+  /* Dec 24, 2026 (Destin, live call): "Remove the buttons at the top —
+     back, all boards, and call buttons — at the top below the banner."
+     In the rooms — the Marketplace, the per-diem Stays room, the Bids
+     rooms and the Bid views, and the Game Room — the top button row
+     (← BACK / ALL BOARDS / CALL) is GONE. Those rooms keep only their
+     own content under the one banner; the row still stands on every
+     other door. */
+  var p = location.pathname;
+  var noTopRow = /^\/bid(\/|$)/.test(p) || /^\/marketplace(\/|$)/.test(p) ||
+    /^\/per-diem-stays(\/|$)/.test(p) || /^\/games\.html$/.test(p) || /^\/games(\/|$)/.test(p);
+  if (!noTopRow) {
   var style = document.createElement("style");
   style.textContent =
     "#ddBackBar{display:grid;grid-template-columns:1.1fr 1.1fr .7fr;gap:8px;" +
@@ -37,13 +48,14 @@
   var host = into && document.getElementById(into);
   if (host) host.insertBefore(nav, host.firstChild);
   else document.body.insertBefore(nav, document.body.firstChild);
+  }
   /* Dec 17: same nine-tap bottom bar stays up inside Dismukes, so a
      door never throws the app away. Fullscreen game pages are the
      exception: their controls keep the bottom of the screen. */
   if (!/^\/(og-dd-world|watch-hawk-game)(\/|$)/.test(location.pathname) &&
       !document.querySelector('script[src*="app-tabs.js"]')) {
     var tabs = document.createElement("script");
-    tabs.src = "/assets/site/app-tabs.js?v=20261217-fluent3";
+    tabs.src = "/assets/site/app-tabs.js?v=20261224-onechrome";
     document.body.appendChild(tabs);
   }
 })();

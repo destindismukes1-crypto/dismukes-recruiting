@@ -20,14 +20,14 @@
 
   var tabsLeft = [
     ["home", "🏠", "Home", "/", "Home — Dismukes Recruiting"],
-    ["feed", "🕸️", "Feed", "/network/?tab=feed", "Feed — DD Trade Network"],
+    ["feed", "📰", "Feed", "/network/?tab=feed", "Feed — DD Trade Network"],
     ["games", "🎮", "Games", "/games.html", "Games — the Break Room"],
     ["bid", "🏛️", "Bid", "/bid/rooms/", "Bid — all the bid rooms"],
     ["rooms", "🛏️", "Rooms", "/per-diem-stays/", "Rooms — per diem stays"]
   ];
   var tabsRight = [
     ["doors", "🚪", "Doors", "/network/?tab=doors", "Doors — all our doors"],
-    ["market", "🧰", "Market", "/marketplace/", "Marketplace"],
+    ["market", "🏷️", "Market", "/marketplace/", "Marketplace"],
     ["hawk", "🦅", "Hawks", "/hawks/", "Hawks — one page, all the hawks"],
     ["me", "🤠", "Me", "/network/?tab=me", "Me — my profile"]
   ];
@@ -110,7 +110,11 @@
          the bar to the top-left of the header (see mountWorldTop). The
          bar is doors only, spread evenly across the full width. DD Chat
          is NOT a bar door — it lives in the home GET DD CHAT box and
-         the network feed card. */
+         the small envelope door in the network feed's hawk-search row.
+         Dec 24, 2026 ONE CHROME: this bar's icons are the canonical
+         set, identical to the network's own bar — 🏠 Home, 📰 Feed
+         (newspaper everywhere, never the web), 🎮 Games, 🏛️ Bid,
+         🛏️ Rooms, 🚪 Doors, 🏷️ Market, 🦅 Hawks, 🤠 Me. */
       nav.innerHTML = tabsLeft.concat(tabsRight).map(tabHtml).join("");
       document.body.appendChild(nav);
     }
@@ -218,11 +222,14 @@
   function loadBellCount() {
     if (!document.getElementById("ddBell")) return;
     liveSession(false).then(function (session) {
-      if (!session) { removeBell(); return null; }
+      /* Dec 24, 2026 ONE CHROME (Destin): the bell STANDS in the top
+         banner on every page, guests too — same as the Doors banner.
+         No session just means no badge count, never no bell. */
+      if (!session) return null;
       return countFor(session).catch(function (e) {
         if (!e || !e.auth) throw e;
         return liveSession(true).then(function (fresh) {
-          if (!fresh) { removeBell(); return null; }
+          if (!fresh) return null;
           return countFor(fresh);
         });
       }).then(function (total) {
@@ -233,8 +240,6 @@
     }).catch(function () { /* bell stays a real door; no made-up badge */ });
   }
   function mountBell() {
-    var session = savedSession();
-    if (!session) { removeBell(); return; }
     if (document.getElementById("ddBell")) { loadBellCount(); return; }
     var bell = document.createElement("a");
     bell.id = "ddBell";
@@ -280,7 +285,7 @@
       '<img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo">' +
       '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
       '<span class="dd-wm-stack">' +
-      '<span class="dd-wm-top">DISMUKES RECRUITING</span>' +
+      '<span class="dd-wm-top">DISMUKES <em>RECRUITING</em></span>' +
       '<span class="dd-wm-sub">DD TRADE NETWORK</span></span></a>' +
       '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
       '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>';
@@ -333,7 +338,7 @@
     if (!window.__ddWorldBallLoaded) {
       window.__ddWorldBallLoaded = true;
       var s = document.createElement("script");
-      s.src = "/assets/site/world-ball.js?v=20261224-ringrule";
+      s.src = "/assets/site/world-ball.js?v=20261224-worldup";
       s.defer = true;
       document.head.appendChild(s);
     }
