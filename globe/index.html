@@ -82,6 +82,10 @@
   .hdcard { margin:14px 0; border:2px solid #2E86FF; border-radius:12px; background:#060d18; padding:6px 18px 14px; text-align:left; }
   .hdcard h2 { color:#7FB2FF; font-size:22px; }
   .hdstatus { text-align:center; color:#bbb; font-size:15px; margin:4px 0 0; }
+  /* ---------- THE HIVE CARD ---------- */
+  .hivecard { margin:14px 0; border:2px solid #FF6A00; border-radius:12px; background:#180a02; padding:6px 18px 14px; text-align:left; }
+  .hivecard h2 { color:#FFB37F; font-size:22px; }
+  .hivestatus { text-align:center; color:#bbb; font-size:15px; margin:4px 0 0; }
   /* ---------- SATELLITE FLAT VIEW ---------- */
   .satbox { position:relative; width:100%; height:430px; overflow:hidden; background:#0a0f0a; }
   .satbox img { position:absolute; width:256px; height:256px; border:0; }
@@ -155,6 +159,8 @@
     <p class="quakestatus" id="quakeStatus" hidden></p>
     <button class="bigbtn dark" id="heightBtn" type="button">🏔️ HEIGHT &amp; DEPTH: OFF</button>
     <p class="hdstatus" id="hdStatus" hidden>Real elevation &amp; ocean depth colors from NOAA ETOPO1 published survey data — a data layer from published surveys, not live sounding. Tap the ball to read the height or depth of a spot.</p>
+    <button class="bigbtn dark" id="hiveBtn" type="button">🐝 THE HIVE: OFF</button>
+    <p class="hivestatus" id="hiveStatus" hidden>The earth glows where humanity clusters. Source: NASA SEDAC — Gridded Population of the World, Version 4 (GPWv4): Population Density, Revision 11, year 2020 (CIESIN, Columbia University), from the published map via Wikimedia Commons. PUBLISHED DATA — not live tracking of anyone. The hive is the pattern of where people live — drawn from published maps. The sparks are ours, live.</p>
     <div class="row">
       <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
       <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
@@ -237,6 +243,10 @@
     <p class="note">Source: USGS earthquake feed (earthquake.usgs.gov) — the page prints the fetch time on the layer each time it loads the data.</p>
     <h2>🏔️ HEIGHT &amp; DEPTH</h2>
     <p>Turn the <strong>HEIGHT &amp; DEPTH</strong> layer on and the ball is re-skinned with the Earth's real relief: high land warms toward white peaks, low land sinks toward the shore color, and the ocean deepens through blues to near-black in the trenches. The coloring is the <strong>NOAA ETOPO1</strong> global relief model (public domain, built from published surveys) — <strong>a data layer from published surveys, not live sounding</strong>. White dots on the ball mark the named extremes: Everest, the Challenger Deep, the Milwaukee Deep, the Dead Sea shore, Badwater Basin, and two living places — New Orleans and the Netherlands polders — where whole neighborhoods' floors sit under the sea, kept dry by levees and pumps. Tap a dot to read it. And with this layer on, <strong>tap any spot on the ball</strong> and it answers with that spot's height or depth from the bundled ETOPO1 grid — labeled approximate, because a coarse grid cell averages a whole neighborhood of ground.</p>
+    <h2>🐝 THE HIVE</h2>
+    <p>Turn <strong>THE HIVE</strong> on and the earth glows where humanity clusters — a heat-map of mankind: coasts, river valleys, and the great cities burn bright, and the empty places stay dark. The glow is built from <strong>published population-density data</strong>: <strong>NASA SEDAC — Gridded Population of the World, Version 4 (GPWv4): Population Density, Revision 11, year 2020</strong> (CIESIN, Columbia University), from the published map distributed via Wikimedia Commons, re-rendered on this site into a warm glow and bundled right here — never hotlinked. <strong>PUBLISHED DATA — not live tracking of anyone.</strong> The hive is the pattern of where people live — drawn from published maps. <strong>The sparks are ours, live:</strong> the People Lights and Seed Lights stay lit on top of the glow as individual sparks, the same live dots as always.</p>
+    <h2>🌡️ THE HOTTEST PLACE + THE COLDEST</h2>
+    <p>With <strong>HEIGHT &amp; DEPTH</strong> or <strong>THE HIVE</strong> on, three more dots ride the ball — the temperature extremes of the whole earth. <strong>Furnace Creek, Death Valley</strong>: 134°F (56.7°C) in 1913, the highest <strong>AIR</strong> temperature ever recorded. <strong>The Lut Desert, Iran</strong>: about 159°F (70.7°C), measured by satellite in 2005 (NASA MODIS) — the hottest <strong>LAND SURFACE</strong> ever measured. <strong>Vostok Station, Antarctica</strong>: −128.6°F (−89.2°C) in 1983, the coldest <strong>AIR</strong> temperature ever recorded. Tap a dot to read its card. One rule this page never breaks: <strong>air records and surface records are different kinds of measurement, and they are kept separate</strong> — an air thermometer in the shade and a satellite reading the ground itself are not the same number.</p>
     <h2>📡 LIVE FROM OUR OWN SERVER</h2>
     <p>The living layers on this page read <strong>live from our own server</strong> — the Supabase backend that already runs DD Chat and the DD Trade Network — so every visitor's ball shows the same living data, fetched fresh when the page loads. The People Lights member towns come from that server on every visit; the seed lights are read off the Seed Lights board's own published list. The quakes are fetched fresh from the USGS at its source — it <em>is</em> the source, so the page reads it there and prints the fetch time. Every live layer names its source; every static layer (the Earth picture, the relief colors, the elevation grid) is a file bundled right on this site, named on its card.</p>
     <h2>🛰️ SATELLITE — THE DEEP ZOOM</h2>
@@ -269,6 +279,7 @@ var peopleOn=true;
 var bermudaOn=false;
 var quakeOn=false;
 var hdOn=false;
+var hiveOn=false;
 var eightOn=false;
 var interacting=false, lastTouchEnd=0;
 
@@ -377,8 +388,8 @@ var glOK=initGL();
 var earthTexSrc=null;   /* the loaded Blue Marble image (or fallback canvas) */
 if(glOK){
   var img=new Image();
-  img.onload=function(){ earthTexSrc=img; if(!hdOn) setTexture(img); };
-  img.onerror=function(){ earthTexSrc=fallbackTextureCanvas(); if(!hdOn) setTexture(earthTexSrc); };
+  img.onload=function(){ earthTexSrc=img; applyBallTexture(); };
+  img.onerror=function(){ earthTexSrc=fallbackTextureCanvas(); applyBallTexture(); };
   img.src="earth.jpg";
 } else {
   $("glFallback").hidden=false;
@@ -577,7 +588,7 @@ function loadHdTexture(){
   if(hdTexState==="loading"||hdTexState==="ready") return;
   hdTexState="loading";
   var im=new Image();
-  im.onload=function(){ hdTexImg=im; hdTexState="ready"; if(hdOn&&glOK) setTexture(im); };
+  im.onload=function(){ hdTexImg=im; hdTexState="ready"; applyBallTexture(); };
   im.onerror=function(){ hdTexState="failed"; };
   im.src="etopo.jpg";
 }
@@ -619,10 +630,10 @@ function drawHdPoints(ctx,m,R,cx,cy){
     hdScreen.push({x:x/DPR, y:y/DPR, p:p});
   });
 }
-function openHdCard(title,text){
+function openHdCard(title,text,source){
   $("hdCardTitle").textContent=title;
   $("hdCardText").textContent=text;
-  $("hdCardSource").textContent="Source: NOAA ETOPO1 Global Relief Model (public domain) — a data layer from published surveys, not live sounding.";
+  $("hdCardSource").textContent=source||"Source: NOAA ETOPO1 Global Relief Model (public domain) — a data layer from published surveys, not live sounding.";
   $("hdCard").hidden=false;
   $("hdCard").scrollIntoView({behavior:"smooth",block:"center"});
 }
@@ -652,6 +663,67 @@ function hdTapElevation(px,py){
                   : ("About "+Math.abs(v).toLocaleString()+" m below sea level here — that is ocean depth.");
   openHdCard("🏔️ HEIGHT & DEPTH — "+where,
     msg+" Approximate — NOAA ETOPO1 grid (1-degree average cell; a coarse cell averages peaks with valleys and trenches with their walls).");
+}
+
+/* ================= THE HIVE ================= */
+/* A heat layer for the globe: the earth glows where humanity clusters.
+   Built from PUBLISHED population-density data — NASA SEDAC, Gridded
+   Population of the World, Version 4 (GPWv4): Population Density,
+   Revision 11, year 2020 (CIESIN, Columbia University) — rendered from
+   the published population-density map distributed via Wikimedia
+   Commons ("World Population Density Map 2020", data: NASA SEDAC GPWv4),
+   re-rendered locally into a warm glow texture and bundled as hive.jpg
+   (2048x1024) — never hotlinked, loaded only on first activation.
+   PUBLISHED DATA — not live tracking of anyone. Our own People Lights
+   and Seed Lights are separate canvas-overlay sparks drawn AFTER the
+   ball every frame, so they ride on top of the hive glow. */
+var hiveTexImg=null, hiveTexState="idle";   /* idle | loading | ready | failed */
+function loadHiveTexture(){
+  if(hiveTexState==="loading"||hiveTexState==="ready") return;
+  hiveTexState="loading";
+  var im=new Image();
+  im.onload=function(){ hiveTexImg=im; hiveTexState="ready"; applyBallTexture(); };
+  im.onerror=function(){
+    hiveTexState="failed";
+    if(hiveOn) $("hiveStatus").textContent="THE HIVE: the published population map could not be loaded on this phone — data not loaded, and no glow is shown rather than a faked one.";
+  };
+  im.src="hive.jpg";
+}
+/* One texture road for the ball: THE HIVE wins while it is on, then
+   HEIGHT & DEPTH, then the Blue Marble earth. */
+function applyBallTexture(){
+  if(!glOK) return;
+  if(hiveOn && hiveTexState==="ready" && hiveTexImg){ setTexture(hiveTexImg); return; }
+  if(hdOn && hdTexState==="ready" && hdTexImg){ setTexture(hdTexImg); return; }
+  if(earthTexSrc) setTexture(earthTexSrc);
+}
+
+/* ================= THE HOTTEST PLACE + THE COLDEST ================= */
+/* Three more extremes, same tap road as the Height & Depth dots.
+   Shown when EITHER Height & Depth OR The Hive is on (builder's call).
+   Each record is stated with its KIND — air temperature and land-surface
+   temperature are different kinds of measurement and are never blurred. */
+var TEMP_POINTS=[
+ {name:"Furnace Creek, Death Valley",lat:36.27,lon:-116.81,text:"134°F (56.7°C), recorded in 1913 — the highest AIR temperature ever recorded on Earth. Kind: AIR temperature."},
+ {name:"Lut Desert, Iran",lat:30.61,lon:58.71,text:"About 159°F (70.7°C), measured by satellite in 2005 (NASA MODIS) — the hottest LAND SURFACE ever measured. Kind: LAND SURFACE (satellite-measured) — surface, not air."},
+ {name:"Vostok Station, Antarctica",lat:-78.46,lon:106.83,text:"−128.6°F (−89.2°C), recorded in 1983 — the coldest AIR temperature ever recorded on Earth. Kind: AIR temperature."}
+];
+var TEMP_SOURCE="Air records and surface records are different kinds of measurement, and this page keeps them separate: Furnace Creek (1913) and Vostok Station (1983) are AIR temperatures; the Lut Desert figure (2005) is a LAND SURFACE temperature measured by satellite (NASA MODIS).";
+var tempScreen=null;        /* [{x,y,p}...] in CSS px, front-facing points only */
+function drawTempPoints(ctx,m,R,cx,cy){
+  tempScreen=[];
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
+  TEMP_POINTS.forEach(function(p){
+    var v=applyR(m,llToVec(p.lat,p.lon));
+    if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R;
+    ctx.strokeStyle="#fff"; ctx.lineWidth=2*DPR;
+    ctx.beginPath(); ctx.arc(x,y,5.5*DPR,0,7); ctx.stroke();
+    ctx.fillStyle="#FF6A00"; ctx.beginPath(); ctx.arc(x,y,2.6*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#FFD21F"; ctx.shadowColor="#000"; ctx.shadowBlur=4*DPR;
+    ctx.fillText(p.name,x,y-13*DPR); ctx.shadowBlur=0;
+    tempScreen.push({x:x/DPR, y:y/DPR, p:p});
+  });
 }
 
 /* ================= DRAW ================= */
@@ -778,6 +850,7 @@ function drawDots(m){
   else { triScreen=null; bermudaScreen=null; }
   if(quakeOn) drawQuakes(ctx,m,R,cx,cy); else quakeScreen=null;
   if(hdOn) drawHdPoints(ctx,m,R,cx,cy); else hdScreen=null;
+  if(hdOn||hiveOn) drawTempPoints(ctx,m,R,cx,cy); else tempScreen=null;
   if(!peopleOn) return;
   var dots=SEED_TOWNS.concat(memberTowns);
   ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
@@ -867,13 +940,27 @@ $("heightBtn").onclick=function(){
   $("hdStatus").hidden=!hdOn;
   if(hdOn){
     loadHdTexture(); loadElevGrid();
-    if(hdTexState==="ready"&&glOK) setTexture(hdTexImg);
+    applyBallTexture();
   } else {
     $("hdCard").hidden=true; hdScreen=null;
-    if(glOK&&earthTexSrc) setTexture(earthTexSrc);
+    if(!hiveOn) tempScreen=null;
+    applyBallTexture();
   }
 };
 $("hdCloseBtn").onclick=function(){ $("hdCard").hidden=true; };
+$("hiveBtn").onclick=function(){
+  hiveOn=!hiveOn;
+  this.className="bigbtn dark"+(hiveOn?" on":"");
+  this.textContent=hiveOn?"🐝 THE HIVE: ON":"🐝 THE HIVE: OFF";
+  $("hiveStatus").hidden=!hiveOn;
+  if(hiveOn){
+    loadHiveTexture();
+    applyBallTexture();
+  } else {
+    if(!hdOn){ $("hdCard").hidden=true; tempScreen=null; }
+    applyBallTexture();
+  }
+};
 function setZoom(z){
   zoom=Math.max(1,Math.min(ZMAX,z));
   $("zoomMaxBtn").hidden=!(zoom>=ZMAX-0.001);
@@ -996,6 +1083,18 @@ function endPointer(e){
     });
     if(hBest){ openHdCard("🏔️ "+hBest.p.name, hBest.p.text); hdHit=true; }
   }
+  /* a tap on a hottest/coldest point opens its card — the points ride
+     with Height & Depth OR The Hive, whichever is on */
+  var tempHit=false;
+  if(isTap && (hdOn||hiveOn) && !eightOn && tempScreen && tempScreen.length){
+    var tr=wrap.getBoundingClientRect();
+    var tx=e.clientX-tr.left, ty=e.clientY-tr.top, tBest=null, tD=1e9;
+    tempScreen.forEach(function(s){
+      var d=Math.hypot(tx-s.x,ty-s.y);
+      if(d<=16 && d<tD){ tBest=s; tD=d; }
+    });
+    if(tBest){ openHdCard("🌡️ "+tBest.p.name, tBest.p.text, TEMP_SOURCE); tempHit=true; }
+  }
   /* a tap (not a drag) inside the drawn triangle opens its card */
   if(bermudaOn && !eightOn && triScreen && isTap){
     var r=wrap.getBoundingClientRect();
@@ -1003,7 +1102,7 @@ function endPointer(e){
   }
   /* with Height & Depth ON, a tap anywhere else on the ball answers with
      that spot's height or depth from the bundled ETOPO1 grid */
-  if(isTap && hdOn && !eightOn && !hdHit){
+  if(isTap && hdOn && !eightOn && !hdHit && !tempHit){
     var er=wrap.getBoundingClientRect();
     hdTapElevation(e.clientX-er.left, e.clientY-er.top);
   }
