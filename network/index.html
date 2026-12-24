@@ -1544,6 +1544,10 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 </details>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
 </div>
+<div class="card" id="pushCardMe"><h3>🔔 PHONE NOTIFICATIONS</h3>
+<p>Buzz this phone for new posts, new work, and messages — even when DD is closed. Same switch as the one on the Bell page; both stay in step.</p>
+<button class="bigbtn" type="button" id="pushBtnMe">📱 TURN ON PHONE NOTIFICATIONS</button>
+<p class="status" id="pushStatusMe" role="status" aria-live="polite"></p></div>
 <div class="card" id="pwResetCard" hidden style="border:3px solid #FF6A00">
 <h3 style="margin-top:0">🔑 SET YOUR NEW PASSWORD</h3>
 <p style="margin-top:0">You came back on the reset link from your email — that link proves the account is yours. Type the new password you want, then tap the button. At least 6 characters. Nobody here can see it.</p>
@@ -1802,6 +1806,30 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 </div>
 </section>
 </main>
+<!-- Dec 24, 2026 (Destin's order): the first-entry notifications
+     bubble. Once a signed-in person is in, this pops up and asks in
+     plain words to allow notifications — "like Facebook does."
+     ALLOW runs the real turn-on flow on the Bell card (the phone's
+     own Allow box is the second step). NOT NOW rests it 7 days.
+     Never shows when already on, when the phone said no, or on an
+     iPhone browser tab (the home-screen road lives on the Bell
+     card). Nobody is buzzed by this card existing — only a real
+     Allow tap + saved subscription turns anything on. -->
+<style>
+#pushBubble{position:fixed;left:12px;right:12px;bottom:96px;z-index:1200;background:#0c1a10;border:3px solid #39FF14;border-radius:16px;padding:16px 16px 12px;box-shadow:0 8px 30px rgba(0,0,0,.55);max-width:520px;margin:0 auto}
+#pushBubble h3{margin:0 0 6px;font-size:20px;color:#fff}
+#pushBubble p{margin:0 0 12px;color:#d7dee4;font-size:16px}
+#pushBubble .pb-row{display:flex;gap:10px}
+#pushBubbleAllow{flex:1;background:#39FF14;color:#000;font-weight:900;font-size:19px;padding:15px 10px;border:0;border-radius:12px;cursor:pointer;min-height:58px}
+#pushBubbleLater{flex:0 0 auto;background:transparent;color:#d7dee4;font-weight:700;font-size:16px;padding:15px 14px;border:2px solid #5a6b5f;border-radius:12px;cursor:pointer;min-height:58px}
+#pushBubbleStatus{margin:10px 0 0;font-weight:700;color:#fff;min-height:20px}
+</style>
+<div id="pushBubble" hidden role="dialog" aria-label="Turn on notifications">
+<h3>🔔 Allow notifications?</h3>
+<p>So you don't miss a thing — new posts, new work, and messages can buzz your phone even when DD is closed. One tap and you're set.</p>
+<div class="pb-row"><button type="button" id="pushBubbleAllow">✅ ALLOW NOTIFICATIONS</button><button type="button" id="pushBubbleLater">Not now</button></div>
+<p id="pushBubbleStatus" role="status" aria-live="polite"></p>
+</div>
 <div id="galleryViewer" hidden role="dialog" aria-modal="true" aria-label="Gallery picture or video"><div class="viewer-inner">
 <button class="viewer-close" type="button" id="galleryClose">✕ CLOSE</button><div id="galleryViewerBody"></div>
 </div></div>
@@ -6717,7 +6745,8 @@ var DD_PUSH_PUBLIC_KEY="BHdyrSRzWDA77x95Z6h0sPMfu7GJVbOhOj3X0VOuQV67iG1fYHihRiee
    subscription on this phone. MENU, Phone Notifications brings the
    card back on purpose, including the turn-off tap. */
 var ddPushOn=false,ddPushQuiet=false,ddPushReveal=false;
-function ddPushSay(w){el("pushStatus").textContent=w;}
+function ddPushSay(w){el("pushStatus").textContent=w;
+ var sm=document.getElementById("pushStatusMe");if(sm)sm.textContent=w;}
 function ddPushFlagKey(){return user?"dd-push-on:"+user.id:"";}
 function ddPushFlag(){try{return !!ddPushFlagKey()&&localStorage.getItem(ddPushFlagKey())==="1";}catch(e){return false;}}
 function ddPushSetFlag(on){try{if(!ddPushFlagKey())return;
@@ -6725,6 +6754,10 @@ function ddPushSetFlag(on){try{if(!ddPushFlagKey())return;
 function ddPushPaint(){
  el("pushBtn").dataset.on=ddPushOn?"1":"";
  el("pushBtn").textContent=ddPushOn?"📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF":"📱 TURN ON PHONE NOTIFICATIONS";
+ var _pm=document.getElementById("pushBtnMe");
+ if(_pm)_pm.textContent=ddPushOn?"📱 PHONE NOTIFICATIONS ON — TAP TO TURN OFF":"📱 TURN ON PHONE NOTIFICATIONS";
+ var _pb=document.getElementById("pushBubble");
+ if(_pb&&ddPushOn)_pb.hidden=true;
  el("pushCard").hidden=!ddPushReveal&&ddPushOn;}
 function ddPushNote(){
  var ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -6772,6 +6805,50 @@ el("pushBtn").onclick=async function(){
   ddPushSay("✅ On for this phone — Destin's new posts, new work, and private messages or leads can buzz it now. To turn them off later: MENU, then Phone Notifications.");
  }catch(e){ddPushSay("It would not turn on here. The bell in here still works.");}};
 ddPushState();
+
+/* Dec 24, 2026 (Destin): the first-entry bubble + the Me-page
+   mirror switch. The bubble is our plain-words card first; ALLOW
+   runs the very same Bell-card flow above, so the phone's own
+   Allow box is what actually asks. NOT NOW rests the bubble 7
+   days (per signed-in person, on this phone). Once notifications
+   are really on, the bubble never shows again. The Me switch is
+   the same switch: it taps the Bell button and mirrors its words. */
+function ddBubbleKey(){return user?"dd-bubble-later:"+user.id:"";}
+function ddBubbleLater(){try{var v=localStorage.getItem(ddBubbleKey());return v?+v:0;}catch(e){return 0;}}
+function ddBubbleMaybe(){
+ var b=el("pushBubble");if(!b)return;
+ var show=false;
+ try{
+  if(user&&DD_PUSH_PUBLIC_KEY&&("Notification" in window)&&("PushManager" in window)
+   &&("serviceWorker" in navigator)&&Notification.permission==="default"&&!ddPushOn
+   &&!(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())
+   &&(Date.now()-ddBubbleLater()>7*24*3600*1000))show=true;
+ }catch(e){}
+ b.hidden=!show;}
+el("pushBubbleLater").onclick=function(){
+ try{localStorage.setItem(ddBubbleKey(),String(Date.now()));}catch(e){}
+ el("pushBubble").hidden=true;};
+el("pushBubbleAllow").onclick=function(){
+ var st=el("pushBubbleStatus");st.textContent="Opening your phone's Allow box…";
+ el("pushBtn").click();
+ var n=0,t=setInterval(function(){n++;
+  if(ddPushOn){st.textContent="✅ You're set — this phone will buzz now.";clearInterval(t);
+   setTimeout(function(){el("pushBubble").hidden=true;},2500);}
+  else if(("Notification" in window)&&Notification.permission==="denied"){
+   st.textContent="The phone said no — nothing was turned on. You can allow DD later in your phone's Settings.";clearInterval(t);
+   try{localStorage.setItem(ddBubbleKey(),String(Date.now()));}catch(e){}
+   setTimeout(function(){el("pushBubble").hidden=true;},5000);}
+  else if(("Notification" in window)&&Notification.permission==="granted"&&n>12){
+   st.textContent="Your phone said yes — finishing up on the Bell page.";clearInterval(t);
+   setTimeout(function(){el("pushBubble").hidden=true;},4000);}
+  else if(n>25){clearInterval(t);el("pushBubble").hidden=true;}
+ },700);};
+var _pbm=el("pushBtnMe");
+if(_pbm)_pbm.onclick=function(){el("pushBtn").click();
+ var n=0,t=setInterval(function(){n++;
+  var s=el("pushStatus"),sm=el("pushStatusMe");
+  if(s&&sm)sm.textContent=s.textContent;
+  if(n>15)clearInterval(t);},700);};
 
 
 /* Dec 22, 2026 — offline honesty: a plain in-flow bar (never a
@@ -8405,7 +8482,8 @@ async function applySession(session){
  else if(profileHashId())goProfile(profileHashId(),true);
  else if(ddFieldLink&&(!user||myProfile))showTab("people",true);
  else if(!user&&ddWantedTab)showTab(ddWantedTab,true);
- else openWantedPost();}
+ else openWantedPost();
+ if(user)setTimeout(function(){try{ddBubbleMaybe();}catch(e){}},900);}
 function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
  el("linkStatus").className="status error";el("linkStatus").textContent=msg;

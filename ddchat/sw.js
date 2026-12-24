@@ -1,4 +1,4 @@
-// DD Chat — service worker. Two jobs only:
+// DD Chat — service worker. Build 2026-12-24-bubbles. Two jobs only:
 //  1) Navigations: always fetch fresh (the host answers pages with
 //     Cache-Control max-age=600; "reload" skips the browser's copy so a
 //     pushed fix shows at once). Offline gets a plain DD Chat note.

@@ -770,6 +770,20 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
         <div class="tsub" id="notifySub">On: a banner, a chime and a buzz when a new message comes in. Off: quiet.</div></div>
       </div>
       <button class="btn green" id="pushAllowBtn" style="display:none">🔔 ALLOW BUZZES — EVEN WHEN DD CHAT IS CLOSED</button>
+      <!-- Dec 24, 2026 (Destin's order): the first-entry bubble.
+           Once a person is in DD Chat, this pops up and asks in
+           plain words to allow notifications — "like Facebook
+           does." ALLOW runs the same flow as the button above
+           (the phone's own Allow box is the second step). NOT NOW
+           rests it 7 days. Never shows when buzzes are on, when
+           the Notifications switch is off, or where closed-app
+           buzz cannot exist (an iPhone browser tab). -->
+      <div id="pushBubble" hidden style="position:fixed;left:12px;right:12px;bottom:92px;z-index:900;background:#10160f;border:3px solid #39FF14;border-radius:16px;padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.6);max-width:520px;margin:0 auto">
+        <div style="font-size:20px;font-weight:800;color:#fff;margin:0 0 6px">🔔 Allow notifications?</div>
+        <p style="margin:0 0 12px;color:#d7dee4;font-size:16px">So a message or a call can buzz this phone even when DD Chat is closed — you won't miss your people. One tap and you're set.</p>
+        <button class="btn green" id="pushBubbleAllow" style="width:100%;font-size:19px;min-height:58px">✅ ALLOW NOTIFICATIONS</button>
+        <button class="btn" id="pushBubbleLater" style="width:100%;margin-top:8px;min-height:48px">Not now</button>
+      </div>
       <div class="msgline" id="pushMsg"></div>
     </div>
     <div class="card"><div class="howtext">
@@ -3112,6 +3126,7 @@ function paintPush(){
     line = "On: a banner, a chime and a buzz while DD Chat is open — setting up your closed-app buzzes…";
   }
   sub.textContent = line;
+  try { ddChatBubbleMaybe(); } catch(e) {}
 }
 function ddPushSync(){
   if (!pushSupported()) { paintPush(); return; }
@@ -3170,6 +3185,35 @@ $("pushAllowBtn").addEventListener("click", function(){
     ddPushSync();
   }).catch(function(){ paintPush(); });
 });
+
+/* Dec 24, 2026 (Destin): the first-entry bubble driver. Shows
+   once per person until answered; NOT NOW rests it 7 days on
+   this phone; never shows when buzzes are already on, when the
+   person's own Notifications switch is off, or on an iPhone
+   browser tab (the home-screen road is explained in Profile).
+   ALLOW taps the very same Allow button in Profile, so there is
+   exactly one turn-on flow. paintPush() calls this every time
+   the Profile card repaints, and a boot timer covers first entry. */
+function ddChatBubbleMaybe(){
+  var b = $("pushBubble"); if (!b) return;
+  var show = false;
+  try {
+    if (uid() && state.notify && pushSupported() &&
+        !(pushIsIOS() && !pushStandalone()) &&
+        Notification.permission === "default" &&
+        (Date.now() - (+LS.get("push_bubble_later") || 0) > 7*24*3600*1000)) show = true;
+  } catch(e) {}
+  b.hidden = !show;
+}
+$("pushBubbleAllow").addEventListener("click", function(){
+  var b = $("pushBubble"); if (b) b.hidden = true;
+  $("pushAllowBtn").click();
+});
+$("pushBubbleLater").addEventListener("click", function(){
+  try { LS.set("push_bubble_later", String(Date.now())); } catch(e) {}
+  var b = $("pushBubble"); if (b) b.hidden = true;
+});
+setTimeout(function(){ try { ddChatBubbleMaybe(); } catch(e) {} }, 2500);
 
 
 /* ================= v3.1 — MY CODE FOREVER, MY SOUNDS,
