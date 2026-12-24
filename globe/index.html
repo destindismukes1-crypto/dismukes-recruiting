@@ -585,11 +585,14 @@
     top:calc(52px + env(safe-area-inset-top)); bottom:auto; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-songride">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-nosat">
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
-<script src="/assets/site/back-bar.js?v=20261224-nostrip"></script><script src="/assets/site/app-tabs.js?v=20261224-songride"></script>
+<script src="/assets/site/back-bar.js?v=20261224-nostrip"></script><script src="/assets/site/app-tabs.js?v=20261224-nosat"></script>
+<script>/* Dec 24, 2026: build stamp — if this phone is still holding an older copy of the world page (the copy with the satellites on it), reload ONCE into the fresh build. */
+try{var GB="20261224-nosat";if(localStorage.getItem("globeBuild")!==GB){localStorage.setItem("globeBuild",GB);location.reload();}}catch(e){}
+</script>
 <script>/* SLOT 82 DOOR MODE: opened from the DD Chat WORLD door (?door=1 or the #ball anchor) the page wears its door layout — slim bar, full-screen ball, no site bars. */
 if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){document.documentElement.classList.add("door");}</script>
 
@@ -814,8 +817,6 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <p class="polestatus" id="poleStatus" hidden></p>
     <button class="bigbtn dark" id="gravityBtn" type="button">🪐 THE GRAVITY FIELD: OFF</button>
     <p class="gravstatus" id="gravStatus" hidden>Gravity is not the same everywhere: about <strong>9.78 m/s²</strong> at the equator and <strong>9.83 m/s²</strong> at the poles, and the field dimples over mountains and trenches. This coloring is the <strong>free-air gravity anomaly</strong> from the published global gravity grid of the <strong>Scripps Institution of Oceanography, UC San Diego</strong> (Sandwell, Smith &amp; collaborators, grid V34.1 — satellite altimetry over the oceans, built on the EGM2008-era gravity field), rendered on this site from the published grid data and bundled right here — never hotlinked. <strong>PUBLISHED MODEL DATA — not measured by your phone.</strong> (The live one is the Gravity door in the app, which reads your phone's own sensors.)</p>
-    <button class="bigbtn dark" id="satBtn" type="button">🛰️ SATELLITES: OFF</button>
-    <p class="polestatus" id="satStatus" hidden></p>
     <button class="bigbtn dark" id="postcardBtn" type="button">🔊 SOUND POSTCARDS: OFF</button>
     <p class="poststatus" id="postStatus" hidden></p>
     <button class="bigbtn dark" id="modelBtn" type="button">⭕ THE MODEL ON THE BALL: OFF</button>
@@ -2118,7 +2119,6 @@ function drawDots(m){
       ctx.shadowBlur=0;
     }
   }
-  if(satOn) drawSats(ctx,m,R,cx,cy);
   if(worldMode){ townScreen=null; antarcticaScreen=null; drawWorldPlaces(ctx,m,R,cx,cy); drawWorldRing(ctx,R,cx,cy);
     if(curWorld && curWorld.key==="mine" && curWorld.moon){
       /* the made world's own moon, circling slow */
@@ -2956,92 +2956,6 @@ window.addEventListener("devicemotion",function(e){
   if(lastAcc && Math.abs(mag-lastAcc)>24 && now-lastShakeAt>1400){ lastShakeAt=now; doShake(); }
   lastAcc=mag;
 });
-
-/* ================= SATELLITES (slot 82 correction, fun addition) =================
-   Real orbital elements from CelesTrak TLE (public), positions figured
-   on the page with simplified two-body math \u2014 approximate, labeled.
-   Motion runs 60x real speed so the eye can follow it, and the line
-   says so. No data = CAN'T TELL and NO dots \u2014 positions are never
-   made up. Default OFF (battery). */
-var satOn=false, satData=null, satState="idle", satT0=0;
-var SAT_LINE="Satellites \u2014 the real ones up there right now, moving faster than real so you can watch them go.";
-function satParse(text){
-  var lines=text.split(/\r?\n/), out=[];
-  for(var i=0;i+2<lines.length+1 && out.length<14;i++){
-    if(lines[i] && lines[i+1] && lines[i+2] && lines[i+1][0]==="1" && lines[i+2][0]==="2"){
-      var l1=lines[i+1], l2=lines[i+2];
-      var o={ name:lines[i].trim(),
-        inc:parseFloat(l2.substring(8,16)), raan:parseFloat(l2.substring(17,25)),
-        ecc:parseFloat("0."+l2.substring(26,33).trim()), argp:parseFloat(l2.substring(34,42)),
-        manom:parseFloat(l2.substring(43,51)), mm:parseFloat(l2.substring(52,63)) };
-      if(isFinite(o.mm)&&o.mm>0) out.push(o);
-      i+=2;
-    }
-  }
-  return out;
-}
-function satFetch(){
-  if(satState==="loading"||satState==="ready") return;
-  satState="loading"; paintSatStatus();
-  fetch("https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle")
-  .then(function(r){ if(!r.ok) throw new Error("bad"); return r.text(); })
-  .then(function(t){
-    satData=satParse(t);
-    if(!satData.length) throw new Error("empty");
-    satState="ready"; satT0=Date.now();
-    paintSatStatus();
-  })
-  .catch(function(){ satState="error"; satData=null; paintSatStatus(); });
-}
-function paintSatStatus(){
-  var el=$("satStatus"); if(!el) return;
-  if(!satOn){ el.hidden=true; return; }
-  el.hidden=false;
-  if(satState==="ready") el.textContent=SAT_LINE+" Positions figured from CelesTrak TLE orbital elements (public data) \u2014 approximate, and sped up about 60 times so you can watch them go.";
-  else if(satState==="error") el.textContent="CAN'T TELL \u2014 the satellite data (CelesTrak) could not be reached, so no positions are shown. Made-up positions are never shown.";
-  else el.textContent="Reading the satellite data from CelesTrak\u2026";
-}
-function satPos(o,when){
-  var mu=398600.4418, n=o.mm*2*Math.PI/86400;
-  var a=Math.pow(mu/(n*n),1/3);
-  var M=(o.manom*Math.PI/180)+n*(when/1000)*60; /* 60x: motion sped up, said on the face */
-  M=((M%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
-  var E=M; for(var k=0;k<6;k++) E=E-(E-o.ecc*Math.sin(E)-M)/(1-o.ecc*Math.cos(E));
-  var nu=2*Math.atan2(Math.sqrt(1+o.ecc)*Math.sin(E/2),Math.sqrt(1-o.ecc)*Math.cos(E/2));
-  var r=a*(1-o.ecc*Math.cos(E));
-  var xp=r*Math.cos(nu), yp=r*Math.sin(nu);
-  var cO=Math.cos(o.raan*Math.PI/180), sO=Math.sin(o.raan*Math.PI/180);
-  var ci=Math.cos(o.inc*Math.PI/180), si=Math.sin(o.inc*Math.PI/180);
-  var cw=Math.cos(o.argp*Math.PI/180), sw=Math.sin(o.argp*Math.PI/180);
-  var x=(cO*cw-sO*sw*ci)*xp+(-cO*sw-sO*cw*ci)*yp;
-  var y=(sO*cw+cO*sw*ci)*xp+(-sO*sw+cO*cw*ci)*yp;
-  var z=(sw*si)*xp+(cw*si)*yp;
-  var gmst=((280.46061837+360.98564736629*((when/86400000)-10957.5))%360+360)%360;
-  var lon=Math.atan2(y,x)*180/Math.PI-gmst; while(lon>180)lon-=360; while(lon<-180)lon+=360;
-  var lat=Math.atan2(z,Math.sqrt(x*x+y*y))*180/Math.PI;
-  return {lat:lat, lon:lon, k:r/6371};
-}
-function drawSats(ctx,m,R,cx,cy){
-  if(satState!=="ready"||!satData) return;
-  var now=Date.now();
-  ctx.textAlign="center"; ctx.font="bold "+Math.round(10*DPR)+"px Arial,Helvetica,sans-serif";
-  satData.forEach(function(o){
-    var sp=satPos(o,now), v=applyR(m,llToVec(sp.lat,sp.lon));
-    if(v[2]<-0.15) return; /* behind the Earth */
-    var x=cx+v[0]*R*sp.k, y=cy-v[1]*R*sp.k;
-    ctx.fillStyle="#7FDBFF"; ctx.shadowColor="#7FDBFF"; ctx.shadowBlur=6*DPR;
-    ctx.beginPath(); ctx.arc(x,y,3*DPR,0,7); ctx.fill();
-    ctx.shadowBlur=0; ctx.fillStyle="#D6F4FF";
-    ctx.fillText(o.name.split("(")[0].trim(),x,y-8*DPR);
-  });
-}
-$("satBtn").onclick=function(){
-  satOn=!satOn;
-  this.className="bigbtn dark"+(satOn?" on":"");
-  this.textContent=satOn?"\uD83D\uDEF0\uFE0F SATELLITES: ON":"\uD83D\uDEF0\uFE0F SATELLITES: OFF";
-  if(satOn){ satFetch(); paintSatStatus(); speakLine(SAT_LINE); }
-  else { paintSatStatus(); speakLine("Satellites off — the tracked craft leave the ball."); }
-};
 
 /* ============ SPIN STATUS LINE (slot 82 correction, Destin's words) ============
    One line under the ball, always true: SPINNING / SITTING STILL /
