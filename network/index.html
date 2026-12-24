@@ -470,7 +470,7 @@ body[data-auth="in"][data-tab="feed"] #work-feed{display:flex;flex-direction:col
  .post-card .post-media{width:calc(100% + 28px);max-width:none;margin:0 -14px 14px;border-radius:0;max-height:82dvh}
  .post-body{font-size:clamp(23px,6.2vw,30px)}
  #appTabs button,#appTabs a{min-height:68px}
- body[data-auth="in"]{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ body[data-auth="in"]{padding-bottom:calc(106px + env(safe-area-inset-bottom))}
  .dd-wordmark strong{font-size:17px}
  #menuBtn{min-width:104px;font-size:18px}
 }
@@ -903,7 +903,7 @@ body.dd-sun #bellBtn{background:#fff!important;color:#000!important;border-color
 body.dd-sun #ddMerchPromo{background:#fff!important;color:#000!important}
 /* Dec 17 guests: same one-app bar and real public screens. The
    bell/top bar stay signed-in only; account actions go to Me. */
-body[data-auth="out"],body[data-auth="checking"]{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+body[data-auth="out"],body[data-auth="checking"]{padding-bottom:calc(106px + env(safe-area-inset-bottom))}
 body[data-auth="out"] #put-dd-on-my-phone{display:none}
 body[data-auth="out"][data-tab="feed"] #work-feed{display:flex;flex-direction:column}
 body[data-auth="out"][data-tab="people"] #directory,
@@ -958,7 +958,7 @@ body[data-tab="messages"] #meInviteCard,body[data-tab="messages"] #bringHandsCar
 }
 .dd-snd-chip{display:block;margin:6px 0 0 auto;border:2px solid #39FF14;border-radius:999px;background:#0d0d0d;color:#fff;font:800 12px Arial,sans-serif;padding:7px 12px;cursor:pointer}
 </style>
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-truck1">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-fix1">
 <script src="../assets/site/qrcode-generator.js"></script>
 <script src="../assets/site/dd-profile-card.js"></script>
 <style>
@@ -976,9 +976,13 @@ body:not([data-auth="in"]) #bellBtn{display:none}
 #ddTopBar #menuBtn{flex:none}
 body{padding-bottom:106px}
 body #appTabs{display:flex;align-items:flex-end;height:96px;padding:0 4px;gap:0}
-#appTabs .flowSide{display:flex;flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;align-items:flex-end;height:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#appTabs .flowSide{display:flex;flex:1 1 0;min-width:0;overflow-x:auto;overflow-y:hidden;align-items:flex-end;height:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
 #appTabs .flowSide::-webkit-scrollbar{display:none}
-#appTabs .flowSide a,#appTabs .flowSide button{flex:0 0 66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:70px;font-size:11.5px;font-weight:700}
+#appTabs .flowSide a,#appTabs .flowSide button{flex:0 0 70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:70px;font-size:11.5px;font-weight:700;scroll-snap-align:start}
+/* Dec 24, 2026 fix run: sliding doors dissolve at the ball-side edge
+   instead of resting hard-cut; snap settles slides on whole doors. */
+#appTabs .flowLeft{-webkit-mask-image:linear-gradient(to right,#000 84%,rgba(0,0,0,0) 100%);mask-image:linear-gradient(to right,#000 84%,rgba(0,0,0,0) 100%)}
+#appTabs .flowRight{-webkit-mask-image:linear-gradient(to left,#000 84%,rgba(0,0,0,0) 100%);mask-image:linear-gradient(to left,#000 84%,rgba(0,0,0,0) 100%)}
 #appTabs .flowSide a span,#appTabs .flowSide button span{font-size:27px;line-height:1.1}
 #appTabs .world-tab{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;text-decoration:none;margin:0 1px;position:relative;z-index:2;background:none;border:none;box-shadow:none}
 #appTabs .world-tab .worldBall{width:68px;height:68px;font-size:41px}
@@ -1444,6 +1448,7 @@ body #appTabs{display:flex;align-items:flex-end;height:96px;padding:0 4px;gap:0}
 <button class="bigbtn" id="signInBtn" type="button" style="background:#FF6A00">LOG IN</button>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
 <button class="clear" id="emailLinkBtn" type="button">📧 FORGOT PASSWORD? EMAIL ME A SIGN-IN LINK</button>
+<button class="clear" id="resetPwBtn" type="button">🔑 SET A NEW PASSWORD — EMAIL ME THE RESET LINK</button>
 </form>
 <details><summary>How it works</summary>
 <p><strong>Free.</strong> New here? Put your email, make your own password, tap MAKE FREE ACCOUNT. Already made one? Same email and password, tap LOG IN.</p>
@@ -1451,6 +1456,14 @@ body #appTabs{display:flex;align-items:flex-end;height:96px;padding:0 4px;gap:0}
 <p>Same account as My Hawk. If you only ever used an email link, you have no password yet — use the email link button above.</p>
 </details>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
+</div>
+<div class="card" id="pwResetCard" hidden style="border:3px solid #FF6A00">
+<h3 style="margin-top:0">🔑 SET YOUR NEW PASSWORD</h3>
+<p style="margin-top:0">You came back on the reset link from your email — that link proves the account is yours. Type the new password you want, then tap the button. At least 6 characters. Nobody here can see it.</p>
+<label for="newPwInput">New password</label>
+<input id="newPwInput" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" placeholder="At least 6 characters">
+<button class="bigbtn" id="setPwBtn" type="button" style="background:#FF6A00">SET MY NEW PASSWORD</button>
+<p class="status" id="pwResetStatus" role="status" aria-live="polite"></p>
 </div>
 <div class="card" id="signupSuccess" hidden style="border:3px solid #39FF14">
 <h3 style="margin-top:0">✅ YOU'RE IN — NOW BRING YOUR CREW</h3>
@@ -1780,7 +1793,7 @@ Your browser can&rsquo;t play this video &mdash; the games are all right below.
 <a href="../bid/rooms/" aria-label="Bid — all the bid rooms"><span>🏛️</span>Bid</a>
 <a href="../per-diem-stays/" aria-label="Rooms — room listings and rentals"><span>🛏️</span>Rooms</a>
 </div>
-<a class="world-tab" href="../globe/" aria-label="World — the one world, on the network"><span class="worldBall" aria-hidden="true">🌍</span><span class="worldLab">WORLD</span></a>
+<a class="world-tab" href="../globe/?door=1" aria-label="World — the one world, on the network"><span class="worldBall" aria-hidden="true">🌍</span><span class="worldLab">WORLD</span></a>
 <div class="flowSide flowRight">
 <button type="button" data-app-tab="doors" aria-pressed="false"><span>🚪</span>Doors</button>
 <a href="../marketplace/" aria-label="Marketplace"><span>🏷️</span>Market</a>
@@ -2017,7 +2030,15 @@ var cameFromLink=authCallback.present;
 var wantedPost=new URLSearchParams(location.search).get("post")||"";
 /* The shared bottom bar on internal pages lands on the right screen. */
 var ddWantedTab=(function(){var t=new URLSearchParams(location.search).get("tab")||"";
- return ["feed","people","doors","bell","me"].indexOf(t)>-1?t:"";})();
+ if(["feed","people","doors","bell","me"].indexOf(t)>-1)return t;
+ /* Dec 24, 2026 fix run (join friction): the /join/ door's main button
+    lands here as /network/#make-my-profile. Without this, the page
+    opened on the Feed with the sign-up section hidden (it only shows
+    on the Me tab) — the join door dead-ended. The hash now opens Me. */
+ if((location.hash||"")==="#make-my-profile")return "me";
+ return "";})();
+/* \u2026and once Me is up, put the sign-up card itself on screen. */
+if((location.hash||"")==="#make-my-profile"){var ddJoinScroll=setInterval(function(){var x=document.getElementById("make-my-profile");if(x&&document.body.getAttribute("data-tab")==="me"){x.scrollIntoView({block:"start"});clearInterval(ddJoinScroll);}},300);setTimeout(function(){clearInterval(ddJoinScroll);},6000);}
 /* A public-profile intro tap carries only that public profile id.
    Keep it on this phone through free account, login and publishing;
    opening the link creates no lead and sends nothing. */
@@ -2064,6 +2085,9 @@ try{
 function ddApplicantIntent(){return ddApplicantWanted&&!ddCompanyWanted;}
 if(cameFromLink&&window.history&&history.replaceState)history.replaceState(null,"",location.pathname);
 if(!window.supabase){document.body.dataset.auth="out";
+ /* Join door on a weak signal: if he arrived to make his account, at
+    least land him on the Me screen where the sign-up card lives. */
+ if((location.hash||"")==="#make-my-profile")document.body.dataset.tab="me";
  var _s=document.getElementById("authStatus");
  if(_s){_s.className="status error";_s.textContent="⚠️ The sign-in service did not load on this phone. Check your signal, then close this page and open dismukesrecruiting.com/network/ again. Your account is not lost.";}
  return;}
@@ -2752,7 +2776,100 @@ function ddPeopleGate(){if(ddIsOwner()){document.body.dataset.people="owner";doc
 /* Dec 24, 2026 (Destin): Command Center seat — owner only, appended
    only when the signed-in profile is the owner. Never in the page
    for guests or members. */
-function ddAddCmdTab(){/* Dec 24, 2026 (Destin): Command Center is NOT a bottom-bar door — it lives inside Me. Adder stays empty on purpose. */}catch(e){}},700);}
+function ddAddCmdTab(){/* Dec 24, 2026 (Destin): Command Center is NOT a bottom-bar door — it lives inside Me. Adder stays empty on purpose. */}
+/* Dec 24, 2026 fix run: loadDir was cut out of this file by the
+   earlier repair edit (the same edit that left the stray catch tail
+   above) while a dozen call sites still await it — applySession's
+   chain died on it, so the feed/stories/notices loads after it never
+   ran. Restored word-for-word from the pre-repair version. */
+async function loadDir(){await loadRespectCounts();await loadFollows();await loadEndorsements();
+ ddPeopleGate();
+ if(!ddIsOwner()){
+  readyIds={};profiles=[];directoryBad=false;directoryLoaded=true;
+  render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();return;}
+ var rr=await db.rpc("network_ready_profiles");
+ readyIds={};if(!rr.error)(rr.data||[]).forEach(function(x){readyIds[x.profile_id]=x.ready_at||true;});
+ var r=await db.rpc("network_people_owner");
+ if(r.error)r=await db.rpc("network_directory");
+ directoryBad=!!r.error;directoryLoaded=true;
+ if(r.error){paintOwnerCommand();el("dirCount").textContent="Directory could not load.";el("dirList").innerHTML='<p><strong>People could not load.</strong> Nobody was counted or made up.</p><button class="btn" type="button" id="dirRetryBtn">🔄 TRY AGAIN</button>';var drb=el("dirRetryBtn");if(drb)drb.onclick=function(){drb.disabled=true;drb.textContent="⏳ TRYING AGAIN…";loadDir();};renderJobDoors();return;}
+ profiles=(r.data||[]).filter(function(p){return p.kind==="owner"||p.kind==="worker"||p.kind==="company"||p.is_friend;});
+ ddOwnerNewHands();
+ render();renderExplore();renderCrewMap();renderJobDoors();paintOwnerCommand();}
+/* Dec 23, 2026 — DD Chat accounts on the owner's network side
+   (Destin: "It's my network, I should be able to see all
+   accounts that was made in my app"). The block lives inside
+   #directory, which CSS shows ONLY when the signed-in profile
+   is the owner, and this loader re-checks ddIsOwner() before
+   it asks for anything. Two roads, best first: the 069 owner
+   door (ddchat_accounts_owner) when it exists, else the DD
+   Chat profiles directory — name, share code, the day made —
+   the same read DD Chat's own find-by-code walks. The extras
+   (talk counts, last active, phone buzz) render ONLY from
+   the 069 road; the directory road never invents them. */
+var DDCHAT_OWNER_UIDS=["49b7c1aa-ab10-46e0-ac98-121d18500a9e","506bd3d7-a41d-484f-a025-750751cc3a37"];
+var DDCHAT_DESTIN_CODES={"DD-C7PM67":1,"DD-C9Y2Y7":1,"DD-8FC5Y2":1};
+var DDCHAT_MORGAN_CODES={"DD-GWKUWX":1,"DD-S34A6T":1,"DD-7AGNMJ":1};
+function ddChatAccBadge(p,full){
+ if(DDCHAT_OWNER_UIDS.indexOf(p.id)>=0)return "👑 OWNER — DESTIN";
+ if(DDCHAT_DESTIN_CODES[p.share_code])return "DESTIN";
+ if(DDCHAT_MORGAN_CODES[p.share_code])return "MORGAN";
+ if(full&&!(Number(p.messages_count)>0)&&!p.last_active)return "LOOKS LIKE A TEST";
+ return "MEMBER";}
+function ddChatAccDay(iso){if(!iso)return "";var d=new Date(iso);if(isNaN(d.getTime()))return "";
+ return d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}
+async function loadDdChatAccounts(){
+ var st=el("ddChatAccStatus"),list=el("ddChatAccList"),btn=el("ddChatAccBtn");
+ if(!ddIsOwner()){st.textContent="Owner only.";return;}
+ btn.disabled=true;btn.textContent="⏳ GETTING EVERY ACCOUNT…";st.textContent="";list.innerHTML="";
+ var full=false,rows=null;
+ var r=await db.rpc("ddchat_accounts_owner");
+ if(!r.error&&Array.isArray(r.data)){rows=r.data;full=true;}
+ else{
+  var q=await db.from("ddchat_profiles").select("id,display_name,share_code,created_at").order("created_at",{ascending:true}).limit(1000);
+  if(!q.error&&Array.isArray(q.data))rows=q.data;}
+ btn.disabled=false;btn.textContent="👑 SEE DD CHAT ACCOUNTS";
+ if(!rows){st.textContent="DD Chat accounts could not load. Nobody was counted or made up.";return;}
+ st.textContent=rows.length+" DD Chat accounts in all."+(full?"":" Talk counts and last-active switch on with the dashboard step — not shown until they're real.");
+ list.innerHTML=rows.map(function(p){
+  var lines=ddChatAccBadge(p,full);
+  var made=ddChatAccDay(p.created_at);if(made)lines+=" · Made: "+made;
+  if(full){var last=ddChatAccDay(p.last_active);lines+=last?" · Last active: "+last:" · Last active: never";
+   lines+=" · Messages: "+(Number(p.messages_count)||0)+" · Phone buzz set up: "+(Number(p.push_subs)>0?"yes":"no");}
+  return '<div class="ddacc-row"><strong>'+esc(p.display_name||"?")+'</strong> · '+esc(p.share_code||"")+'<br><span class="small">'+esc(lines)+'</span></div>';}).join("");}
+el("ddChatAccBtn").onclick=function(){loadDdChatAccounts();};
+["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).addEventListener("input",render);});
+el("fClear").onclick=function(){["fType","fTrade","fState","fSearch"].forEach(function(id){el(id).value="";});setCoat("");};
+function pick(k){kind=k;el("pickWorker").setAttribute("aria-pressed",k==="worker");el("pickCompany").setAttribute("aria-pressed",k==="company");
+ el("ownerNotice").hidden=k!=="owner";el("pickGroup").hidden=k==="owner";
+ el("nameLabel").textContent=k==="company"?"Company name":"Your name";
+ el("lookingLabel").textContent=k==="company"?"What crews or trades do you need?":k==="owner"?"Who are you looking for?":"What work are you looking for?";
+ el("pickStatus").textContent=k==="owner"?"Owner profile.":(k==="worker"?"Worker":"Company")+" picked. Free.";}
+el("pickWorker").onclick=function(){pick("worker");ddSetCompanyIntent(false);}; el("pickCompany").onclick=function(){pick("company");ddSetCompanyIntent(true);};
+[].forEach.call(document.querySelectorAll("[data-trade]"),function(b){b.onclick=function(){if(b.dataset.trade)el("trade").value=b.dataset.trade;else{el("trade").value="";el("trade").focus();}el("formStatus").className="status";el("formStatus").textContent=b.dataset.trade?b.dataset.trade+" picked.":"Type your trade.";};});
+function autoLooking(){return kind==="company"?"Good crews and trade workers. Connect through Dismukes Recruiting.":kind==="owner"?"Companies that need crews and workers who want honest pay up front. Connect through Dismukes Recruiting.":"Work with honest pay up front. Connect through Dismukes Recruiting.";}
+el("lookingQuick").onclick=function(){el("looking").value=autoLooking();};
+var goStraight=false;
+/* Stupid-easy step 2: after a fresh account (or a login with no
+   profile yet), carry the person straight to the name/trade/town
+   form, label it, and put the cursor in the name box. If a profile
+   already exists the name box is filled and this does nothing. */
+function ddSuccess(){var s=el("signupSuccess");if(!s)return;s.hidden=false;
+ if(ddCompanyIntent()){var t=el("signupSuccessText");
+  if(t)t.innerHTML="Your company account is made. While you are here, send the join door to the hands and companies you trust — real people bringing real people is how this grows. <strong>Free. Workers never pay. No job is guaranteed.</strong>";
+  var nx=el("signupSuccessNext");
+  if(nx)nx.textContent="Then finish step 2 below — your company name, town, and the trade you need — then send Destin your first private crew order.";}
+ if(ddApplicantIntent()){var ax=el("signupSuccessNext");
+  if(ax)ax.innerHTML="Your first three jobs, in order: <strong>1.</strong> Finish step 2 below — your name, trade, and town. <strong>2.</strong> On your Me page, turn on 🟢 READY TODAY and add your private resume — only you and Destin ever see it. <strong>3.</strong> Share your profile and invite your crew with the share card.";}
+ setTimeout(function(){try{s.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}},350);}
+function ddStep2(){setTimeout(function(){try{
+ var f=el("profileForm");if(!f||f.hidden)return;
+ if(v("name"))return;
+ if(ddCompanyIntent())pick("company");
+ var lbl=el("profileStepLabel");if(lbl)lbl.hidden=false;
+ f.scrollIntoView({behavior:"smooth",block:"start"});
+ var n=el("name");if(n)n.focus({preventScroll:true});
+}catch(e){}},700);}
 function authSay(msg,bad){var x=el("authStatus");x.className=bad?"status error":"status";x.textContent=msg;if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
 function authProblem(needPassword){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v("authEmail"))){authSay("That email does not look finished. It needs an @ and a dot, like name@gmail.com.",true);el("authEmail").focus();return true;}
@@ -2771,8 +2888,8 @@ function authError(m){
  return "That did not go through: "+m;}
 el("showPasswordBtn").onclick=function(){var x=el("authPassword"),show=x.type==="password";
  x.type=show?"text":"password";this.setAttribute("aria-pressed",show);this.textContent=show?"🙈 HIDE PASSWORD":"👁️ SHOW PASSWORD";x.focus();};
-var authWords={createAccountBtn:"MAKE FREE ACCOUNT",signInBtn:"LOG IN",emailLinkBtn:"\uD83D\uDCE7 FORGOT PASSWORD? EMAIL ME A SIGN-IN LINK"};var ddHave=false;
-function authBusy(b,id){["createAccountBtn","signInBtn","emailLinkBtn"].forEach(function(i){
+var authWords={createAccountBtn:"MAKE FREE ACCOUNT",signInBtn:"LOG IN",emailLinkBtn:"\uD83D\uDCE7 FORGOT PASSWORD? EMAIL ME A SIGN-IN LINK",resetPwBtn:"\uD83D\uDD11 SET A NEW PASSWORD \u2014 EMAIL ME THE RESET LINK"};var ddHave=false;
+function authBusy(b,id){["createAccountBtn","signInBtn","emailLinkBtn","resetPwBtn"].forEach(function(i){
  el(i).disabled=b;el(i).textContent=b&&i===id?"\u23F3 WORKING\u2026":authWords[i];});}
 function alreadyIn(){ddAuthMode(true);authSay("That email already has an account — you do not need a new one. Your password is still typed in: tap LOG IN. No password, or forgot it? Tap EMAIL ME A SIGN-IN LINK.",true);
  el("signInBtn").scrollIntoView({behavior:"smooth",block:"center"});el("signInBtn").focus();}
@@ -2810,6 +2927,32 @@ el("emailLinkBtn").onclick=async function(){ if(authProblem(false))return;
   if(r.error)authSay(authError(ddPlainError(r.error)),true);
   else authSay("Check that inbox on this phone and tap the sign-in link. Your profile opens \u2014 it will not make a second account. Check spam too.");
  }catch(err){authBusy(false);authSay(authError(err&&err.message),true);}};
+/* Dec 24, 2026 fix run: a true PASSWORD-RESET door (Destin was locked
+   out). The sign-in link above gets a man in without any password; this
+   one emails a reset link, and when he lands back on it the SET YOUR
+   NEW PASSWORD card opens so he can set a fresh password himself.
+   His password is typed by his own hand, here and nowhere else. */
+el("resetPwBtn").onclick=async function(){ if(authProblem(false))return;
+ authSay("Sending your reset link\u2026"); authBusy(true,"resetPwBtn");
+ try{
+  var r=await db.auth.resetPasswordForEmail(v("authEmail"),{redirectTo:"https://dismukesrecruiting.com/network/"});
+  authBusy(false);
+  if(r.error)authSay(authError(ddPlainError(r.error)),true);
+  else authSay("Reset link sent. Check that inbox on this phone and tap the link in the email \u2014 it brings you right back here and opens the SET YOUR NEW PASSWORD card. Check spam too.");
+ }catch(err){authBusy(false);authSay(authError(err&&err.message),true);}};
+function showPwReset(){var c=el("pwResetCard");if(!c)return;c.hidden=false;showTab("me");c.scrollIntoView({behavior:"smooth",block:"center"});var i=el("newPwInput");if(i)i.focus();}
+db.auth.onAuthStateChange(function(ev){if(ev==="PASSWORD_RECOVERY")setTimeout(showPwReset,350);});
+if(/(?:#|[?&])type=recovery/.test(location.hash||""))setTimeout(showPwReset,600);
+el("setPwBtn").onclick=async function(){
+ var st=el("pwResetStatus"),np=el("newPwInput").value;
+ if(np.length<6){st.className="status error";st.textContent="Your new password needs at least 6 characters. Add a few more.";el("newPwInput").focus();return;}
+ st.className="status";st.textContent="Setting it\u2026";
+ try{
+  var r=await db.auth.updateUser({password:np});
+  if(r.error){st.className="status error";st.textContent=authError(ddPlainError(r.error));return;}
+  el("newPwInput").value="";el("pwResetCard").hidden=true;
+  authSay("\u2705 New password set. You are signed in \u2014 and that password works on the LOG IN button from now on.");
+ }catch(err){st.className="status error";st.textContent=authError(err&&err.message);}};
 window.__ddAuthReady=true;
 el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reload();};
 var CONTACT_BAD=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|@[A-Z0-9._]{2,}|https?:\/\/|www\.|\b[A-Z0-9-]+\.(?:com|net|org|io|co|me|us|biz|info)\b|(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b|\b\d{3}[-.]\d{4}\b/i;

@@ -1217,6 +1217,18 @@ function chunkText(text, max){
   pushCur();
   return chunks;
 }
+/* Dec 24, 2026 fix run (Destin's standing order): MAN'S VOICE ONLY —
+   the same strict picker the network uses. speak() used to send every
+   line out in the browser's DEFAULT voice, which is a woman's voice on
+   many phones. Now: a named man's voice, or no voice at all — the
+   words are already on screen in the thread, so nothing is lost. */
+function ddChatManVoice(){
+  if (!("speechSynthesis" in window)) return null;
+  var vs = speechSynthesis.getVoices() || [];
+  var male = /\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
+  var en = vs.filter(function(x){ return /^en/i.test(x.lang || ""); });
+  return en.filter(function(x){ return male.test(x.name || ""); })[0] || null;
+}
 function speak(text, then){
   clearSpeakingMark(); /* whoever takes the voice, the old ring comes off */
   if (!("speechSynthesis" in window)) { if (then) then(); return; }
@@ -1225,12 +1237,15 @@ function speak(text, then){
     speechSynthesis.cancel();
     var chunks = chunkText(text, 180);
     if (!chunks.length) { if (then) then(); return; }
+    var voice = ddChatManVoice();
+    if (!voice) { if (then) then(); return; } /* man's voice only — no match, stay text-only */
     speaking = true;
     var i = 0;
     var stepFn = function(){
       if (gen !== speakGen) return; /* stopped or superseded */
       if (i >= chunks.length) { speaking = false; if (then) then(); return; }
       var u = new SpeechSynthesisUtterance(chunks[i]); i++;
+      u.voice = voice; u.lang = voice.lang;
       u.rate = 1.0;
       u.onend = stepFn;
       u.onerror = stepFn;

@@ -74,6 +74,20 @@
   #miniCompass svg { display:block; margin:0 auto; }
   #compassSrc { font-family:Arial,Helvetica,sans-serif; font-size:9.5px; font-weight:800; letter-spacing:.4px; color:#FFD21F; margin-top:2px; line-height:1.25; }
   #compassDeg { font-family:Arial,Helvetica,sans-serif; font-size:11px; font-weight:700; color:#fff; line-height:1.25; }
+  /* Dec 24, 2026 fix run (phone width): two measured defects in the
+     plain web mode — (1) the 96vw stage is wider than the page column,
+     so the ball spilled 4px past the right edge (page scrollWidth 364
+     on a 360 screen); the stage now takes the column's full width and
+     no more. (2) The fixed mini-compass (top:78px) sat ON the page's
+     own BACK / ALL BOARDS / CALL row and covered the BACK button; on
+     phone widths it is hidden in web mode — the full compass lives in
+     MORE, and door mode (the network's world) keeps its own compass
+     pill in the top row. */
+  @media (max-width:480px){
+    .ballstage { width:100%; }
+    #miniCompass { display:none; }
+    html.door #miniCompass { display:block; }
+  }
   /* ---------- BERMUDA TRIANGLE CARD ---------- */
   .tricard { margin:14px 0; border:2px solid #FF3B30; border-radius:12px; background:#140607; padding:6px 18px 14px; text-align:left; }
   .tricard h2 { color:#FF6A00; }
@@ -501,7 +515,7 @@
     top:calc(52px + env(safe-area-inset-top)); bottom:auto; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-fix1">
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
@@ -2839,16 +2853,29 @@ var PANEL_LABEL="MORE ABOUT THESE LOOKS";
 $("barLayers").textContent="\u24D8 MORE";
 $("barLayers").setAttribute("aria-label","More about these looks — open the looks detail panel");
 $("panelTitle").textContent=PANEL_LABEL;
+/* Dec 24, 2026 fix run (Destin's standing order): MAN'S VOICE ONLY —
+   the same strict picker the network uses. If no man's voice can be
+   named on this device, the line stays TEXT ONLY (every spoken line is
+   also shown on screen) — never a default or female fallback. The old
+   pickers spoke with the browser default whenever the voice list was
+   still empty; that hole is closed here. */
+function ddMaleVoice(){
+  if(!window.speechSynthesis) return null;
+  var vs=window.speechSynthesis.getVoices()||[];
+  var male=/\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
+  var en=vs.filter(function(x){return /^en/i.test(x.lang||"");});
+  return en.filter(function(x){return male.test(x.name||"");})[0]||null;
+}
 function speakLine(text){
   pauseSong();   /* one voice at a time: the man's voice never talks over a song — a voice press pauses it */
   try{
     if(!("speechSynthesis" in window)) return;
     signSpeaking=false;   /* slot 86: any other spoken line takes the voice — the sign satellite's reading is over */
+    var voice=ddMaleVoice();
+    if(!voice) return;   /* man's voice only — no match, no voice; the words stay on screen */
     var u=new SpeechSynthesisUtterance(text);
-    var vs=window.speechSynthesis.getVoices()||[];
-    for(var i=0;i<vs.length;i++){ var n=(vs[i].name||"").toLowerCase();
-      if(/male|man|david|daniel|george|arthur|ryan|guy/.test(n) && !/female|woman/.test(n)){ u.voice=vs[i]; break; } }
-    if(u.voice || !vs.length){ window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); }
+    u.voice=voice; u.lang=voice.lang;
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
   }catch(e){}
 }
 if("speechSynthesis" in window){ try{ window.speechSynthesis.getVoices(); }catch(e){} }
@@ -3751,10 +3778,9 @@ function speakSignInfo(text){
   try{
     if(!("speechSynthesis" in window)) return;
     var u=new SpeechSynthesisUtterance(text);
-    var vs=window.speechSynthesis.getVoices()||[];
-    for(var i=0;i<vs.length;i++){ var n=(vs[i].name||"").toLowerCase();
-      if(/male|man|david|daniel|george|arthur|ryan|guy/.test(n) && !/female|woman/.test(n)){ u.voice=vs[i]; break; } }
-    if(!(u.voice || !vs.length)) return;   /* man's voice only — never a female fallback */
+    var voice=ddMaleVoice();
+    if(!voice) return;   /* man's voice only — never a default/female fallback; the telling stays on screen */
+    u.voice=voice; u.lang=voice.lang;
     window.speechSynthesis.cancel();
     if(panelSpeaking){ panelSpeaking=false; var pb=$("panelSpeak"); if(pb) pb.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; }
     signSpeaking=true;
@@ -4025,11 +4051,8 @@ function speakLong(text,btn){
   pauseSong();   /* one voice at a time */
   try{
     if(!("speechSynthesis" in window)) return;
-    var vs=window.speechSynthesis.getVoices()||[];
-    var voice=null;
-    for(var i=0;i<vs.length;i++){ var n=(vs[i].name||"").toLowerCase();
-      if(/male|man|david|daniel|george|arthur|ryan|guy/.test(n) && !/female|woman/.test(n)){ voice=vs[i]; break; } }
-    if(vs.length && !voice) return;   /* man's voice only — never a female fallback */
+    var voice=ddMaleVoice();
+    if(!voice) return;   /* man's voice only — never a default/female fallback; the panel stays on screen */
     signSpeaking=false;   /* slot 86: the panel speaker takes the voice — the sign reading is over */
     window.speechSynthesis.cancel();
     var chunks=[], rest=text;

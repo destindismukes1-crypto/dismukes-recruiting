@@ -107,7 +107,7 @@
           t[1] + "</span>" + t[2] + "</a>";
       }
       nav.innerHTML = '<div class="flowSide flowLeft">' + tabsLeft.map(tabHtml).join("") + '</div>' +
-        '<a class="world-tab" data-dd-tab="world" href="/globe/" aria-label="World — the one world, on the network"><span class="worldBall" aria-hidden="true">🌍</span><span class="worldLab">WORLD</span></a>' +
+        '<a class="world-tab" data-dd-tab="world" href="/globe/?door=1" aria-label="World — the one world, on the network"><span class="worldBall" aria-hidden="true">🌍</span><span class="worldLab">WORLD</span></a>' +
         '<div class="flowSide flowRight">' + tabsRight.map(tabHtml).join("") + '</div>';
       document.body.appendChild(nav);
     }
