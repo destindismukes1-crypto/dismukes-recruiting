@@ -71,6 +71,10 @@
   .tricard { margin:14px 0; border:2px solid #FF3B30; border-radius:12px; background:#140607; padding:6px 18px 14px; text-align:left; }
   .tricard h2 { color:#FF6A00; }
   .tricard h3 { color:#FFD21F; font-size:21px; margin:18px 0 4px; letter-spacing:.5px; }
+  /* ---------- QUAKE WORLD CARD ---------- */
+  .quakecard { margin:14px 0; border:2px solid #FF6A00; border-radius:12px; background:#140d06; padding:6px 18px 14px; text-align:left; }
+  .quakecard h2 { color:#FF6A00; }
+  .quakestatus { text-align:center; color:#bbb; font-size:15px; margin:4px 0 0; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
@@ -135,6 +139,8 @@
     </div>
     <button class="bigbtn dark" id="bermudaBtn" type="button">🔺 BERMUDA TRIANGLE: OFF</button>
     <button class="bigbtn orange" id="bermudaCardBtn" type="button" hidden>🔺 THE BERMUDA TRIANGLE — READ THE LEGEND &amp; THE RECORD</button>
+    <button class="bigbtn dark" id="quakeBtn" type="button">🌋 QUAKE WORLD: OFF</button>
+    <p class="quakestatus" id="quakeStatus" hidden></p>
     <div class="row">
       <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
       <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
@@ -156,6 +162,15 @@
       <button class="bigbtn dark" id="bermudaCloseBtn" type="button">✕ CLOSE THE CARD</button>
     </div>
 
+    <!-- ============ THE QUAKE CARD ============ -->
+    <div class="quakecard" id="quakeCard" hidden>
+      <h2 id="quakeCardTitle">🌋 EARTHQUAKE</h2>
+      <p id="quakeCardPlace"></p>
+      <p id="quakeCardTime"></p>
+      <p class="note" id="quakeCardSource"></p>
+      <button class="bigbtn dark" id="quakeCloseBtn" type="button">✕ CLOSE THE CARD</button>
+    </div>
+
     <div class="streetbox" id="streetBox" hidden>
       <iframe id="streetFrame" title="Street map from OpenStreetMap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       <p class="attrib">Street map from OpenStreetMap — © OpenStreetMap contributors. It shows the spot the globe was facing, flat and close.</p>
@@ -172,6 +187,9 @@
     <p>The glowing dots are <strong>towns</strong>, never addresses and never a person's spot: the seed points from the <a href="../seed-lights/">Seed Lights</a> board, and the towns that public members of the <a href="../network/">DD Trade Network</a> wrote on their own public profiles. A dot names its town only — no names, no phone, no email. Contact goes through Destin, the same as everywhere here.</p>
     <h2>🔺 THE BERMUDA TRIANGLE</h2>
     <p>Turn the <strong>BERMUDA TRIANGLE</strong> layer on and the commonly drawn triangle — Miami → Bermuda → San Juan, Puerto Rico — is drawn right on the ball. Its borders were never official. Tap the triangle on the ball, or the card button that appears with the layer, to read it in two labeled halves: <strong>THE LEGEND</strong> and <strong>THE RECORD</strong>.</p>
+    <h2>🌋 QUAKE WORLD</h2>
+    <p>Turn the <strong>QUAKE WORLD</strong> layer on and the ball lights up with the Earth's real recent shaking — the strongest earthquakes of the past month, magnitude 4.5 and up, plotted where they actually happened. <strong>Bigger and redder means stronger:</strong> small yellow lights are the 4.5s, orange lights are the 5s, and big red lights are magnitude 6 and up. Tap any quake light to read its magnitude, its place, and its time. The page fetches fresh data when you turn the layer on and again every 15 minutes while it stays on; if a fetch fails, the last good fetch is labeled as exactly that — never dressed up as live.</p>
+    <p class="note">Source: USGS earthquake feed (earthquake.usgs.gov) — the page prints the fetch time on the layer each time it loads the data.</p>
     <p class="note">Earth picture: NASA Blue Marble (public domain), saved right on this site — no hotlink. Street maps: OpenStreetMap. Nothing on this page is a promise of work, weather, or anything else.</p>
   </div>
 
@@ -198,6 +216,7 @@ var centerLon=-83.3, centerLat=24, zoom=1, ZMAX=2.6;
 var mode="daynight";           /* "daynight" | "thermal" */
 var peopleOn=true;
 var bermudaOn=false;
+var quakeOn=false;
 var eightOn=false;
 var interacting=false, lastTouchEnd=0;
 
@@ -367,6 +386,95 @@ function paintPeopleCount(profileCount,loaded){
   }
 }
 
+/* ================= QUAKE WORLD ================= */
+/* Real recent earthquakes from the USGS public GeoJSON summary feed:
+   magnitude 4.5+, past month — the strong, real shaking, not the noise.
+   The page fetches when the layer is turned ON and refreshes every
+   15 minutes while it stays on. Nothing is stored across sessions:
+   quakes / quakeFetchedAt live only in this page session's memory.
+   If a fetch fails and this session has a good fetch, those lights stay
+   up labeled with their own fetch time + "last fetch — not live".
+   If this session has no good fetch yet, the layer shows its honest
+   empty state and NO lights are invented. */
+var QUAKE_FEED="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_month.geojson";
+var QUAKE_CAP=150; /* strongest 150 in the feed — keeps a small phone smooth */
+var quakes=[];               /* {mag,place,time,lat,lon} strongest first */
+var quakeFetchedAt=null;     /* Date of this session's last successful fetch */
+var quakeStale=false;        /* a later fetch failed; showing the last good one */
+var quakeTimer=null;
+var quakeScreen=null;        /* [{x,y,r,q}...] in CSS px, front-facing lights only */
+function quakeColor(mag){
+  if(mag>=6) return [255,59,48];    /* red — 6 and up */
+  if(mag>=5) return [255,106,0];    /* orange — the 5s */
+  return [255,210,31];              /* yellow — the 4.5s */
+}
+function fmtFetchTime(d){
+  return d.toLocaleString()+" ("+d.toUTCString()+")";
+}
+function paintQuakeStatus(){
+  var el=$("quakeStatus");
+  if(!quakeOn){ el.hidden=true; return; }
+  el.hidden=false;
+  if(quakeFetchedAt){
+    el.textContent="Source: USGS earthquake feed · fetched "+fmtFetchTime(quakeFetchedAt)
+      +(quakeStale?" — last fetch — not live":"")
+      +" · showing the strongest "+quakes.length+" quakes, magnitude 4.5+, past month.";
+  } else {
+    el.textContent="no quake data yet — check connection";
+  }
+}
+function fetchQuakes(){
+  fetch(QUAKE_FEED).then(function(r){ if(!r.ok) throw new Error("bad"); return r.json(); })
+  .then(function(data){
+    var out=[];
+    ((data&&data.features)||[]).forEach(function(f){
+      var p=f&&f.properties, g=f&&f.geometry;
+      if(!p||!g||!g.coordinates) return;
+      if(typeof p.mag!=="number"||typeof p.time!=="number") return;
+      var lon=g.coordinates[0], lat=g.coordinates[1];
+      if(typeof lat!=="number"||typeof lon!=="number") return;
+      out.push({mag:p.mag, place:String(p.place||""), time:p.time, lat:lat, lon:lon});
+    });
+    out.sort(function(a,b){ return b.mag-a.mag; });
+    quakes=out.slice(0,QUAKE_CAP);
+    quakeFetchedAt=new Date();
+    quakeStale=false;
+    paintQuakeStatus();
+  }).catch(function(){
+    if(quakeFetchedAt) quakeStale=true;  /* keep last good lights, labeled as such */
+    paintQuakeStatus();
+  });
+}
+function drawQuakes(ctx,m,R,cx,cy){
+  quakeScreen=[];
+  quakes.forEach(function(q){
+    var v=applyR(m,llToVec(q.lat,q.lon));
+    if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R;
+    var c=quakeColor(q.mag);
+    var rad=(2.2+(q.mag-4.5)*2.4)*DPR;
+    var gr=ctx.createRadialGradient(x,y,0,x,y,rad*3.2);
+    gr.addColorStop(0,"rgba("+c[0]+","+c[1]+","+c[2]+",0.95)");
+    gr.addColorStop(0.35,"rgba("+c[0]+","+c[1]+","+c[2]+",0.55)");
+    gr.addColorStop(1,"rgba("+c[0]+","+c[1]+","+c[2]+",0)");
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(x,y,rad*3.2,0,7); ctx.fill();
+    ctx.fillStyle="rgb("+c[0]+","+c[1]+","+c[2]+")";
+    ctx.beginPath(); ctx.arc(x,y,rad,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(x,y,Math.max(1.4*DPR,rad*0.38),0,7); ctx.fill();
+    quakeScreen.push({x:x/DPR, y:y/DPR, r:Math.max(12,rad*3.2/DPR), q:q});
+  });
+}
+function openQuakeCard(q){
+  var t=new Date(q.time);
+  $("quakeCardTitle").textContent="🌋 MAGNITUDE "+q.mag.toFixed(1);
+  $("quakeCardPlace").textContent="Place: "+q.place;
+  $("quakeCardTime").textContent="Time: "+t.toLocaleString()+" your time · "+t.toUTCString()+" UTC";
+  $("quakeCardSource").textContent="Source: USGS earthquake feed · fetched "
+    +(quakeFetchedAt?fmtFetchTime(quakeFetchedAt):"—")+(quakeStale?" — last fetch — not live":"");
+  $("quakeCard").hidden=false;
+  $("quakeCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
 /* ================= DRAW ================= */
 function resize(){
   var w=wrap.clientWidth||300; sizeCss=w; DPR=Math.min(window.devicePixelRatio||1,2);
@@ -446,6 +554,7 @@ function drawDots(m){
   if(eightOn) return;
   var R=(sizeCss/2)*0.94*zoom*DPR, cx=dotsCv.width/2, cy=dotsCv.height/2;
   if(bermudaOn) drawTriangle(ctx,m,R,cx,cy); else triScreen=null;
+  if(quakeOn) drawQuakes(ctx,m,R,cx,cy); else quakeScreen=null;
   if(!peopleOn) return;
   var dots=SEED_TOWNS.concat(memberTowns);
   ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
@@ -511,6 +620,22 @@ $("bermudaBtn").onclick=function(){
 };
 $("bermudaCardBtn").onclick=openBermudaCard;
 $("bermudaCloseBtn").onclick=function(){ $("bermudaCard").hidden=true; };
+$("quakeBtn").onclick=function(){
+  quakeOn=!quakeOn;
+  this.className="bigbtn dark"+(quakeOn?" on":"");
+  this.textContent=quakeOn?"🌋 QUAKE WORLD: ON":"🌋 QUAKE WORLD: OFF";
+  if(quakeOn){
+    paintQuakeStatus();           /* shows last fetch time, or the honest empty state while loading */
+    fetchQuakes();
+    if(quakeTimer) clearInterval(quakeTimer);
+    quakeTimer=setInterval(fetchQuakes,15*60*1000);  /* refresh every 15 min while ON */
+  } else {
+    if(quakeTimer){ clearInterval(quakeTimer); quakeTimer=null; }
+    $("quakeCard").hidden=true; quakeScreen=null;
+    paintQuakeStatus();
+  }
+};
+$("quakeCloseBtn").onclick=function(){ $("quakeCard").hidden=true; };
 function setZoom(z){
   zoom=Math.max(1,Math.min(ZMAX,z));
   $("zoomMaxBtn").hidden=!(zoom>=ZMAX-0.001);
@@ -556,8 +681,19 @@ function pointInTriangle(px,py,t){
   return !(neg&&pos);
 }
 function endPointer(e){
+  var isTap=Math.hypot(e.clientX-downX,e.clientY-downY)<7;
+  /* a tap (not a drag) on a quake light opens its card — nearest light wins */
+  if(isTap && quakeOn && !eightOn && quakeScreen && quakeScreen.length){
+    var qr=wrap.getBoundingClientRect();
+    var qx=e.clientX-qr.left, qy=e.clientY-qr.top, best=null, bestD=1e9;
+    quakeScreen.forEach(function(s){
+      var d=Math.hypot(qx-s.x,qy-s.y);
+      if(d<=s.r && d<bestD){ best=s; bestD=d; }
+    });
+    if(best) openQuakeCard(best.q);
+  }
   /* a tap (not a drag) inside the drawn triangle opens its card */
-  if(bermudaOn && !eightOn && triScreen && Math.hypot(e.clientX-downX,e.clientY-downY)<7){
+  if(bermudaOn && !eightOn && triScreen && isTap){
     var r=wrap.getBoundingClientRect();
     if(pointInTriangle(e.clientX-r.left,e.clientY-r.top,triScreen)) openBermudaCard();
   }
