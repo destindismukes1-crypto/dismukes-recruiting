@@ -163,6 +163,18 @@
     display:flex; align-items:center; justify-content:center;
     font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:10.5px; cursor:pointer; }
   html.door #barLayers.on { background:#FFD21F; color:#000; border-color:#FFD21F; }
+  html.door #doorPicWrap { order:0; flex:0 0 auto; width:30px; height:30px; border-radius:50%;
+    border:2px solid #39FF14; overflow:hidden; position:relative; background:#0a0f0a;
+    display:flex; align-items:center; justify-content:center; }
+  html.door #doorHat { font-size:17px; line-height:1; }
+  html.door #doorPic { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  html.door #doorTitle { order:1; }
+  html.door #miniCompass { order:2; position:relative; top:auto; left:auto; right:auto; bottom:auto; }
+  html.door #barLayers { order:3; }
+  html.door #doorBack { order:4; }
+  html.door #compassSrc { position:absolute; top:25px; left:50%; transform:translateX(-50%);
+    max-width:none; white-space:nowrap; font-size:6.5px; }
+  html.door h1 { display:none !important; }
   html.door .ballstage { width:100vw; margin:calc(46px + env(safe-area-inset-top)) 0 0;
     height:calc(100svh - 46px - env(safe-area-inset-top)); height:calc(100dvh - 46px - env(safe-area-inset-top));
     display:flex; align-items:center; justify-content:center; }
@@ -190,8 +202,9 @@
     max-height:calc(100dvh - 150px); overflow-y:auto; background:rgba(2,6,3,.98);
     border-bottom:2px solid #39FF14; border-radius:0 0 16px 16px;
     padding:12px 14px 18px; display:flex; flex-direction:column;
-    transform:translateY(-104%); transition:transform .25s ease; }
-  html.door #layersPanel.open { transform:none; }
+    transform:translateY(-104%); transition:transform .25s ease, visibility 0s .25s;
+    visibility:hidden; }
+  html.door #layersPanel.open { transform:none; visibility:visible; transition:transform .25s ease; }
   html.door #layersPanel #realControls { order:-1; display:grid;
     grid-template-columns:1fr 1fr; gap:8px; }
   html.door #layersPanel #realControls > .row { display:contents; }
@@ -218,7 +231,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
      heading where the browser grants it, else the globe's own facing.
      GLOBE FACING is always computable, so the needle is never dead. -->
 <div id="doorBar">
-  <a id="doorBack" href="ddchat://back">← BACK</a>
+  <span id="doorPicWrap"><span id="doorHat">🤠</span><img id="doorPic" alt="" hidden></span>
   <span id="doorTitle">DD CHAT · THE WORLD</span>
   <div id="miniCompass" role="button" tabindex="0" aria-label="Mini compass. Tap to ask for the phone heading where your browser requires permission.">
   <svg width="62" height="62" viewBox="0 0 100 100" aria-hidden="true">
@@ -237,6 +250,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
   <div id="compassDeg">—°</div>
   </div>
   <button id="barLayers" type="button" aria-label="Open the layers panel">🌍 LAYERS</button>
+  <a id="doorBack" href="ddchat://back">← BACK</a>
 </div>
 
 <div class="wrap">
@@ -1964,6 +1978,9 @@ function toggleLayers(force){
   return open;
 }
 $("barLayers").onclick=function(){ toggleLayers(); };
+/* The app hands the bar the user's own picked picture (their
+   PROFILE picture) as a data URL; no picture = the hat stays. */
+window.ddDoorPic=function(u){ if(!u) return; var im=$("doorPic"); im.src=u; im.hidden=false; $("doorHat").style.display="none"; };
 wrap.addEventListener("pointerdown",function(){
   if(document.documentElement.classList.contains("door")) toggleLayers(false);
 },true);
