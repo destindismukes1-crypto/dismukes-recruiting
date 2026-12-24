@@ -170,7 +170,9 @@
   html.door #doorPic { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   html.door #doorTitle { order:1; }
   html.door #miniCompass { order:2; position:relative; top:auto; left:auto; right:auto; bottom:auto; }
-  html.door #barLayers { order:3; }
+  html.door #barLayers { order:3; position:absolute; left:50%; transform:translateX(-50%); z-index:6; }
+  html.door #miniCompass { z-index:1; }
+  html.door #doorTitle { max-width:120px; font-size:10.5px; }
   html.door #doorBack { order:4; }
   html.door #compassSrc { position:absolute; top:25px; left:50%; transform:translateX(-50%);
     max-width:none; white-space:nowrap; font-size:6.5px; }
@@ -214,6 +216,20 @@
   html.door #layersPanel #eightControls { order:-1; }
   html.door .ballrow { display:none; }
   html.door #addrCard { top:calc(56px + env(safe-area-inset-top)); }
+  #spinState { display:none; }
+  html.door #spinState { display:block; position:fixed; left:0; right:0; z-index:9700;
+    bottom:calc(52px + env(safe-area-inset-bottom)); text-align:center; pointer-events:none;
+    color:#FFD21F; font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:11.5px; letter-spacing:.8px;
+    text-shadow:0 1px 4px #000; }
+  #lookStepper { order:-2; margin:0 0 10px; }
+  #panelTitle { text-align:center; color:#FFD21F; font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:15px; letter-spacing:1px; margin:0 0 8px; }
+  .stepRow { display:flex; align-items:center; gap:8px; }
+  .stepArrow { flex:0 0 52px; height:52px; border-radius:12px; border:2px solid #39FF14; background:#111; color:#39FF14; font-size:24px; font-weight:800; cursor:pointer; }
+  #lookName { flex:1 1 auto; text-align:center; color:#fff; font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:19px; line-height:1.2; }
+  #lookLine { text-align:center; color:#FFD21F; font-family:Arial,Helvetica,sans-serif; font-size:15px; margin:8px 2px 0; min-height:20px; }
+  #infoToggle { width:100%; margin:10px 0 0; height:36px; border-radius:999px; border:2px solid #39FF14; background:#111; color:#39FF14; font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:12px; cursor:pointer; }
+  html.door #layersPanel .readsec { display:none !important; }
+  html.door #layersPanel.show-info .readsec { display:block !important; }
   html.door #addrBar { left:10px; right:10px; transform:none; width:auto;
     bottom:calc(60px + env(safe-area-inset-bottom)); }
 </style>
@@ -249,7 +265,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
   <div id="compassSrc">GLOBE FACING</div>
   <div id="compassDeg">—°</div>
   </div>
-  <button id="barLayers" type="button" aria-label="Open the layers panel">🌍 LAYERS</button>
+  <button id="barLayers" type="button" aria-label="Open the looks panel">🌍 LOOKS</button>
   <a id="doorBack" href="ddchat://back">← BACK</a>
 </div>
 
@@ -275,6 +291,16 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <div id="fillState" role="status">🌍 FILLING IN…</div>
   </div>
   <div id="layersPanel">
+  <div id="lookStepper">
+    <p id="panelTitle">LOOKS</p>
+    <div class="stepRow">
+      <button class="stepArrow" id="lookPrev" type="button" aria-label="Previous look">◀</button>
+      <div id="lookName">DAY / NIGHT</div>
+      <button class="stepArrow" id="lookNext" type="button" aria-label="Next look">▶</button>
+    </div>
+    <p id="lookLine">Day / Night — the dark half is night on Earth right now, figured from the time, not a photo.</p>
+    <button id="infoToggle" type="button">ⓘ MORE ABOUT THESE LOOKS</button>
+  </div>
   <div class="ballrow">
     <button class="bigbtn dark" id="modeBtn" type="button">🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL</button>
     <span id="zoomPair">
@@ -317,6 +343,8 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <p class="polestatus" id="poleStatus" hidden></p>
     <button class="bigbtn dark" id="gravityBtn" type="button">🪐 THE GRAVITY FIELD: OFF</button>
     <p class="gravstatus" id="gravStatus" hidden>Gravity is not the same everywhere: about <strong>9.78 m/s²</strong> at the equator and <strong>9.83 m/s²</strong> at the poles, and the field dimples over mountains and trenches. This coloring is the <strong>free-air gravity anomaly</strong> from the published global gravity grid of the <strong>Scripps Institution of Oceanography, UC San Diego</strong> (Sandwell, Smith &amp; collaborators, grid V34.1 — satellite altimetry over the oceans, built on the EGM2008-era gravity field), rendered on this site from the published grid data and bundled right here — never hotlinked. <strong>PUBLISHED MODEL DATA — not measured by your phone.</strong> (The live one is the Gravity door in the app, which reads your phone's own sensors.)</p>
+    <button class="bigbtn dark" id="satBtn" type="button">🛰️ SATELLITES: OFF</button>
+    <p class="polestatus" id="satStatus" hidden></p>
     <button class="bigbtn dark" id="postcardBtn" type="button">🔊 SOUND POSTCARDS: OFF</button>
     <p class="poststatus" id="postStatus" hidden></p>
     <button class="bigbtn dark" id="modelBtn" type="button">⭕ THE MODEL ON THE BALL: OFF</button>
@@ -445,6 +473,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
   </div><!-- /layersPanel -->
 
   <!-- ============ SLOT 82: DOOR PILLS + ADDRESS SEARCH ============ -->
+  <div id="spinState" role="status">THE WORLD IS SPINNING</div>
   <div id="doorPills">
     <div class="grp"><button class="pill" id="addrBtn" type="button">🔎 ADDRESS</button></div>
     <div class="grp">
@@ -1541,6 +1570,7 @@ function drawDots(m){
       ctx.shadowBlur=0;
     }
   }
+  if(satOn) drawSats(ctx,m,R,cx,cy);
   if(!peopleOn) return;
   var dots=SEED_TOWNS.concat(memberTowns);
   ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
@@ -1580,6 +1610,7 @@ function frame(){
       else fillFailed(); }
   }
   drawDots(m);
+  updateSpinLine();
   var la=centerLat.toFixed(1), lo=centerLon.toFixed(1);
   $("facingLine").textContent="Facing: "+Math.abs(la)+"° "+(la>=0?"North":"South")+", "+Math.abs(lo)+"° "+(lo>=0?"East":"West");
 }
@@ -1936,6 +1967,8 @@ function setEight(on){
   $("modeBtn").textContent=eightOn?"🎱 8-BALL MODE: ON — TAP FOR THE REAL GLOBE":"🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL";
   $("modeBtn").className="bigbtn"+(eightOn?" on":" dark");
   var d8b=$("doorEightBtn"); if(d8b) d8b.className="pill"+(eightOn?" on":"");
+  updateSpinLine();
+  if(typeof speakLine==="function") speakLine(spinLineText());
   if(eightOn && typeof DeviceMotionEvent!=="undefined" && typeof DeviceMotionEvent.requestPermission==="function"){
     $("motionBtn").hidden=false;
   }
@@ -1968,6 +2001,190 @@ window.addEventListener("devicemotion",function(e){
   if(lastAcc && Math.abs(mag-lastAcc)>24 && now-lastShakeAt>1400){ lastShakeAt=now; doShake(); }
   lastAcc=mag;
 });
+
+/* ================= SATELLITES (slot 82 correction, fun addition) =================
+   Real orbital elements from CelesTrak TLE (public), positions figured
+   on the page with simplified two-body math \u2014 approximate, labeled.
+   Motion runs 60x real speed so the eye can follow it, and the line
+   says so. No data = CAN'T TELL and NO dots \u2014 positions are never
+   made up. Default OFF (battery). */
+var satOn=false, satData=null, satState="idle", satT0=0;
+var SAT_LINE="Satellites \u2014 the real ones up there right now, moving faster than real so you can watch them go.";
+function satParse(text){
+  var lines=text.split(/\r?\n/), out=[];
+  for(var i=0;i+2<lines.length+1 && out.length<14;i++){
+    if(lines[i] && lines[i+1] && lines[i+2] && lines[i+1][0]==="1" && lines[i+2][0]==="2"){
+      var l1=lines[i+1], l2=lines[i+2];
+      var o={ name:lines[i].trim(),
+        inc:parseFloat(l2.substring(8,16)), raan:parseFloat(l2.substring(17,25)),
+        ecc:parseFloat("0."+l2.substring(26,33).trim()), argp:parseFloat(l2.substring(34,42)),
+        manom:parseFloat(l2.substring(43,51)), mm:parseFloat(l2.substring(52,63)) };
+      if(isFinite(o.mm)&&o.mm>0) out.push(o);
+      i+=2;
+    }
+  }
+  return out;
+}
+function satFetch(){
+  if(satState==="loading"||satState==="ready") return;
+  satState="loading"; paintSatStatus();
+  fetch("https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle")
+  .then(function(r){ if(!r.ok) throw new Error("bad"); return r.text(); })
+  .then(function(t){
+    satData=satParse(t);
+    if(!satData.length) throw new Error("empty");
+    satState="ready"; satT0=Date.now();
+    paintSatStatus();
+  })
+  .catch(function(){ satState="error"; satData=null; paintSatStatus(); });
+}
+function paintSatStatus(){
+  var el=$("satStatus"); if(!el) return;
+  if(!satOn){ el.hidden=true; return; }
+  el.hidden=false;
+  if(satState==="ready") el.textContent=SAT_LINE+" Positions figured from CelesTrak TLE orbital elements (public data) \u2014 approximate, and sped up about 60 times so you can watch them go.";
+  else if(satState==="error") el.textContent="CAN'T TELL \u2014 the satellite data (CelesTrak) could not be reached, so no positions are shown. Made-up positions are never shown.";
+  else el.textContent="Reading the satellite data from CelesTrak\u2026";
+}
+function satPos(o,when){
+  var mu=398600.4418, n=o.mm*2*Math.PI/86400;
+  var a=Math.pow(mu/(n*n),1/3);
+  var M=(o.manom*Math.PI/180)+n*(when/1000)*60; /* 60x: motion sped up, said on the face */
+  M=((M%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  var E=M; for(var k=0;k<6;k++) E=E-(E-o.ecc*Math.sin(E)-M)/(1-o.ecc*Math.cos(E));
+  var nu=2*Math.atan2(Math.sqrt(1+o.ecc)*Math.sin(E/2),Math.sqrt(1-o.ecc)*Math.cos(E/2));
+  var r=a*(1-o.ecc*Math.cos(E));
+  var xp=r*Math.cos(nu), yp=r*Math.sin(nu);
+  var cO=Math.cos(o.raan*Math.PI/180), sO=Math.sin(o.raan*Math.PI/180);
+  var ci=Math.cos(o.inc*Math.PI/180), si=Math.sin(o.inc*Math.PI/180);
+  var cw=Math.cos(o.argp*Math.PI/180), sw=Math.sin(o.argp*Math.PI/180);
+  var x=(cO*cw-sO*sw*ci)*xp+(-cO*sw-sO*cw*ci)*yp;
+  var y=(sO*cw+cO*sw*ci)*xp+(-sO*sw+cO*cw*ci)*yp;
+  var z=(sw*si)*xp+(cw*si)*yp;
+  var gmst=((280.46061837+360.98564736629*((when/86400000)-10957.5))%360+360)%360;
+  var lon=Math.atan2(y,x)*180/Math.PI-gmst; while(lon>180)lon-=360; while(lon<-180)lon+=360;
+  var lat=Math.atan2(z,Math.sqrt(x*x+y*y))*180/Math.PI;
+  return {lat:lat, lon:lon, k:r/6371};
+}
+function drawSats(ctx,m,R,cx,cy){
+  if(satState!=="ready"||!satData) return;
+  var now=Date.now();
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(10*DPR)+"px Arial,Helvetica,sans-serif";
+  satData.forEach(function(o){
+    var sp=satPos(o,now), v=applyR(m,llToVec(sp.lat,sp.lon));
+    if(v[2]<-0.15) return; /* behind the Earth */
+    var x=cx+v[0]*R*sp.k, y=cy-v[1]*R*sp.k;
+    ctx.fillStyle="#7FDBFF"; ctx.shadowColor="#7FDBFF"; ctx.shadowBlur=6*DPR;
+    ctx.beginPath(); ctx.arc(x,y,3*DPR,0,7); ctx.fill();
+    ctx.shadowBlur=0; ctx.fillStyle="#D6F4FF";
+    ctx.fillText(o.name.split("(")[0].trim(),x,y-8*DPR);
+  });
+}
+$("satBtn").onclick=function(){
+  satOn=!satOn;
+  this.className="bigbtn dark"+(satOn?" on":"");
+  this.textContent=satOn?"\uD83D\uDEF0\uFE0F SATELLITES: ON":"\uD83D\uDEF0\uFE0F SATELLITES: OFF";
+  if(satOn){ satFetch(); paintSatStatus(); speakLine(SAT_LINE); }
+  else paintSatStatus();
+};
+
+/* ============ SPIN STATUS LINE (slot 82 correction, Destin's words) ============
+   One line under the ball, always true: SPINNING / SITTING STILL /
+   YOU'RE HOLDING THE WORLD, plus \u00B7 8-BALL ON while the 8-ball is up.
+   Spoken when a control he pressed changes it (the 8-ball toggle),
+   never on drags. */
+var spinLineShown="";
+function spinLineText(){
+  var t;
+  if(interacting) t="YOU'RE HOLDING THE WORLD";
+  else if(searchPin || (Date.now()-lastTouchEnd<=4000)) t="THE WORLD IS SITTING STILL";
+  else t="THE WORLD IS SPINNING";
+  if(eightOn) t+=" \u00B7 8-BALL ON";
+  return t;
+}
+function updateSpinLine(){
+  var t=spinLineText();
+  if(t!==spinLineShown){ spinLineShown=t; var el=$("spinState"); if(el) el.textContent=t; }
+}
+
+/* ================= LOOKS STEPPER (slot 82 correction) =================
+   PANEL_LABEL is the ONE string the middle button and the panel are
+   named by — rename the panel by changing this single line. */
+var PANEL_LABEL="LOOKS";
+$("barLayers").textContent="\uD83C\uDF0D "+PANEL_LABEL;
+$("barLayers").setAttribute("aria-label","Open the "+PANEL_LABEL.toLowerCase()+" panel");
+$("panelTitle").textContent=PANEL_LABEL;
+function speakLine(text){
+  try{
+    if(!("speechSynthesis" in window)) return;
+    var u=new SpeechSynthesisUtterance(text);
+    var vs=window.speechSynthesis.getVoices()||[];
+    for(var i=0;i<vs.length;i++){ var n=(vs[i].name||"").toLowerCase();
+      if(/male|man|david|daniel|george|arthur|ryan|guy/.test(n) && !/female|woman/.test(n)){ u.voice=vs[i]; break; } }
+    if(u.voice || !vs.length){ window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); }
+  }catch(e){}
+}
+if("speechSynthesis" in window){ try{ window.speechSynthesis.getVoices(); }catch(e){} }
+function skinOff(){
+  if(hdOn) $("heightBtn").click();
+  if(gravityOn) $("gravityBtn").click();
+  if(hiveOn) $("hiveBtn").click();
+}
+function hideFlat(){ var b=$("streetBox"); if(b) b.hidden=true; }
+var LOOKS=[
+ {name:"DAY / NIGHT", line:"Day / Night \u2014 the dark half is night on Earth right now, figured from the time, not a photo.",
+  go:function(){ hideFlat(); skinOff(); setMode("daynight"); }},
+ {name:"THERMAL LOOK", line:"Thermal Look \u2014 a heat-style look painted over the map. It is a look, not a temperature reading.",
+  go:function(){ hideFlat(); skinOff(); setMode("thermal"); }},
+ {name:"STREETS", line:"Streets \u2014 a flat street map of the spot the ball is facing, from OpenStreetMap.",
+  go:function(){ skinOff(); setMode("daynight"); openStreets(); setFlatView("streets"); }},
+ {name:"SATELLITE", line:"Satellite \u2014 real rooftops and fields from above, on open Esri imagery, not Google.",
+  go:function(){ skinOff(); setMode("daynight"); openStreets(); setFlatView("satellite"); }},
+ {name:"TERRAIN", line:"Terrain \u2014 Height and Depth: the Earth\u2019s real relief colors from NOAA ETOPO surveys, not live soundings.",
+  go:function(){ hideFlat(); if(gravityOn) $("gravityBtn").click(); if(hiveOn) $("hiveBtn").click(); setMode("daynight"); if(!hdOn) $("heightBtn").click(); }},
+ {name:"GRAVITY", line:"Gravity \u2014 the Earth\u2019s uneven pull, colored from the published Scripps gravity grid, not measured by your phone.",
+  go:function(){ hideFlat(); if(hdOn) $("heightBtn").click(); if(hiveOn) $("hiveBtn").click(); setMode("daynight"); if(!gravityOn) $("gravityBtn").click(); }},
+ {name:"THE HIVE", line:"The Hive \u2014 the Earth glowing where people cluster, from published 2020 population data, not live tracking.",
+  go:function(){ hideFlat(); if(hdOn) $("heightBtn").click(); if(gravityOn) $("gravityBtn").click(); setMode("daynight"); if(!hiveOn) $("hiveBtn").click(); }},
+ {name:"FIRST LIGHT", line:"First Light \u2014 where the sun is coming up on the Earth right now.",
+  go:function(){ hideFlat(); skinOff(); setMode("daynight"); }}
+];
+var lookIdx=0;
+function showLook(i,speak){
+  lookIdx=((i%LOOKS.length)+LOOKS.length)%LOOKS.length;
+  var L=LOOKS[lookIdx];
+  $("lookName").textContent=L.name;
+  $("lookLine").textContent=L.line;
+  L.go();
+  if(speak) speakLine(L.line);
+}
+$("lookPrev").onclick=function(){ showLook(lookIdx-1,true); };
+$("lookNext").onclick=function(){ showLook(lookIdx+1,true); };
+$("lookName").onclick=function(){ speakLine(LOOKS[lookIdx].line); };
+/* Long reading moves behind the \u24D8 in door mode: mark the reading
+   sections; the \u24D8 button in the stepper toggles them. Honesty
+   text is not deleted \u2014 it lives one tap behind the \u24D8. */
+(function(){
+  var secs=document.querySelectorAll("#realControls > h2, #firstLight");
+  secs.forEach(function(el){ el.classList.add("readsec"); });
+  document.querySelectorAll("#realControls > p").forEach(function(el){
+    if(el.classList.contains("countline")||el.classList.contains("townlist")) return;
+    if(/status$/.test(el.className)) return;
+    el.classList.add("readsec");
+  });
+  document.querySelectorAll("#layersPanel > p.note, #eightControls > p.note").forEach(function(el){ el.classList.add("readsec"); });
+  /* each reading paragraph follows its h2: hide paragraphs that are
+     direct children after the first h2 as well (covered above) */
+  document.querySelectorAll("#realControls > h2").forEach(function(h){
+    var n=h.nextElementSibling;
+    while(n && n.tagName!=="H2"){ if(n.tagName==="P") n.classList.add("readsec"); n=n.nextElementSibling; }
+  });
+})();
+$("infoToggle").onclick=function(){
+  var open=layersPanelRef().classList.toggle("show-info");
+  this.textContent=open?"\u24D8 CLOSE THE READING":"\u24D8 MORE ABOUT THESE LOOKS";
+};
+function layersPanelRef(){ return $("layersPanel"); }
 
 /* ================= SLOT 82: DOOR PILLS, LAYERS SHEET, ADDRESS ================= */
 var layersPanel=$("layersPanel");
