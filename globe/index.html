@@ -515,7 +515,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
      GLOBE FACING is always computable, so the needle is never dead. -->
 <div id="doorBar">
   <span id="doorPicWrap"><span id="doorHat">🤠</span><img id="doorPic" alt="" hidden></span>
-  <span id="doorTitle">DD CHAT · THE WORLD</span>
+  <span id="doorTitle">THE WORLD · DD TRADE NETWORK</span>
   <span id="barLookName">DAY / NIGHT</span>
   <button id="barAddr" type="button" aria-label="Find an address — opens the address search">🔎 ADDRESS</button>
   <div id="miniCompass" role="button" tabindex="0" aria-label="Mini compass. Tap to ask for the phone heading where your browser requires permission.">
@@ -784,6 +784,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <div class="streetbox" id="streetBox" hidden>
       <div class="flatswitch">
         <button class="bigbtn on" id="flatStreetsBtn" type="button">🗺️ STREETS</button>
+        <button class="bigbtn dark" id="flatSatBtn" type="button">🛰️ SATELLITE</button>
         <button class="bigbtn dark" id="flatAntBtn" type="button" hidden>🧊 ANTARCTICA</button>
       </div>
       <p id="flatTell" hidden></p>
@@ -797,6 +798,8 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
       <button class="bigbtn" id="backGlobeBtn" type="button" style="margin:0;border-radius:0;">🌍 BACK TO THE GLOBE</button>
     </div>
 
+    <h2>🌍 THE ONE WORLD</h2>
+    <p>This is <strong>THE world</strong> — the one and only. It lives here on the <strong>DD Trade Network</strong>, and the big WORLD in the middle of the bottom bar opens it. The road runs the same worlds in the same order everywhere: <strong>Sun, Moon, Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune</strong>. One world, whichever door you walk through.</p>
     <h2>🧭 THE LITTLE COMPASS</h2>
     <p>The little compass pinned at the <strong>top left</strong> never sleeps — it stays up in both modes, even when the ball skins black. The globe itself is the compass body. Where your phone hands over its real heading, the needle rides <strong>PHONE HEADING</strong>; everywhere else it rides <strong>GLOBE FACING</strong> — the spin bearing of the globe itself — and the label under the needle always says which one is live. Tap the compass to ask your phone for its heading where your browser requires permission. (Its big brother, the full compass instrument, lives in DD Chat.)</p>
     <h2>☀️ DAY AND NIGHT, FOR REAL</h2>
@@ -830,7 +833,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <h2>📡 LIVE FROM OUR OWN SERVER</h2>
     <p>The living layers on this page read <strong>live from our own server</strong> — the Supabase backend that already runs DD Chat and the DD Trade Network — so every visitor's ball shows the same living data, fetched fresh when the page loads. The People Lights member towns come from that server on every visit; the seed lights are read off the Seed Lights board's own published list. The quakes are fetched fresh from the USGS at its source — it <em>is</em> the source, so the page reads it there and prints the fetch time. Every live layer names its source; every static layer (the Earth picture, the relief colors, the elevation grid) is a file bundled right on this site, named on its card.</p>
     <h2>🛣️ THE DEEP ZOOM — STREETS ONLY</h2>
-    <p>Zoom all the way in on Earth and the view just keeps falling — ball, land, town, <strong>streets</strong> — one living view the whole way down, on the open street map. <strong>The satellite square is deleted</strong> (Destin's order): there is no boxed satellite screen anywhere in the Earth door — not in the zoom, not on the arrows.</p>
+    <p>Zoom all the way in on Earth and the view just keeps falling — ball, land, town, <strong>streets</strong> — one living view the whole way down. Deep in the dive, the <strong>real satellite pictures</strong> take over and carry it the rest of the way to the ground (USGS, Esri World Imagery, Sentinel-2, NASA — open libraries, never Google’s). Swap between streets and satellite any time with the buttons on the same screen. What stays deleted is the old <strong>satellite square</strong> — a boxed separate screen. The pictures live inside the dive now, not in a box.</p>
     <p class="note">Earth picture: NASA Blue Marble (public domain), saved right on this site — no hotlink. Street maps: OpenStreetMap. Nothing on this page is a promise of work, weather, or anything else.</p>
   </div>
   </div><!-- /layersPanel -->
@@ -2257,9 +2260,9 @@ function setZoom(z){
 var handoffAt=0;
 function zoomHandoff(){
   var now=performance.now(); if(now-handoffAt<1500) return; handoffAt=now;
-  openStreets();   /* streets view only — the satellite square is deleted, the dive just keeps falling */
+  openStreets();   /* the dive lands on streets, then satellite pictures carry the deep end — the boxed satellite square stays deleted */
   flat.z=15; flat.cx=null; flat.cy=null; renderFlat();
-  speakLine("Diving in \u2014 falling toward the streets, on the same screen. Keep pressing plus to drop the rest of the way down.");
+  speakLine("Diving in \u2014 falling toward the streets, on the same screen. Keep pressing plus: the satellite pictures carry the deep end, all the way down.");
 }
 function userZoomIn(f){
   if(f>1 && !worldMode && !eightOn && !layersOn && $("streetBox").hidden && zoom>=ZMAX-0.001){ zoomHandoff(); return; }
@@ -2389,10 +2392,13 @@ function renderAntarctica(gen){
   box.innerHTML=""; box.appendChild(im); im.src=url;
 }
 function setFlatView(v){
-  if(v==="satellite") v="streets";   /* the satellite square is deleted — nothing lands there anymore */
+  /* Dec 24, 2026 (Destin, walking it back): satellite PICTURES are welcome
+     on Earth again — as a layer inside this same dive stage. What stays
+     dead is the old boxed satellite SQUARE as a separate screen. */
   flat.view=v;
   var sat=(v==="satellite"), ant=(v==="antarctica");
   $("flatStreetsBtn").className="bigbtn"+(!sat&&!ant?" on":" dark");
+  var sb2=$("flatSatBtn"); if(sb2) sb2.className="bigbtn"+(sat?" on":" dark");
   var ab=$("flatAntBtn");
   ab.hidden=!(flat.lat<-58||ant);
   ab.className="bigbtn"+(ant?" on":" dark");
@@ -2419,10 +2425,12 @@ function setFlatView(v){
   box.addEventListener("pointercancel",function(){ drag=null; });
 })();
 $("flatStreetsBtn").onclick=function(){ setFlatView("streets"); speakLine("Streets — the flat street map of this spot, from OpenStreetMap."); };
+$("flatSatBtn").onclick=function(){ setFlatView("satellite"); speakLine("Satellite \u2014 real satellite pictures of this same ground, on the same screen. Sharpest first: USGS, Esri, Sentinel-2, NASA."); };
 /* (the SATELLITE button is deleted with the satellite square — Destin’s order) */
 $("flatAntBtn").onclick=function(){ setFlatView("antarctica"); speakLine("Antarctica — the polar view, from NASA GIBS public pictures."); };
 $("satInBtn").onclick=function(){
   if(flat.view==="antarctica"){ flat.antSpan=Math.max(262144,flat.antSpan/2); renderFlat(); return; }
+  if(flat.view==="streets"&&flat.z>=15){ setFlatView("satellite"); speakLine("Deep enough that the satellite pictures carry it from here \u2014 real photos of this ground, all the way down."); }
   var mx=flat.view==="streets"?19:18;
   if(flat.z<mx){ flat.z++; flat.cx=flat.cx==null?null:flat.cx*2; flat.cy=flat.cy==null?null:flat.cy*2; renderFlat(); }
   else speakLine("That's street level \u2014 as close as the open map libraries go.");

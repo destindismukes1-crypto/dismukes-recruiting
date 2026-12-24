@@ -188,6 +188,10 @@
     fab.setAttribute('aria-label', (playing ? 'Pause' : 'Play') + ' the song — J Truth, Show Mix');
   }
   function injectHeadBtn() {
+    /* Dec 24, 2026 (Destin): the homepage banner carries brand + Friends + menu
+       only — no song button up there. The song stays on the homepage through
+       the menu's PLAY THE SONG and the page's own prayer-hands button. */
+    if (/^\/(index\.html)?$/.test(location.pathname)) return;
     if (!document.getElementById('dd-song-headbtn')) {
       var menuBtn = document.querySelector('#menuBtn, .menu-btn');
       if (menuBtn && menuBtn.parentNode) menuBtn.parentNode.insertBefore(headBtn, menuBtn.nextSibling);

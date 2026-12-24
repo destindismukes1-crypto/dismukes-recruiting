@@ -18,15 +18,18 @@
   var path = location.pathname;
   if (/\/network\/?$/.test(path) || document.getElementById("appTabs")) return;
 
-  var tabs = [
+  var tabsLeft = [
     ["home", "🏠", "Home", "/", "Home — Dismukes Recruiting"],
     ["feed", "🕸️", "Feed", "/network/?tab=feed", "Feed — DD Trade Network"],
-    ["people", "👷", "People", "/network/?tab=people", "People — DD Trade Network"],
+    ["games", "🎮", "Games", "/games.html", "Games — the Break Room"],
     ["bid", "🏛️", "Bid", "/bid/rooms/", "Bid — all the bid rooms"],
-    ["rooms", "🛏️", "Rooms", "/per-diem-stays/", "Rooms — per diem stays"],
+    ["rooms", "🛏️", "Rooms", "/per-diem-stays/", "Rooms — per diem stays"]
+  ];
+  var tabsRight = [
     ["doors", "🚪", "Doors", "/network/?tab=doors", "Doors — all our doors"],
     ["market", "🧰", "Market", "/marketplace/", "Marketplace"],
-    ["hawk", "🦅", "Hawk", "/my-hawk/", "Hawk — my hawk"],
+    ["hawk", "🦅", "Hawk", "/hawks/", "Hawk — one page, all the hawks"],
+    ["chat", "💬", "Chat", "/ddchat/", "DD Chat"],
     ["me", "🤠", "Me", "/network/?tab=me", "Me — my profile"]
   ];
 
@@ -35,7 +38,10 @@
     if (/^\/(bid|bid-barn|all-boards-pass)(\/|$)/.test(p)) return "bid";
     if (/^\/per-diem-stays(\/|$)/.test(p)) return "rooms";
     if (/^\/marketplace(\/|$)/.test(p)) return "market";
-    if (/^\/(my-hawk|watchhawk|texthawk|cert-hawk|pay-hawk|failure-log|second-chance-seal|form-hawk|name-hawk|listing-hawk|watch-hawk-outbound|quiet-quote|jsa-builder|traffichawk|document-looker|pitch-hawk)(\/|$)/.test(p)) return "hawk";
+    if (/^\/(hawks|my-hawk|watchhawk|texthawk|cert-hawk|pay-hawk|failure-log|second-chance-seal|form-hawk|name-hawk|listing-hawk|watch-hawk-outbound|quiet-quote|jsa-builder|traffichawk|document-looker|pitch-hawk)(\/|$)/.test(p)) return "hawk";
+    if (/^\/globe(\/|$)/.test(p)) return "world";
+    if (/^\/games\.html$/.test(p) || /^\/games(\/|$)/.test(p)) return "games";
+    if (/^\/ddchat(\/|$)/.test(p)) return "chat";
     if (/^\/boards(\/|$)/.test(p)) return "doors";
     if (/^\/profile(\/|$)/.test(p)) return "people";
     return "";
@@ -95,11 +101,14 @@
       nav = document.createElement("nav");
       nav.id = "ddAppTabs";
       nav.setAttribute("aria-label", "DD Trade Network");
-      nav.innerHTML = tabs.map(function (t) {
+      function tabHtml(t) {
         return '<a data-dd-tab="' + t[0] + '" href="' + t[3] +
           '" aria-label="' + t[4] + '"><span aria-hidden="true">' +
           t[1] + "</span>" + t[2] + "</a>";
-      }).join("");
+      }
+      nav.innerHTML = '<div class="flowSide flowLeft">' + tabsLeft.map(tabHtml).join("") + '</div>' +
+        '<a class="world-tab" data-dd-tab="world" href="/globe/" aria-label="World — the one world, on the network"><span class="worldBall" aria-hidden="true">🌍</span><span class="worldLab">WORLD</span></a>' +
+        '<div class="flowSide flowRight">' + tabsRight.map(tabHtml).join("") + '</div>';
       document.body.appendChild(nav);
     }
     /* Every page turn is a plain full load (the old in-page song
@@ -265,10 +274,12 @@
     shell.id = "ddTopShell";
     shell.innerHTML =
       '<div class="dd-top-left"></div>' +
+      '<img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo">' +
       '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
-      '<span aria-hidden="true">🕸️</span><span class="dd-wm-stack">' +
+      '<span class="dd-wm-stack">' +
       '<span class="dd-wm-top">DISMUKES RECRUITING</span>' +
       '<span class="dd-wm-sub">DD TRADE NETWORK</span></span></a>' +
+      '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
       '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>';
     document.body.insertBefore(shell, document.body.firstChild);
     return shell;
@@ -278,35 +289,13 @@
      owner-only. It is appended ONLY after the saved session's own
      network profile answers kind === "owner" — guests and members
      never get the element at all, not greyed out, not present. */
-  function mountCommandTab() {
-    var nav = document.getElementById("ddAppTabs");
-    if (!nav || document.getElementById("ddCmdTab")) return;
-    liveSession(false).then(function (session) {
-      if (!session) return null;
-      return fetch(API + "/rest/v1/network_profiles?select=kind&owner_id=eq." +
-        encodeURIComponent(session.user.id), {
-        headers: { apikey: PUBLIC_KEY, Authorization: "Bearer " + session.access_token }
-      }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (rows) {
-          if (!rows || !rows.length || rows[0].kind !== "owner") return;
-          if (document.getElementById("ddCmdTab")) return;
-          var a = document.createElement("a");
-          a.id = "ddCmdTab";
-          a.href = "/command-center/";
-          a.setAttribute("aria-label", "Command Center — Destin's owner hub");
-          a.innerHTML = '<span aria-hidden="true">🎛️</span>Command';
-          nav.appendChild(a);
-          nav.classList.add("dd-has-cmd");
-        });
-    }).catch(function () { /* no answer, no tab — never guessed */ });
-  }
+  /* Dec 24, 2026 (Destin): Command Center is NOT a bottom-bar door — it lives inside Me on the network. The shell bar never carries it. */
 
   function mount() {
     if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
     mountBar();
     mountTopShell();
     mountBell();
-    mountCommandTab();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
