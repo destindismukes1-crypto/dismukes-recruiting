@@ -86,6 +86,20 @@
   .hivecard { margin:14px 0; border:2px solid #FF6A00; border-radius:12px; background:#180a02; padding:6px 18px 14px; text-align:left; }
   .hivecard h2 { color:#FFB37F; font-size:22px; }
   .hivestatus { text-align:center; color:#bbb; font-size:15px; margin:4px 0 0; }
+  /* ---------- WANDERING POLE / GRAVITY / SOUND POSTCARD CARDS ---------- */
+  .polecard { margin:14px 0; border:2px solid #B388FF; border-radius:12px; background:#0d0618; padding:6px 18px 14px; text-align:left; }
+  .polecard h2 { color:#CFA9FF; font-size:22px; }
+  .postcardx { margin:14px 0; border:2px solid #FF8A65; border-radius:12px; background:#180b06; padding:6px 18px 14px; text-align:left; }
+  .postcardx h2 { color:#FFB59D; font-size:22px; }
+  .postcardx audio { width:100%; margin:6px 0 4px; }
+  .polestatus,.gravstatus,.poststatus,.modelstatus { text-align:center; color:#bbb; font-size:15px; margin:4px 0 0; }
+  /* ---------- FIRST LIGHT ---------- */
+  .firstlight { margin:16px 0; border:2px solid #FFD21F; border-radius:12px; background:#141003; padding:6px 18px 14px; text-align:left; }
+  .firstlight h2 { color:#FFD21F; font-size:22px; }
+  .firstlight ol { font-size:18px; margin:8px 0; padding-left:26px; }
+  .firstlight li { margin:5px 0; }
+  /* ---------- THE MODEL ON THE BALL: spectrum ring canvas ---------- */
+  #ringCv { position:absolute; inset:-13%; width:126%; height:126%; pointer-events:none; z-index:5; }
   /* ---------- SATELLITE FLAT VIEW ---------- */
   .satbox { position:relative; width:100%; height:430px; overflow:hidden; background:#0a0f0a; }
   .satbox img { position:absolute; width:256px; height:256px; border:0; }
@@ -130,6 +144,7 @@
 
   <!-- ============ THE BALL STAGE ============ -->
   <div class="ballstage">
+    <canvas id="ringCv" hidden aria-hidden="true"></canvas>
     <div class="globe-wrap" id="globeWrap" aria-label="Spinning Earth globe. Drag to spin.">
       <canvas id="glCv"></canvas>
       <canvas id="dotsCv"></canvas>
@@ -161,6 +176,14 @@
     <p class="hdstatus" id="hdStatus" hidden>Real elevation &amp; ocean depth colors from NOAA ETOPO1 published survey data — a data layer from published surveys, not live sounding. Tap the ball to read the height or depth of a spot.</p>
     <button class="bigbtn dark" id="hiveBtn" type="button">🐝 THE HIVE: OFF</button>
     <p class="hivestatus" id="hiveStatus" hidden>The earth glows where humanity clusters. Source: NASA SEDAC — Gridded Population of the World, Version 4 (GPWv4): Population Density, Revision 11, year 2020 (CIESIN, Columbia University), from the published map via Wikimedia Commons. PUBLISHED DATA — not live tracking of anyone. The hive is the pattern of where people live — drawn from published maps. The sparks are ours, live.</p>
+    <button class="bigbtn dark" id="poleBtn" type="button">🧭 THE WANDERING POLE: OFF</button>
+    <p class="polestatus" id="poleStatus" hidden></p>
+    <button class="bigbtn dark" id="gravityBtn" type="button">🪐 THE GRAVITY FIELD: OFF</button>
+    <p class="gravstatus" id="gravStatus" hidden>Gravity is not the same everywhere: about <strong>9.78 m/s²</strong> at the equator and <strong>9.83 m/s²</strong> at the poles, and the field dimples over mountains and trenches. This coloring is the <strong>free-air gravity anomaly</strong> from the published global gravity grid of the <strong>Scripps Institution of Oceanography, UC San Diego</strong> (Sandwell, Smith &amp; collaborators, grid V34.1 — satellite altimetry over the oceans, built on the EGM2008-era gravity field), rendered on this site from the published grid data and bundled right here — never hotlinked. <strong>PUBLISHED MODEL DATA — not measured by your phone.</strong> (The live one is the Gravity door in the app, which reads your phone's own sensors.)</p>
+    <button class="bigbtn dark" id="postcardBtn" type="button">🔊 SOUND POSTCARDS: OFF</button>
+    <p class="poststatus" id="postStatus" hidden></p>
+    <button class="bigbtn dark" id="modelBtn" type="button">⭕ THE MODEL ON THE BALL: OFF</button>
+    <p class="modelstatus" id="modelStatus" hidden><strong>THE MODEL ON THE BALL</strong> — one of three versions of THE MODEL. A model is a true thing made small enough to hold.</p>
     <div class="row">
       <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
       <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
@@ -169,6 +192,13 @@
 
     <p class="countline" id="peopleCount">Seed lights: 0 · Member towns lit: checking…</p>
     <p class="townlist" id="townList"></p>
+
+    <!-- ============ FIRST LIGHT ============ -->
+    <div class="firstlight" id="firstLight">
+      <h2>🌅 FIRST LIGHT</h2>
+      <p class="note">The network's towns in the order the sun reaches them <strong>tomorrow</strong> — whose sunrise comes first. Read live from the same member list as the People Lights and computed fresh on every visit from each town's center, with the same sun-math family this page runs for day and night. <strong>Computed, not measured</strong> — every line says so.</p>
+      <div id="firstLightBody"><p>Reading the network's towns…</p></div>
+    </div>
 
     <!-- ============ THE BERMUDA TRIANGLE CARD ============ -->
     <div class="tricard" id="bermudaCard" hidden>
@@ -212,6 +242,22 @@
       <button class="bigbtn dark" id="hdCloseBtn" type="button">✕ CLOSE THE CARD</button>
     </div>
 
+    <!-- ============ THE WANDERING POLE CARD ============ -->
+    <div class="polecard" id="poleCard" hidden>
+      <h2 id="poleCardTitle"></h2>
+      <p id="poleCardText"></p>
+      <p class="note">Source: published north dip-pole positions from the 14th Generation International Geomagnetic Reference Field (IGRF-14) — the IGRF/NGDC pole-position series published by NOAA NCEI, tabulated by the British Geological Survey. These are published model and historical values; the end of the trail is the latest published position, not a live measurement.</p>
+      <button class="bigbtn dark" id="poleCloseBtn" type="button">✕ CLOSE THE CARD</button>
+    </div>
+
+    <!-- ============ THE SOUND POSTCARD CARD ============ -->
+    <div class="postcardx" id="postcardCard" hidden>
+      <h2 id="postcardCardTitle"></h2>
+      <div id="postcardCardBody"></div>
+      <p class="note">Sound postcards are recorded by DD Trade Network members and pinned to their town — towns only, never an exact spot. Read live from our own server (Supabase) when this layer is on.</p>
+      <button class="bigbtn dark" id="postcardCloseBtn" type="button">✕ CLOSE THE CARD</button>
+    </div>
+
     <div class="streetbox" id="streetBox" hidden>
       <div class="flatswitch">
         <button class="bigbtn on" id="flatStreetsBtn" type="button">🗺️ STREETS</button>
@@ -247,6 +293,16 @@
     <p>Turn <strong>THE HIVE</strong> on and the earth glows where humanity clusters — a heat-map of mankind: coasts, river valleys, and the great cities burn bright, and the empty places stay dark. The glow is built from <strong>published population-density data</strong>: <strong>NASA SEDAC — Gridded Population of the World, Version 4 (GPWv4): Population Density, Revision 11, year 2020</strong> (CIESIN, Columbia University), from the published map distributed via Wikimedia Commons, re-rendered on this site into a warm glow and bundled right here — never hotlinked. <strong>PUBLISHED DATA — not live tracking of anyone.</strong> The hive is the pattern of where people live — drawn from published maps. <strong>The sparks are ours, live:</strong> the People Lights and Seed Lights stay lit on top of the glow as individual sparks, the same live dots as always.</p>
     <h2>🌡️ THE HOTTEST PLACE + THE COLDEST</h2>
     <p>With <strong>HEIGHT &amp; DEPTH</strong> or <strong>THE HIVE</strong> on, three more dots ride the ball — the temperature extremes of the whole earth. <strong>Furnace Creek, Death Valley</strong>: 134°F (56.7°C) in 1913, the highest <strong>AIR</strong> temperature ever recorded. <strong>The Lut Desert, Iran</strong>: about 159°F (70.7°C), measured by satellite in 2005 (NASA MODIS) — the hottest <strong>LAND SURFACE</strong> ever measured. <strong>Vostok Station, Antarctica</strong>: −128.6°F (−89.2°C) in 1983, the coldest <strong>AIR</strong> temperature ever recorded. Tap a dot to read its card. One rule this page never breaks: <strong>air records and surface records are different kinds of measurement, and they are kept separate</strong> — an air thermometer in the shade and a satellite reading the ground itself are not the same number.</p>
+    <h2>🧭 THE WANDERING POLE</h2>
+    <p><strong>The north that moves.</strong> Turn <strong>THE WANDERING POLE</strong> on and the ball draws the magnetic north pole's published trail: a dotted path by decade from <strong>1900</strong> — about 70.5°N, 96.2°W in the Canadian Arctic — across the top of the world toward Siberia, ending at the <strong>latest published position (2025)</strong>. Tap a year dot to read where the pole stood. The positions are <strong>published model and historical values</strong> from the IGRF/NGDC pole-position series (NOAA NCEI), from the 14th Generation IGRF as tabulated by the British Geological Survey — the end of the trail is the latest <em>published</em> position, never a live measurement.</p>
+    <h2>🪐 THE GRAVITY FIELD</h2>
+    <p>Turn <strong>THE GRAVITY FIELD</strong> on and the ball is re-skinned with the Earth's uneven pull. Gravity is not the same everywhere: about <strong>9.78 m/s²</strong> at the equator and <strong>9.83 m/s²</strong> at the poles, and the field <strong>dimples over mountains and trenches</strong> — extra rock pulls harder, deep water and light crust pull softer. The coloring is the <strong>free-air gravity anomaly</strong> from the published global gravity grid of the <strong>Scripps Institution of Oceanography, UC San Diego</strong> (Sandwell, Smith &amp; collaborators, grid V34.1 — satellite altimetry over the oceans, built on the EGM2008-era gravity field), rendered on this site from the published grid data and bundled right here, never hotlinked. <strong>Published model data — not measured by your phone.</strong> The live one is the Gravity door in the app, which reads your phone's own sensors.</p>
+    <h2>🌅 FIRST LIGHT</h2>
+    <p>Under the ball, the <strong>FIRST LIGHT</strong> list lines up the network's own towns by whose <strong>sunrise comes first tomorrow</strong> — read live from the same member list as the People Lights, computed fresh on every visit from each town's center with the same sun-math family as the day/night shading. Computed, not measured, and labeled that way on every line. If the member list cannot be read, the list says <strong>CAN'T TELL</strong> rather than showing stale towns.</p>
+    <h2>🔊 SOUND POSTCARDS</h2>
+    <p>A member of the network can record up to <strong>15 seconds of their place</strong> — rain, frogs, a yard at shift-change — and pin it to their <strong>town</strong> on the ball; tap the town and you hear the place. Towns only, never an exact spot. <strong>Honest state of the road:</strong> the recording door on the network and the pins on this ball are both built, and they open the day the postcard table lands on our server (one dashboard paste, Destin's hand — migration 077). Until then this layer shows its waiting state and <strong>zero pins — none are faked</strong>.</p>
+    <h2>⭕ THE MODEL ON THE BALL</h2>
+    <p>Turn <strong>THE MODEL ON THE BALL</strong> on and the earth wears its rings as one composed view: <strong>THE HIVE</strong> and <strong>DAY/NIGHT</strong> come on together, and <strong>THE SPECTRUM RING</strong> circles the ball with the bands in their true order — long radio → FM → Wi-Fi → infrared → visible → ultraviolet → X-ray — under its plate: <strong>THE MODEL ON THE BALL — one of three versions of THE MODEL. A model is a true thing made small enough to hold.</strong> It composes layers this page already runs; it adds no new data and claims none. Turn it off and your own layer choices come back exactly as you left them.</p>
     <h2>📡 LIVE FROM OUR OWN SERVER</h2>
     <p>The living layers on this page read <strong>live from our own server</strong> — the Supabase backend that already runs DD Chat and the DD Trade Network — so every visitor's ball shows the same living data, fetched fresh when the page loads. The People Lights member towns come from that server on every visit; the seed lights are read off the Seed Lights board's own published list. The quakes are fetched fresh from the USGS at its source — it <em>is</em> the source, so the page reads it there and prints the fetch time. Every live layer names its source; every static layer (the Earth picture, the relief colors, the elevation grid) is a file bundled right on this site, named on its card.</p>
     <h2>🛰️ SATELLITE — THE DEEP ZOOM</h2>
@@ -280,6 +336,10 @@ var bermudaOn=false;
 var quakeOn=false;
 var hdOn=false;
 var hiveOn=false;
+var poleOn=false;
+var gravityOn=false;
+var postcardOn=false;
+var modelOn=false;
 var eightOn=false;
 var interacting=false, lastTouchEnd=0;
 
@@ -457,7 +517,8 @@ function loadPeople(){
     memberTowns=out;
     lastProfileCount=rows?rows.length:0; lastPeopleLoaded=true;
     paintPeopleCount(lastProfileCount,true);
-  }).catch(function(){ memberTowns=[]; lastPeopleLoaded=false; paintPeopleCount(0,false); });
+    renderFirstLight();
+  }).catch(function(){ memberTowns=[]; lastPeopleLoaded=false; paintPeopleCount(0,false); renderFirstLight(); });
 }
 function paintPeopleCount(profileCount,loaded){
   var el=$("peopleCount");
@@ -694,6 +755,7 @@ function loadHiveTexture(){
 function applyBallTexture(){
   if(!glOK) return;
   if(hiveOn && hiveTexState==="ready" && hiveTexImg){ setTexture(hiveTexImg); return; }
+  if(gravityOn && gravTexState==="ready" && gravTexImg){ setTexture(gravTexImg); return; }
   if(hdOn && hdTexState==="ready" && hdTexImg){ setTexture(hdTexImg); return; }
   if(earthTexSrc) setTexture(earthTexSrc);
 }
@@ -726,10 +788,310 @@ function drawTempPoints(ctx,m,R,cx,cy){
   });
 }
 
+/* ================= THE WANDERING POLE ================= */
+/* The magnetic north pole's published trail, by decade, from the
+   IGRF/NGDC pole-position series: north dip-pole positions from the
+   14th Generation International Geomagnetic Reference Field (IGRF-14),
+   published by NOAA NCEI and tabulated by the British Geological
+   Survey (geomag.bgs.ac.uk/education/poles.html, fetched Dec 23 2026).
+   Published model and historical values — the 2025 end of the trail
+   is the latest PUBLISHED position, never a live measurement. */
+var POLE_TRAIL=[
+ {y:1900,lat:70.46,lon:-96.19},{y:1910,lat:70.79,lon:-96.72},
+ {y:1920,lat:71.34,lon:-97.39},{y:1930,lat:72.27,lon:-98.69},
+ {y:1940,lat:73.30,lon:-99.87},{y:1950,lat:74.64,lon:-100.86},
+ {y:1960,lat:75.30,lon:-101.03},{y:1970,lat:75.88,lon:-100.98},
+ {y:1980,lat:76.91,lon:-101.68},{y:1990,lat:78.09,lon:-103.68},
+ {y:2000,lat:80.97,lon:-109.64},{y:2010,lat:85.02,lon:-132.84},
+ {y:2020,lat:86.49,lon:162.80},{y:2025,lat:85.73,lon:138.65}
+];
+var poleScreen=null;        /* [{x,y,p}...] in CSS px, front-facing year dots only */
+function drawPole(ctx,m,R,cx,cy){
+  poleScreen=[];
+  var vecs=POLE_TRAIL.map(function(p){ return llToVec(p.lat,p.lon); });
+  /* the dotted path: small dots slerped between each pair of years */
+  ctx.fillStyle="#CFA9FF";
+  for(var e=0;e<vecs.length-1;e++){
+    for(var s=0;s<=20;s++){
+      if(s%2) continue;                    /* every other step = the dots */
+      var v=applyR(m,slerpVec(vecs[e],vecs[e+1],s/20));
+      if(v[2]<0.02) continue;
+      ctx.beginPath(); ctx.arc(cx+v[0]*R,cy-v[1]*R,1.7*DPR,0,7); ctx.fill();
+    }
+  }
+  /* the year dots, labeled — the end of the trail gets a ring */
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(11*DPR)+"px Georgia,serif";
+  POLE_TRAIL.forEach(function(p,i){
+    var v=applyR(m,vecs[i]);
+    if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R, last=(i===POLE_TRAIL.length-1);
+    ctx.fillStyle="#B388FF"; ctx.beginPath(); ctx.arc(x,y,(last?4.4:3.4)*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(x,y,1.6*DPR,0,7); ctx.fill();
+    if(last){ ctx.strokeStyle="#CFA9FF"; ctx.lineWidth=2*DPR;
+      ctx.beginPath(); ctx.arc(x,y,8*DPR,0,7); ctx.stroke(); }
+    ctx.fillStyle="#E6D6FF"; ctx.shadowColor="#000"; ctx.shadowBlur=4*DPR;
+    ctx.fillText(last?"2025 · LATEST PUBLISHED":String(p.y),x,y-12*DPR); ctx.shadowBlur=0;
+    poleScreen.push({x:x/DPR, y:y/DPR, p:p});
+  });
+}
+function openPoleCard(p){
+  var where=Math.abs(p.lat).toFixed(2)+"° North, "+Math.abs(p.lon).toFixed(2)+"° "+(p.lon>=0?"East":"West");
+  $("poleCardTitle").textContent="🧭 "+p.y+" — "+where;
+  $("poleCardText").textContent=(p.y===2025
+    ? "The latest published position of the magnetic north pole — the end of the trail as published today. A published model value (IGRF-14), not a live measurement: the pole keeps moving, and the next published position will move this dot."
+    : "In "+p.y+" the magnetic north pole stood here, by the published IGRF record — a published model/historical value, not a spot anyone measured that day with this page.");
+  $("poleCard").hidden=false;
+  $("poleCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function paintPoleStatus(){
+  var el=$("poleStatus"); if(!poleOn){ el.hidden=true; return; }
+  el.hidden=false;
+  el.textContent="🧭 THE WANDERING POLE — the north that moves. The magnetic north pole's published trail by decade, 1900 → 2025, ending at the latest published position. Source: IGRF-14 dip-pole positions — the IGRF/NGDC pole-position series published by NOAA NCEI, tabulated by the British Geological Survey. Published model and historical values — not a live measurement. Tap a year dot on the ball to read it.";
+}
+
+/* ================= THE GRAVITY FIELD ================= */
+/* A coloring of the ball from PUBLISHED gravity-model data: the
+   free-air gravity anomaly of the Scripps Institution of
+   Oceanography (UC San Diego) global gravity grid, V34.1 (Sandwell,
+   Smith & collaborators — satellite altimetry over the oceans, built
+   on the EGM2008-era gravity field), rendered locally from the
+   published grid data (topex.ucsd.edu) into an equirectangular
+   texture and bundled as gravity.jpg — never hotlinked, loaded only
+   on first activation. PUBLISHED MODEL DATA — not measured by the
+   visitor's phone; the app's Gravity door is the live one. */
+var gravTexImg=null, gravTexState="idle";   /* idle | loading | ready | failed */
+function loadGravityTexture(){
+  if(gravTexState==="loading"||gravTexState==="ready") return;
+  gravTexState="loading";
+  var im=new Image();
+  im.onload=function(){ gravTexImg=im; gravTexState="ready"; applyBallTexture(); };
+  im.onerror=function(){
+    gravTexState="failed";
+    if(gravityOn) $("gravStatus").textContent="🪐 THE GRAVITY FIELD: the published gravity map could not be loaded on this phone — data not loaded, and no coloring is shown rather than a faked one.";
+  };
+  im.src="gravity.jpg";
+}
+
+/* ================= FIRST LIGHT ================= */
+/* The network's towns sorted by whose sunrise comes FIRST tomorrow.
+   Towns come from the same live read as the People Lights
+   (memberTowns, from our Supabase network_directory). Sunrise uses
+   the classic almanac algorithm — the same sun-math family as this
+   page's day/night shading — computed fresh on every visit from each
+   town's center. Computed, not measured, and labeled that way.
+   If the live read failed, the list says CAN'T TELL — never stale. */
+function sunriseUtcHours(lat,lon,dateUtc){
+  var start=Date.UTC(dateUtc.getUTCFullYear(),0,0);
+  var N=Math.floor((dateUtc.getTime()-start)/86400000);
+  var lngHour=lon/15;
+  var t=N+(6-lngHour)/24;                       /* sunrise approximation pass */
+  var M=(0.9856*t)-3.289;
+  var L=M+1.916*Math.sin(M*Math.PI/180)+0.020*Math.sin(2*M*Math.PI/180)+282.634;
+  L=((L%360)+360)%360;
+  var RA=Math.atan(0.91764*Math.tan(L*Math.PI/180))*180/Math.PI;
+  RA=((RA%360)+360)%360;
+  RA+=(Math.floor(L/90)*90-Math.floor(RA/90)*90);
+  RA/=15;
+  var sinDec=0.39782*Math.sin(L*Math.PI/180);
+  var cosDec=Math.cos(Math.asin(sinDec));
+  var cosH=(Math.cos(90.833*Math.PI/180)-sinDec*Math.sin(lat*Math.PI/180))/(cosDec*Math.cos(lat*Math.PI/180));
+  if(cosH>1||cosH<-1) return null;              /* polar day or polar night */
+  var H=(360-Math.acos(cosH)*180/Math.PI)/15;
+  var T=H+RA-0.06571*t-6.622;
+  var UT=T-lngHour;
+  return ((UT%24)+24)%24;
+}
+function fmtHours(h){
+  var hh=Math.floor(h), mm=Math.floor((h-hh)*60+0.5);
+  if(mm===60){ mm=0; hh=(hh+1)%24; }
+  return (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;
+}
+function renderFirstLight(){
+  var box=$("firstLightBody"); if(!box) return;
+  if(!lastPeopleLoaded){
+    box.innerHTML="<p><strong>CAN'T TELL</strong> — the member list could not be read just now, so no sunrise list is shown rather than a stale one.</p>";
+    return;
+  }
+  if(!memberTowns.length){
+    box.innerHTML="<p>No member towns are lit yet, so there is no first-light list. Nothing is made up to fill it.</p>";
+    return;
+  }
+  var now=new Date();
+  var tom=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1));
+  var rows=memberTowns.map(function(t){ return {t:t, rise:sunriseUtcHours(t.lat,t.lon,tom)}; });
+  var dated=rows.filter(function(r){ return r.rise!==null; });
+  var polar=rows.filter(function(r){ return r.rise===null; });
+  dated.sort(function(a,b){ return a.rise-b.rise; });
+  var dayName=tom.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric",timeZone:"UTC"});
+  var html="<p><strong>"+dated.length+" town"+(dated.length===1?"":"s")+"</strong> — tomorrow, "+dayName+" (UTC date). First light first:</p><ol>";
+  dated.forEach(function(r){
+    var solar=((r.rise+r.t.lon/15)%24+24)%24;
+    html+="<li><strong>"+r.t.name+"</strong> — sunrise ≈ "+fmtHours(r.rise)+" UTC · "+fmtHours(solar)+" local solar time (computed from the town center)</li>";
+  });
+  html+="</ol>";
+  polar.forEach(function(r){
+    html+="<p class='note'>"+r.t.name+": the sun does not rise there tomorrow (or never sets) — polar day or night, so it has no sunrise to list.</p>";
+  });
+  box.innerHTML=html;
+}
+
+/* ================= SOUND POSTCARDS (globe side) ================= */
+/* Pins read LIVE from our own Supabase table sound_postcards
+   (migration 077) with the publishable key — the same road the
+   People Lights read. HONEST STATES: if the table is not on the
+   server yet (it answers 404 / PGRST205), the layer shows its
+   waiting state and ZERO pins — no postcard is ever faked. Audio
+   plays from the public sound-postcards storage bucket. Towns only:
+   a row pins to a town only if the town is in this page's town
+   table — the same table the People Lights use. */
+var SB_KEY="sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+var SB_BASE="https://wwqorezsjerwpizvindp.supabase.co";
+var postcardState="idle";   /* idle | loading | ready | missing | error */
+var postcardsByTown={};     /* town name -> {town:{name,lat,lon}, rows:[...]} */
+var postcardUnplaced=0;     /* rows whose town this page cannot place yet */
+var postcardScreen=null;    /* [{x,y,town,rows}...] in CSS px */
+function paintPostStatus(){
+  var el=$("postStatus"); if(!postcardOn){ el.hidden=true; return; }
+  el.hidden=false;
+  if(postcardState==="ready"){
+    var towns=Object.keys(postcardsByTown).length;
+    var n=0; Object.keys(postcardsByTown).forEach(function(k){ n+=postcardsByTown[k].rows.length; });
+    el.textContent="🔊 SOUND POSTCARDS: "+n+" postcard"+(n===1?"":"s")+" pinned to "+towns+" town"+(towns===1?"":"s")
+      +" — tap a ♪ town on the ball to hear the place."
+      +(postcardUnplaced?" ("+postcardUnplaced+" more sit in towns this page cannot place on the ball yet — counted, not hidden.)":"")
+      +" Source: our own server (Supabase), read live just now.";
+  } else if(postcardState==="missing"){
+    el.textContent="🔊 SOUND POSTCARDS: the postcard road is built; it opens when the table lands on our server. No pins are shown — and none are faked.";
+  } else if(postcardState==="error"){
+    el.textContent="🔊 SOUND POSTCARDS: the postcard table could not be read just now — no pins are shown rather than guessed ones.";
+  } else {
+    el.textContent="🔊 SOUND POSTCARDS: reading the postcard table on our server…";
+  }
+}
+function fetchPostcards(){
+  postcardState="loading"; paintPostStatus();
+  fetch(SB_BASE+"/rest/v1/sound_postcards?select=id,profile_id,town,storage_path,created_at&order=created_at.desc&limit=200",{
+    headers:{"apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY}
+  }).then(function(r){
+    if(r.status===404){ postcardState="missing"; postcardsByTown={}; postcardUnplaced=0; paintPostStatus(); return null; }
+    if(!r.ok) throw new Error("bad");
+    return r.json();
+  }).then(function(rows){
+    if(!rows) return;
+    var by={}, un=0;
+    rows.forEach(function(row){
+      var t=TOWNS[normPlace(row&&row.town)];
+      if(!t){ un++; return; }
+      if(!by[t.name]) by[t.name]={town:t, rows:[]};
+      by[t.name].rows.push(row);
+    });
+    postcardsByTown=by; postcardUnplaced=un;
+    postcardState="ready"; paintPostStatus();
+  }).catch(function(){
+    if(postcardState==="loading"){ postcardState="error"; paintPostStatus(); }
+  });
+}
+function drawPostcards(ctx,m,R,cx,cy){
+  postcardScreen=[];
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
+  Object.keys(postcardsByTown).forEach(function(name){
+    var g=postcardsByTown[name], t=g.town;
+    var v=applyR(m,llToVec(t.lat,t.lon));
+    if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R;
+    var gr=ctx.createRadialGradient(x,y,0,x,y,14*DPR);
+    gr.addColorStop(0,"rgba(255,170,140,0.95)"); gr.addColorStop(0.4,"rgba(255,110,64,0.55)"); gr.addColorStop(1,"rgba(255,110,64,0)");
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(x,y,14*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#FF8A65"; ctx.beginPath(); ctx.arc(x,y,4.6*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="bold "+Math.round(10*DPR)+"px Georgia,serif";
+    ctx.fillText("♪",x,y+3.4*DPR);
+    ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
+    ctx.fillStyle="#FFB59D"; ctx.shadowColor="#000"; ctx.shadowBlur=4*DPR;
+    ctx.fillText(t.name+" ♪",x,y-16*DPR); ctx.shadowBlur=0;
+    postcardScreen.push({x:x/DPR, y:y/DPR, town:t, rows:g.rows});
+  });
+}
+function openPostcardCard(town,rows){
+  $("postcardCardTitle").textContent="🔊 "+town.name+" — SOUND POSTCARDS";
+  var html="";
+  rows.forEach(function(row){
+    var d=new Date(row.created_at);
+    html+="<p class='note' style='margin-bottom:2px;'>Recorded "+(isNaN(d)?"":d.toLocaleDateString())+" — a member's sound of this town:</p>"
+      +"<audio controls preload='none' src='"+SB_BASE+"/storage/v1/object/public/sound-postcards/"+row.storage_path+"'></audio>";
+  });
+  $("postcardCardBody").innerHTML=html||"<p>No postcards here yet.</p>";
+  $("postcardCard").hidden=false;
+  $("postcardCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+/* ================= THE MODEL ON THE BALL ================= */
+/* A composed mode, not a data layer: turning it ON sets THE HIVE +
+   DAY/NIGHT on and draws THE SPECTRUM RING around the ball; turning
+   it OFF restores the visitor's previous layer choices (saved on
+   the way in). It adds no new data and claims none. */
+var SPECTRUM=[
+ {label:"LONG RADIO",color:"#B388FF"},
+ {label:"FM RADIO",color:"#64B5F6"},
+ {label:"WI-FI",color:"#4DB6AC"},
+ {label:"INFRARED",color:"#E53935"},
+ {label:"VISIBLE",color:"#FDD835"},
+ {label:"ULTRAVIOLET",color:"#AB47BC"},
+ {label:"X-RAY",color:"#ECEFF1"}
+];
+var modelSaved=null;   /* {hive, gravity, mode} — the visitor's own choices */
+function setModel(on){
+  if(on===modelOn) return;
+  if(on){
+    modelSaved={hive:hiveOn, gravity:gravityOn, mode:mode};
+    modelOn=true;
+    if(gravityOn) $("gravityBtn").click();      /* gravity skin yields to the hive skin in the model */
+    if(!hiveOn) $("hiveBtn").click();
+    if(mode!=="daynight") setMode("daynight");
+  } else {
+    modelOn=false;
+    var s=modelSaved||{hive:false,gravity:false,mode:"daynight"}; modelSaved=null;
+    if(hiveOn!==s.hive) $("hiveBtn").click();
+    if(gravityOn!==s.gravity) $("gravityBtn").click();
+    if(mode!==s.mode) setMode(s.mode);
+  }
+  $("modelBtn").className="bigbtn dark"+(modelOn?" on":"");
+  $("modelBtn").textContent=modelOn?"⭕ THE MODEL ON THE BALL: ON":"⭕ THE MODEL ON THE BALL: OFF";
+  $("modelStatus").hidden=!modelOn;
+  $("ringCv").hidden=!modelOn;
+  if(!modelOn){ var c=$("ringCv").getContext("2d"); if(c) c.clearRect(0,0,$("ringCv").width,$("ringCv").height); }
+}
+function drawRing(){
+  var cv=$("ringCv"); if(!cv||!cv.width) return;
+  var ctx=cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if(!modelOn||eightOn) return;
+  var W=cv.width, cx=W/2, cy=W/2, R=W*0.408, band=W*0.030;
+  var n=SPECTRUM.length;
+  ctx.textBaseline="middle";
+  for(var i=0;i<n;i++){
+    var a0=-Math.PI/2+i*(2*Math.PI/n)+0.022, a1=-Math.PI/2+(i+1)*(2*Math.PI/n)-0.022;
+    ctx.beginPath(); ctx.arc(cx,cy,R,a0,a1);
+    if(SPECTRUM[i].label==="VISIBLE"){
+      var g=ctx.createLinearGradient(cx-R,0,cx+R,0);
+      g.addColorStop(0,"#E53935"); g.addColorStop(0.25,"#FB8C00"); g.addColorStop(0.5,"#FDD835");
+      g.addColorStop(0.75,"#43A047"); g.addColorStop(1,"#5E35B1");
+      ctx.strokeStyle=g;
+    } else ctx.strokeStyle=SPECTRUM[i].color;
+    ctx.lineWidth=band; ctx.stroke();
+    var am=(a0+a1)/2, lx=cx+Math.cos(am)*(R+band*1.25), ly=cy+Math.sin(am)*(R+band*1.25);
+    ctx.fillStyle=SPECTRUM[i].color;
+    ctx.font="bold "+Math.round(W*0.024)+"px Arial,Helvetica,sans-serif";
+    ctx.textAlign=Math.cos(am)>0.35?"left":(Math.cos(am)<-0.35?"right":"center");
+    ctx.shadowColor="#000"; ctx.shadowBlur=4;
+    ctx.fillText(SPECTRUM[i].label,lx,ly); ctx.shadowBlur=0;
+  }
+}
+
 /* ================= DRAW ================= */
 function resize(){
   var w=wrap.clientWidth||300; sizeCss=w; DPR=Math.min(window.devicePixelRatio||1,2);
   [glCv,dotsCv].forEach(function(cv){ cv.width=Math.round(w*DPR); cv.height=Math.round(w*DPR); });
+  var rc=$("ringCv"); if(rc){ rc.width=Math.round(w*1.26*DPR); rc.height=Math.round(w*1.26*DPR); }
   if(gl) gl.viewport(0,0,glCv.width,glCv.height);
 }
 window.addEventListener("resize",resize);
@@ -851,6 +1213,8 @@ function drawDots(m){
   if(quakeOn) drawQuakes(ctx,m,R,cx,cy); else quakeScreen=null;
   if(hdOn) drawHdPoints(ctx,m,R,cx,cy); else hdScreen=null;
   if(hdOn||hiveOn) drawTempPoints(ctx,m,R,cx,cy); else tempScreen=null;
+  if(poleOn) drawPole(ctx,m,R,cx,cy); else poleScreen=null;
+  if(postcardOn && postcardState==="ready") drawPostcards(ctx,m,R,cx,cy); else postcardScreen=null;
   if(!peopleOn) return;
   var dots=SEED_TOWNS.concat(memberTowns);
   ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
@@ -870,6 +1234,7 @@ var sunCache=null, sunAt=0;
 function frame(){
   requestAnimationFrame(frame);
   drawCompass();
+  if(modelOn) drawRing();
   if(eightOn) return;
   var now=Date.now();
   if(!interacting && now-lastTouchEnd>4000){ centerLon+=0.045; if(centerLon>180)centerLon-=360; }
@@ -948,6 +1313,42 @@ $("heightBtn").onclick=function(){
   }
 };
 $("hdCloseBtn").onclick=function(){ $("hdCard").hidden=true; };
+$("poleBtn").onclick=function(){
+  poleOn=!poleOn;
+  this.className="bigbtn dark"+(poleOn?" on":"");
+  this.textContent=poleOn?"🧭 THE WANDERING POLE: ON":"🧭 THE WANDERING POLE: OFF";
+  paintPoleStatus();
+  if(!poleOn){ $("poleCard").hidden=true; poleScreen=null; }
+};
+$("poleCloseBtn").onclick=function(){ $("poleCard").hidden=true; };
+$("gravityBtn").onclick=function(){
+  gravityOn=!gravityOn;
+  this.className="bigbtn dark"+(gravityOn?" on":"");
+  this.textContent=gravityOn?"🪐 THE GRAVITY FIELD: ON":"🪐 THE GRAVITY FIELD: OFF";
+  $("gravStatus").hidden=!gravityOn;
+  if(gravityOn){
+    if(gravTexState==="failed"){ gravTexState="idle"; $("gravStatus").innerHTML=GRAV_STATUS_HTML; }
+    loadGravityTexture();
+    applyBallTexture();
+  } else {
+    applyBallTexture();
+  }
+};
+$("postcardBtn").onclick=function(){
+  postcardOn=!postcardOn;
+  this.className="bigbtn dark"+(postcardOn?" on":"");
+  this.textContent=postcardOn?"🔊 SOUND POSTCARDS: ON":"🔊 SOUND POSTCARDS: OFF";
+  if(postcardOn){
+    paintPostStatus();
+    if(postcardState==="idle"||postcardState==="missing"||postcardState==="error") fetchPostcards();
+  } else {
+    $("postStatus").hidden=true;
+    $("postcardCard").hidden=true; postcardScreen=null;
+  }
+};
+$("postcardCloseBtn").onclick=function(){ $("postcardCard").hidden=true; };
+$("modelBtn").onclick=function(){ setModel(!modelOn); };
+var GRAV_STATUS_HTML=$("gravStatus").innerHTML;
 $("hiveBtn").onclick=function(){
   hiveOn=!hiveOn;
   this.className="bigbtn dark"+(hiveOn?" on":"");
@@ -1094,6 +1495,26 @@ function endPointer(e){
       if(d<=16 && d<tD){ tBest=s; tD=d; }
     });
     if(tBest){ openHdCard("🌡️ "+tBest.p.name, tBest.p.text, TEMP_SOURCE); tempHit=true; }
+  }
+  /* a tap on a Wandering Pole year dot opens its card */
+  if(isTap && poleOn && !eightOn && poleScreen && poleScreen.length){
+    var pr=wrap.getBoundingClientRect();
+    var px2=e.clientX-pr.left, py2=e.clientY-pr.top, pBest=null, pD=1e9;
+    poleScreen.forEach(function(s){
+      var d=Math.hypot(px2-s.x,py2-s.y);
+      if(d<=16 && d<pD){ pBest=s; pD=d; }
+    });
+    if(pBest) openPoleCard(pBest.p);
+  }
+  /* a tap on a Sound Postcard town pin opens its card and plays the place */
+  if(isTap && postcardOn && !eightOn && postcardScreen && postcardScreen.length){
+    var sr=wrap.getBoundingClientRect();
+    var sx=e.clientX-sr.left, sy=e.clientY-sr.top, sBest=null, sD=1e9;
+    postcardScreen.forEach(function(s){
+      var d=Math.hypot(sx-s.x,sy-s.y);
+      if(d<=18 && d<sD){ sBest=s; sD=d; }
+    });
+    if(sBest) openPostcardCard(sBest.town,sBest.rows);
   }
   /* a tap (not a drag) inside the drawn triangle opens its card */
   if(bermudaOn && !eightOn && triScreen && isTap){

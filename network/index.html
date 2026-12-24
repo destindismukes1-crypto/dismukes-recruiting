@@ -987,6 +987,10 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 <button class="bigbtn" type="button" id="messageDestinOpen" aria-expanded="false">✉️ MESSAGE DESTIN</button>
 <h2>✅ Your profile</h2>
 <div class="card" id="myProfileCard"></div>
+<div class="card" id="soundCard">
+<h3>🔊 SOUND POSTCARDS</h3>
+<div id="soundCardBox"><p>Loading your postcard door…</p></div>
+</div>
 <div id="companyNext"></div>
 <div id="readyBoardCard"></div>
 <div id="finishFlow"></div>
@@ -1053,6 +1057,10 @@ body:not([data-people="owner"]) [data-feed-next="people"]{display:none!important
 <h3>🌅 TODAY</h3>
 <div id="todayBox"><p>Loading today…</p></div>
 <p class="status" id="todayStatus" role="status" aria-live="polite"></p>
+</div>
+<div class="card" id="sameMoonCard">
+<h3>🌕 SAME MOON</h3>
+<div id="sameMoonBox"><p>Reading tonight's moon…</p></div>
 </div>
 <div class="card" id="exploreCard">
 <h3>🔎 NETWORK SEARCH</h3>
@@ -3071,7 +3079,7 @@ function paintCompanyNext(){var box=el("companyNext");if(!box)return;
  var pb=box.querySelector("[data-company-publish]");
  if(pb)pb.onclick=function(){saveProfile(true);};}
 function renderMine(p){ddPeopleGate();renderPostIdentity();
- el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); renderJobDoors(); renderHoursLog(); paintSunUp(); paintReadyBoard(); paintMeExtras(); ddPaintReferral(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
+ el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); renderJobDoors(); renderHoursLog(); paintSunUp(); paintReadyBoard(); paintMeExtras(); ddPaintReferral(); renderSameMoon(); paintSoundCard(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
@@ -8144,6 +8152,215 @@ function linkProblem(detail){
  var msg="⚠️ That sign-in link did not sign you in"+(detail?": "+detail:"")+". Send one fresh link below, then tap only the newest email. Do not reuse the old link.";
  el("linkStatus").className="status error";el("linkStatus").textContent=msg;
  el("authStatus").className="status error";el("authStatus").textContent=msg;}
+/* ================= SAME MOON + SOUND POSTCARDS (Dec 23, 2026) =================
+   SAME MOON: tonight's moon computed in the browser from the standard
+   synodic cycle (phase name + illumination), labeled computed. For a
+   signed-in member whose profile names a town, the card also names
+   the first other public member whose town's night overlaps theirs
+   tonight with the moon up over both towns — computed from both town
+   centers with a low-precision lunar-position algorithm (Schlyter's
+   simplified elements), never faked: if nobody qualifies, the card
+   says so and names nobody. Names and towns come only from the
+   public network_directory door — the same fields the network shows.
+   SOUND POSTCARDS: a signed-in member records up to 15 seconds of
+   their place in the browser (MediaRecorder, hard cap enforced) and
+   pins it to their TOWN on the world globe. The server half is
+   migration 077 (table sound_postcards + public bucket
+   sound-postcards) — until that paste lands on our server, a submit
+   honestly reports that nothing was saved. Nothing is faked. */
+var DD_TOWNS={
+ "greeneville tn":{name:"Greeneville, TN",lat:36.163,lon:-82.831},
+ "griffin ga":{name:"Griffin, GA",lat:33.247,lon:-84.264},
+ "houston tx":{name:"Houston, TX",lat:29.760,lon:-95.370},
+ "kalamazoo mi":{name:"Kalamazoo, MI",lat:42.292,lon:-85.587},
+ "louisville ga":{name:"Louisville, GA",lat:33.004,lon:-82.404},
+ "mineral well tx":{name:"Mineral Wells, TX",lat:32.808,lon:-98.101},
+ "mineral wells tx":{name:"Mineral Wells, TX",lat:32.808,lon:-98.101},
+ "morristown tn":{name:"Morristown, TN",lat:36.214,lon:-83.295},
+ "newport news va":{name:"Newport News, VA",lat:37.087,lon:-76.473},
+ "newport tn":{name:"Newport, TN",lat:35.967,lon:-83.187},
+ "pascagoula ms":{name:"Pascagoula, MS",lat:30.351,lon:-88.556},
+ "west palm beach fl":{name:"West Palm Beach, FL",lat:26.705,lon:-80.036}
+};
+var DD_STATE_WORDS={tennessee:"tn",texas:"tx",georgia:"ga",michigan:"mi",mississippi:"ms",florida:"fl",virginia:"va"};
+function ddNormPlace(s){
+ var t=String(s||"").toLowerCase().replace(/[.,]/g," ").replace(/\s+/g," ").trim();
+ Object.keys(DD_STATE_WORDS).forEach(function(w){ t=t.replace(new RegExp("\\b"+w+"\\b","g"),DD_STATE_WORDS[w]); });
+ return t;
+}
+function ddMoonPhase(now){
+ var syn=29.530588853;
+ var days=(now.getTime()-Date.UTC(2000,0,6,18,14))/86400000;
+ var age=((days%syn)+syn)%syn;
+ var illum=(1-Math.cos(2*Math.PI*age/syn))/2;
+ var names=["New Moon","Waxing Crescent","First Quarter","Waxing Gibbous","Full Moon","Waning Gibbous","Last Quarter","Waning Crescent"];
+ return {age:age,illum:illum,name:names[Math.floor(((age/syn)*8+0.5))%8]};
+}
+/* Low-precision geocentric moon altitude (degrees) for a place and
+   instant — Schlyter's simplified lunar elements, no topocentric
+   correction. Good enough to say whether the moon is up; labeled
+   computed/approximate wherever it is used. */
+function ddMoonAltDeg(when,lat,lon){
+ function rev(x){ x=x%360; return x<0?x+360:x; }
+ /* day number: days since 1999 Dec 31, 0h UT (Schlyter's d) */
+ var d=(Date.UTC(when.getUTCFullYear(),when.getUTCMonth(),when.getUTCDate())-Date.UTC(1999,11,31))/86400000
+      +(when.getUTCHours()+when.getUTCMinutes()/60+when.getUTCSeconds()/3600)/24;
+ var Nm=rev(125.1228-0.0529538083*d), im=5.1454, wm=rev(318.0634+0.1643573223*d),
+     am=60.2666, em=0.054900, Mm=rev(115.3654+13.0649929509*d);
+ var E=Mm+em*(180/Math.PI)*Math.sin(Mm*Math.PI/180)*(1+em*Math.cos(Mm*Math.PI/180));
+ var xv=am*(Math.cos(E*Math.PI/180)-em), yv=am*Math.sqrt(1-em*em)*Math.sin(E*Math.PI/180);
+ var v=Math.atan2(yv,xv)*180/Math.PI, r=Math.sqrt(xv*xv+yv*yv), vw=v+wm;
+ var xh=r*(Math.cos(Nm*Math.PI/180)*Math.cos(vw*Math.PI/180)-Math.sin(Nm*Math.PI/180)*Math.sin(vw*Math.PI/180)*Math.cos(im*Math.PI/180));
+ var yh=r*(Math.sin(Nm*Math.PI/180)*Math.cos(vw*Math.PI/180)+Math.cos(Nm*Math.PI/180)*Math.sin(vw*Math.PI/180)*Math.cos(im*Math.PI/180));
+ var zh=r*Math.sin(vw*Math.PI/180)*Math.sin(im*Math.PI/180);
+ var lonE=Math.atan2(yh,xh)*180/Math.PI, latE=Math.atan2(zh,Math.sqrt(xh*xh+yh*yh));
+ var xe=r*Math.cos(lonE*Math.PI/180)*Math.cos(latE), ye=r*Math.sin(lonE*Math.PI/180)*Math.cos(latE), ze=r*Math.sin(latE);
+ var ecl=(23.4393-3.563e-7*d)*Math.PI/180;
+ var yeq=ye*Math.cos(ecl)-ze*Math.sin(ecl), zeq=ye*Math.sin(ecl)+ze*Math.cos(ecl);
+ var ra=Math.atan2(yeq,xe)*180/Math.PI, dec=Math.atan2(zeq,Math.sqrt(xe*xe+yeq*yeq))*180/Math.PI;
+ var Ms=rev(356.0470+0.9856002585*d), ws=282.9404+4.70935e-5*d;
+ var gmst0=rev(Ms+ws+180)/15;
+ var lst=gmst0+(when.getUTCHours()+when.getUTCMinutes()/60)+lon/15;
+ var ha=((lst*15-ra)%360+540)%360-180;
+ var s=Math.sin(dec*Math.PI/180)*Math.sin(lat*Math.PI/180)+Math.cos(dec*Math.PI/180)*Math.cos(lat*Math.PI/180)*Math.cos(ha*Math.PI/180);
+ return Math.asin(Math.max(-1,Math.min(1,s)))*180/Math.PI;
+}
+/* True when some instant tonight (sampled every 30 minutes from
+   20:00 UTC today to 14:00 UTC tomorrow) is night at BOTH towns —
+   local solar time between 18:00 and 06:00 — with the moon above
+   the horizon at both. Computed from town centers only. */
+function ddMoonOverlap(a,b){
+ var now=new Date();
+ var start=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),20,0);
+ for(var t=start;t<=start+18*3600000;t+=1800000){
+  var when=new Date(t);
+  var okA=false, okB=false;
+  [[a,function(x){okA=x;}],[b,function(x){okB=x;}]].forEach(function(pair){
+   var town=pair[0];
+   var solar=((when.getUTCHours()+when.getUTCMinutes()/60+town.lon/15)%24+24)%24;
+   if((solar>=18||solar<6)&&ddMoonAltDeg(when,town.lat,town.lon)>0) pair[1](true);
+  });
+  if(okA&&okB) return true;
+ }
+ return false;
+}
+async function renderSameMoon(){
+ var box=el("sameMoonBox"); if(!box) return;
+ var ph=ddMoonPhase(new Date());
+ var head="<p><strong>Tonight's moon: "+esc(ph.name)+"</strong> — about "+Math.round(ph.illum*100)+"% of its face lit. <span class='small'>Computed from the standard synodic cycle — computed, not photographed.</span></p>";
+ if(!user||!myProfile){ box.innerHTML=head+"<p class='small'>Sign in with a profile that names your town, and this card looks for another member under the same moon tonight.</p>"; return; }
+ if(!myProfile.place){ box.innerHTML=head+"<p class='small'>Your profile does not name a town yet, so this card cannot look for your same-moon member.</p>"; return; }
+ var mine=DD_TOWNS[ddNormPlace(myProfile.place)];
+ if(!mine){ box.innerHTML=head+"<p class='small'>Your town — "+esc(myProfile.place)+" — is not one this card can place yet, so no same-moon match is claimed.</p>"; return; }
+ var r=await db.rpc("network_directory");
+ if(r.error){ box.innerHTML=head+"<p class='small'>The member list could not be read just now, so no same-moon match is claimed.</p>"; return; }
+ var match=null;
+ (r.data||[]).forEach(function(p){
+  if(match||!p||p.profile_id===myProfile.profile_id) return;
+  var t=DD_TOWNS[ddNormPlace(p.place)];
+  if(t&&ddMoonOverlap(mine,t)) match={name:p.display_name,town:t};
+ });
+ box.innerHTML=head+(match
+  ?"<p>🌕 <strong>You and "+esc(match.name)+" are looking at the same moon tonight.</strong> Night in your "+esc(mine.name)+" and night in their "+esc(match.town.name)+" overlap with the moon up over both towns. <span class='small'>Computed from both town centers — approximate, the way a paper map is approximate.</span></p>"
+  :"<p class='small'>No other member's town shares your moon-up night tonight, by this card's math — so it names nobody rather than forcing a match.</p>");
+}
+/* ---------- Sound Postcards: the recording door ---------- */
+var spRecorder=null, spChunks=[], spBlob=null, spTimer=null, spSeconds=0, spStream=null, spBusy=false;
+function spUuid(){
+ if(window.crypto&&crypto.randomUUID) return crypto.randomUUID();
+ return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,function(c){
+  var r=Math.random()*16|0; return (c==="x"?r:(r&0x3|0x8)).toString(16); });
+}
+function paintSoundCard(){
+ var box=el("soundCardBox"); if(!box||spBusy) return;
+ if(!user){ box.innerHTML="<p>Sign in to pin a sound of your place to the world globe.</p>"; return; }
+ if(!myProfile){ box.innerHTML="<p>Make your profile first — a postcard pins to the town on your profile.</p>"; return; }
+ if(!myProfile.place){ box.innerHTML="<p>Your profile needs a town first — a postcard pins to your town, never an exact spot.</p>"; return; }
+ box.innerHTML="<p>Record up to <strong>15 seconds</strong> of your place — rain, frogs, a yard at shift-change — and pin it to <strong>"+esc(myProfile.place)+"</strong> on the <a href='../globe/'>world globe</a>. Towns only, never an exact spot. Members hear it by tapping your town on the ball.</p>"
+  +"<button class='bigbtn' type='button' id='spRecBtn'>🎙️ RECORD MY PLACE (15 SECONDS MAX)</button>"
+  +"<button class='bigbtn' type='button' id='spStopBtn' hidden>⏹ STOP</button>"
+  +"<p class='status' id='spRecStatus' role='status' aria-live='polite'></p>"
+  +"<audio id='spPreview' controls hidden style='width:100%'></audio>"
+  +"<button class='bigbtn' type='button' id='spSendBtn' hidden style='background:#FF6A00'>🔊 PIN IT TO "+esc(myProfile.place.toUpperCase())+"</button>"
+  +"<p class='status' id='spStatus' role='status' aria-live='polite'></p>"
+  +"<p class='small'>Honest note: the postcard table lands on our server with migration 077 — Destin's dashboard paste. Until it lands, a pin honestly reports that your sound was <strong>not</strong> saved. Nothing is faked, ever.</p>";
+ var rb=el("spRecBtn"), sb=el("spStopBtn");
+ if(rb) rb.onclick=spStartRecording;
+ if(sb) sb.onclick=function(){ spStopRecording(); };
+ var send=el("spSendBtn");
+ if(send) send.onclick=spSubmitPostcard;
+}
+function spStartRecording(){
+ var st=el("spRecStatus");
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==="undefined"){
+  if(st){ st.className="status error"; st.textContent="This browser cannot record sound, so no postcard can be made here — nothing was faked."; }
+  return;
+ }
+ navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+  spStream=stream; spChunks=[]; spBlob=null; spSeconds=0; spBusy=true;
+  try{ spRecorder=new MediaRecorder(stream); }
+  catch(e){ spBusy=false; stream.getTracks().forEach(function(t){t.stop();});
+   if(st){ st.className="status error"; st.textContent="This browser refused the recorder — no postcard was made."; } return; }
+  spRecorder.ondataavailable=function(ev){ if(ev.data&&ev.data.size) spChunks.push(ev.data); };
+  spRecorder.onstop=spFinishRecording;
+  spRecorder.start(250);
+  var rb=el("spRecBtn"), sb=el("spStopBtn");
+  if(rb) rb.hidden=true; if(sb) sb.hidden=false;
+  if(st){ st.className="status"; st.textContent="● Recording… 0s of 15s — hold the phone toward the sound of your place."; }
+  spTimer=setInterval(function(){
+   spSeconds++;
+   var s2=el("spRecStatus");
+   if(s2) s2.textContent="● Recording… "+spSeconds+"s of 15s — hold the phone toward the sound of your place.";
+   if(spSeconds>=15) spStopRecording();   /* the 15-second hard cap */
+  },1000);
+ }).catch(function(){
+  if(st){ st.className="status error"; st.textContent="The microphone was not allowed, so nothing was recorded."; }
+ });
+}
+function spStopRecording(){
+ if(spTimer){ clearInterval(spTimer); spTimer=null; }
+ if(spRecorder&&spRecorder.state!=="inactive") spRecorder.stop();
+}
+function spFinishRecording(){
+ spBusy=false;
+ if(spStream){ spStream.getTracks().forEach(function(t){ t.stop(); }); spStream=null; }
+ var type=(spRecorder&&spRecorder.mimeType)||"audio/webm";
+ spBlob=new Blob(spChunks,{type:type});
+ var rb=el("spRecBtn"), sb=el("spStopBtn"), pv=el("spPreview"), send=el("spSendBtn"), st=el("spRecStatus");
+ if(rb) rb.hidden=false; if(sb) sb.hidden=true;
+ if(pv&&spBlob.size){ pv.src=URL.createObjectURL(spBlob); pv.hidden=false; }
+ if(send) send.hidden=!spBlob.size;
+ if(st){ st.className="status"; st.textContent=spBlob.size?("Recorded "+spSeconds+"s. Listen back, then pin it — or record again to redo it."):"Nothing was captured — try again."; }
+}
+function spFailStatus(err){
+ var st=el("spStatus"); if(!st) return;
+ var msg=String((err&&err.message)||"")+" "+String((err&&err.code)||"");
+ if(/sound_postcards|sound-postcards|schema cache|bucket not found|relation .* does not exist|404/i.test(msg)){
+  st.className="status error";
+  st.textContent="The postcard road is built, but the table isn't on our server yet — your sound was NOT saved, and nothing was faked. It opens when migration 077 lands (Destin's paste).";
+ } else {
+  st.className="status error";
+  st.textContent="That postcard did not go through: "+ddPlainError(err);
+ }
+}
+async function spSubmitPostcard(){
+ var st=el("spStatus");
+ if(!spBlob||!user||!myProfile){ if(st){ st.className="status error"; st.textContent="Record a sound first."; } return; }
+ st.className="status"; st.textContent="Sending your postcard…";
+ var type=spBlob.type||"audio/webm";
+ var ext=type.indexOf("mp4")>=0?"mp4":(type.indexOf("ogg")>=0?"ogg":(type.indexOf("mpeg")>=0?"mp3":"webm"));
+ var path=user.id+"/"+spUuid()+"."+ext;
+ var up=await db.storage.from("sound-postcards").upload(path,spBlob,{contentType:type,upsert:false});
+ if(up.error){ spFailStatus(up.error); return; }
+ var ins=await db.from("sound_postcards").insert({owner_id:user.id,profile_id:myProfile.profile_id,town:myProfile.place,storage_path:path});
+ if(ins.error){ spFailStatus(ins.error); return; }
+ st.className="status";
+ st.textContent="✅ Your postcard is pinned to "+myProfile.place+" on the globe — turn on SOUND POSTCARDS there and tap your town to hear it.";
+ var send=el("spSendBtn"); if(send) send.hidden=true;
+ var pv=el("spPreview"); if(pv) pv.hidden=true;
+ spBlob=null;
+}
+renderSameMoon();
 (async function(){
  var session=null,r=null;
  try{
