@@ -128,12 +128,30 @@
      screen, and the zoom dive falls INTO it on the same
      screen: ball, land, town, streets, one continuous fall,
      and the same ride back out. */
-  #streetBox.onStage { position:absolute; inset:0; z-index:9680; margin:0; border:none;
-    border-radius:0; background:#000; display:flex; flex-direction:column; padding:8px; }
-  #streetBox.onStage .satbox { flex:1 1 auto; height:auto; }
-  #streetBox.onStage iframe { flex:1 1 auto; height:auto; }
-  #streetBox.diving { animation:diveIn .45s ease-out; }
-  @keyframes diveIn { from { transform:scale(1.16); opacity:.35; } to { transform:scale(1); opacity:1; } }
+  /* Dec 24, 2026 WORLD UPGRADE (Destin, live call): "I want
+     it when you zoom in on the earth it takes you to the
+     street. It don't take you to some fucking square box."
+     FOUND: the dive box was moved INSIDE the ball stage and
+     sized to the stage — a 360-by-437 rectangle floating over
+     the page with the doors and road still showing under it.
+     That rectangle WAS the square box. GONE: the dive is now
+     a fixed overlay over the WHOLE screen, edge to edge, in
+     both modes — the map fills everything between its own
+     slim top switch row and its bottom back bar, no inset,
+     no padding, no panel. The satellite pictures are a layer
+     of this same map (the STREETS/SATELLITE switch on it),
+     never a box of their own. */
+  #streetBox.fullDive { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh;
+    z-index:9950; margin:0; border:none; border-radius:0; background:#000;
+    display:flex; flex-direction:column; padding:0; overflow:hidden; }
+  #streetBox.fullDive .satbox { flex:1 1 auto; height:auto; min-height:0; width:100%; }
+  #streetBox.fullDive iframe { display:none; }
+  #streetBox.fullDive .flatswitch { margin:0; }
+  #streetBox.fullDive .row { margin:0; }
+  #streetBox.fullDive #flatAttrib { margin:0; padding:6px 10px; }
+  #streetBox.fullDive #flatTell { margin:0; padding:8px 10px; }
+  #streetBox.diving { animation:diveIn .55s ease-out; }
+  @keyframes diveIn { from { transform:scale(1.3); opacity:.3; } to { transform:scale(1); opacity:1; } }
   .satbox img { position:absolute; width:256px; height:256px; border:0; }
   .flatswitch { display:flex; gap:10px; margin:0 0 10px; }
   .flatswitch .bigbtn { flex:1 1 46%; margin:0; font-size:18px; padding:13px 10px; }
@@ -245,7 +263,7 @@
      to paint over that bar, hiding its words. The strip never moves:
      switching planets from inside the Earth view stays one tap, and
      the way back stays whole underneath it. */
-  html.door.dove #streetBox { padding-bottom:108px; box-sizing:border-box; }
+  html.door.dove #streetBox:not(.fullDive) { padding-bottom:108px; box-sizing:border-box; }
   html.door #doorPills .grp { display:flex; gap:6px; }
   html.door #doorPills .pill { pointer-events:auto; height:44px; padding:0 11px; border-radius:999px;
     background:rgba(8,10,8,.88); color:#39FF14; border:2px solid #39FF14; white-space:nowrap;
@@ -567,11 +585,11 @@
     top:calc(52px + env(safe-area-inset-top)); bottom:auto; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-ringrule">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-worldup">
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
-<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script><script src="/assets/site/app-tabs.js?v=20261224-ringrule"></script>
+<script src="/assets/site/back-bar.js?v=20261217-fluent3"></script><script src="/assets/site/app-tabs.js?v=20261224-worldup"></script>
 <script>/* SLOT 82 DOOR MODE: opened from the DD Chat WORLD door (?door=1 or the #ball anchor) the page wears its door layout — slim bar, full-screen ball, no site bars. */
 if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){document.documentElement.classList.add("door");}</script>
 
@@ -2203,7 +2221,22 @@ function frame(){
   if(modelOn) drawRing();
   if(eightOn) return;
   var now=Date.now();
-  if(!interacting && !searchPin && now-lastTouchEnd>4000){ centerLon+=0.045; if(centerLon>180)centerLon-=360; }
+  /* Dec 24, 2026 WORLD UPGRADE — spin feel: a flick of the
+     ball now COASTS (drag momentum, easing out) instead of
+     stopping dead the instant the finger lifts, and the idle
+     auto-turn eases IN from a stop instead of snapping on at
+     full speed. The coast counts as touch, so the idle turn
+     waits until the ball truly settles. */
+  if(!interacting){
+    if(Math.abs(spinVX)>0.003 || Math.abs(spinVY)>0.003){
+      centerLon-=spinVX; if(centerLon>180)centerLon-=360; if(centerLon<-180)centerLon+=360;
+      centerLat=Math.max(-75,Math.min(75,centerLat+spinVY));
+      spinVX*=0.95; spinVY*=0.95;
+      lastTouchEnd=now;
+    } else if(!searchPin && $("streetBox").hidden && now-lastTouchEnd>4000){
+      autoSpinV+=(0.045-autoSpinV)*0.02; centerLon+=autoSpinV; if(centerLon>180)centerLon-=360;
+    }
+  }
   var m=rotMatrix();
   if(now-sunAt>30000){ var sp=sunPoint(new Date()); sunCache=llToVec(sp.lat,sp.lon); sunAt=now; }
   if(ball2D){ drawBall2D(m); }
@@ -2374,11 +2407,16 @@ $("zoomInBtn").onclick=function(){ userZoomIn(1.3); };
 $("zoomOutBtn").onclick=function(){ setZoom(zoom/1.3); };
 $("zoomMaxBtn").onclick=openStreets;
 $("streetBtn").onclick=openStreets;
-/* the flat map moves onto the stage itself (see the SEAMLESS
-   DIVE css) — one screen, no panel, no jump */
+/* Dec 24, 2026 WORLD UPGRADE: the dive box moves to the BODY
+   and wears .fullDive — a fixed overlay over the whole screen
+   (see the css). It used to be moved inside the ball stage
+   and sized to the stage: that stage-sized rectangle was the
+   "square box" Destin kept landing on. On the body, no
+   transformed ancestor can fence it in, and the map runs
+   edge to edge. */
 (function(){
-  var sb=$("streetBox"), st=$("ball");
-  if(sb && st && sb.parentNode!==st){ st.appendChild(sb); sb.classList.add("onStage"); }
+  var sb=$("streetBox");
+  if(sb && sb.parentNode!==document.body){ document.body.appendChild(sb); sb.classList.add("fullDive"); }
 })();
 function openStreets(){
   flat.lat=Math.max(-84,Math.min(84,centerLat)); flat.lon=centerLon;
@@ -2488,7 +2526,7 @@ function renderAntarctica(gen){
   var span=flat.antSpan, half=span/2;
   var url="https://gibs.earthdata.nasa.gov/wms/epsg3031/best/wms.cgi?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=MODIS_Terra_CorrectedReflectance_TrueColor&CRS=EPSG:3031&TIME=2024-01-15&BBOX="+(-half)+","+(-half)+","+half+","+half+"&WIDTH=768&HEIGHT=768&FORMAT=image/jpeg";
   var im=new Image();
-  im.alt=""; im.style.cssText="position:absolute;left:0;top:0;width:100%;height:430px;object-fit:cover;";
+  im.alt=""; im.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;";
   im.onload=function(){ if(gen===flatGen) flatLoaded=1; };
   im.onerror=function(){ if(gen===flatGen){ flatDead=1; var m2="CAN'T TELL \u2014 the NASA GIBS polar view could not load. Check the connection. Antarctica is still on the ball itself."; flatTell(m2); speakLine(m2); } };
   box.innerHTML=""; box.appendChild(im); im.src=url;
@@ -2510,18 +2548,27 @@ function setFlatView(v){
   $("flatAttrib").textContent=FLAT_ATTR[v];
   if(!$("streetBox").hidden) renderFlat();
 }
-/* pan: drag the flat map */
+/* pan: drag the flat map — Dec 24, 2026 WORLD UPGRADE: the
+   re-render is throttled to one per animation frame. It used
+   to rebuild every tile on EVERY pointermove event (several
+   per frame on a fast drag), which is what made panning the
+   map feel sticky on a phone. */
+var flatRaf=0;
+function scheduleFlatRender(){
+  if(flatRaf) return;
+  flatRaf=requestAnimationFrame(function(){ flatRaf=0; renderFlat(); });
+}
 (function(){
   var box=$("satBox"); if(!box) return;
   var drag=null;
   box.style.touchAction="none";
-  box.addEventListener("pointerdown",function(e){ drag={x:e.clientX,y:e.clientY,cx:flat.cx,cy:flat.cy,moved:false}; box.setPointerCapture(e.pointerId); });
+  box.addEventListener("pointerdown",function(e){ drag={x:e.clientX,y:e.clientY,cx:flat.cx,cy:flat.cy,moved:false}; try{ box.setPointerCapture(e.pointerId); }catch(err){} });
   box.addEventListener("pointermove",function(e){
     if(!drag) return;
     var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
     if(Math.abs(dx)+Math.abs(dy)>4) drag.moved=true;
     if(flat.view==="antarctica"||flat.cx==null) return;
-    flat.cx=drag.cx-dx; flat.cy=drag.cy-dy; renderFlat();
+    flat.cx=drag.cx-dx; flat.cy=drag.cy-dy; scheduleFlatRender();
   });
   box.addEventListener("pointerup",function(){ drag=null; });
   box.addEventListener("pointercancel",function(){ drag=null; });
@@ -2557,7 +2604,8 @@ $("backGlobeBtn").onclick=function(){
 
 /* drag + pinch */
 var pointers={}, lastPinch=0, lastX=0, lastY=0, downX=0, downY=0;
-wrap.addEventListener("pointerdown",function(e){ wrap.setPointerCapture(e.pointerId); pointers[e.pointerId]={x:e.clientX,y:e.clientY}; lastX=e.clientX; lastY=e.clientY; downX=e.clientX; downY=e.clientY; interacting=true; });
+var spinVX=0, spinVY=0, autoSpinV=0;   /* Dec 24, 2026 WORLD UPGRADE: drag momentum + eased idle turn */
+wrap.addEventListener("pointerdown",function(e){ try{ wrap.setPointerCapture(e.pointerId); }catch(err){} pointers[e.pointerId]={x:e.clientX,y:e.clientY}; lastX=e.clientX; lastY=e.clientY; downX=e.clientX; downY=e.clientY; interacting=true; spinVX=0; spinVY=0; autoSpinV=0; });
 wrap.addEventListener("pointermove",function(e){
   if(!pointers[e.pointerId])return;
   pointers[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -2572,6 +2620,7 @@ wrap.addEventListener("pointermove",function(e){
     var degPerPx=110/(sizeCss*zoom);
     centerLon-=dx*degPerPx; if(centerLon>180)centerLon-=360; if(centerLon<-180)centerLon+=360;
     centerLat=Math.max(-75,Math.min(75,centerLat+dy*degPerPx));
+    spinVX=spinVX*0.55+(dx*degPerPx)*0.45; spinVY=spinVY*0.55+(dy*degPerPx)*0.45;   /* the flick's speed, remembered for the coast */
   }
 });
 function pointInTriangle(px,py,t){
@@ -2954,17 +3003,70 @@ function ddMaleVoice(){
   var en=vs.filter(function(x){return /^en/i.test(x.lang||"");});
   return en.filter(function(x){return male.test(x.name||"");})[0]||null;
 }
-function speakLine(text){
-  pauseSong();   /* one voice at a time: the man's voice never talks over a song — a voice press pauses it */
+/* Dec 24, 2026 (Destin, absolute, live call): "I want the
+   song when you play it don't stop when you hit a fucking
+   shooting star or nothing. That bitch keeps playing."
+   THE SONG IS UNTOUCHABLE. The old rule — every spoken line
+   paused the song first — is DEAD: that one line inside
+   speakLine is why a shooting-star tap, a planet tap, a
+   flight, ANY tap cut the track. Now speech WAITS: while a
+   song plays, every spoken line queues, in order, and is
+   spoken when the song ends or is paused/stopped by its OWN
+   controls. Nothing else in the world can pause, cut, or
+   talk over a song. The only things that stop a song are
+   its own controls and the song itself ending. */
+var speechQ=[], speechBusy=false, speechGuard=null;
+function songIsPlaying(){ return typeof songState!=="undefined" && songState==="playing"; }
+function queueSpeech(it){
+  if(!it) return;
+  speechQ.push(it);
+  if(speechQ.length>6) speechQ.splice(0, speechQ.length-6);   /* a long song never builds a flood — the newest lines win */
+  pumpSpeech();
+}
+function pumpSpeech(){
+  if(speechBusy || songIsPlaying()) return;
+  var it=speechQ.shift(); if(!it) return;
+  speechBusy=true;
+  var done=function(){
+    if(speechGuard){ clearTimeout(speechGuard); speechGuard=null; }
+    speechBusy=false; pumpSpeech();
+  };
+  /* a phone speech onend sometimes never fires — the guard
+     frees the queue anyway so one stuck line can't jam it */
+  speechGuard=setTimeout(done, Math.min(240000, 8000+(((it.text||"").length)*120)));
   try{
-    if(!("speechSynthesis" in window)) return;
+    if(it.kind==="sign") doSpeakSign(it.text, done);
+    else if(it.kind==="long") doSpeakLong(it.text, it.btn, done);
+    else if(it.kind==="tone"){ var w=playTune(it.W)||0; setTimeout(done, Math.max(400, w)); }
+    else doSpeakLine(it.text, done);
+  }catch(e){ done(); }
+}
+function speakLine(text){
+  if(!text) return;
+  queueSpeech({kind:"line", text:text});
+}
+/* rig hook (the same pattern as world-ball.js's __ddBallState):
+   the sandbox verification rig drives the speech/song state
+   machine through here. It changes nothing for visitors. */
+window.__ddWorldTest={
+  speakLine:function(t){ speakLine(t); },
+  pumpSpeech:function(){ pumpSpeech(); },
+  queueKinds:function(){ return speechQ.map(function(q){ return q.kind; }); },
+  songState:function(){ return songState; },
+  setSong:function(p){ songPlayer=p; songState="playing"; songCurrent="jupiter"; paintSongBtn(); },
+  endSong:function(){ songState="idle"; paintSongBtn(); pumpSpeech(); }
+};
+function doSpeakLine(text, done){
+  try{
+    if(!("speechSynthesis" in window)){ if(done)done(); return; }
     signSpeaking=false;   /* slot 86: any other spoken line takes the voice — the sign satellite's reading is over */
     var voice=ddMaleVoice();
-    if(!voice) return;   /* man's voice only — no match, no voice; the words stay on screen */
+    if(!voice){ if(done)done(); return; }   /* man's voice only — no match, no voice; the words stay on screen */
     var u=new SpeechSynthesisUtterance(text);
     u.voice=voice; u.lang=voice.lang;
+    if(done){ u.onend=done; u.onerror=done; }
     window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
-  }catch(e){}
+  }catch(e){ if(done)done(); }
 }
 if("speechSynthesis" in window){ try{ window.speechSynthesis.getVoices(); }catch(e){} }
 /* ================= SLOT 86: THE IN-PLACE RULE =================
@@ -3231,15 +3333,28 @@ function playTune(W){
     return Math.round((notes.length*0.21+0.28)*1000);
   }catch(e){ return 0; }
 }
-/* the landing announcement: the tune first, then the short
-   line speaks — never stacked, one sound at a time */
+/* Dec 24, 2026 (Destin, live call): "And I want it to tell
+   you the signs when you go to that planet. And all about
+   it." THE ARRIVAL TELLING: landing on a world now plays
+   the FULL telling on its own — the same words the sign
+   satellite's tap speaks (signInfoLines: the sign it rules,
+   what the world is, its facts, its reading) — spoken in
+   the man's voice and shown on the sign card at the same
+   time. Earth rules NO sign and its telling says so plain;
+   nothing is invented for it. The tap still hears it again
+   any time. If a song is playing, the telling QUEUES behind
+   it (the untouchable-song rule) and the tune waits too —
+   nothing sounds over the track. */
 function arrivalAnnounce(W){
   var at=arrivalShort(W);
   var wl=$("worldLine"); wl.textContent=at; wl.className="on";
   flashBanner(W.name);
+  showSignCard();   /* the full telling, on screen as it is told */
+  var tell=function(){ speakSignInfo(signInfoLines(W).join(" ")); };
+  if(songIsPlaying()){ tell(); return; }   /* queued behind the song by the speech rule */
   var wait=playTune(W);
-  if(wait>0) setTimeout(function(){ speakLine(at); }, wait);
-  else speakLine(at);
+  if(wait>0) setTimeout(tell, wait);
+  else tell();
 }
 function arrivalShort(W){
   if(W.key==="earth") return "Earth \u2014 home. Tap the \uD83C\uDF0D to learn about this world.";
@@ -3247,7 +3362,9 @@ function arrivalShort(W){
   var nm=W.name.charAt(0)+W.name.slice(1).toLowerCase();
   return nm+". Tap the "+(W.glyph||"")+" to learn about this world.";
 }
-/* The FULL telling — press-only, never on arrival. */
+/* A world's telling in one block — THE RING's world buttons
+   speak this one; arrival itself speaks signInfoLines (the
+   same family: sign + all about it). */
 function arrivalText(W){
   if(W.key==="earth"){
     return "Earth \u2014 home, the world we stand on. In the zodiac tradition, every world on the travel road rules a sign \u2014 except the one we stand on. Earth carries none, and nothing is invented for it here.";
@@ -3658,6 +3775,7 @@ function journeyTo(target){
   for(var s=0;s<80;s++) stars.push({a:Math.random()*Math.PI*2, d:0.05+Math.random()*0.5, sp:0.5+Math.random()*1.1, w:Math.random()<0.12?2.2:1.1});
   journey={target:target, t0:performance.now(), dur:Math.min(3400, 1100+pass.length*550), pass:pass, landed:false, stars:stars};
   journeyOn=true;
+  spinVX=0; spinVY=0; autoSpinV=0;   /* the flight takes the ball — no leftover coast underneath it */
   paintSignSat();
   requestAnimationFrame(journeyFrame);
 }
@@ -3669,11 +3787,13 @@ function journeyFrame(){
   var W=cv.width, H=cv.height, cx=W/2, cy=H/2;
   ctx.clearRect(0,0,W,H);
   var wrap=$("globeWrap");
-  /* pull back, then settle */
+  /* pull back, then settle — Dec 24, 2026 WORLD UPGRADE:
+     smoothstep easing on both ends of the ride, so the
+     flight leaves and lands soft instead of snapping */
   var sc;
-  if(k<0.25){ var u=k/0.25; sc=1-0.45*(u*u); }
+  if(k<0.25){ var u=k/0.25; var s1=u*u*(3-2*u); sc=1-0.45*s1; }
   else if(k<0.74){ sc=0.55; }
-  else { var u2=(k-0.74)/0.26; sc=0.55+0.45*(1-Math.pow(1-u2,2)); }
+  else { var u2=(k-0.74)/0.26; var s2=u2*u2*(3-2*u2); sc=0.55+0.45*s2; }
   if(wrap) wrap.style.transform="scale("+sc.toFixed(3)+")";
   /* the Milky Way sliding by */
   ctx.save();
@@ -3915,25 +4035,32 @@ function showSignCard(){
 }
 function hideSignCard(){ var c=$("signCard"); if(c) c.hidden=true; if(signCardTimer){ clearTimeout(signCardTimer); signCardTimer=null; } }
 function speakSignInfo(text){
-  pauseSong();   /* one voice at a time */
+  /* Dec 24, 2026: the sign telling queues behind a playing
+     song like every other line — it never pauses the song */
+  queueSpeech({kind:"sign", text:text});
+}
+function doSpeakSign(text, done){
   try{
-    if(!("speechSynthesis" in window)) return;
+    if(!("speechSynthesis" in window)){ if(done)done(); return; }
     var u=new SpeechSynthesisUtterance(text);
     var voice=ddMaleVoice();
-    if(!voice) return;   /* man's voice only — never a default/female fallback; the telling stays on screen */
+    if(!voice){ if(done)done(); return; }   /* man's voice only — never a default/female fallback; the telling stays on screen */
     u.voice=voice; u.lang=voice.lang;
     window.speechSynthesis.cancel();
     if(panelSpeaking){ panelSpeaking=false; var pb=$("panelSpeak"); if(pb) pb.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; }
     signSpeaking=true;
-    u.onend=function(){ signSpeaking=false; paintSignSat(); armSignCardFade(8000); };
-    u.onerror=function(){ signSpeaking=false; paintSignSat(); };
+    u.onend=function(){ signSpeaking=false; paintSignSat(); armSignCardFade(8000); if(done)done(); };
+    u.onerror=function(){ signSpeaking=false; paintSignSat(); if(done)done(); };
     window.speechSynthesis.speak(u);
     paintSignSat();
-  }catch(e){ signSpeaking=false; }
+  }catch(e){ signSpeaking=false; if(done)done(); }
 }
 function stopSignSpeech(){
+  speechQ=speechQ.filter(function(it){ return it.kind!=="sign"; });   /* a stopped telling leaves the queue too */
   try{ window.speechSynthesis.cancel(); }catch(e){}
   signSpeaking=false; paintSignSat();
+  if(speechGuard){ clearTimeout(speechGuard); speechGuard=null; }
+  speechBusy=false; pumpSpeech();
 }
 function signSatPress(){
   if(signSpeaking){ stopSignSpeech(); return; }
@@ -4194,26 +4321,31 @@ flatCv.addEventListener("click",function(){ if(layersOn) selectLayer(layerIdx+1,
 /* ================= PANEL SPEAKER (READ IT TO ME for MORE) ================= */
 var panelSpeaking=false;
 function speakLong(text,btn){
-  pauseSong();   /* one voice at a time */
+  /* Dec 24, 2026: the panel reading queues behind a playing
+     song like every other line — it never pauses the song */
+  queueSpeech({kind:"long", text:text, btn:btn});
+}
+function doSpeakLong(text,btn,done){
   try{
-    if(!("speechSynthesis" in window)) return;
+    if(!("speechSynthesis" in window)){ if(done)done(); return; }
     var voice=ddMaleVoice();
-    if(!voice) return;   /* man's voice only — never a default/female fallback; the panel stays on screen */
+    if(!voice){ if(done)done(); return; }   /* man's voice only — never a default/female fallback; the panel stays on screen */
     signSpeaking=false;   /* slot 86: the panel speaker takes the voice — the sign reading is over */
     window.speechSynthesis.cancel();
     var chunks=[], rest=text;
     while(rest.length>260){ var cut=rest.lastIndexOf(".",260); if(cut<80) cut=260; chunks.push(rest.slice(0,cut+1)); rest=rest.slice(cut+1).trim(); }
     if(rest) chunks.push(rest);
-    panelSpeaking=true; btn.textContent="■ STOP READING";
+    panelSpeaking=true; if(btn) btn.textContent="■ STOP READING";
     chunks.forEach(function(c,idx){
       var u=new SpeechSynthesisUtterance(c); if(voice) u.voice=voice;
-      if(idx===chunks.length-1) u.onend=function(){ panelSpeaking=false; btn.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; };
+      if(idx===chunks.length-1) u.onend=function(){ panelSpeaking=false; if(btn) btn.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; if(done)done(); };
       window.speechSynthesis.speak(u);
     });
-  }catch(e){ panelSpeaking=false; }
+    if(!chunks.length && done) done();
+  }catch(e){ panelSpeaking=false; if(done)done(); }
 }
 $("panelSpeak").onclick=function(){
-  if(panelSpeaking){ try{ window.speechSynthesis.cancel(); }catch(e){} panelSpeaking=false; this.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; return; }
+  if(panelSpeaking){ try{ window.speechSynthesis.cancel(); }catch(e){} panelSpeaking=false; this.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; speechQ=speechQ.filter(function(it){ return it.kind!=="long"; }); if(speechGuard){ clearTimeout(speechGuard); speechGuard=null; } speechBusy=false; pumpSpeech(); return; }
   var parts=[];
   parts.push($("panelTitle").textContent);
   var pc=$("panelCompass"); if(pc&&pc.textContent) parts.push(pc.textContent);
@@ -4576,7 +4708,7 @@ function pauseSong(){
   if(songState==="playing" && songPlayer && songPlayer.pauseVideo) songPlayer.pauseVideo();
 }
 function songFallback(){
-  songState="idle"; songCurrent=null; paintSongBtn();
+  songState="idle"; songCurrent=null; paintSongBtn(); pumpSpeech();
   var w=null;
   try{ w=window.open("https://open.spotify.com/track/2hKdd3qO7cWr2Jo0Bcs0MA","_blank"); }catch(e){}
   speakLine(w
@@ -4605,8 +4737,8 @@ function songPlay(key){
           onReady:function(e){ e.target.playVideo(); },
           onStateChange:function(e){
             if(e.data===YT.PlayerState.PLAYING){ songState="playing"; paintSongBtn(); }
-            else if(e.data===YT.PlayerState.PAUSED){ songState="paused"; paintSongBtn(); }
-            else if(e.data===YT.PlayerState.ENDED){ songState="idle"; paintSongBtn(); }
+            else if(e.data===YT.PlayerState.PAUSED){ songState="paused"; paintSongBtn(); pumpSpeech(); }   /* paused by its own control — the waiting lines may speak now */
+            else if(e.data===YT.PlayerState.ENDED){ songState="idle"; paintSongBtn(); pumpSpeech(); }   /* the song ended — the waiting lines speak, in order */
           },
           onError:function(){ songPlayer=null; songFallback(); }
         }
@@ -4649,6 +4781,11 @@ function songStartLine(key){
 }
 function songSegPress(key){
   if(key==="tone"){
+    if(songIsPlaying()){   /* a song is playing: the tone is a song too — it waits its turn behind the track, never over it */
+      speakLine(songStartLine("tone"));
+      queueSpeech({kind:"tone", W:WORLDS[worldIdx]});
+      return;
+    }
     speakLine(songStartLine("tone"));
     playTune(WORLDS[worldIdx]);
     return;
@@ -4741,6 +4878,11 @@ $("songPickShowMix").onclick=function(){
 };
 $("songPickTone").onclick=function(){
   closeSongList();
+  if(songIsPlaying()){
+    speakLine(songStartLine("tone"));
+    queueSpeech({kind:"tone", W:WORLDS[worldIdx]});
+    return;
+  }
   speakLine(songStartLine("tone"));
   playTune(WORLDS[worldIdx]);
 };
@@ -4750,9 +4892,10 @@ $("songBtn").onclick=function(){
   if(songState==="paused" && songPlayer){ songPlayer.playVideo(); speakLine("Playing again."); return; }
   openSongList();
 };
-document.addEventListener("visibilitychange",function(){
-  if(document.hidden) pauseSong();
-});
+/* Dec 24, 2026 (Destin's untouchable-song rule): the old
+   visibilitychange auto-pause is REMOVED. A song stops only
+   from its own controls or by ending — nothing else in the
+   world, and no page event, pauses it. */
 function spawnUfo(W,H){
   var a=flyEdge(W,H), b=flyEdge(W,H), guard=0;
   while(Math.hypot(b[0]-a[0],b[1]-a[1])<Math.min(W,H)*0.6 && guard++<8){ b=flyEdge(W,H); }

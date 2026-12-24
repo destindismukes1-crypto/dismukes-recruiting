@@ -25,6 +25,11 @@
       lastX: 0, lastT: 0, moved: 0, downT: 0, ready: false,
     };
     balls.push(st);
+    if (window.IntersectionObserver) {
+      new IntersectionObserver(function (es) {
+        es.forEach(function (en) { st.visible = en.isIntersecting; if (en.isIntersecting) kick(); });
+      }, { rootMargin: "60px" }).observe(span);
+    }
     var img = new Image();
     img.onload = function () { st.img = img; st.ready = true; kick(); };
     img.onerror = function () { cv.remove(); };
@@ -37,18 +42,50 @@
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     /* size follows the seat: 48px in the top bar, big in the Doors view */
     var S = Math.round((st.span.clientWidth || 48) * dpr);
-    if (cv.width !== S) { cv.width = S; cv.height = S; }
+    if (cv.width !== S) { cv.width = S; cv.height = S; st.geom = null; }
     var R = S / 2;
     ctx.clearRect(0, 0, S, S);
     if (!st.ready) return;
+    /* Dec 24, 2026 WORLD UPGRADE (Destin: "Upgrade the world —
+       the world up there top spinning"): a REAL ball now, not
+       a flat picture sliding sideways. Each vertical strip of
+       the disc samples the texture through sphere math: the
+       middle columns show the ground wide, the edge columns
+       squeeze it thin (foreshortening), and every strip is
+       only as tall as the ball is at that column — so the
+       earth CURVES as it turns. The strip table depends only
+       on the ball's size, so it is built once per size and
+       reused; a frame is ~44 small draws on a 96px canvas. */
+    if (!st.geom) {
+      var strips = [], sw = Math.max(2, Math.round(S / 44));
+      for (var x = 0; x < S; x += sw) {
+        var nx = ((x + sw / 2) - R) / R;
+        if (nx < -1) nx = -1; if (nx > 1) nx = 1;
+        var lam = Math.asin(nx);                       /* this column's longitude */
+        var cosL = Math.max(0.16, Math.cos(lam));
+        var h = Math.sqrt(Math.max(0, 1 - nx * nx)) * S;
+        strips.push({
+          x: x, w: sw, lam: lam, cosL: cosL,
+          dLam: (sw / R) / cosL,                       /* texture width this column covers */
+          h: h, top: (S - h) / 2
+        });
+      }
+      st.geom = strips;
+    }
+    var iw = st.img.naturalWidth, ih = st.img.naturalHeight;
+    var base = ((st.rot / (Math.PI * 2)) % 1 + 1) % 1;
     ctx.save();
     ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
-    /* equirect texture wrapped: draw it twice, offset by the spin */
-    var th = S * 1.02, tw = th * 2; /* texture is 2:1 */
-    var off = ((st.rot / (Math.PI * 2)) % 1 + 1) % 1;
-    var x0 = -off * tw;
-    ctx.drawImage(st.img, x0, 0, tw, th);
-    ctx.drawImage(st.img, x0 + tw, 0, tw, th);
+    st.geom.forEach(function (sp) {
+      var u = base + sp.lam / (Math.PI * 2);
+      u = ((u % 1) + 1) % 1;
+      var srcW = Math.min(iw / 2, iw * sp.dLam / (Math.PI * 2));
+      var sx = u * iw - srcW / 2;
+      var sH = ih * sp.cosL, sy = (ih - sH) / 2;
+      ctx.drawImage(st.img, sx, sy, srcW, sH, sp.x, sp.top, sp.w + 1, sp.h);
+      if (sx < 0) ctx.drawImage(st.img, sx + iw, sy, srcW, sH, sp.x, sp.top, sp.w + 1, sp.h);        /* seam: the column wraps to the texture's far edge */
+      if (sx + srcW > iw) ctx.drawImage(st.img, sx - iw, sy, srcW, sH, sp.x, sp.top, sp.w + 1, sp.h);
+    });
     /* sphere shading: light top-left, dark rim — sells the ball */
     var g = ctx.createRadialGradient(R * 0.72, R * 0.62, R * 0.2, R, R, R * 1.05);
     g.addColorStop(0, "rgba(255,255,255,0.20)");
@@ -68,7 +105,7 @@
     raf = 0;
     var alive = false;
     balls.forEach(function (st) {
-      if (!st.ready) return;
+      if (!st.ready || st.visible === false) return;   /* off-screen balls rest — no battery spent on a ball nobody can see */
       if (!st.dragging) {
         st.rot += st.vel;
         st.vel += (IDLE - st.vel) * 0.03; /* ease flick speed back to the idle turn */
