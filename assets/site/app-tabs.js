@@ -344,7 +344,127 @@
     }
   }
 
+  /* Dec 24, 2026 THE SONG RIDES (Destin): "when you go to click
+     other places, still play." The Doors play button's song —
+     "Drops of Jupiter" by Train — leaves a session note (song +
+     seconds in, in sessionStorage) as it plays. Every page wearing
+     this chrome picks the song back up at the same spot when it
+     loads, under a small chip that is HIS control on every page:
+     tap it to stop the song anywhere; if the browser holds the
+     sound until a tap, the chip says TAP and one tap brings the
+     song in. The player is a hidden streamer — AUDIO ONLY, parked
+     off-screen; no video ever shows anywhere. Not on /globe/: the
+     record there is its own player. Within one page nothing cuts
+     the song; across pages it resumes at the same seconds. */
+  var RIDE_KEY = "ddSongRide", RIDE_LEN = 262;
+  var ridePlayer = null, rideReady = false, rideChip = null, rideTick = null, rideConfirmed = false, rideWant = false;
+  function rideRead() {
+    try {
+      var r = JSON.parse(sessionStorage.getItem(RIDE_KEY) || "null");
+      if (r && r.on && r.vid) {
+        var est = (r.t || 0) + (Date.now() - (r.at || 0)) / 1000;
+        if (est < RIDE_LEN) return { vid: r.vid, name: r.name || "Drops of Jupiter — Train", est: est };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function rideSave(t) {
+    var r = rideRead(); if (!r) return;
+    try { sessionStorage.setItem(RIDE_KEY, JSON.stringify({ vid: r.vid, name: r.name, t: t || 0, at: Date.now(), on: true })); } catch (e) {}
+  }
+  function rideClear() { try { sessionStorage.removeItem(RIDE_KEY); } catch (e) {} }
+  function rideStop() {
+    rideWant = false; rideClear();
+    if (rideTick) { clearInterval(rideTick); rideTick = null; }
+    if (ridePlayer && rideReady) { try { ridePlayer.pauseVideo(); } catch (e) {} }
+    var w = document.getElementById("ddRideWrap");
+    if (w && w.parentNode) w.parentNode.removeChild(w);
+    rideChip = null;
+    var h = document.getElementById("ddRideHolder");
+    if (h && h.parentNode) h.parentNode.removeChild(h);
+    ridePlayer = null; rideReady = false;
+  }
+  function rideChipLabel() {
+    if (!rideChip) return;
+    rideChip.textContent = rideConfirmed ? "🎵 Drops of Jupiter — ⏹ STOP" : "🎵 ▶ TAP — THE SONG RIDES ON";
+  }
+  function rideCreatePlayer(vid, est) {
+    if (ridePlayer || !window.YT || !YT.Player) return;
+    ridePlayer = new YT.Player("ddRidePlayer", {
+      width: 104, height: 58, videoId: vid,
+      playerVars: { rel: 0, playsinline: 1, autoplay: 1 },
+      events: {
+        onReady: function () {
+          rideReady = true;
+          try { var f = ridePlayer.getIframe(); if (f) f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture"); } catch (e) {}
+          if (rideWant) { try { if (est > 2) ridePlayer.seekTo(est, true); ridePlayer.playVideo(); } catch (e) {} }
+        },
+        onStateChange: function (e) {
+          if (e.data === 1) {
+            rideConfirmed = true; rideChipLabel();
+            if (rideTick) clearInterval(rideTick);
+            rideTick = setInterval(function () {
+              if (ridePlayer && rideReady) { try { rideSave(ridePlayer.getCurrentTime() || 0); } catch (err) {} }
+            }, 2000);
+          }
+          if (e.data === 0) rideStop();
+        },
+        onError: function () { rideChipLabel(); }
+      }
+    });
+  }
+  function rideMount() {
+    if (/^\/globe(\/|$)/.test(location.pathname)) return;
+    var r = rideRead();
+    if (!r) return;
+    rideWant = true;
+    var holder = document.createElement("div");
+    holder.id = "ddRideHolder";
+    holder.setAttribute("aria-hidden", "true");
+    holder.style.cssText = "position:fixed;left:-9999px;top:0;width:104px;height:58px;overflow:hidden;pointer-events:none";
+    holder.innerHTML = '<div id="ddRidePlayer"></div>';
+    document.body.appendChild(holder);
+    var wrap = document.createElement("div");
+    wrap.id = "ddRideWrap";
+    wrap.style.cssText = "position:fixed;top:92px;right:8px;z-index:9997;display:flex;gap:6px;align-items:center";
+    rideChip = document.createElement("button");
+    rideChip.type = "button";
+    rideChip.id = "ddRideChip";
+    rideChip.style.cssText = "min-height:44px;padding:8px 13px;" +
+      "border:2px solid #FF6A00;border-radius:999px;background:#000;color:#fff;font:900 12.5px Arial,sans-serif;cursor:pointer";
+    rideChip.textContent = "🎵 Drops of Jupiter — ⏹ STOP";
+    rideChip.setAttribute("aria-label", "The song is riding — tap to stop it, or tap to bring it in if the browser is holding it");
+    rideChip.addEventListener("click", function () {
+      if (rideConfirmed) { rideStop(); return; }
+      /* Held by the browser until a tap: this tap IS the gesture. */
+      if (ridePlayer && rideReady) { try { ridePlayer.playVideo(); } catch (e) {} }
+      else if (!ridePlayer) rideCreatePlayer(r.vid, r.est);
+    });
+    var rideX = document.createElement("button");
+    rideX.type = "button";
+    rideX.id = "ddRideX";
+    rideX.textContent = "✕";
+    rideX.setAttribute("aria-label", "End the song ride — stop the song for good");
+    rideX.style.cssText = "min-height:44px;min-width:44px;padding:8px;border:2px solid #FF6A00;border-radius:999px;" +
+      "background:#000;color:#fff;font:900 13px Arial,sans-serif;cursor:pointer";
+    rideX.addEventListener("click", function () { rideStop(); });
+    wrap.appendChild(rideChip);
+    wrap.appendChild(rideX);
+    document.body.appendChild(wrap);
+    setTimeout(rideChipLabel, 3500);
+    if (window.YT && YT.Player) { rideCreatePlayer(r.vid, r.est); return; }
+    if (!window.__ddRideApiLoading) {
+      window.__ddRideApiLoading = true;
+      var tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () { if (prev) prev(); if (rideWant && !ridePlayer) rideCreatePlayer(r.vid, r.est); };
+    }
+  }
+
   function mount() {
+    rideMount();
     if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
     mountBar();
     mountTopShell();
