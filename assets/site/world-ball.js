@@ -22,7 +22,8 @@
     var st = {
       span: span, cv: cv, ctx: cv.getContext("2d"),
       rot: Math.random() * 6.28, vel: 0.12, dragging: false,
-      lastX: 0, lastT: 0, moved: 0, downT: 0, ready: false,
+      pitch: 0, velP: 0,                       /* Dec 24, 2026 FULL-DIRECTION SPIN: the up/down tumble */
+      lastX: 0, lastY: 0, lastT: 0, moved: 0, downT: 0, ready: false,
     };
     balls.push(st);
     if (window.IntersectionObserver) {
@@ -37,55 +38,84 @@
     wire(st);
   }
 
+  /* Dec 24, 2026 FULL-DIRECTION SPIN (Destin, live call: "I want
+     to be able to go up and down with it, not just spin it
+     sideways. I want to be able to spin that bitch up, down,
+     sideways too."): the ball now TUMBLES. The old renderer was
+     vertical strips — strips can only yaw. The ball is now drawn
+     as a grid of small cells; every cell samples the texture
+     through the FULL rotation — R = Rx(pitch) * Ry(-rot), the
+     same two-axis math the big /globe/ ball uses — so a vertical
+     drag tips the earth clean over its poles, a sideways drag
+     yaws it, and a diagonal does both at once. Each cell draws a
+     texture patch sized by the local stretch (finite differences
+     of the same math) and patches overlap a little so no seams
+     open up; the disc clip keeps the limb round. Pitch is NOT
+     clamped to a nudge: it wraps the full circle, exactly like
+     tipping a real ball over in your hand. The internal render
+     is capped at 256px — the seat's CSS stretches it, and the
+     texture itself is only 1024 wide, so nothing real is lost
+     and his moto stays smooth. */
+  function sampleDir(cp, sp, cr, sr, nx, ny, out) {
+    var nz2 = 1 - nx * nx - ny * ny;
+    var nz = nz2 > 0 ? Math.sqrt(nz2) : 0;
+    /* inverse pitch, Rx(-pitch): mixes the up and forward axes */
+    var y1 = ny * cp + nz * sp, z1 = -ny * sp + nz * cp, x1 = nx;
+    /* inverse yaw, Ry(rot): mixes the side and forward axes */
+    var x2 = x1 * cr + z1 * sr, z2 = -x1 * sr + z1 * cr;
+    out.lam = Math.atan2(x2, z2);
+    out.phi = Math.asin(y1 < -1 ? -1 : (y1 > 1 ? 1 : y1));
+    return out;
+  }
   function draw(st) {
     var ctx = st.ctx, cv = st.cv;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     /* size follows the seat: 48px in the top bar, big in the Doors view */
-    var S = Math.round((st.span.clientWidth || 48) * dpr);
+    var seat = Math.round((st.span.clientWidth || 48) * dpr);
+    var S = Math.min(seat, 256);           /* render cap: CSS stretches the rest */
     if (cv.width !== S) { cv.width = S; cv.height = S; st.geom = null; }
     var R = S / 2;
     ctx.clearRect(0, 0, S, S);
     if (!st.ready) return;
-    /* Dec 24, 2026 WORLD UPGRADE (Destin: "Upgrade the world —
-       the world up there top spinning"): a REAL ball now, not
-       a flat picture sliding sideways. Each vertical strip of
-       the disc samples the texture through sphere math: the
-       middle columns show the ground wide, the edge columns
-       squeeze it thin (foreshortening), and every strip is
-       only as tall as the ball is at that column — so the
-       earth CURVES as it turns. The strip table depends only
-       on the ball's size, so it is built once per size and
-       reused; a frame is ~44 small draws on a 96px canvas. */
     if (!st.geom) {
-      var strips = [], sw = Math.max(2, Math.round(S / 44));
-      for (var x = 0; x < S; x += sw) {
-        var nx = ((x + sw / 2) - R) / R;
-        if (nx < -1) nx = -1; if (nx > 1) nx = 1;
-        var lam = Math.asin(nx);                       /* this column's longitude */
-        var cosL = Math.max(0.16, Math.cos(lam));
-        var h = Math.sqrt(Math.max(0, 1 - nx * nx)) * S;
-        strips.push({
-          x: x, w: sw, lam: lam, cosL: cosL,
-          dLam: (sw / R) / cosL,                       /* texture width this column covers */
-          h: h, top: (S - h) / 2
-        });
+      var N = Math.max(12, Math.min(26, Math.round(S / 10)));
+      var cw = S / N, cells = [];
+      for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+        var cx = (i + 0.5) * cw, cy = (j + 0.5) * cw;
+        var nx = (cx - R) / R, ny = (R - cy) / R;
+        if (nx * nx + ny * ny > 0.99) continue;      /* outside the disc: the clip owns the limb */
+        cells.push({ x: cx - cw / 2, y: cy - cw / 2, w: cw, nx: nx, ny: ny });
       }
-      st.geom = strips;
+      st.geom = { cells: cells, eu: (cw / R) };      /* eu: one cell in unit-disc coords */
     }
     var iw = st.img.naturalWidth, ih = st.img.naturalHeight;
-    var base = ((st.rot / (Math.PI * 2)) % 1 + 1) % 1;
+    var cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+    var cr = Math.cos(st.rot), sr = Math.sin(st.rot);
+    var OV = 1.75;                                    /* patch overlap: no seams, and the polar cap blends instead of blocking */
+    var c0 = {}, cA = {}, cB = {};
     ctx.save();
     ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
-    st.geom.forEach(function (sp) {
-      var u = base + sp.lam / (Math.PI * 2);
-      u = ((u % 1) + 1) % 1;
-      var srcW = Math.min(iw / 2, iw * sp.dLam / (Math.PI * 2));
+    var cells = st.geom.cells, eu = st.geom.eu;
+    for (var k = 0; k < cells.length; k++) {
+      var c = cells[k];
+      sampleDir(cp, sp, cr, sr, c.nx, c.ny, c0);
+      sampleDir(cp, sp, cr, sr, c.nx + eu, c.ny, cA);
+      sampleDir(cp, sp, cr, sr, c.nx, c.ny + eu, cB);
+      var dLamA = cA.lam - c0.lam; if (dLamA > Math.PI) dLamA -= 2 * Math.PI; if (dLamA < -Math.PI) dLamA += 2 * Math.PI;
+      var dLamB = cB.lam - c0.lam; if (dLamB > Math.PI) dLamB -= 2 * Math.PI; if (dLamB < -Math.PI) dLamB += 2 * Math.PI;
+      var dLam = Math.max(Math.abs(dLamA), Math.abs(dLamB));
+      var dPhi = Math.max(Math.abs(cA.phi - c0.phi), Math.abs(cB.phi - c0.phi));
+      var srcW = Math.min(iw / 2, iw * dLam / (Math.PI * 2) * OV + 1.5);
+      var srcH = Math.min(ih - 1, ih * dPhi / Math.PI * OV + 1.5);
+      var u = ((c0.lam / (Math.PI * 2)) % 1 + 1) % 1;
       var sx = u * iw - srcW / 2;
-      var sH = ih * sp.cosL, sy = (ih - sH) / 2;
-      ctx.drawImage(st.img, sx, sy, srcW, sH, sp.x, sp.top, sp.w + 1, sp.h);
-      if (sx < 0) ctx.drawImage(st.img, sx + iw, sy, srcW, sH, sp.x, sp.top, sp.w + 1, sp.h);        /* seam: the column wraps to the texture's far edge */
-      if (sx + srcW > iw) ctx.drawImage(st.img, sx - iw, sy, srcW, sH, sp.x, sp.top, sp.w + 1, sp.h);
-    });
+      var sy = (0.5 - c0.phi / Math.PI) * ih - srcH / 2;
+      var dw = c.w * OV, dh = c.w * OV;
+      var dx0 = c.x + c.w / 2 - dw / 2, dy0 = c.y + c.w / 2 - dh / 2;
+      ctx.drawImage(st.img, sx, sy, srcW, srcH, dx0, dy0, dw, dh);
+      if (sx < 0) ctx.drawImage(st.img, sx + iw, sy, srcW, srcH, dx0, dy0, dw, dh);        /* seam: the patch wraps to the texture's far edge */
+      if (sx + srcW > iw) ctx.drawImage(st.img, sx - iw, sy, srcW, srcH, dx0, dy0, dw, dh);
+    }
     /* sphere shading: light top-left, dark rim — sells the ball */
     var g = ctx.createRadialGradient(R * 0.72, R * 0.62, R * 0.2, R, R, R * 1.05);
     g.addColorStop(0, "rgba(255,255,255,0.20)");
@@ -108,7 +138,11 @@
       if (!st.ready || st.visible === false) return;   /* off-screen balls rest — no battery spent on a ball nobody can see */
       if (!st.dragging) {
         st.rot += st.vel;
+        st.pitch += st.velP;              /* the tumble coasts too, in the flick's own direction */
         st.vel += (IDLE - st.vel) * 0.03; /* ease flick speed back to the idle turn */
+        st.velP += (0 - st.velP) * 0.05;  /* pitch has no idle: it settles level where it lands */
+        if (st.pitch > Math.PI) st.pitch -= Math.PI * 2;
+        if (st.pitch < -Math.PI) st.pitch += Math.PI * 2;
       }
       draw(st); alive = true;
     });
@@ -123,18 +157,20 @@
     var pid = null;
     a.addEventListener("pointerdown", function (e) {
       pid = e.pointerId;
-      st.dragging = true; st.moved = 0; st.vel = 0;
-      st.lastX = e.clientX; st.lastT = performance.now(); st.downT = st.lastT;
+      st.dragging = true; st.moved = 0; st.vel = 0; st.velP = 0;
+      st.lastX = e.clientX; st.lastY = e.clientY; st.lastT = performance.now(); st.downT = st.lastT;
       try { a.setPointerCapture(pid); } catch (err) {}
     });
     a.addEventListener("pointermove", function (e) {
       if (!st.dragging || e.pointerId !== pid) return;
-      var dx = e.clientX - st.lastX;
+      var dx = e.clientX - st.lastX, dy = e.clientY - st.lastY;
       var now = performance.now(), dt = Math.max(1, now - st.lastT);
-      st.lastX = e.clientX; st.lastT = now;
-      st.moved += Math.abs(dx);
-      st.rot += dx * 0.011;
-      st.vel = (dx * 0.011) / dt * 16.7; /* per-frame velocity for the flick */
+      st.lastX = e.clientX; st.lastY = e.clientY; st.lastT = now;
+      st.moved += Math.hypot(dx, dy);
+      st.rot += dx * 0.011;               /* sideways: yaw */
+      st.pitch += dy * 0.011;             /* up/down: the tumble — the surface follows the finger both ways */
+      st.vel = (dx * 0.011) / dt * 16.7;  /* per-frame velocities for the flick */
+      st.velP = (dy * 0.011) / dt * 16.7;
       draw(st);
     });
     function end(e) {
@@ -144,9 +180,9 @@
         /* it was a spin, not a tap: swallow the click that follows */
         a.__ddSuppressClick = true;
         setTimeout(function () { a.__ddSuppressClick = false; }, 350);
-        kick(); /* momentum takes it from here */
+        kick(); /* momentum takes it from here — both axes */
       } else {
-        st.vel = 0.12; kick();
+        st.vel = 0.12; st.velP = 0; kick();
       }
     }
     a.addEventListener("pointerup", end);

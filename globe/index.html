@@ -1003,6 +1003,24 @@ function rotMatrix(){
   /* rows: [Ry row combined] computed as Rx*Ry:
      Rx(b)*Ry(a) = [ca, 0, sa; sb*sa, cb, -sb*ca; -cb*sa, sb, cb*ca] */
 }
+/* Dec 24, 2026 FULL-DIRECTION SPIN (Destin, live call: "spin
+   that bitch up, down, sideways too"): centerLat is the ball's
+   pitch and it is NO LONGER clamped at ±75 — a drag or a flick
+   can tip the earth clean over either pole and all the way
+   around, because Rx(centerLat) in rotMatrix stays true at
+   every angle (past a pole the view rolls, exactly like a real
+   ball tipping in your hand). wrapLat keeps the number in
+   (-180,180]; effCenter reads back the ordinary lat/lon the
+   view is truly facing (past a pole: latitude folds back and
+   longitude flips 180) for the words on screen and the dive. */
+function wrapLat(lat){ while(lat>180)lat-=360; while(lat<-180)lat+=360; return lat; }
+function effCenter(){
+  var la=centerLat*Math.PI/180;
+  var eff=Math.asin(Math.sin(la))*180/Math.PI;
+  var lon=centerLon+(Math.cos(la)<0?180:0);
+  while(lon>180)lon-=360; while(lon<-180)lon+=360;
+  return { lat:eff, lon:lon };
+}
 function applyR(m,v){
   return [ m[0]*v[0]+m[1]*v[1]+m[2]*v[2],
            m[3]*v[0]+m[4]*v[1]+m[5]*v[2],
@@ -2230,7 +2248,7 @@ function frame(){
   if(!interacting){
     if(Math.abs(spinVX)>0.003 || Math.abs(spinVY)>0.003){
       centerLon-=spinVX; if(centerLon>180)centerLon-=360; if(centerLon<-180)centerLon+=360;
-      centerLat=Math.max(-75,Math.min(75,centerLat+spinVY));
+      centerLat=wrapLat(centerLat+spinVY);   /* FULL-DIRECTION SPIN: the coast can carry it over a pole too */
       spinVX*=0.95; spinVY*=0.95;
       lastTouchEnd=now;
     } else if(!searchPin && $("streetBox").hidden && now-lastTouchEnd>4000){
@@ -2255,7 +2273,7 @@ function frame(){
   }
   drawDots(m);
   updateSpinLine();
-  var la=centerLat.toFixed(1), lo=centerLon.toFixed(1);
+  var ec=effCenter(), la=ec.lat.toFixed(1), lo=ec.lon.toFixed(1);
   $("facingLine").textContent="Facing: "+Math.abs(la)+"° "+(la>=0?"North":"South")+", "+Math.abs(lo)+"° "+(lo>=0?"East":"West");
 }
 resize(); requestAnimationFrame(frame); loadPeople(); loadSeeds();
@@ -2419,7 +2437,7 @@ $("streetBtn").onclick=openStreets;
   if(sb && sb.parentNode!==document.body){ document.body.appendChild(sb); sb.classList.add("fullDive"); }
 })();
 function openStreets(){
-  flat.lat=Math.max(-84,Math.min(84,centerLat)); flat.lon=centerLon;
+  var ec2=effCenter(); flat.lat=Math.max(-84,Math.min(84,ec2.lat)); flat.lon=ec2.lon;   /* FULL-DIRECTION SPIN: dive to the spot truly faced, even tumbled past a pole */
   flat.z=12;
   flat.cx=null; flat.cy=null;
   var sb=$("streetBox");
@@ -2619,7 +2637,7 @@ wrap.addEventListener("pointermove",function(e){
     var dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
     var degPerPx=110/(sizeCss*zoom);
     centerLon-=dx*degPerPx; if(centerLon>180)centerLon-=360; if(centerLon<-180)centerLon+=360;
-    centerLat=Math.max(-75,Math.min(75,centerLat+dy*degPerPx));
+    centerLat=wrapLat(centerLat+dy*degPerPx);   /* FULL-DIRECTION SPIN: up/down drags tip it over the poles, no clamp */
     spinVX=spinVX*0.55+(dx*degPerPx)*0.45; spinVY=spinVY*0.55+(dy*degPerPx)*0.45;   /* the flick's speed, remembered for the coast */
   }
 });
@@ -5415,7 +5433,7 @@ $("addrClear").onclick=function(){
     var dx=e.clientX-sd.x, dy=e.clientY-sd.y; sd={x:e.clientX,y:e.clientY};
     var degPerPx=110/(sizeCss*zoom);
     centerLon-=dx*degPerPx; if(centerLon>180)centerLon-=360; if(centerLon<-180)centerLon+=360;
-    centerLat=Math.max(-75,Math.min(75,centerLat+dy*degPerPx));
+    centerLat=wrapLat(centerLat+dy*degPerPx);   /* FULL-DIRECTION SPIN: same tumble on the stage drag */
   });
   function sdEnd(){ if(sd){ sd=null; interacting=false; lastTouchEnd=Date.now(); } }
   stage.addEventListener("pointerup",sdEnd);
