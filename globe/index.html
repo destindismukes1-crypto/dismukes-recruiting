@@ -67,6 +67,10 @@
   #miniCompass svg { display:block; margin:0 auto; }
   #compassSrc { font-family:Arial,Helvetica,sans-serif; font-size:9.5px; font-weight:800; letter-spacing:.4px; color:#FFD21F; margin-top:2px; line-height:1.25; }
   #compassDeg { font-family:Arial,Helvetica,sans-serif; font-size:11px; font-weight:700; color:#fff; line-height:1.25; }
+  /* ---------- BERMUDA TRIANGLE CARD ---------- */
+  .tricard { margin:14px 0; border:2px solid #FF3B30; border-radius:12px; background:#140607; padding:6px 18px 14px; text-align:left; }
+  .tricard h2 { color:#FF6A00; }
+  .tricard h3 { color:#FFD21F; font-size:21px; margin:18px 0 4px; letter-spacing:.5px; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
@@ -129,6 +133,8 @@
       <button class="bigbtn dark on" id="peopleBtn" type="button">💡 PEOPLE LIGHTS: ON</button>
       <button class="bigbtn orange" id="streetBtn" type="button">🗺️ STREETS — SEE THIS SPOT FLAT</button>
     </div>
+    <button class="bigbtn dark" id="bermudaBtn" type="button">🔺 BERMUDA TRIANGLE: OFF</button>
+    <button class="bigbtn orange" id="bermudaCardBtn" type="button" hidden>🔺 THE BERMUDA TRIANGLE — READ THE LEGEND &amp; THE RECORD</button>
     <div class="row">
       <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
       <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
@@ -137,6 +143,18 @@
 
     <p class="countline" id="peopleCount">Seed lights: 0 · Member towns lit: checking…</p>
     <p class="townlist" id="townList"></p>
+
+    <!-- ============ THE BERMUDA TRIANGLE CARD ============ -->
+    <div class="tricard" id="bermudaCard" hidden>
+      <h2>🔺 THE BERMUDA TRIANGLE</h2>
+      <p class="note">Miami → Bermuda → San Juan, Puerto Rico — these are the commonly drawn coordinates of the triangle, and its borders were never official.</p>
+      <h3>THE LEGEND</h3>
+      <p>The stretch of sea where ships and planes are said to vanish without a whisper. Flight 19 — five Navy torpedo bombers lost on a training run in December 1945, and the rescue plane sent after them lost too. Compasses gone strange, radios gone silent, whole crews swallowed by a calm sea. That is the legend, told as the legend it is.</p>
+      <h3>THE RECORD</h3>
+      <p>It is also one of the heaviest-traveled sea and air lanes on earth, and hurricanes and sudden storms cross it. The U.S. Coast Guard's and NOAA's standing position is that losses there are not statistically beyond what traffic and weather explain. And there is one true compass wrinkle: the agonic line — where magnetic north and true north agree — once ran through the region, so old compasses behaved differently there than sailors expected.</p>
+      <p><strong>The sea there is deep, busy, and storm-crossed, and some questions stay open.</strong></p>
+      <button class="bigbtn dark" id="bermudaCloseBtn" type="button">✕ CLOSE THE CARD</button>
+    </div>
 
     <div class="streetbox" id="streetBox" hidden>
       <iframe id="streetFrame" title="Street map from OpenStreetMap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
@@ -152,6 +170,8 @@
     <p><strong>THERMAL LOOK — a look, not live temperatures.</strong> The colors are a heat-style picture painted over the same Earth map, hot colors where the land picture runs bright, cold colors where it runs dark. There are no temperature numbers on this page because it does not measure any.</p>
     <h2>💡 PEOPLE LIGHTS</h2>
     <p>The glowing dots are <strong>towns</strong>, never addresses and never a person's spot: the seed points from the <a href="../seed-lights/">Seed Lights</a> board, and the towns that public members of the <a href="../network/">DD Trade Network</a> wrote on their own public profiles. A dot names its town only — no names, no phone, no email. Contact goes through Destin, the same as everywhere here.</p>
+    <h2>🔺 THE BERMUDA TRIANGLE</h2>
+    <p>Turn the <strong>BERMUDA TRIANGLE</strong> layer on and the commonly drawn triangle — Miami → Bermuda → San Juan, Puerto Rico — is drawn right on the ball. Its borders were never official. Tap the triangle on the ball, or the card button that appears with the layer, to read it in two labeled halves: <strong>THE LEGEND</strong> and <strong>THE RECORD</strong>.</p>
     <p class="note">Earth picture: NASA Blue Marble (public domain), saved right on this site — no hotlink. Street maps: OpenStreetMap. Nothing on this page is a promise of work, weather, or anything else.</p>
   </div>
 
@@ -177,6 +197,7 @@ var $=function(id){return document.getElementById(id);};
 var centerLon=-83.3, centerLat=24, zoom=1, ZMAX=2.6;
 var mode="daynight";           /* "daynight" | "thermal" */
 var peopleOn=true;
+var bermudaOn=false;
 var eightOn=false;
 var interacting=false, lastTouchEnd=0;
 
@@ -354,11 +375,78 @@ function resize(){
 }
 window.addEventListener("resize",resize);
 
+/* ================= BERMUDA TRIANGLE ================= */
+/* The commonly drawn triangle — Miami → Bermuda → San Juan, Puerto Rico.
+   Its borders were never official; the card on the page says so. */
+var TRIANGLE=[
+ {name:"Miami",lat:25.79,lon:-80.22},
+ {name:"Bermuda",lat:32.31,lon:-64.75},
+ {name:"San Juan",lat:18.47,lon:-66.11}
+];
+var triScreen=null; /* [{x,y}...] in CSS px, set while all 3 points face front */
+function slerpVec(a,b,t){
+  var dot=Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2]));
+  var th=Math.acos(dot); if(th<1e-6) return a.slice();
+  var s=Math.sin(th), wa=Math.sin((1-t)*th)/s, wb=Math.sin(t*th)/s;
+  return [a[0]*wa+b[0]*wb, a[1]*wa+b[1]*wb, a[2]*wa+b[2]*wb];
+}
+function drawTriangle(ctx,m,R,cx,cy){
+  triScreen=null;
+  var vecs=TRIANGLE.map(function(t){ return llToVec(t.lat,t.lon); });
+  var proj=vecs.map(function(v){ return applyR(m,v); });
+  var allFront=proj.every(function(v){ return v[2]>=0.04; });
+  /* translucent fill — only when the whole triangle faces the viewer */
+  if(allFront){
+    ctx.beginPath();
+    var started=false;
+    for(var e=0;e<3;e++){
+      var a=vecs[e], b=vecs[(e+1)%3];
+      for(var s2=0;s2<=16;s2++){
+        var v=applyR(m,slerpVec(a,b,s2/16));
+        var x=cx+v[0]*R, y=cy-v[1]*R;
+        if(!started){ ctx.moveTo(x,y); started=true; } else ctx.lineTo(x,y);
+      }
+    }
+    ctx.closePath();
+    ctx.fillStyle="rgba(255,59,48,0.16)"; ctx.fill();
+    triScreen=proj.map(function(v){ return {x:(cx+v[0]*R)/DPR, y:(cy-v[1]*R)/DPR}; });
+  }
+  /* outlined edges — great-circle arcs, drawn segment by segment so a
+     partly-turned-away triangle never draws across the back of the ball */
+  ctx.strokeStyle="rgba(255,80,60,0.95)"; ctx.lineWidth=2.5*DPR;
+  ctx.shadowColor="#000"; ctx.shadowBlur=3*DPR;
+  for(var e2=0;e2<3;e2++){
+    var va=vecs[e2], vb=vecs[(e2+1)%3], prev=null;
+    ctx.beginPath();
+    for(var s3=0;s3<=24;s3++){
+      var w=applyR(m,slerpVec(va,vb,s3/24));
+      if(w[2]<0.02){ prev=null; continue; }
+      var px=cx+w[0]*R, py=cy-w[1]*R;
+      if(prev) ctx.lineTo(px,py); else ctx.moveTo(px,py);
+      prev=[px,py];
+    }
+    ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+  /* the three point dots, labeled — same voice as the people lights */
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
+  TRIANGLE.forEach(function(t,i){
+    var v=proj[i]; if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R;
+    ctx.fillStyle="#FF3B30"; ctx.beginPath(); ctx.arc(x,y,5*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(x,y,2.4*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#FFD21F"; ctx.shadowColor="#000"; ctx.shadowBlur=4*DPR;
+    ctx.fillText(t.name,x,y-13*DPR); ctx.shadowBlur=0;
+  });
+}
+
 function drawDots(m){
   var ctx=dotsCv.getContext("2d");
   ctx.clearRect(0,0,dotsCv.width,dotsCv.height);
-  if(!peopleOn||eightOn) return;
+  if(eightOn) return;
   var R=(sizeCss/2)*0.94*zoom*DPR, cx=dotsCv.width/2, cy=dotsCv.height/2;
+  if(bermudaOn) drawTriangle(ctx,m,R,cx,cy); else triScreen=null;
+  if(!peopleOn) return;
   var dots=SEED_TOWNS.concat(memberTowns);
   ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
   dots.forEach(function(t){
@@ -410,6 +498,19 @@ $("peopleBtn").onclick=function(){
   this.className="bigbtn dark"+(peopleOn?" on":"");
   this.textContent=peopleOn?"💡 PEOPLE LIGHTS: ON":"💡 PEOPLE LIGHTS: OFF";
 };
+function openBermudaCard(){
+  $("bermudaCard").hidden=false;
+  $("bermudaCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("bermudaBtn").onclick=function(){
+  bermudaOn=!bermudaOn;
+  this.className="bigbtn dark"+(bermudaOn?" on":"");
+  this.textContent=bermudaOn?"🔺 BERMUDA TRIANGLE: ON":"🔺 BERMUDA TRIANGLE: OFF";
+  $("bermudaCardBtn").hidden=!bermudaOn;
+  if(!bermudaOn){ $("bermudaCard").hidden=true; triScreen=null; }
+};
+$("bermudaCardBtn").onclick=openBermudaCard;
+$("bermudaCloseBtn").onclick=function(){ $("bermudaCard").hidden=true; };
 function setZoom(z){
   zoom=Math.max(1,Math.min(ZMAX,z));
   $("zoomMaxBtn").hidden=!(zoom>=ZMAX-0.001);
@@ -428,8 +529,8 @@ function openStreets(){
 $("backGlobeBtn").onclick=function(){ $("streetBox").hidden=true; wrap.scrollIntoView({behavior:"smooth",block:"center"}); };
 
 /* drag + pinch */
-var pointers={}, lastPinch=0, lastX=0, lastY=0;
-wrap.addEventListener("pointerdown",function(e){ wrap.setPointerCapture(e.pointerId); pointers[e.pointerId]={x:e.clientX,y:e.clientY}; lastX=e.clientX; lastY=e.clientY; interacting=true; });
+var pointers={}, lastPinch=0, lastX=0, lastY=0, downX=0, downY=0;
+wrap.addEventListener("pointerdown",function(e){ wrap.setPointerCapture(e.pointerId); pointers[e.pointerId]={x:e.clientX,y:e.clientY}; lastX=e.clientX; lastY=e.clientY; downX=e.clientX; downY=e.clientY; interacting=true; });
 wrap.addEventListener("pointermove",function(e){
   if(!pointers[e.pointerId])return;
   pointers[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -446,7 +547,22 @@ wrap.addEventListener("pointermove",function(e){
     centerLat=Math.max(-75,Math.min(75,centerLat+dy*degPerPx));
   }
 });
-function endPointer(e){ delete pointers[e.pointerId]; if(!Object.keys(pointers).length){ interacting=false; lastTouchEnd=Date.now(); } lastPinch=0; }
+function pointInTriangle(px,py,t){
+  function sign(ax,ay,bx,by,cx2,cy2){ return (ax-cx2)*(by-cy2)-(bx-cx2)*(ay-cy2); }
+  var d1=sign(px,py,t[0].x,t[0].y,t[1].x,t[1].y);
+  var d2=sign(px,py,t[1].x,t[1].y,t[2].x,t[2].y);
+  var d3=sign(px,py,t[2].x,t[2].y,t[0].x,t[0].y);
+  var neg=(d1<0)||(d2<0)||(d3<0), pos=(d1>0)||(d2>0)||(d3>0);
+  return !(neg&&pos);
+}
+function endPointer(e){
+  /* a tap (not a drag) inside the drawn triangle opens its card */
+  if(bermudaOn && !eightOn && triScreen && Math.hypot(e.clientX-downX,e.clientY-downY)<7){
+    var r=wrap.getBoundingClientRect();
+    if(pointInTriangle(e.clientX-r.left,e.clientY-r.top,triScreen)) openBermudaCard();
+  }
+  delete pointers[e.pointerId]; if(!Object.keys(pointers).length){ interacting=false; lastTouchEnd=Date.now(); } lastPinch=0;
+}
 wrap.addEventListener("pointerup",endPointer);
 wrap.addEventListener("pointercancel",endPointer);
 wrap.addEventListener("wheel",function(e){ e.preventDefault(); setZoom(zoom*(e.deltaY<0?1.12:0.89)); },{passive:false});
