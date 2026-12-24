@@ -225,6 +225,13 @@
   html.door #doorPills { display:flex; position:fixed; left:0; right:0; z-index:9700;
     bottom:calc(10px + env(safe-area-inset-bottom)); padding:0 8px; gap:6px;
     justify-content:space-between; pointer-events:none; }
+  /* Dec 24, 2026 world restore: while the Earth dive is open, the dive's
+     own box gains bottom room so its last row (BACK TO THE GLOBE) ends
+     ABOVE the planet strip's home at the screen bottom — the strip used
+     to paint over that bar, hiding its words. The strip never moves:
+     switching planets from inside the Earth view stays one tap, and
+     the way back stays whole underneath it. */
+  html.door.dove #streetBox { padding-bottom:108px; box-sizing:border-box; }
   html.door #doorPills .grp { display:flex; gap:6px; }
   html.door #doorPills .pill { pointer-events:auto; height:44px; padding:0 11px; border-radius:999px;
     background:rgba(8,10,8,.88); color:#39FF14; border:2px solid #39FF14; white-space:nowrap;
@@ -515,7 +522,7 @@
     top:calc(52px + env(safe-area-inset-top)); bottom:auto; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-fix1">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-fix2">
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
@@ -3906,9 +3913,13 @@ var STARFIELD=(function(){
 function drawStarfield(ctx,W,H,R,cx,cy){
   var now=performance.now()/1000;
   var rr=(R*1.02)*(R*1.02);
+  /* Dec 24, 2026 world restore (Destin: "like you're floating through
+     the Milky Way"): the whole sky slowly DRIFTS — a gentle float that
+     never stops, stars sliding past and wrapping around the edges. */
+  var drift=(now*0.004)%1;
   for(var i=0;i<STARFIELD.length;i++){
     var p=STARFIELD[i];
-    var x=p.x*W, y=p.y*H;
+    var x=((p.x+drift)%1)*W, y=p.y*H;
     var dx=x-cx, dy=y-cy;
     if(dx*dx+dy*dy<rr) continue;
     var a=p.a*(0.72+0.28*Math.sin(now*1.3+p.tw));
@@ -3917,7 +3928,8 @@ function drawStarfield(ctx,W,H,R,cx,cy){
   }
 }
 function drawMilkyWay(ctx,W,H,R,cx,cy){
-  var ang=-0.42, cosA=Math.cos(ang), sinA=Math.sin(ang);
+  /* Dec 24, 2026 world restore: the river sways slow with the float. */
+  var ang=-0.42+Math.sin(performance.now()/1000*0.013)*0.045, cosA=Math.cos(ang), sinA=Math.sin(ang);
   var bandLen=Math.hypot(W,H)*0.62, bandWid=H*0.34, offY=-H*0.05;
   var rr=(R*1.03)*(R*1.03);
   for(var i=0;i<MW_POINTS.length;i++){
@@ -5091,5 +5103,16 @@ window.ddShake8Ball=function(){ if(eightOn) doShake(); };
 })();
 </script>
 <footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a><br>© 2026 Destin Alexander Dismukes. All rights reserved.</footer>
+<script>
+/* Dec 24, 2026 world restore: while the Earth dive (street box) is open,
+   mark the page .dove so the door pills (planet strip) lift above the
+   dive's BACK TO THE GLOBE bar instead of painting over it. */
+(function(){
+  var sb=document.getElementById("streetBox"); if(!sb) return;
+  function sync(){ document.documentElement.classList.toggle("dove", !sb.hidden); }
+  new MutationObserver(sync).observe(sb,{attributes:true,attributeFilter:["hidden","class"]});
+  sync();
+})();
+</script>
 </body>
 </html>
