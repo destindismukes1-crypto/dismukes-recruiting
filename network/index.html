@@ -794,6 +794,12 @@ body[data-auth="in"] #frontDoor{display:none}
 .story-ring{width:100px;height:100px}.story-circle{flex-basis:108px}
 .story-ring .avatar-wrap,.story-ring .avatar-wrap .avatar,.story-ring .avatar-wrap .avatar-img{width:88px;height:88px;flex-basis:88px}
 .post-media{max-height:86dvh}#storyPreviewImg{width:100%;max-height:70dvh;object-fit:contain;background:#000;border-radius:14px}
+/* v45 (Dec 24): story bubbles polished — brand gradient ring while a story is unviewed, muted ring once seen, dark gap so the picture sits clean inside the ring, green YOUR STORY bubble, owner view-count line. */
+#storiesCard .story-ring{border:0;padding:3px;background:linear-gradient(135deg,#FF6A00 0%,#FFD21F 55%,#39FF14 100%);box-shadow:0 2px 10px rgba(0,0,0,.55),0 0 10px rgba(255,106,0,.35)}
+#storiesCard .story-ring .avatar-wrap{border:3px solid #050505;border-radius:50%;overflow:hidden;background:#000}
+#storiesCard .story-circle.seen .story-ring{background:#3a4150;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#storiesCard .story-ring.add{border:3px dashed #39FF14;background:#0a1a0a;box-shadow:none;color:#39FF14}
+.story-views{font-size:18px;font-weight:900;color:#FFD21F;margin:10px 0 2px}
 .calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.calc-grid label{display:block;font-weight:900}
 .calc-grid input{width:100%;min-height:58px;font-size:20px;box-sizing:border-box}
 #pdOut{font-size:20px;font-weight:900;line-height:1.5}
@@ -6286,6 +6292,21 @@ el("crewForm").addEventListener("submit",async function(e){e.preventDefault();if
    viewer (v17 auto-advance below), big BACK/NEXT, no keyboard on open. */
 function storySay(msg,bad){var x=el("storyStatus");x.className=bad?"status error":"status";x.textContent=msg;
  if(bad)x.scrollIntoView({behavior:"smooth",block:"center"});}
+/* v45 (Dec 24): real story views. The server counts (migration 078: one row per viewer per story, owner never counted, count shown only to the owner). storyViewed drives the muted "seen" ring; for guests it is this phone's localStorage only — display state, never a count. Until 078 is pasted the RPCs fail soft and stories work as before, just with no counts. */
+var storyViewed={},storyRecorded={};
+function storySeenKey(){return "dd-story-seen-v1";}
+function storySeenLocal(){try{return JSON.parse(localStorage.getItem(storySeenKey())||"{}")||{};}catch(e){return{};}}
+function markStorySeen(id){storyViewed[id]=true;var s=storySeenLocal();s[id]=1;
+ try{localStorage.setItem(storySeenKey(),JSON.stringify(s));}catch(e){}}
+async function recordStoryView(id){
+ if(storyRecorded[id])return;storyRecorded[id]=true;markStorySeen(id);renderStories();
+ try{await db.rpc("network_record_story_view",{p_story:id});}catch(e){}}
+async function paintStoryViews(id){
+ var r;try{r=await db.rpc("network_story_view_count",{p_story:id});}catch(e){return;}
+ var x=el("storyViews");if(!x)return;
+ if(!r||r.error||r.data==null){x.textContent="";return;}
+ var n=Number(r.data)||0;
+ x.textContent="👁 "+n+(n===1?" view":" views");}
 function renderStories(){
  var people=[],byId={};
  stories.filter(function(x){return hidden.indexOf(x.profile_id)<0;}).forEach(function(x){
@@ -6294,7 +6315,8 @@ function renderStories(){
  el("storiesRow").innerHTML='<button class="story-circle" type="button" id="storyAdd">'
   +'<span class="story-ring add">＋</span><span class="story-name">YOUR STORY</span></button>'
   +people.map(function(x){var n=byId[x.profile_id].length;
-    return '<button class="story-circle" type="button" data-story-person="'+esc(x.profile_id)+'" aria-label="Open '+esc(x.display_name)+' stories">'
+    var seenAll=byId[x.profile_id].every(function(st){return !!storyViewed[st.story_id];});
+    return '<button class="story-circle'+(seenAll?" seen":"")+'" type="button" data-story-person="'+esc(x.profile_id)+'" aria-label="Open '+esc(x.display_name)+' stories">'
     +'<span class="story-ring">'+avatar(x.display_name,x.avatar_path)+'</span>'
     +'<span class="story-name">'+esc(x.display_name)+(n>1?" ("+n+")":"")+'</span></button>';}).join("")
   +(people.length?"":storiesBad?'<p><strong>Stories could not load.</strong> Nothing was made up.</p><button class="btn" type="button" id="storiesRetryBtn">🔄 TRY AGAIN</button>':'<p><strong>No stories in the last 24 hours yet.</strong> The first real one goes here.</p>');
@@ -6312,6 +6334,9 @@ async function loadStories(){var r=await db.rpc("network_stories_feed");
   storySay("Stories could not load. The feed still works.");return;}
  stories=r.data||[];
  storyTags=await loadTagsFor("story",stories.map(function(x){return x.story_id;}));
+ var sl=storySeenLocal();Object.keys(sl).forEach(function(k){storyViewed[k]=true;});
+ if(user){try{var vr=await db.rpc("network_my_viewed_stories");
+  if(vr&&!vr.error)(vr.data||[]).forEach(function(v){storyViewed[v.story_id]=true;});}catch(e){}}
  renderStories();render();renderCurrentProfile();renderToday();renderJobDoors();renderStartChecklist();}
 /* v17 viewer: finish one and it rolls to that person's next, then the
    next person, in the circles' order. Videos advance when they end;
@@ -6371,6 +6396,7 @@ function paintStory(){
    :'<img class="viewer-img" id="storyImg" data-media-path="'+esc(s.media_path)+'" alt="Story picture" hidden>')
  +(s.caption?'<p class="post-body">'+esc(s.caption)+'</p>':"")
  +tagHtml(storyTags[s.story_id])
+ +(s.mine?'<p class="story-views" id="storyViews" aria-live="polite"></p>':"")
  +'<p><strong>'+(storyView.i+1)+' of '+g.list.length+'</strong> from '+esc(s.display_name)
  +' · person '+(storyView.g+1)+' of '+storyView.groups.length+' · Gone 24 hours after it was posted.</p>'
  +'<div class="story-nav"><button type="button" id="storyBack">‹ BACK</button><button type="button" id="storyNext">NEXT ›</button></div>'
@@ -6422,6 +6448,8 @@ function paintStory(){
    else{var q=video.play();if(q&&q.catch)q.catch(function(){storyPaused=true;paintPause();});}}};
  el("storyBack").onclick=backStory;
  el("storyNext").onclick=nextStory;
+ if(s.mine)paintStoryViews(s.story_id);
+ else if(user)recordStoryView(s.story_id);
  var del=el("storyDelete");
  if(del)del.onclick=async function(){
   if(!confirm("Delete your story for good?"))return;
