@@ -62,8 +62,8 @@
   .rattling { animation:rattle .6s ease-in-out; }
   @keyframes floatup { from { opacity:0; transform:translateY(14px) scale(.92);} to { opacity:1; transform:translateY(0) scale(1);} }
   .floatup { animation:floatup .5s ease-out; }
-  .streetbox { margin:14px 0; border:2px solid #39FF14; border-radius:12px; overflow:hidden; background:#0d0d0d; }
-  .streetbox iframe { display:block; width:100%; height:430px; border:0; }
+  .streetfull { margin:0; border:none; background:none; }
+  .streetfull iframe { display:none; }
   .attrib { font-size:14px; color:#bbb; padding:8px 12px; margin:0; }
   .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
   /* ---------- MINI-COMPASS: pinned top-left, always on, both modes ---------- */
@@ -141,16 +141,36 @@
      no padding, no panel. The map is the street map, all
      the way down — no satellite pictures anywhere in the
      world (Destin's order, Dec 24, 2026). */
-  #streetBox.fullDive { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh;
-    z-index:9950; margin:0; border:none; border-radius:0; background:#000;
-    display:flex; flex-direction:column; padding:0; overflow:hidden; }
-  #streetBox.fullDive .flatbox { flex:1 1 auto; height:auto; min-height:0; width:100%; }
-  #streetBox.fullDive iframe { display:none; }
-  #streetBox.fullDive .flatswitch { margin:0; }
-  #streetBox.fullDive .row { margin:0; }
-  #streetBox.fullDive #flatAttrib { margin:0; padding:6px 10px; }
-  #streetBox.fullDive #flatTell { margin:0; padding:8px 10px; }
-  #streetBox.diving { animation:diveIn .55s ease-out; }
+  /* Dec 24, 2026 (Destin, final word): "That panel don't land at
+     all. You zoom in. There's no panel." The square box is OUT.
+     The street view is not a panel in the page — the MAP IS THE
+     SCREEN: tiles fill 100vw x 100dvh edge to edge, and every
+     control floats ON the map. No frame, no chrome rows, no box. */
+  #streetFull.fullDive { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh;
+    z-index:9950; margin:0; border:none; border-radius:0; background:#e9e7de;
+    display:block; padding:0; overflow:hidden; }
+  #streetFull.fullDive .flatbox { position:absolute; inset:0; height:auto; min-height:0; width:100%; }
+  #streetFull.fullDive iframe { display:none; }
+  #streetFull.fullDive .flatswitch { position:absolute; top:calc(8px + env(safe-area-inset-top));
+    left:8px; right:8px; z-index:10; margin:0; }
+  #streetFull.fullDive .flatswitch .bigbtn { box-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #streetFull.fullDive #flatTell { position:absolute; top:calc(72px + env(safe-area-inset-top));
+    left:8px; right:8px; z-index:10; margin:0; padding:8px 12px;
+    background:rgba(6,10,6,.82); border-radius:12px; }
+  #streetFull.fullDive #flatZoomRow { position:absolute; right:8px;
+    bottom:calc(64px + env(safe-area-inset-bottom)); z-index:10; margin:0;
+    display:flex; gap:8px; }
+  #streetFull.fullDive #flatZoomRow .bigbtn { width:auto; margin:0;
+    padding:13px 16px; box-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #streetFull.fullDive #flatAttrib { position:absolute; right:8px;
+    bottom:calc(8px + env(safe-area-inset-bottom)); z-index:9; margin:0;
+    padding:4px 8px; font-size:11px; color:#ddd;
+    background:rgba(6,10,6,.66); border-radius:8px; max-width:62vw; }
+  #streetFull.fullDive #backGlobeBtn { position:absolute; left:8px;
+    bottom:calc(8px + env(safe-area-inset-bottom)); z-index:10;
+    width:auto; margin:0; padding:13px 18px; border-radius:999px;
+    box-shadow:0 2px 10px rgba(0,0,0,.45); }
+  #streetFull.diving { animation:diveIn .55s ease-out; }
   @keyframes diveIn { from { transform:scale(1.3); opacity:.3; } to { transform:scale(1); opacity:1; } }
   .flatbox img { position:absolute; width:256px; height:256px; border:0; background:#e9e7de; }
   .flatbox .radarWrap { position:absolute; width:256px; height:256px; overflow:hidden; pointer-events:none; z-index:3; }
@@ -264,7 +284,6 @@
      to paint over that bar, hiding its words. The strip never moves:
      switching planets from inside the Earth view stays one tap, and
      the way back stays whole underneath it. */
-  html.door.dove #streetBox:not(.fullDive) { padding-bottom:108px; box-sizing:border-box; }
   html.door #doorPills .grp { display:flex; gap:6px; }
   html.door #doorPills .pill { pointer-events:auto; height:44px; padding:0 11px; border-radius:999px;
     background:rgba(8,10,8,.88); color:#39FF14; border:2px solid #39FF14; white-space:nowrap;
@@ -592,7 +611,7 @@
 <body class="easy-board">
 <script src="/assets/site/back-bar.js?v=20261224-nostrip"></script><script src="/assets/site/app-tabs.js?v=20261224-drawn"></script>
 <script>/* Dec 24, 2026: build stamp — if this phone is still holding an older copy of the world page (the copy with the satellites on it), reload ONCE into the fresh build. */
-try{var GB="20261224-streets";if(localStorage.getItem("globeBuild")!==GB){localStorage.setItem("globeBuild",GB);location.reload();}}catch(e){}
+try{var GB="20261224-fullmap";if(localStorage.getItem("globeBuild")!==GB){localStorage.setItem("globeBuild",GB);location.reload();}}catch(e){}
 </script>
 <script>/* SLOT 82 DOOR MODE: opened from the DD Chat WORLD door (?door=1 or the #ball anchor) the page wears its door layout — slim bar, full-screen ball, no site bars. */
 if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){document.documentElement.classList.add("door");}</script>
@@ -892,7 +911,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
       <button class="bigbtn dark" id="postcardCloseBtn" type="button">✕ CLOSE THE CARD</button>
     </div>
 
-    <div class="streetbox" id="streetBox" hidden>
+    <div class="streetfull" id="streetFull" hidden>
       <div class="flatswitch">
         <button class="bigbtn on" id="flatStreetsBtn" type="button">🗺️ STREETS</button>
         <button class="bigbtn dark" id="flatWeatherBtn" type="button">🌧️ WEATHER</button>
@@ -1043,17 +1062,17 @@ function applyR(m,v){
    Only used if earth.jpg cannot load. Rough continent shapes on an
    equirectangular canvas — a stand-in, never passed off as the photo. */
 function fallbackTextureCanvas(){
-  var c=document.createElement("canvas"); c.width=1024; c.height=512;
+  var c=document.createElement("canvas"); c.width=2048; c.height=1024;
   var x=c.getContext("2d");
-  x.fillStyle="#123a6e"; x.fillRect(0,0,1024,512);
+  x.fillStyle="#123a6e"; x.fillRect(0,0,2048,1024);
   x.fillStyle="#3d7a3a";
-  function poly(pts){ x.beginPath(); pts.forEach(function(p,i){ var px=(p[0]+180)/360*1024, py=(90-p[1])/180*512; i?x.lineTo(px,py):x.moveTo(px,py); }); x.closePath(); x.fill(); }
+  function poly(pts){ x.beginPath(); pts.forEach(function(p,i){ var px=(p[0]+180)/360*2048, py=(90-p[1])/180*1024; i?x.lineTo(px,py):x.moveTo(px,py); }); x.closePath(); x.fill(); }
   poly([[-168,66],[-140,70],[-125,72],[-110,68],[-95,69],[-85,66],[-80,62],[-76,58],[-70,50],[-66,45],[-70,42],[-74,39],[-76,35],[-80,31],[-81,26],[-84,29],[-89,29],[-94,29],[-97,26],[-97,22],[-94,18],[-90,15],[-86,13],[-83,9],[-79,9],[-83,13],[-87,16],[-92,15],[-97,16],[-102,18],[-105,22],[-110,24],[-114,29],[-117,33],[-122,37],[-124,46],[-130,55],[-145,60],[-160,58],[-168,66]]);
   poly([[-79,9],[-75,11],[-72,12],[-64,10],[-60,8],[-52,5],[-50,0],[-44,-3],[-35,-8],[-39,-13],[-40,-20],[-48,-26],[-56,-33],[-62,-39],[-65,-45],[-67,-52],[-69,-54],[-73,-50],[-73,-40],[-72,-30],[-70,-20],[-70,-15],[-75,-10],[-79,-6],[-80,-1],[-77,4],[-79,9]]);
   poly([[-17,15],[-10,30],[0,35],[10,37],[20,32],[30,31],[35,28],[40,20],[43,12],[48,11],[51,12],[44,5],[40,-5],[40,-15],[38,-22],[35,-28],[30,-33],[22,-35],[18,-32],[15,-27],[13,-18],[12,-10],[13,-2],[9,4],[-8,4],[-13,8],[-17,15]]);
   poly([[-9,43],[-2,44],[0,46],[-5,48],[-2,50],[5,53],[8,55],[18,56],[21,60],[18,65],[25,68],[40,68],[60,69],[90,72],[120,72],[150,70],[170,66],[178,65],[170,60],[160,55],[150,50],[142,45],[135,40],[128,38],[122,32],[115,25],[108,18],[105,10],[103,5],[100,8],[97,15],[92,18],[88,22],[80,15],[77,8],[72,20],[66,25],[58,25],[52,26],[48,29],[44,29],[40,31],[35,36],[30,36],[22,37],[15,38],[10,38],[3,37],[-2,37],[-9,37],[-9,43]]);
   poly([[113,-22],[114,-28],[115,-33],[118,-35],[124,-33],[129,-32],[132,-32],[135,-35],[138,-35],[140,-38],[145,-38],[150,-37],[153,-30],[153,-25],[151,-20],[146,-15],[142,-11],[136,-12],[132,-11],[126,-12],[122,-14],[117,-16],[113,-22]]);
-  x.fillStyle="#e8e8e8"; x.fillRect(0,478,1024,34); x.fillRect(330,6,120,16);
+  x.fillStyle="#e8e8e8"; x.fillRect(0,956,2048,68); x.fillRect(660,12,240,32);
   return c;
 }
 
@@ -1159,9 +1178,18 @@ var lastTexSrc=null, texFailStreak=0;
 function setTexture(source){
   if(!gl||!texObj||!source) return false;
   lastTexSrc=source;
-  var maxDim=1024;
+  /* HD PASS (Dec 24, 2026 — Destin: "compressed to the max and
+     high HD"): the old cap squashed EVERY skin to 1024 wide
+     (512 on low-memory phones) before upload, so a 4096-wide
+     texture could never reach the ball. The cap now follows
+     the phone: full 4096 where memory allows, 2048 mid,
+     1024 on low-memory phones — and power-of-two skins get
+     real mipmaps so the zoomed-out ball samples the level
+     that matches its screen size instead of shimmering. */
+  var maxDim=4096;
   try{ var mt=gl.getParameter(gl.MAX_TEXTURE_SIZE); if(mt&&mt<maxDim) maxDim=mt; }catch(e){}
-  if((navigator.deviceMemory||4)<=2) maxDim=Math.min(maxDim,512);
+  var dmCap=(navigator.deviceMemory||4);
+  if(dmCap<=2) maxDim=Math.min(maxDim,1024); else if(dmCap<=4) maxDim=Math.min(maxDim,2048);
   var w=source.naturalWidth||source.width||0, h=source.naturalHeight||source.height||0, up=source;
   /* SLOT 84 ROOT-FIX: the upload NEVER goes straight from the
      <img> element any more. On low-end Android GPUs the raw-image
@@ -1181,7 +1209,14 @@ function setTexture(source){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,up);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  var uw=up.width||0, uh=up.height||0;
+  var pot=uw>0 && (uw&(uw-1))===0 && (uh&(uh-1))===0;
+  if(pot){
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    try{ gl.generateMipmap(gl.TEXTURE_2D); }catch(e){ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); }
+  } else {
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  }
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -1240,7 +1275,7 @@ function setTex2D(source){
   try{
     var w=source.naturalWidth||source.width, h=source.naturalHeight||source.height;
     if(!w||!h) return;
-    var cap=1024; if(w>cap){ h=Math.round(h*cap/w); w=cap; }
+    var cap=((navigator.deviceMemory||4)<=2)?1024:2048; if(w>cap){ h=Math.round(h*cap/w); w=cap; }
     var c=document.createElement("canvas"); c.width=w; c.height=h;
     var x=c.getContext("2d"); x.drawImage(source,0,0,w,h);
     tex2D={data:x.getImageData(0,0,w,h).data,w:w,h:h}; tex2DSrc=source;
@@ -1973,7 +2008,7 @@ function drawRing(){
 
 /* ================= DRAW ================= */
 function resize(){
-  var w=Math.min(wrap.clientWidth||300,wrap.clientHeight||(wrap.clientWidth||300)); sizeCss=w; DPR=Math.min(window.devicePixelRatio||1,(window.innerWidth||999)<=480?1.5:2);   /* slot 82: the door wrap is a full-screen rectangle — the ball is its short side; weak phones cap DPR so the fill has memory to land in */
+  var w=Math.min(wrap.clientWidth||300,wrap.clientHeight||(wrap.clientWidth||300)); sizeCss=w; DPR=Math.min(window.devicePixelRatio||1,((navigator.deviceMemory||4)<=2)?1.5:2);   /* HD pass Dec 24 2026: the ball renders at the phone's full device resolution (DPR up to 2) on every screen size — the old 1.5 cap on small screens upscaled the ball and read as blur; only low-memory phones keep the 1.5 cap so the fill has memory to land in */
   [glCv,flatCv,dotsCv].forEach(function(cv){ cv.width=Math.round(w*DPR); cv.height=Math.round(w*DPR); });
   var rc=$("ringCv"); if(rc){ rc.width=Math.round(w*1.26*DPR); rc.height=Math.round(w*1.26*DPR); }
   if(gl) gl.viewport(0,0,glCv.width,glCv.height);
@@ -2262,7 +2297,7 @@ function frame(){
       centerLat=wrapLat(centerLat+spinVY);   /* FULL-DIRECTION SPIN: the coast can carry it over a pole too */
       spinVX*=0.95; spinVY*=0.95;
       lastTouchEnd=now;
-    } else if(!searchPin && $("streetBox").hidden && now-lastTouchEnd>4000){
+    } else if(!searchPin && $("streetFull").hidden && now-lastTouchEnd>4000){
       autoSpinV+=(0.045-autoSpinV)*0.02; centerLon+=autoSpinV; if(centerLon>180)centerLon-=360;
     }
   }
@@ -2429,7 +2464,7 @@ function zoomHandoff(){
   speakLine("Diving in \u2014 falling toward the streets, on the same screen. Keep pressing plus: the street map carries it all the way down.");
 }
 function userZoomIn(f){
-  if(f>1 && !worldMode && !eightOn && !layersOn && $("streetBox").hidden && zoom>=ZMAX-0.001){ zoomHandoff(); return; }
+  if(f>1 && !worldMode && !eightOn && !layersOn && $("streetFull").hidden && zoom>=ZMAX-0.001){ zoomHandoff(); return; }
   setZoom(zoom*f);
 }
 $("zoomInBtn").onclick=function(){ userZoomIn(1.3); };
@@ -2444,14 +2479,55 @@ $("streetBtn").onclick=openStreets;
    transformed ancestor can fence it in, and the map runs
    edge to edge. */
 (function(){
-  var sb=$("streetBox");
+  var sb=$("streetFull");
   if(sb && sb.parentNode!==document.body){ document.body.appendChild(sb); sb.classList.add("fullDive"); }
+  loadElevGrid();   /* warm the land grid now, so the flat view's land-first opening check is ready when he steps the arrows */
 })();
+/* LAND-FIRST OPENING (Destin, Dec 24, 2026 — from his own
+   screenshot): the flat view must NEVER open as a blank square.
+   His second right tap opened the panel facing open ocean at a
+   wide zoom — a giant pale-blue empty square, the thing he has
+   called the "satellite square" all day. Rule now: the opening
+   center is the spot the ball is facing IF that spot is land
+   (checked against the bundled NOAA elevation grid: land reads
+   at or above sea level at the center and around it). If the
+   facing is open ocean, the view opens instead on home ground —
+   Morristown, Tennessee — at a street zoom, with a truthful line
+   saying why. The page carries no person's location, so home
+   ground is the fallback; nobody's spot is ever invented. */
+var HOME_LAND={lat:36.2147,lon:-83.2945};   /* Morristown, Tennessee */
+function landScore(lat,lon){
+  if(!elevGrid) return null;
+  var pts=[[0,0],[0.7,0],[-0.7,0],[0,0.7],[0,-0.7]], land=0, seen=0;
+  for(var i=0;i<pts.length;i++){
+    var v=elevAt(lat+pts[i][0],lon+pts[i][1]);
+    if(v!==null){ seen++; if(v>=0) land++; }
+  }
+  return seen? land/seen : null;
+}
+function settleFlatCenter(){
+  var sc=landScore(flat.lat,flat.lon);
+  if(sc===null||sc>=0.5) return false;
+  flat.lat=HOME_LAND.lat; flat.lon=HOME_LAND.lon; flat.cx=null; flat.cy=null;
+  flat.oceanNote="That spot is open ocean \u2014 no streets there. So here is home ground instead: Morristown, Tennessee \u2014 streets and names, right on screen.";
+  return true;
+}
 function openStreets(){
   var ec2=effCenter(); flat.lat=Math.max(-84,Math.min(84,ec2.lat)); flat.lon=ec2.lon;   /* FULL-DIRECTION SPIN: dive to the spot truly faced, even tumbled past a pole */
-  flat.z=12;
+  flat.z=14;   /* opening zoom: streets and names on screen from the first paint, never a wide empty expanse */
+  flat.oceanNote="";
+  loadElevGrid();   /* the land check rides the bundled NOAA grid */
+  if(elevState==="ready"){ settleFlatCenter(); }
+  else {   /* grid still loading: the moment it lands, if this same facing is still open and it is ocean, settle onto land */
+    var wantLat=flat.lat, wantLon=flat.lon, tries=0;
+    var settleIv=setInterval(function(){ tries++;
+      if(elevState==="ready"){ clearInterval(settleIv);
+        if(!$("streetFull").hidden && flat.lat===wantLat && flat.lon===wantLon && settleFlatCenter()) renderFlat();
+      } else if(elevState==="failed"||tries>24) clearInterval(settleIv);
+    },150);
+  }
   flat.cx=null; flat.cy=null;
-  var sb=$("streetBox");
+  var sb=$("streetFull");
   sb.hidden=false;
   sb.classList.remove("diving"); void sb.offsetWidth; sb.classList.add("diving");
   if(doorMode()) toggleLayers(false);   /* the dive takes the stage — the sheet steps aside, nothing is navigated away */
@@ -2483,7 +2559,7 @@ function openStreets(){
    silently; CAN'T TELL is said on the face only when every source
    comes up empty. Tiles ride the browser's own cache, so a place you
    have visited loads fast the next time. Drag the map to pan. */
-var flat={lat:24,lon:-83.3,z:12,view:"streets",cx:null,cy:null};
+var flat={lat:24,lon:-83.3,z:12,view:"streets",cx:null,cy:null,oceanNote:""};
 var FLAT_ATTR={
  streets:"Street pictures: © OpenStreetMap contributors, with Esri World Street Map behind them. Open libraries only.",
  antarctica:"Antarctica pictures: the same open street map (© OpenStreetMap contributors) — the map view of the South Pole continent. No satellite pictures anywhere in this world.",
@@ -2550,10 +2626,10 @@ function refreshWeather(){
     var past=(d&&d.radar&&d.radar.past)||[];
     if(d&&d.host) weatherRadar.host=d.host;
     if(past.length){ var f=past[past.length-1]; weatherRadar.path=f.path; weatherRadar.time=f.time; }
-    if(flat.view==="weather" && !$("streetBox").hidden){ renderFlat(); }
+    if(flat.view==="weather" && !$("streetFull").hidden){ renderFlat(); }
   }).catch(function(){
     weatherRadar.loading=false;
-    if(flat.view==="weather" && !$("streetBox").hidden){ renderFlat(); }
+    if(flat.view==="weather" && !$("streetFull").hidden){ renderFlat(); }
   });
 }
 function flatSources(z,x,y){
@@ -2578,13 +2654,25 @@ function renderFlat(){
     var laR=flat.lat*Math.PI/180;
     flat.cy=(1-Math.log(Math.tan(laR)+1/Math.cos(laR))/Math.PI)/2*n*256;
   }
-  var x0=Math.floor((flat.cx-cw/2)/256), x1=Math.floor((flat.cx+cw/2)/256);
-  var y0=Math.floor((flat.cy-ch/2)/256), y1=Math.floor((flat.cy+ch/2)/256);
+  /* HD DIVE (Dec 24, 2026 — Destin: "zoom all the way into the
+     streets better than Google Earth"): on a retina phone the
+     STREETS view loads each tile ONE ZOOM DEEPER and lays it
+     out at half size (128 CSS px), so every street and name is
+     drawn from the tile's own native pixels — never a 256px
+     tile stretched across a 512-device-px space. At display
+     z19 the native z19 tiles ride as-is (both libraries top
+     out at 19). WEATHER keeps the classic layout untouched so
+     the RainViewer overlay math (RADAR_MAX_Z) stays exact. */
+  var retina=(flat.view==="streets") && (window.devicePixelRatio||1)>=1.5 && z<19;
+  var S=retina?2:1, tz=retina?z+1:z, tn=Math.pow(2,tz);
+  var ccx=flat.cx*S, ccy=flat.cy*S;
+  var x0=Math.floor((ccx-cw*S/2)/256), x1=Math.floor((ccx+cw*S/2)/256);
+  var y0=Math.floor((ccy-ch*S/2)/256), y1=Math.floor((ccy+ch*S/2)/256);
   var html="";
   for(var tx=x0;tx<=x1;tx++) for(var ty=y0;ty<=y1;ty++){
-    if(ty<0||ty>=n) continue;
-    var left=Math.round(tx*256-(flat.cx-cw/2)), top=Math.round(ty*256-(flat.cy-ch/2));
-    html+='<img alt="" data-z="'+z+'" data-x="'+tx+'" data-y="'+ty+'" data-try="0" style="left:'+left+'px;top:'+top+'px;position:absolute;width:256px;height:256px;">';
+    if(ty<0||ty>=tn) continue;
+    var left=Math.round((tx*256-(ccx-cw*S/2))/S), top=Math.round((ty*256-(ccy-ch*S/2))/S);
+    html+='<img alt="" data-z="'+tz+'" data-x="'+tx+'" data-y="'+ty+'" data-try="0" style="left:'+left+'px;top:'+top+'px;position:absolute;width:'+(256/S)+'px;height:'+(256/S)+'px;">';
     if(flat.view==="weather" && weatherRadar.path){
       /* the radar tile rides ON TOP of its street tile at half
          strength — the streets stay visible under the weather.
@@ -2627,7 +2715,33 @@ function renderFlat(){
     probe.src=src;
   });
   if(flat.view==="weather") flatTell(weatherLegend());
+  else if(flat.oceanNote) flatTell(flat.oceanNote);
   setTimeout(function(){ flatVerdict(gen,true); },2600);
+  prefetchDive();
+}
+/* DIVE PREFETCH (Dec 24, 2026): while a street view sits still,
+   quietly load the NEXT zoom's tiles around the center, so the
+   CLOSER press lands on tiles already in the phone — the dive
+   steps down clean instead of blinking blank. On a retina phone
+   the current view already rides z+1 tiles, so the prefetch
+   target is the zoom after that. Small cache, streets only. */
+var diveCache={};
+function prefetchDive(){
+  if(flat.view!=="streets" || flat.cx==null) return;
+  var retina=(window.devicePixelRatio||1)>=1.5;
+  var shownZ=flat.z+(retina&&flat.z<19?1:0);
+  var pz=shownZ+1; if(pz>19) return;
+  var scale=Math.pow(2,pz-flat.z);
+  var pcx=flat.cx*scale, pcy=flat.cy*scale;
+  var ctx=Math.floor(pcx/256), cty=Math.floor(pcy/256), pn=Math.pow(2,pz);
+  for(var dx=-1;dx<=1;dx++) for(var dy=-1;dy<=1;dy++){
+    var tx=ctx+dx, ty=cty+dy; if(ty<0||ty>=pn) continue;
+    var key=pz+"/"+tx+"/"+ty; if(diveCache[key]) continue;
+    diveCache[key]=1;
+    var im=new Image(); im.src=flatSources(pz,tx,ty)[0];
+  }
+  var keys=Object.keys(diveCache);
+  if(keys.length>90){ diveCache={}; }
 }
 function flatVerdict(gen,final){
   if(gen!==flatGen) return;
@@ -2667,7 +2781,7 @@ function setFlatView(v){
   $("flatZoomRow").hidden=false;
   $("flatAttrib").textContent=flat.view==="weather"?FLAT_ATTR.weather:(flat.lat<-58?FLAT_ATTR.antarctica:FLAT_ATTR.streets);
   if(flat.view==="weather") refreshWeather();   /* newest radar frame, every time the look is entered */
-  if(!$("streetBox").hidden) renderFlat();
+  if(!$("streetFull").hidden) renderFlat();
 }
 /* pan: drag the flat map — Dec 24, 2026 WORLD UPGRADE: the
    re-render is throttled to one per animation frame. It used
@@ -2683,7 +2797,7 @@ function scheduleFlatRender(){
   var box=$("flatTileBox"); if(!box) return;
   var drag=null;
   box.style.touchAction="none";
-  box.addEventListener("pointerdown",function(e){ drag={x:e.clientX,y:e.clientY,cx:flat.cx,cy:flat.cy,moved:false}; try{ box.setPointerCapture(e.pointerId); }catch(err){} });
+  box.addEventListener("pointerdown",function(e){ flat.oceanNote=""; drag={x:e.clientX,y:e.clientY,cx:flat.cx,cy:flat.cy,moved:false}; try{ box.setPointerCapture(e.pointerId); }catch(err){} });
   box.addEventListener("pointermove",function(e){
     if(!drag) return;
     var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
@@ -2699,6 +2813,7 @@ $("flatWeatherBtn").onclick=function(){ setFlatView("weather"); speakLine("Weath
 /* (the SATELLITE button is deleted with the satellite view — Destin’s order, Dec 24, 2026) */
 $("flatAntBtn").onclick=function(){ goAntarctica(); speakLine("Antarctica — the South Pole continent, on the same street map."); };
 $("flatInBtn").onclick=function(){
+  flat.oceanNote="";
   /* the street map carries the whole dive now — pressing CLOSER
      can never flip to satellite pictures (that auto-switch is
      deleted, Destin's order Dec 24, 2026) */
@@ -2706,18 +2821,19 @@ $("flatInBtn").onclick=function(){
   else speakLine("That's street level \u2014 as close as the open map libraries go.");
 };
 $("flatOutBtn").onclick=function(){
+  flat.oceanNote="";
   if(flat.z>11){ flat.z--; flat.cx=flat.cx==null?null:flat.cx/2; flat.cy=flat.cy==null?null:flat.cy/2; renderFlat(); }
   else {
     /* the same smooth ride back out: past the widest flat
        view, the dive lifts and he is back on the whole ball */
-    $("streetBox").hidden=true;
+    $("streetFull").hidden=true;
     if(lookIdx!==0) showLook(0,false);
     paintSignSat();
     speakLine("Back out to the whole world.");
   }
 };
 $("backGlobeBtn").onclick=function(){
-  $("streetBox").hidden=true;   /* the dive lifts — the ball is right there, exactly as he left it */
+  $("streetFull").hidden=true;   /* the dive lifts — the ball is right there, exactly as he left it */
   paintSignSat();
   speakLine("Back to the globe — right where you left it.");
 };
@@ -3129,7 +3245,7 @@ function skinOff(){
   if(gravityOn) $("gravityBtn").click();
   if(hiveOn) $("hiveBtn").click();
 }
-function hideFlat(){ var b=$("streetBox"); if(b) b.hidden=true; paintSignSat(); }
+function hideFlat(){ var b=$("streetFull"); if(b) b.hidden=true; paintSignSat(); }
 var LOOKS=[
  {name:"DAY / NIGHT", line:"Day / Night \u2014 the dark half is night on Earth right now, figured from the time, not a photo.",
   go:function(){ hideFlat(); skinOff(); setMode("daynight"); }},
@@ -3700,7 +3816,7 @@ var signSpotEls=[];
 function paintSignSpots(){
   var W=WORLDS[worldIdx];
   var show=!eightOn && !layersOn && !journeyOn && !ringOpen;
-  var sb=$("streetBox"); if(sb && !sb.hidden) show=false;
+  var sb=$("streetFull"); if(sb && !sb.hidden) show=false;
   var rulers=W.glyph||"";
   signSpotEls.forEach(function(el){
     el.hidden=!show;
@@ -3714,7 +3830,7 @@ function paintSignSat(){
   var b=$("signSat"); if(!b) return;
   var W=WORLDS[worldIdx];
   var show=!eightOn && !layersOn && !journeyOn;
-  var sb=$("streetBox"); if(sb && !sb.hidden) show=false;
+  var sb=$("streetFull"); if(sb && !sb.hidden) show=false;
   /* on a zodiac world the BIG SPOT in the space is the
      satellite now — the shoulder badge rides only on Earth
      (🌍) and on a made world (✦), which rule no sign */
@@ -4843,7 +4959,7 @@ document.querySelectorAll(".songSeg").forEach(function(p){
 function paintSongRing(){
   var svg=$("songRingSvg"); if(!svg) return;
   var show=!eightOn && !layersOn && !journeyOn && !ringOpen;
-  var sb=$("streetBox"); if(sb && !sb.hidden) show=false;
+  var sb=$("streetFull"); if(sb && !sb.hidden) show=false;
   svg.hidden=!show;
 }
 /* Dec 24, 2026 RING RULE AUDIT (Destin, restated standing
@@ -5156,21 +5272,24 @@ function wmLandBlobs(seed){
   return blobs;
 }
 function madeTextureURL(spec){
-  var cv=document.createElement("canvas"); cv.width=1024; cv.height=512;
+  /* HD pass Dec 24 2026: the maker's own world is drawn at
+     2048x1024 (was 1024x512) — same shapes, twice the lines,
+     so a made world rides the ball as crisp as the real ones. */
+  var cv=document.createElement("canvas"); cv.width=2048; cv.height=1024;
   var c=cv.getContext("2d");
-  c.fillStyle=spec.sea; c.fillRect(0,0,1024,512);
+  c.fillStyle=spec.sea; c.fillRect(0,0,2048,1024);
   var blobs=wmLandBlobs(wmSeedFrom(spec.name.toLowerCase()));
   c.fillStyle=spec.land;
   blobs.forEach(function(b){
-    [-1024,0,1024].forEach(function(off){
-      c.beginPath(); c.ellipse(b.x*1024+off, b.y*512, b.rx*1024, b.ry*512, 0, 0, Math.PI*2); c.fill();
-      c.beginPath(); c.ellipse(b.x*1024+off+b.rx*300, b.y*512+b.ry*120, b.rx*420, b.ry*200, 0, 0, Math.PI*2); c.fill();
+    [-2048,0,2048].forEach(function(off){
+      c.beginPath(); c.ellipse(b.x*2048+off, b.y*1024, b.rx*2048, b.ry*1024, 0, 0, Math.PI*2); c.fill();
+      c.beginPath(); c.ellipse(b.x*2048+off+b.rx*600, b.y*1024+b.ry*240, b.rx*840, b.ry*400, 0, 0, Math.PI*2); c.fill();
     });
   });
   /* soft shading so the skin reads round on the ball */
-  var grd=c.createLinearGradient(0,0,0,512);
+  var grd=c.createLinearGradient(0,0,0,1024);
   grd.addColorStop(0,"rgba(255,255,255,.13)"); grd.addColorStop(0.5,"rgba(255,255,255,0)"); grd.addColorStop(1,"rgba(0,0,0,.18)");
-  c.fillStyle=grd; c.fillRect(0,0,1024,512);
+  c.fillStyle=grd; c.fillRect(0,0,2048,1024);
   return cv.toDataURL("image/png");
 }
 function madeWorldObj(spec){
@@ -5475,7 +5594,7 @@ window.ddShake8Ball=function(){ if(eightOn) doShake(); };
    mark the page .dove so the door pills (planet strip) lift above the
    dive's BACK TO THE GLOBE bar instead of painting over it. */
 (function(){
-  var sb=document.getElementById("streetBox"); if(!sb) return;
+  var sb=document.getElementById("streetFull"); if(!sb) return;
   function sync(){ document.documentElement.classList.toggle("dove", !sb.hidden); }
   new MutationObserver(sync).observe(sb,{attributes:true,attributeFilter:["hidden","class"]});
   sync();
