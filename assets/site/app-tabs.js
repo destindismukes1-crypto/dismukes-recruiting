@@ -254,16 +254,51 @@
   /* ---- one top bar everywhere: bell slot left, wordmark, MENU ---- */
   function mountTopShell() {
     if (document.getElementById("ddTopShell") || document.getElementById("ddTopBar")) return null;
+    /* Dec 24, 2026 (Destin): the recruiting HOME page carries ONE
+       fluent top bar of its own (brand stack, song, games, menu) —
+       the shell does not stack a second bar on top of it there.
+       Home test is the same one home-song.js uses. */
+    if (/^\/(index\.html)?$/.test(location.pathname)) return null;
+    if (document.getElementById("menuBtn") && document.getElementById("the-song")) return null;
     if (!document.body) return null;
     var shell = document.createElement("div");
     shell.id = "ddTopShell";
     shell.innerHTML =
       '<div class="dd-top-left"></div>' +
-      '<a class="dd-wordmark" href="/network/" aria-label="DD Trade Network">' +
-      '<span aria-hidden="true">🕸️</span><strong>DD <em>TRADE NETWORK</em></strong></a>' +
-      '<a class="dd-top-menu" href="/network/?tab=doors">☰ MENU</a>';
+      '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
+      '<span aria-hidden="true">🕸️</span><span class="dd-wm-stack">' +
+      '<span class="dd-wm-top">DISMUKES RECRUITING</span>' +
+      '<span class="dd-wm-sub">DD TRADE NETWORK</span></span></a>' +
+      '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>';
     document.body.insertBefore(shell, document.body.firstChild);
     return shell;
+  }
+
+  /* Dec 24, 2026 (Destin): a COMMAND CENTER seat on the bottom bar,
+     owner-only. It is appended ONLY after the saved session's own
+     network profile answers kind === "owner" — guests and members
+     never get the element at all, not greyed out, not present. */
+  function mountCommandTab() {
+    var nav = document.getElementById("ddAppTabs");
+    if (!nav || document.getElementById("ddCmdTab")) return;
+    liveSession(false).then(function (session) {
+      if (!session) return null;
+      return fetch(API + "/rest/v1/network_profiles?select=kind&owner_id=eq." +
+        encodeURIComponent(session.user.id), {
+        headers: { apikey: PUBLIC_KEY, Authorization: "Bearer " + session.access_token }
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) {
+          if (!rows || !rows.length || rows[0].kind !== "owner") return;
+          if (document.getElementById("ddCmdTab")) return;
+          var a = document.createElement("a");
+          a.id = "ddCmdTab";
+          a.href = "/command-center/";
+          a.setAttribute("aria-label", "Command Center — Destin's owner hub");
+          a.innerHTML = '<span aria-hidden="true">🎛️</span>Command';
+          nav.appendChild(a);
+          nav.classList.add("dd-has-cmd");
+        });
+    }).catch(function () { /* no answer, no tab — never guessed */ });
   }
 
   function mount() {
@@ -271,6 +306,7 @@
     mountBar();
     mountTopShell();
     mountBell();
+    mountCommandTab();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {

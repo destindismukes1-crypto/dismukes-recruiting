@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invite Your Crew — DD Trade Network | Dismukes Recruiting</title>
+<meta name="description" content="Invite your crew to DD Trade Network. Free. Workers never pay. No job is guaranteed.">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-truck1">
+<style>
+ body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif}
+ .wrap{max-width:820px;margin:0 auto;padding:18px 16px 40px}
+ h1{font-size:30px;margin:10px 0 4px}
+ h2{margin:26px 0 10px}
+ .sub{color:#cfe0cf;margin:0 0 18px}
+ .doors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ @media (max-width:560px){.doors{grid-template-columns:1fr}}
+ .door{display:block;background:#0d0d0d;border:2px solid #39FF14;border-radius:14px;padding:16px;color:#fff;text-decoration:none;font:inherit;text-align:left;cursor:pointer;width:100%;box-sizing:border-box}
+ .door b{display:block;font-size:19px;margin-bottom:4px}
+ .door span{color:#cfe0cf;font-size:14px;line-height:1.35}
+ .door:active{filter:brightness(1.5)}
+ .card{background:#0d0d0d;border:2px solid #2a2a2a;border-radius:14px;padding:18px}
+ .status{color:#FFD21F;min-height:1.3em}
+ .bigbtn{display:block;width:100%;min-height:56px;border:0;border-radius:12px;background:#39FF14;color:#000;font:800 17px Arial,sans-serif;cursor:pointer;margin-top:10px}
+ .bigbtn.alt{background:#0d0d0d;color:#fff;border:2px solid #39FF14}
+ #qrBox{background:#fff;border-radius:12px;padding:10px;width:min(240px,80vw);margin:12px auto}
+ #qrBox canvas{width:100%;height:auto;display:block}
+ .center{text-align:center}
+ code{word-break:break-all;color:#FFD21F}
+</style>
+</head>
+<body>
+<main class="wrap">
+<p><a href="../network/" style="color:#39FF14">‹ Back to the network</a></p>
+<h1>🤲 INVITE YOUR CREW</h1>
+<p class="sub">Real people bring real people. Send two good hands the join link. <strong>Free. Workers never pay. No job is guaranteed.</strong> Shares the link only — never your posts, your contact, or anybody else's.</p>
+<div class="card">
+<p id="inviteWords">Real people bring real people. Join DD Trade Network free — make your account, post your work. Workers never pay. No job is guaranteed. Contact stays private.</p>
+<p><code id="inviteLink">https://dismukesrecruiting.com/join/</code></p>
+<button class="bigbtn" type="button" id="invShare">📣 SHARE</button>
+<button class="bigbtn alt" type="button" id="invSms">💬 SEND IN A TEXT</button>
+<button class="bigbtn alt" type="button" id="invCopy">🔗 COPY LINK</button>
+<p class="status" id="invStatus" role="status" aria-live="polite"></p>
+<div class="center">
+<div id="qrBox" hidden><canvas id="invQr" width="220" height="220" aria-label="QR code for the invite link"></canvas></div>
+<p class="sub" id="qrNote">Sign in on the network and this page shows YOUR invite link and QR — the one that credits you for the hands you bring.</p>
+</div>
+</div>
+</main>
+<script src="../assets/site/qrcode-generator.js"></script>
+<script>
+(function(){
+ var JOIN="https://dismukesrecruiting.com/join/";
+ var WORDS="Real people bring real people. Join DD Trade Network free — make your account, post your work. Workers never pay. No job is guaranteed. Contact stays private.";
+ var link=JOIN, st=document.getElementById("invStatus");
+ function drawQr(url){try{
+   if(typeof qrcode!=="function")return;
+   var qr=qrcode(0,"M");qr.addData(url);qr.make();
+   var cv=document.getElementById("invQr"),ctx=cv.getContext("2d"),n=qr.getModuleCount(),cell=Math.floor(220/(n+2)),size=cell*(n+2);
+   cv.width=size;cv.height=size;ctx.fillStyle="#ffffff";ctx.fillRect(0,0,size,size);ctx.fillStyle="#000000";
+   for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect((c+1)*cell,(r+1)*cell,cell,cell);
+   document.getElementById("qrBox").hidden=false;
+ }catch(e){}}
+ function copyIt(){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(link).then(function(){return true;},function(){return false;});return Promise.resolve(false);}
+ document.getElementById("invShare").addEventListener("click",function(){
+  if(navigator.share){navigator.share({title:"Join DD Trade Network",text:WORDS,url:link}).then(function(){st.textContent="Thank you for passing it on.";},function(e){if(e&&e.name!=="AbortError")copyIt().then(function(ok){st.textContent=ok?"Invite link copied.":"Copy this link: "+link;});});}
+  else copyIt().then(function(ok){st.textContent=ok?"Invite link copied.":"Copy this link: "+link;});});
+ document.getElementById("invSms").addEventListener("click",function(){location.href="sms:?&body="+encodeURIComponent(WORDS+" "+link);});
+ document.getElementById("invCopy").addEventListener("click",function(){copyIt().then(function(ok){st.textContent=ok?"✅ Invite link copied.":"Copy this link: "+link;});});
+ var KEY="sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",API="https://wwqorezsjerwpizvindp.supabase.co",sess=null;
+ try{sess=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");}catch(e){}
+ if(sess&&sess.access_token&&sess.user){
+  fetch(API+"/rest/v1/network_profiles?select=profile_id&owner_id=eq."+encodeURIComponent(sess.user.id),
+   {headers:{apikey:KEY,Authorization:"Bearer "+sess.access_token}})
+  .then(function(r){return r.ok?r.json():null;})
+  .then(function(rows){
+   if(rows&&rows.length&&rows[0].profile_id){
+    link="https://dismukesrecruiting.com/network/?ref="+rows[0].profile_id+"#make-my-profile";
+    document.getElementById("inviteLink").textContent=link;
+    document.getElementById("qrNote").textContent="This is YOUR invite link — it credits you for the hands you bring.";
+    drawQr(link);
+   } else drawQr(JOIN);
+  }).catch(function(){drawQr(JOIN);});
+ } else drawQr(JOIN);
+})();
+</script>
+<script src="/assets/site/app-tabs.js?v=20261224-truck1"></script>
+</body>
+</html>

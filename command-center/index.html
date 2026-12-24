@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Command Center — Destin's Owner Hub | Dismukes Recruiting</title>
+<meta name="description" content="Destin's owner hub: every owner tool behind one door. Owner only.">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-truck1">
+<style>
+ body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif}
+ .wrap{max-width:820px;margin:0 auto;padding:18px 16px 40px}
+ h1{font-size:30px;margin:10px 0 4px}
+ h2{margin:26px 0 10px}
+ .sub{color:#cfe0cf;margin:0 0 18px}
+ .doors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ @media (max-width:560px){.doors{grid-template-columns:1fr}}
+ .door{display:block;background:#0d0d0d;border:2px solid #39FF14;border-radius:14px;padding:16px;color:#fff;text-decoration:none;font:inherit;text-align:left;cursor:pointer;width:100%;box-sizing:border-box}
+ .door b{display:block;font-size:19px;margin-bottom:4px}
+ .door span{color:#cfe0cf;font-size:14px;line-height:1.35}
+ .door:active{filter:brightness(1.5)}
+ .card{background:#0d0d0d;border:2px solid #2a2a2a;border-radius:14px;padding:18px}
+ .status{color:#FFD21F;min-height:1.3em}
+ .bigbtn{display:block;width:100%;min-height:56px;border:0;border-radius:12px;background:#39FF14;color:#000;font:800 17px Arial,sans-serif;cursor:pointer;margin-top:10px}
+ .bigbtn.alt{background:#0d0d0d;color:#fff;border:2px solid #39FF14}
+ #qrBox{background:#fff;border-radius:12px;padding:10px;width:min(240px,80vw);margin:12px auto}
+ #qrBox canvas{width:100%;height:auto;display:block}
+ .center{text-align:center}
+ code{word-break:break-all;color:#FFD21F}
+</style>
+</head>
+<body>
+<main class="wrap">
+<p><a href="../" style="color:#39FF14">‹ Dismukes Recruiting home</a></p>
+<h1>🎛️ COMMAND CENTER</h1>
+<p class="sub">Destin's owner hub. One door for every owner tool.</p>
+<div class="card" id="gateCard"><p><strong>Owner only.</strong> This page is Destin's, and it only opens for Destin signed in as the owner on this device. If that's you, sign in on the <a href="../network/" style="color:#39FF14">DD Trade Network</a> first, then come back.</p></div>
+<div id="hub" hidden>
+<div class="doors">
+<a class="door" href="../match-board/"><b>🎯 Match Board</b><span>Hands and companies lined up — owner only, contact never shown.</span></a>
+<a class="door" href="../network/?tab=people"><b>👷 People List</b><span>Everybody in the network — in your sight only.</span></a>
+<a class="door" href="../my-hawk/"><b>🦅 My Hawk</b><span>Your own hawk — your doors, your watch.</span></a>
+<a class="door" href="../hawks/"><b>🦅 All The Hawks</b><span>The hawks hub — the people's shelf and yours.</span></a>
+<button class="door" type="button" data-space="Call Board"><b>📞 Call Board</b><span>The Elite call script and every call note.</span></button>
+<button class="door" type="button" data-space="Dismukes Pipeline"><b>🧭 Dismukes Pipeline</b><span>Companies and hands, stage by stage. $0 signed until it isn't.</span></button>
+<button class="door" type="button" data-space="Pitch Tracker"><b>🎯 Pitch Tracker</b><span>Who got pitched, who answered, who is never-again.</span></button>
+<button class="door" type="button" data-space="Deadlines Board"><b>⏰ Deadlines Board</b><span>Every dated door, one board.</span></button>
+<button class="door" type="button" data-space="Vendor Doors"><b>🚪 Vendor Doors</b><span>The vendor toolkit — every door and where it's parked.</span></button>
+<button class="door" type="button" data-space="DD's Business Toolkit"><b>🧰 Business Toolkit</b><span>The whole toolkit in one Space.</span></button>
+</div>
+<p class="status" id="ccStatus" role="status" aria-live="polite"></p>
+<p class="sub">The last six tools live in your Muse sidebar as Spaces — a web page can't deep-link into them, so those doors tell you plain instead of pretending. Open Muse and tap the Space by name.</p>
+</div>
+</main>
+<script>
+document.addEventListener("click",function(e){
+ var b=e.target.closest?e.target.closest("[data-space]"):null;if(!b)return;
+ var st=document.getElementById("ccStatus");
+ if(st)st.textContent="\u201C"+b.dataset.space+"\u201D lives in your Muse sidebar — open Muse and tap that Space. DD keeps it there.";
+});
+</script>
+
+<script>
+/* Owner gate, same pattern as the site shell: the saved network
+   session + the profile's own kind. Anything less than a confirmed
+   owner answer shows the gate card — nothing is guessed. */
+(function(){
+ var KEY="sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
+ var API="https://wwqorezsjerwpizvindp.supabase.co";
+ var st=null; try{st=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");}catch(e){}
+ function show(id){["gateCard","hub"].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=(x!==id);});}
+ if(!st||!st.access_token||!st.user){show("gateCard");return;}
+ fetch(API+"/rest/v1/network_profiles?select=kind&owner_id=eq."+encodeURIComponent(st.user.id),
+  {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
+ .then(function(r){return r.ok?r.json():null;})
+ .then(function(rows){
+   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");}
+   else show("gateCard");
+ }).catch(function(){show("gateCard");});
+})();
+</script>
+<script src="/assets/site/app-tabs.js?v=20261224-truck1"></script>
+</body>
+</html>
