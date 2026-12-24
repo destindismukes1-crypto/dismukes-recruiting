@@ -78,6 +78,15 @@
   /* ---------- BERMUDA CASE POINT CARD ---------- */
   .casecard { margin:14px 0; border:2px solid #bbb; border-radius:12px; background:#0d0d0d; padding:6px 18px 14px; text-align:left; }
   .casecard h2 { color:#fff; font-size:22px; }
+  /* ---------- HEIGHT & DEPTH CARD ---------- */
+  .hdcard { margin:14px 0; border:2px solid #2E86FF; border-radius:12px; background:#060d18; padding:6px 18px 14px; text-align:left; }
+  .hdcard h2 { color:#7FB2FF; font-size:22px; }
+  .hdstatus { text-align:center; color:#bbb; font-size:15px; margin:4px 0 0; }
+  /* ---------- SATELLITE FLAT VIEW ---------- */
+  .satbox { position:relative; width:100%; height:430px; overflow:hidden; background:#0a0f0a; }
+  .satbox img { position:absolute; width:256px; height:256px; border:0; }
+  .flatswitch { display:flex; gap:10px; margin:0 0 10px; }
+  .flatswitch .bigbtn { flex:1 1 46%; margin:0; font-size:18px; padding:13px 10px; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261217-fluent3">
@@ -144,6 +153,8 @@
     <button class="bigbtn orange" id="bermudaCardBtn" type="button" hidden>🔺 THE BERMUDA TRIANGLE — READ THE LEGEND &amp; THE RECORD</button>
     <button class="bigbtn dark" id="quakeBtn" type="button">🌋 QUAKE WORLD: OFF</button>
     <p class="quakestatus" id="quakeStatus" hidden></p>
+    <button class="bigbtn dark" id="heightBtn" type="button">🏔️ HEIGHT &amp; DEPTH: OFF</button>
+    <p class="hdstatus" id="hdStatus" hidden>Real elevation &amp; ocean depth colors from NOAA ETOPO1 published survey data — a data layer from published surveys, not live sounding. Tap the ball to read the height or depth of a spot.</p>
     <div class="row">
       <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
       <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
@@ -187,9 +198,26 @@
       <button class="bigbtn dark" id="caseCloseBtn" type="button">✕ CLOSE THE CARD</button>
     </div>
 
+    <!-- ============ THE HEIGHT & DEPTH CARD ============ -->
+    <div class="hdcard" id="hdCard" hidden>
+      <h2 id="hdCardTitle"></h2>
+      <p id="hdCardText"></p>
+      <p class="note" id="hdCardSource"></p>
+      <button class="bigbtn dark" id="hdCloseBtn" type="button">✕ CLOSE THE CARD</button>
+    </div>
+
     <div class="streetbox" id="streetBox" hidden>
+      <div class="flatswitch">
+        <button class="bigbtn on" id="flatStreetsBtn" type="button">🗺️ STREETS</button>
+        <button class="bigbtn dark" id="flatSatBtn" type="button">🛰️ SATELLITE</button>
+      </div>
       <iframe id="streetFrame" title="Street map from OpenStreetMap" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-      <p class="attrib">Street map from OpenStreetMap — © OpenStreetMap contributors. It shows the spot the globe was facing, flat and close.</p>
+      <div class="satbox" id="satBox" hidden></div>
+      <div class="row" id="satZoomRow" hidden>
+        <button class="bigbtn dark" id="satOutBtn" type="button">➖ SATELLITE WIDER</button>
+        <button class="bigbtn dark" id="satInBtn" type="button">➕ SATELLITE CLOSER</button>
+      </div>
+      <p class="attrib" id="flatAttrib">Street map from OpenStreetMap — © OpenStreetMap contributors. It shows the spot the globe was facing, flat and close.</p>
       <button class="bigbtn" id="backGlobeBtn" type="button" style="margin:0;border-radius:0;">🌍 BACK TO THE GLOBE</button>
     </div>
 
@@ -207,6 +235,12 @@
     <h2>🌋 QUAKE WORLD</h2>
     <p>Turn the <strong>QUAKE WORLD</strong> layer on and the ball lights up with the Earth's real recent shaking — the strongest earthquakes of the past month, magnitude 4.5 and up, plotted where they actually happened. <strong>Bigger and redder means stronger:</strong> small yellow lights are the 4.5s, orange lights are the 5s, and big red lights are magnitude 6 and up. Tap any quake light to read its magnitude, its place, and its time. The page fetches fresh data when you turn the layer on and again every 15 minutes while it stays on; if a fetch fails, the last good fetch is labeled as exactly that — never dressed up as live.</p>
     <p class="note">Source: USGS earthquake feed (earthquake.usgs.gov) — the page prints the fetch time on the layer each time it loads the data.</p>
+    <h2>🏔️ HEIGHT &amp; DEPTH</h2>
+    <p>Turn the <strong>HEIGHT &amp; DEPTH</strong> layer on and the ball is re-skinned with the Earth's real relief: high land warms toward white peaks, low land sinks toward the shore color, and the ocean deepens through blues to near-black in the trenches. The coloring is the <strong>NOAA ETOPO1</strong> global relief model (public domain, built from published surveys) — <strong>a data layer from published surveys, not live sounding</strong>. White dots on the ball mark the named extremes: Everest, the Challenger Deep, the Milwaukee Deep, the Dead Sea shore, Badwater Basin, and two living places — New Orleans and the Netherlands polders — where whole neighborhoods' floors sit under the sea, kept dry by levees and pumps. Tap a dot to read it. And with this layer on, <strong>tap any spot on the ball</strong> and it answers with that spot's height or depth from the bundled ETOPO1 grid — labeled approximate, because a coarse grid cell averages a whole neighborhood of ground.</p>
+    <h2>📡 LIVE FROM OUR OWN SERVER</h2>
+    <p>The living layers on this page read <strong>live from our own server</strong> — the Supabase backend that already runs DD Chat and the DD Trade Network — so every visitor's ball shows the same living data, fetched fresh when the page loads. The People Lights member towns come from that server on every visit; the seed lights are read off the Seed Lights board's own published list. The quakes are fetched fresh from the USGS at its source — it <em>is</em> the source, so the page reads it there and prints the fetch time. Every live layer names its source; every static layer (the Earth picture, the relief colors, the elevation grid) is a file bundled right on this site, named on its card.</p>
+    <h2>🛰️ SATELLITE — THE DEEP ZOOM</h2>
+    <p>Zoom all the way in and open the flat map, and you can switch it from <strong>STREETS</strong> to <strong>SATELLITE</strong>: real rooftops, fields, and yards from above. The satellite pictures are <strong>Esri World Imagery</strong> — open imagery served on Esri's public tile service, credited on the flat view itself. <strong>Hard line: Google's own Earth imagery is Google's, and it is never scraped or hotlinked here — the satellite shown is open-licensed imagery, named.</strong></p>
     <p class="note">Earth picture: NASA Blue Marble (public domain), saved right on this site — no hotlink. Street maps: OpenStreetMap. Nothing on this page is a promise of work, weather, or anything else.</p>
   </div>
 
@@ -234,6 +268,7 @@ var mode="daynight";           /* "daynight" | "thermal" */
 var peopleOn=true;
 var bermudaOn=false;
 var quakeOn=false;
+var hdOn=false;
 var eightOn=false;
 var interacting=false, lastTouchEnd=0;
 
@@ -339,19 +374,40 @@ function setTexture(source){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 }
 var glOK=initGL();
+var earthTexSrc=null;   /* the loaded Blue Marble image (or fallback canvas) */
 if(glOK){
   var img=new Image();
-  img.onload=function(){ setTexture(img); };
-  img.onerror=function(){ setTexture(fallbackTextureCanvas()); };
+  img.onload=function(){ earthTexSrc=img; if(!hdOn) setTexture(img); };
+  img.onerror=function(){ earthTexSrc=fallbackTextureCanvas(); if(!hdOn) setTexture(earthTexSrc); };
   img.src="earth.jpg";
 } else {
   $("glFallback").hidden=false;
 }
 
 /* ================= PEOPLE LIGHTS ================= */
-/* Seed points: the Seed Lights board's list on record is EMPTY today
-   (SEED_LIGHTS = [] in seed-lights/index.html). Honest count: 0. */
+/* Seed points: read LIVE off the Seed Lights board's own published page
+   (../seed-lights/) on every visit, the same honest way the member towns
+   are read live from our Supabase server. The board's list on record is
+   EMPTY today, so the true count is 0 — and if the board cannot be read,
+   the count stays 0 rather than being guessed. */
 var SEED_TOWNS=[];
+var seedTotal=0;
+function loadSeeds(){
+  fetch("../seed-lights/").then(function(r){ if(!r.ok) throw new Error("bad"); return r.text(); })
+  .then(function(html){
+    var m=/var SEED_LIGHTS\s*=\s*\[([\s\S]*?)\];/.exec(html);
+    if(!m) return;
+    var seen={}, out=[], total=0;
+    var re=/town\s*:\s*"([^"]+)"/g, t;
+    while((t=re.exec(m[1]))!==null){
+      total++;
+      var town=TOWNS[normPlace(t[1])];
+      if(town && !seen[town.name]){ seen[town.name]=1; out.push(town); }
+    }
+    seedTotal=total; SEED_TOWNS=out;
+    paintPeopleCount(lastProfileCount,lastPeopleLoaded);
+  }).catch(function(){ /* board unreadable: keep the true 0 */ });
+}
 var TOWNS={
  "greeneville tn":{name:"Greeneville, TN",lat:36.163,lon:-82.831},
  "griffin ga":{name:"Griffin, GA",lat:33.247,lon:-84.264},
@@ -373,6 +429,7 @@ function normPlace(s){
   return t;
 }
 var memberTowns=[]; /* {name,lat,lon} deduped by town */
+var lastProfileCount=0, lastPeopleLoaded=false;
 function loadPeople(){
   var KEY="sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
   fetch("https://wwqorezsjerwpizvindp.supabase.co/rest/v1/rpc/network_directory",{
@@ -387,12 +444,13 @@ function loadPeople(){
       if(t && !seen[t.name]){ seen[t.name]=1; out.push(t); }
     });
     memberTowns=out;
-    paintPeopleCount(rows?rows.length:0,true);
-  }).catch(function(){ memberTowns=[]; paintPeopleCount(0,false); });
+    lastProfileCount=rows?rows.length:0; lastPeopleLoaded=true;
+    paintPeopleCount(lastProfileCount,true);
+  }).catch(function(){ memberTowns=[]; lastPeopleLoaded=false; paintPeopleCount(0,false); });
 }
 function paintPeopleCount(profileCount,loaded){
   var el=$("peopleCount");
-  el.textContent="Seed lights: "+SEED_TOWNS.length+" · Member towns lit: "+memberTowns.length;
+  el.textContent="Seed lights: "+seedTotal+" · Member towns lit: "+memberTowns.length;
   var tl=$("townList");
   if(!loaded){ tl.textContent="The member list could not be read just now, so no towns are lit rather than guessed."; return; }
   if(memberTowns.length){
@@ -490,6 +548,110 @@ function openQuakeCard(q){
     +(quakeFetchedAt?fmtFetchTime(quakeFetchedAt):"—")+(quakeStale?" — last fetch — not live":"");
   $("quakeCard").hidden=false;
   $("quakeCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+/* ================= HEIGHT & DEPTH ================= */
+/* Real elevation / bathymetry coloring of the ball from the NOAA ETOPO1
+   1 Arc-Minute Global Relief Model (public domain — U.S. federal work):
+   the colored-relief equirectangular picture is bundled LOCALLY as
+   etopo.jpg (2048x1024, from the Wikimedia Commons mirror of the NOAA
+   ETOPO1 color relief, "Color etopo1 ice low") — never hotlinked.
+   A data layer from published surveys — NOT live sounding.
+   Named extremes are white dots on the ball while the layer is ON;
+   figures exactly as published for each place. Tapping anywhere else on
+   the ball reads the bundled coarse ETOPO1 grid (elev-grid.js, 1-degree
+   int16 means) and answers labeled "approximate". */
+var HD_POINTS=[
+ {name:"Mount Everest",lat:27.9881,lon:86.9250,text:"8,849 m — the highest land on Earth."},
+ {name:"Challenger Deep, Mariana Trench",lat:11.3733,lon:142.5917,text:"About 10,935 m down — the deepest water on Earth."},
+ {name:"Milwaukee Deep",lat:19.58,lon:-66.50,text:"8,376 m down — the Atlantic's floor, the deepest point in the Atlantic Ocean."},
+ {name:"Dead Sea shore",lat:31.50,lon:35.55,text:"About 430 m BELOW sea level — the lowest land on Earth."},
+ {name:"Badwater Basin, Death Valley",lat:36.25,lon:-116.77,text:"86 m below sea level — the lowest point in North America."},
+ {name:"New Orleans",lat:29.95,lon:-90.07,text:"A living place under the sea's level: whole neighborhoods' floors sit under the sea, kept dry by levees and pumps."},
+ {name:"Netherlands polders",lat:52.30,lon:5.30,text:"Living land below the sea: whole neighborhoods' floors sit under the sea, kept dry by levees and pumps."}
+];
+var hdScreen=null;        /* [{x,y,p}...] in CSS px, front-facing points only */
+var hdTexImg=null, hdTexState="idle";   /* idle | loading | ready | failed */
+var elevGrid=null, elevState="idle";    /* idle | loading | ready | failed */
+function loadHdTexture(){
+  if(hdTexState==="loading"||hdTexState==="ready") return;
+  hdTexState="loading";
+  var im=new Image();
+  im.onload=function(){ hdTexImg=im; hdTexState="ready"; if(hdOn&&glOK) setTexture(im); };
+  im.onerror=function(){ hdTexState="failed"; };
+  im.src="etopo.jpg";
+}
+function loadElevGrid(){
+  if(elevState==="loading"||elevState==="ready") return;
+  elevState="loading";
+  var s=document.createElement("script");
+  s.src="elev-grid.js";
+  s.onload=function(){
+    try{
+      var bin=atob(window.DD_ELEV_B64);
+      var bytes=new Uint8Array(bin.length);
+      for(var j=0;j<bin.length;j++) bytes[j]=bin.charCodeAt(j);
+      elevGrid=new Int16Array(bytes.buffer);
+      elevState="ready";
+    }catch(e){ elevState="failed"; }
+  };
+  s.onerror=function(){ elevState="failed"; };
+  document.head.appendChild(s);
+}
+function elevAt(lat,lon){
+  if(!elevGrid) return null;
+  var ri=Math.round(89.5-lat); if(ri<0)ri=0; if(ri>179)ri=179;
+  var ci=Math.round(lon+179.5)%360; if(ci<0)ci+=360;
+  return elevGrid[ri*360+ci];
+}
+function drawHdPoints(ctx,m,R,cx,cy){
+  hdScreen=[];
+  ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
+  HD_POINTS.forEach(function(p){
+    var v=applyR(m,llToVec(p.lat,p.lon));
+    if(v[2]<0.04) return;
+    var x=cx+v[0]*R, y=cy-v[1]*R;
+    ctx.strokeStyle="#fff"; ctx.lineWidth=2*DPR;
+    ctx.beginPath(); ctx.arc(x,y,5.5*DPR,0,7); ctx.stroke();
+    ctx.fillStyle="#7FB2FF"; ctx.beginPath(); ctx.arc(x,y,2.6*DPR,0,7); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.shadowColor="#000"; ctx.shadowBlur=4*DPR;
+    ctx.fillText(p.name,x,y-13*DPR); ctx.shadowBlur=0;
+    hdScreen.push({x:x/DPR, y:y/DPR, p:p});
+  });
+}
+function openHdCard(title,text){
+  $("hdCardTitle").textContent=title;
+  $("hdCardText").textContent=text;
+  $("hdCardSource").textContent="Source: NOAA ETOPO1 Global Relief Model (public domain) — a data layer from published surveys, not live sounding.";
+  $("hdCard").hidden=false;
+  $("hdCard").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function hdTapElevation(px,py){
+  /* px,py in CSS px relative to the wrap. Inverse-project through the
+     current rotation; outside the disc there is nothing to read. */
+  var R=(sizeCss/2)*0.94*zoom;
+  var vx=(px-sizeCss/2)/R, vy=-(py-sizeCss/2)/R;
+  var r2=vx*vx+vy*vy;
+  if(r2>1) return;
+  var vz=Math.sqrt(1-r2);
+  var m=rotMatrix();
+  /* object-space vector = transpose(R) * view vector */
+  var ox=m[0]*vx+m[3]*vy+m[6]*vz;
+  var oy=m[1]*vx+m[4]*vy+m[7]*vz;
+  var oz=m[2]*vx+m[5]*vy+m[8]*vz;
+  var lat=Math.asin(Math.max(-1,Math.min(1,oy)))*180/Math.PI;
+  var lon=Math.atan2(ox,oz)*180/Math.PI;
+  var where=Math.abs(lat).toFixed(1)+"° "+(lat>=0?"North":"South")+", "+Math.abs(lon).toFixed(1)+"° "+(lon>=0?"East":"West");
+  if(elevState!=="ready"||!elevGrid){
+    openHdCard("🏔️ HEIGHT & DEPTH — "+where,
+      "CAN'T TELL — the bundled elevation grid "+(elevState==="failed"?"could not be loaded on this phone":"has not finished loading yet")+", so no number is shown rather than a guessed one. The named-extremes dots on the ball still work.");
+    return;
+  }
+  var v=elevAt(lat,lon);
+  var msg = v>=0 ? ("About "+v.toLocaleString()+" m above sea level at this spot.")
+                  : ("About "+Math.abs(v).toLocaleString()+" m below sea level here — that is ocean depth.");
+  openHdCard("🏔️ HEIGHT & DEPTH — "+where,
+    msg+" Approximate — NOAA ETOPO1 grid (1-degree average cell; a coarse cell averages peaks with valleys and trenches with their walls).");
 }
 
 /* ================= DRAW ================= */
@@ -615,6 +777,7 @@ function drawDots(m){
   if(bermudaOn){ drawTriangle(ctx,m,R,cx,cy); drawBermudaPoints(ctx,m,R,cx,cy); }
   else { triScreen=null; bermudaScreen=null; }
   if(quakeOn) drawQuakes(ctx,m,R,cx,cy); else quakeScreen=null;
+  if(hdOn) drawHdPoints(ctx,m,R,cx,cy); else hdScreen=null;
   if(!peopleOn) return;
   var dots=SEED_TOWNS.concat(memberTowns);
   ctx.textAlign="center"; ctx.font="bold "+Math.round(12*DPR)+"px Georgia,serif";
@@ -652,7 +815,7 @@ function frame(){
   var la=centerLat.toFixed(1), lo=centerLon.toFixed(1);
   $("facingLine").textContent="Facing: "+Math.abs(la)+"° "+(la>=0?"North":"South")+", "+Math.abs(lo)+"° "+(lo>=0?"East":"West");
 }
-resize(); requestAnimationFrame(frame); loadPeople();
+resize(); requestAnimationFrame(frame); loadPeople(); loadSeeds();
 
 /* ================= CONTROLS: REAL GLOBE ================= */
 function setMode(m){
@@ -697,6 +860,20 @@ $("quakeBtn").onclick=function(){
   }
 };
 $("quakeCloseBtn").onclick=function(){ $("quakeCard").hidden=true; };
+$("heightBtn").onclick=function(){
+  hdOn=!hdOn;
+  this.className="bigbtn dark"+(hdOn?" on":"");
+  this.textContent=hdOn?"🏔️ HEIGHT & DEPTH: ON":"🏔️ HEIGHT & DEPTH: OFF";
+  $("hdStatus").hidden=!hdOn;
+  if(hdOn){
+    loadHdTexture(); loadElevGrid();
+    if(hdTexState==="ready"&&glOK) setTexture(hdTexImg);
+  } else {
+    $("hdCard").hidden=true; hdScreen=null;
+    if(glOK&&earthTexSrc) setTexture(earthTexSrc);
+  }
+};
+$("hdCloseBtn").onclick=function(){ $("hdCard").hidden=true; };
 function setZoom(z){
   zoom=Math.max(1,Math.min(ZMAX,z));
   $("zoomMaxBtn").hidden=!(zoom>=ZMAX-0.001);
@@ -710,8 +887,52 @@ function openStreets(){
   var bbox=(lo-d)+","+(la-d)+","+(lo+d)+","+(la+d);
   $("streetFrame").src="https://www.openstreetmap.org/export/embed.html?bbox="+encodeURIComponent(bbox)+"&layer=mapnik&marker="+encodeURIComponent(la+","+lo);
   $("streetBox").hidden=false;
+  setFlatView(flatView);
   $("streetBox").scrollIntoView({behavior:"smooth",block:"center"});
 }
+/* ============ SATELLITE DEEP ZOOM (flat stage) ============
+   Open imagery only: Esri World Imagery public tile service, standard
+   tile endpoint, attribution printed on the flat view. Google's own
+   Earth imagery is Google's — never scraped, never hotlinked here. */
+var flatView="streets";   /* "streets" | "satellite" */
+var satZ=16;
+var ESRI_ATTR="Imagery: Esri, Maxar, Earthstar Geographics — Esri World Imagery, an open tile service. Google's own Earth imagery is Google's and is never scraped or hotlinked here.";
+function setFlatView(v){
+  flatView=v;
+  var sat=(v==="satellite");
+  $("flatStreetsBtn").className="bigbtn"+(sat?" dark":" on");
+  $("flatSatBtn").className="bigbtn"+(sat?" on":" dark");
+  $("streetFrame").hidden=sat;
+  $("satBox").hidden=!sat;
+  $("satZoomRow").hidden=!sat;
+  $("flatAttrib").textContent=sat?ESRI_ATTR:"Street map from OpenStreetMap — © OpenStreetMap contributors. It shows the spot the globe was facing, flat and close.";
+  if(sat) renderSat();
+}
+function renderSat(){
+  var box=$("satBox"); if(!box) return;
+  var cw=box.clientWidth||wrap.clientWidth||300, ch=430;
+  var z=satZ, n=Math.pow(2,z);
+  var la=Math.max(-84,Math.min(84,centerLat));
+  var wx=(centerLon+180)/360*n*256;
+  var laR=la*Math.PI/180;
+  var wy=(1-Math.log(Math.tan(laR)+1/Math.cos(laR))/Math.PI)/2*n*256;
+  var x0=Math.floor((wx-cw/2)/256), x1=Math.floor((wx+cw/2)/256);
+  var y0=Math.floor((wy-ch/2)/256), y1=Math.floor((wy+ch/2)/256);
+  var html="";
+  for(var tx=x0;tx<=x1;tx++){
+    for(var ty=y0;ty<=y1;ty++){
+      if(ty<0||ty>=n) continue;
+      var wtx=((tx%n)+n)%n;
+      var left=Math.round(tx*256-(wx-cw/2)), top=Math.round(ty*256-(wy-ch/2));
+      html+='<img alt="" loading="lazy" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+ty+'/'+wtx+'" style="left:'+left+'px;top:'+top+'px;">';
+    }
+  }
+  box.innerHTML=html;
+}
+$("flatStreetsBtn").onclick=function(){ setFlatView("streets"); };
+$("flatSatBtn").onclick=function(){ setFlatView("satellite"); };
+$("satInBtn").onclick=function(){ satZ=Math.min(18,satZ+1); renderSat(); };
+$("satOutBtn").onclick=function(){ satZ=Math.max(13,satZ-1); renderSat(); };
 $("backGlobeBtn").onclick=function(){ $("streetBox").hidden=true; wrap.scrollIntoView({behavior:"smooth",block:"center"}); };
 
 /* drag + pinch */
@@ -764,10 +985,27 @@ function endPointer(e){
     });
     if(bBest) openCaseCard(bBest.p);
   }
+  /* a tap on a Height & Depth named-extremes dot opens its card */
+  var hdHit=false;
+  if(isTap && hdOn && !eightOn && hdScreen && hdScreen.length){
+    var hr=wrap.getBoundingClientRect();
+    var hx=e.clientX-hr.left, hy=e.clientY-hr.top, hBest=null, hD=1e9;
+    hdScreen.forEach(function(s){
+      var d=Math.hypot(hx-s.x,hy-s.y);
+      if(d<=16 && d<hD){ hBest=s; hD=d; }
+    });
+    if(hBest){ openHdCard("🏔️ "+hBest.p.name, hBest.p.text); hdHit=true; }
+  }
   /* a tap (not a drag) inside the drawn triangle opens its card */
   if(bermudaOn && !eightOn && triScreen && isTap){
     var r=wrap.getBoundingClientRect();
     if(pointInTriangle(e.clientX-r.left,e.clientY-r.top,triScreen)) openBermudaCard();
+  }
+  /* with Height & Depth ON, a tap anywhere else on the ball answers with
+     that spot's height or depth from the bundled ETOPO1 grid */
+  if(isTap && hdOn && !eightOn && !hdHit){
+    var er=wrap.getBoundingClientRect();
+    hdTapElevation(e.clientX-er.left, e.clientY-er.top);
   }
   delete pointers[e.pointerId]; if(!Object.keys(pointers).length){ interacting=false; lastTouchEnd=Date.now(); } lastPinch=0;
 }
