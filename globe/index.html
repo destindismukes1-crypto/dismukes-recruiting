@@ -15,7 +15,7 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 8px 18px 60px; }
   h1 { text-align:center; font-size: 38px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
   .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 18px; font-weight: bold; }
   h2 { color:#39FF14; font-size: 26px; margin: 30px 0 8px; }
@@ -29,7 +29,13 @@
   .bigbtn:active { transform: translateY(1px); }
   .row { display:flex; gap:10px; flex-wrap:wrap; }
   .row .bigbtn { flex:1 1 46%; margin:6px 0; font-size:18px; padding:13px 10px; }
-  .ballstage { position:relative; width:min(92vw,560px); margin:14px auto 4px; }
+  .ballstage { position:relative; width:min(96vw,560px); width:min(96vw, max(240px, calc(100vh - 240px)), 560px); width:min(96vw, max(240px, calc(100svh - 240px)), 560px); margin:4px auto 4px; }
+  /* ---------- SLIM CONTROL ROW — right under the ball (slot 80) ---------- */
+  .ballrow { display:flex; gap:8px; max-width:560px; margin:8px auto 2px; align-items:stretch; }
+  .ballrow .bigbtn { margin:0; }
+  .ballrow #modeBtn { flex:1 1 auto; font-size:16px; padding:13px 8px; }
+  .ballrow #zoomPair { display:flex; gap:8px; }
+  .ballrow #zoomPair .bigbtn { flex:0 0 58px; font-size:20px; padding:13px 0; }
   .globe-wrap { position:relative; width:100%; aspect-ratio:1/1; border-radius:50%; touch-action:none; cursor:grab; }
   .globe-wrap:active { cursor:grabbing; }
   .globe-wrap canvas { position:absolute; inset:0; width:100%; height:100%; border-radius:50%; }
@@ -136,14 +142,12 @@
 
 <div class="wrap">
 
-  <h1>🌍 THE WORLD IN YOUR HANDS</h1>
-  <p class="byline">One ball, two natures · by Dismukes Recruiting</p>
-  <p>Drag the Earth to spin it. Pinch it or tap the zoom buttons to get closer. It turns slow on its own and stops when you touch it. Or flip the switch and the same ball turns into the eight ball.</p>
-
-  <button class="bigbtn dark" id="modeBtn" type="button">🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL</button>
-
-  <!-- ============ THE BALL STAGE ============ -->
-  <div class="ballstage">
+  <!-- ============ THE BALL STAGE — THE FIRST SCREEN (slot 80) ============
+       The ball comes before every word on this page: stage first, one
+       slim control row under it, then the controls, and only then the
+       title and the reading. A man opening this door lands on the
+       globe itself — drag handles on the ball, nothing to scroll past. -->
+  <div class="ballstage" id="ball">
     <canvas id="ringCv" hidden aria-hidden="true"></canvas>
     <div class="globe-wrap" id="globeWrap" aria-label="Spinning Earth globe. Drag to spin.">
       <canvas id="glCv"></canvas>
@@ -156,8 +160,24 @@
       <div class="funlabel">FOR FUN — random answers, a toy, not a fortune teller and not advice.</div>
     </div>
   </div>
+  <div class="ballrow">
+    <button class="bigbtn dark" id="modeBtn" type="button">🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL</button>
+    <span id="zoomPair">
+      <button class="bigbtn dark" id="zoomOutBtn" type="button" aria-label="Zoom out">➖</button>
+      <button class="bigbtn dark" id="zoomInBtn" type="button" aria-label="Zoom in">➕</button>
+    </span>
+  </div>
   <p class="facing" id="facingLine">Facing: the middle of the Earth</p>
   <p class="facing" id="glFallback" hidden>This phone could not start the 3D globe, so the same Earth is drawn a second way — the same picture, the same spin, zoom and shake. Nothing is faked: if this line is showing, you are looking at the drawn ball, not the 3D one.</p>
+
+  <!-- ============ 8-BALL CONTROLS — right under the ball (slot 80) ============ -->
+  <div id="eightControls" hidden>
+    <button class="bigbtn" id="shakeBtn" type="button">🎱 SHAKE IT</button>
+    <button class="bigbtn dark" id="motionBtn" type="button" hidden>📳 TURN ON PHONE SHAKE</button>
+    <p class="note" style="text-align:center;">Hold a question in your head. Shake the phone where your browser allows it, or tap SHAKE IT — the answer floats up in the blue window.</p>
+    <p class="note" style="text-align:center;"><strong>FOR FUN</strong> — random answers, a toy, not a fortune teller and not advice.</p>
+    <button class="bigbtn orange" id="backRealBtn" type="button">🌍 TURN IT OFF — BACK TO THE REAL GLOBE</button>
+  </div>
 
   <!-- ============ REAL GLOBE CONTROLS ============ -->
   <div id="realControls">
@@ -185,10 +205,6 @@
     <p class="poststatus" id="postStatus" hidden></p>
     <button class="bigbtn dark" id="modelBtn" type="button">⭕ THE MODEL ON THE BALL: OFF</button>
     <p class="modelstatus" id="modelStatus" hidden><strong>THE MODEL ON THE BALL</strong> — one of three versions of THE MODEL. A model is a true thing made small enough to hold.</p>
-    <div class="row">
-      <button class="bigbtn dark" id="zoomOutBtn" type="button">➖ ZOOM OUT</button>
-      <button class="bigbtn dark" id="zoomInBtn" type="button">➕ ZOOM IN</button>
-    </div>
     <button class="bigbtn orange" id="zoomMaxBtn" type="button" hidden>🗺️ YOU ARE ZOOMED ALL THE WAY IN — TAP TO SEE THE STREETS HERE</button>
 
     <p class="countline" id="peopleCount">Seed lights: 0 · Member towns lit: checking…</p>
@@ -311,14 +327,10 @@
     <p class="note">Earth picture: NASA Blue Marble (public domain), saved right on this site — no hotlink. Street maps: OpenStreetMap. Nothing on this page is a promise of work, weather, or anything else.</p>
   </div>
 
-  <!-- ============ 8-BALL CONTROLS ============ -->
-  <div id="eightControls" hidden>
-    <button class="bigbtn" id="shakeBtn" type="button">🎱 SHAKE IT</button>
-    <button class="bigbtn dark" id="motionBtn" type="button" hidden>📳 TURN ON PHONE SHAKE</button>
-    <p class="note" style="text-align:center;">Hold a question in your head. Shake the phone where your browser allows it, or tap SHAKE IT — the answer floats up in the blue window.</p>
-    <p class="note" style="text-align:center;"><strong>FOR FUN</strong> — random answers, a toy, not a fortune teller and not advice.</p>
-    <button class="bigbtn orange" id="backRealBtn" type="button">🌍 TURN IT OFF — BACK TO THE REAL GLOBE</button>
-  </div>
+  <!-- ============ THE WORDS — below the ball and its controls (slot 80) ============ -->
+  <h1>🌍 THE WORLD IN YOUR HANDS</h1>
+  <p class="byline">One ball, two natures · by Dismukes Recruiting</p>
+  <p>Drag the Earth to spin it. Pinch it or tap the zoom buttons to get closer. It turns slow on its own and stops when you touch it. Or flip the switch and the same ball turns into the eight ball.</p>
 
   <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.<br>
   Dismukes Recruiting · (423) 523-9361 · <a href="../network/">DD Trade Network</a></p>
@@ -1702,6 +1714,7 @@ function setEight(on){
   $("eightBall").hidden=!eightOn;
   $("realControls").hidden=eightOn;
   $("eightControls").hidden=!eightOn;
+  $("zoomPair").hidden=eightOn;
   $("facingLine").hidden=eightOn;
   $("modeBtn").textContent=eightOn?"🎱 8-BALL MODE: ON — TAP FOR THE REAL GLOBE":"🎱 8-BALL MODE: OFF — TAP FOR THE EIGHT BALL";
   $("modeBtn").className="bigbtn"+(eightOn?" on":" dark");
@@ -1711,6 +1724,12 @@ function setEight(on){
   if(eightOn) $("eightBall").scrollIntoView({behavior:"smooth",block:"center"});
 }
 $("modeBtn").onclick=function(){ setEight(!eightOn); };
+/* #ball anchor (slot 80): the app WORLD door loads this page at
+   #ball, so opening the door lands on the ball itself, never at
+   the top of a long page. */
+if((location.hash||"").indexOf("ball")>=0){
+  window.addEventListener("load",function(){ var s=$("ball"); if(s) s.scrollIntoView({block:"start"}); });
+}
 $("backRealBtn").onclick=function(){ setEight(false); };
 $("shakeBtn").onclick=doShake;
 $("eightBall").addEventListener("click",doShake);
