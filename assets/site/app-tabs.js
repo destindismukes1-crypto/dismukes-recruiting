@@ -28,8 +28,7 @@
   var tabsRight = [
     ["doors", "🚪", "Doors", "/network/?tab=doors", "Doors — all our doors"],
     ["market", "🧰", "Market", "/marketplace/", "Marketplace"],
-    ["hawk", "🦅", "Hawk", "/hawks/", "Hawk — one page, all the hawks"],
-    ["chat", "💬", "Chat", "/ddchat/", "DD Chat"],
+    ["hawk", "🦅", "Hawks", "/hawks/", "Hawks — one page, all the hawks"],
     ["me", "🤠", "Me", "/network/?tab=me", "Me — my profile"]
   ];
 
@@ -106,9 +105,13 @@
           '" aria-label="' + t[4] + '"><span aria-hidden="true">' +
           t[1] + "</span>" + t[2] + "</a>";
       }
-      nav.innerHTML = '<div class="flowSide flowLeft">' + tabsLeft.map(tabHtml).join("") + '</div>' +
-        '<a class="world-tab" data-dd-tab="world" href="/globe/?door=1" aria-label="World — the one world, on the network"><span class="worldBall" aria-hidden="true">🌍</span><span class="worldLab">WORLD</span></a>' +
-        '<div class="flowSide flowRight">' + tabsRight.map(tabHtml).join("") + '</div>';
+      /* Dec 24, 2026 (Destin): ONE BAR — every door visible at once, no
+         swipe, no scroll, no hidden doors. And the WORLD moved OUT of
+         the bar to the top-left of the header (see mountWorldTop). The
+         bar is doors only, spread evenly across the full width. DD Chat
+         is NOT a bar door — it lives in the home GET DD CHAT box and
+         the network feed card. */
+      nav.innerHTML = tabsLeft.concat(tabsRight).map(tabHtml).join("");
       document.body.appendChild(nav);
     }
     /* Every page turn is a plain full load (the old in-page song
@@ -291,11 +294,57 @@
      never get the element at all, not greyed out, not present. */
   /* Dec 24, 2026 (Destin): Command Center is NOT a bottom-bar door — it lives inside Me on the network. The shell bar never carries it. */
 
+  /* Dec 24, 2026 (Destin): "Take the world off the bottom bar and put
+     it up in the top bar — on the left, like a little world floating
+     up there." A LITTLE world (~48px) at the top-left of the header,
+     right beside the bell — still a live joystick ball (drag spins it,
+     flick keeps the spin; world-ball.js), and a clean tap still opens
+     /globe/ in door mode. If a page has no header slot at all, it
+     floats fixed at the top-left. */
+  function mountWorldTop() {
+    if (document.querySelector(".worldTop")) return;
+    var a = document.createElement("a");
+    a.className = "worldTop";
+    a.href = "/globe/?door=1";
+    a.setAttribute("aria-label", "World — open the globe. Drag it to spin it.");
+    a.innerHTML = '<span class="worldTopBall" aria-hidden="true">🌍</span>' +
+      '<span class="worldTopLab" aria-hidden="true">WORLD</span>';
+    var bell = document.getElementById("ddBell");
+    var slot = document.querySelector("#ddTopShell .dd-top-left");
+    var header = document.querySelector(".topbar-in");
+    if (bell && bell.parentNode) bell.parentNode.insertBefore(a, bell.nextSibling);
+    else if (slot) slot.appendChild(a);
+    else if (header) header.insertBefore(a, header.firstChild);
+    else { a.classList.add("worldTopFixed"); document.body.appendChild(a); }
+    /* Some pages (the home page) load this shell BEFORE their header
+       exists in the parse — if the world had to float fixed, retry
+       the header placement once the DOM is whole so it lands IN the
+       top bar, left side, instead of covering the logo. */
+    if (a.classList.contains("worldTopFixed")) {
+      document.addEventListener("DOMContentLoaded", function () {
+        var b2 = document.getElementById("ddBell");
+        var s2 = document.querySelector("#ddTopShell .dd-top-left");
+        var h2 = document.querySelector(".topbar-in");
+        if (b2 && b2.parentNode) { b2.parentNode.insertBefore(a, b2.nextSibling); a.classList.remove("worldTopFixed"); }
+        else if (s2) { s2.appendChild(a); a.classList.remove("worldTopFixed"); }
+        else if (h2) { h2.insertBefore(a, h2.firstChild); a.classList.remove("worldTopFixed"); }
+      });
+    }
+    if (!window.__ddWorldBallLoaded) {
+      window.__ddWorldBallLoaded = true;
+      var s = document.createElement("script");
+      s.src = "/assets/site/world-ball.js?v=20261224-onebar1";
+      s.defer = true;
+      document.head.appendChild(s);
+    }
+  }
+
   function mount() {
     if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
     mountBar();
     mountTopShell();
     mountBell();
+    mountWorldTop();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
