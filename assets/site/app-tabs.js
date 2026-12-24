@@ -333,7 +333,7 @@
     if (!window.__ddWorldBallLoaded) {
       window.__ddWorldBallLoaded = true;
       var s = document.createElement("script");
-      s.src = "/assets/site/world-ball.js?v=20261224-hero5";
+      s.src = "/assets/site/world-ball.js?v=20261224-ringrule";
       s.defer = true;
       document.head.appendChild(s);
     }
