@@ -382,7 +382,7 @@
     CARDS.forEach(function(c){
       var v = null;
       try { v = c[1](); } catch (e) { v = null; }
-      html += '<div class="card" style="text-align:left;margin:6px 0"><b>' + c[0] + '</b><br>' +
+      html += '<div class="card sw-card" style="text-align:left;margin:6px 0;cursor:pointer"><b>' + c[0] + '</b><br>' +
         (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sub">CAN\'T TELL on this page yet</span>') + '</div>';
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
@@ -395,7 +395,7 @@
     REG.forEach(function(r){
       var res; try { res = r[1](); } catch (e) { res = [CT, "the read failed on this page"]; }
       if (res[0] === W) w++; else ct++;
-      rows += '<div style="text-align:left;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.12)"><b>' + r[0] + '</b> — ' +
+      rows += '<div class="sw-trow" style="text-align:left;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.12);cursor:pointer"><b>' + r[0] + '</b> — ' +
         (res[0] === W ? '<span style="color:#35d465;font-weight:900">WORKING</span>' : '<span style="color:#ffb02e;font-weight:900">CAN\'T TELL</span>') +
         '<br><span class="sub" style="text-align:left">' + res[1] + '</span></div>';
     });
@@ -428,6 +428,20 @@
     if (typeof buzz === "function") buzz();
     if (typeof speak === "function") speak("D D Senses. Every sense in one room. Tap Run the Test and every sense reports plain: working, with its live value — or can't tell, with the reason. Start Listening opens the ear. Start the Eye opens the camera.");
   }); });
+  /* slot 97: TAP-TO-SPEAK — tapping any sense card or THE TEST row
+     in any of the three panels speaks that card/row's own text
+     (name + its current line) through the page's speak(). One
+     delegated listener on the document, so the 1.5s card repaint
+     (innerHTML) never strips the wiring. */
+  document.addEventListener("click", function(ev){
+    var el = ev.target && ev.target.closest ? (ev.target.closest(".sw-card") || ev.target.closest(".sw-trow")) : null;
+    if (!el) return;
+    if (typeof buzz === "function") buzz();
+    if (typeof speak === "function") {
+      var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
+      if (t) speak(t);
+    }
+  });
   paintCards();
   setInterval(paintCards, 1500);
   setInterval(function(){ if (tested) paintTest(); }, 8000);
