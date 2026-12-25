@@ -8,6 +8,18 @@
 (function(){
   "use strict";
   function $(id){ return document.getElementById(id); }
+  /* v7.14.0 (slot 96): the senses live in THREE panels on this
+     page now — the TABLES room (the original, keeps its IDs),
+     the SENSES door's playground, and the SURVIVAL room's
+     senses section. One engine, one shared state S: painting
+     is class-based (.sw-cards / .sw-rows / .sw-status) so
+     every panel shows the same live senses, and the controls
+     (.sw-run / .sw-mic / .sw-cam / .sw-read / .sw-video /
+     .sw-canvas) work from whichever panel they were tapped
+     in. The TABLES panel's elements carry the classes beside
+     their IDs, so both roads reach them. */
+  function all(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function setAll(sel, fn){ all(sel).forEach(fn); }
   var W = 0, CT = 1; // WORKING, CAN'T TELL
   var S = {
     light: null, mag: null,
@@ -154,7 +166,7 @@
       var src = micCtx.createMediaStreamSource(stream);
       micAn = micCtx.createAnalyser(); micAn.fftSize = 2048;
       src.connect(micAn);
-      S.mic.on = true; $("sensesMicBtn").textContent = "🎙 LISTENING — LIVE";
+      S.mic.on = true; setAll(".sw-mic", function(b){ b.textContent = "🎙 LISTENING — LIVE"; });
       var buf = new Float32Array(micAn.fftSize), fbuf = new Uint8Array(micAn.frequencyBinCount);
       micTimer = setInterval(function(){
         micAn.getFloatTimeDomainData(buf);
@@ -179,15 +191,17 @@
     }).catch(function(){ alert("The microphone is not allowed on this page — the sense stays CAN'T TELL."); });
   }
 
-  /* camera — tap to start, like the app */
+  /* camera — tap to start, like the app. The preview opens
+     in the panel the tap came from (slot 96 multi-panel). */
   var camTimer = null;
-  function camStart(){
+  function camStart(panel){
     if (S.cam.on) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert("This browser gives no camera road."); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then(function(stream){
-      var v = $("sensesVideo"); v.srcObject = stream; v.style.display = "block"; v.play();
-      S.cam.on = true; $("sensesCamBtn").textContent = "👁 THE EYE IS OPEN — LIVE";
-      var cv = $("sensesCanvas"), cx = cv.getContext("2d", { willReadFrequently: true });
+      var v = (panel && panel.querySelector(".sw-video")) || document.querySelector(".sw-video");
+      v.srcObject = stream; v.style.display = "block"; v.play();
+      S.cam.on = true; setAll(".sw-cam", function(b){ b.textContent = "👁 THE EYE IS OPEN — LIVE"; });
+      var cv = (panel && panel.querySelector(".sw-canvas")) || document.querySelector(".sw-canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
       camTimer = setInterval(function(){
         if (v.readyState < 2) return;
         cx.drawImage(v, 0, 0, 96, 72);
@@ -371,7 +385,7 @@
       html += '<div class="card" style="text-align:left;margin:6px 0"><b>' + c[0] + '</b><br>' +
         (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sub">CAN\'T TELL on this page yet</span>') + '</div>';
     });
-    $("sensesCards").innerHTML = html;
+    setAll(".sw-cards", function(el){ el.innerHTML = html; });
   }
 
   /* ---------- THE TEST ---------- */
@@ -385,8 +399,8 @@
         (res[0] === W ? '<span style="color:#35d465;font-weight:900">WORKING</span>' : '<span style="color:#ffb02e;font-weight:900">CAN\'T TELL</span>') +
         '<br><span class="sub" style="text-align:left">' + res[1] + '</span></div>';
     });
-    $("sensesTestRows").innerHTML = rows;
-    $("sensesTestStatus").textContent = "THE TEST: " + w + " WORKING · " + ct + " CAN'T TELL — every line read for real, or named plain.";
+    setAll(".sw-rows", function(el){ el.innerHTML = rows; });
+    setAll(".sw-status", function(el){ el.textContent = "THE TEST: " + w + " WORKING · " + ct + " CAN'T TELL — every line read for real, or named plain."; });
   }
   function runTest(){
     if (typeof buzz === "function") buzz();
@@ -407,13 +421,13 @@
     setTimeout(paintTest, 7000);
   }
 
-  $("sensesRunBtn").addEventListener("click", runTest);
-  $("sensesMicBtn").addEventListener("click", function(){ if (typeof buzz === "function") buzz(); micStart(); setTimeout(function(){ if (tested) paintTest(); }, 1200); });
-  $("sensesCamBtn").addEventListener("click", function(){ if (typeof buzz === "function") buzz(); camStart(); setTimeout(function(){ if (tested) paintTest(); }, 1500); });
-  $("sensesReadBtn").addEventListener("click", function(){
+  setAll(".sw-run", function(b){ b.addEventListener("click", runTest); });
+  setAll(".sw-mic", function(b){ b.addEventListener("click", function(){ if (typeof buzz === "function") buzz(); micStart(); setTimeout(function(){ if (tested) paintTest(); }, 1200); }); });
+  setAll(".sw-cam", function(b){ b.addEventListener("click", function(){ if (typeof buzz === "function") buzz(); camStart(b.closest(".swpanel")); setTimeout(function(){ if (tested) paintTest(); }, 1500); }); });
+  setAll(".sw-read", function(b){ b.addEventListener("click", function(){
     if (typeof buzz === "function") buzz();
-    if (typeof speak === "function") speak("D D Senses. Every sense in one room. Tap Run the Test and every sense reports plain: working, with its live value — or can't tell, with the reason. Start Listening opens the ear. Start the Eye opens the camera. The tables stand at the bottom of the room.");
-  });
+    if (typeof speak === "function") speak("D D Senses. Every sense in one room. Tap Run the Test and every sense reports plain: working, with its live value — or can't tell, with the reason. Start Listening opens the ear. Start the Eye opens the camera.");
+  }); });
   paintCards();
   setInterval(paintCards, 1500);
   setInterval(function(){ if (tested) paintTest(); }, 8000);
