@@ -358,6 +358,42 @@
     ["STORM WATCH", function(){ return need("a page can't watch all night — the watch lives in the app"); }]
   ];
 
+  /* ---------- slot 98: a picture for every sense ----------
+     The TEST tiles and the shut-card faces lead with the sense's
+     own picture, the way the sound table leads with its speaker. */
+  var PIC = {
+    "LIGHT":"\u2600\uFE0F","SOUND LEVEL":"\uD83D\uDD0A","SOUND SIGHT":"\uD83C\uDFB5","SOUND MAP":"\uD83D\uDDFA\uFE0F",
+    "ECHO SENSE":"\uD83D\uDD09","VOICE WEATHER":"\uD83C\uDF26\uFE0F","BREATH PACER":"\uD83E\uDEC1","SOUND INTO LIGHT":"\uD83D\uDCA1",
+    "SOUND OF A PLACE":"\uD83C\uDFE0","HEARING SWEEP":"\uD83D\uDC42","THUNDER COUNTER":"\u26C8\uFE0F","ECHO RANGE":"\uD83D\uDC4F",
+    "GRAVITY":"\uD83C\uDF0D","QUAKE SENSE":"\uD83C\uDF0E","PLUMB TRUE":"\uD83D\uDCD0","EARTH'S FIELD":"\uD83E\uDDED",
+    "METAL SENSE":"\uD83D\uDD29","AIR PRESSURE":"\uD83C\uDF21\uFE0F","CLIMB":"\uD83E\uDDD7","PROXIMITY":"\uD83D\uDC4B",
+    "STEADY HAND":"\u270B","STILLNESS":"\uD83E\uDDD8","THE HORIZON":"\uD83C\uDF05","HEADING":"\uD83E\uDDED",
+    "FREQUENCY":"\uD83D\uDCFB","SIGNAL SONG":"\uD83C\uDFB6","SIGNAL TOUCH":"\uD83D\uDCF6","NETWORK SKY":"\uD83D\uDEF0\uFE0F",
+    "ONE WAVE":"\u3030\uFE0F","SUN MAP":"\uD83D\uDDFA\uFE0F","POLARIS FINDER":"\u2B50","OVERHEAD NOW":"\uD83D\uDEF0\uFE0F",
+    "SOLUNAR":"\uD83C\uDF19","MOONLIGHT":"\uD83C\uDF19","THE FOUR CLOCKS":"\uD83D\uDD50","RAIN GLASS":"\uD83C\uDF27\uFE0F",
+    "STORM DOOR":"\uD83C\uDF2A\uFE0F","YARD RADAR":"\uD83D\uDCE1","FIELD TRAIL":"\uD83D\uDC3E","FIELD TONE":"\uD83C\uDFB5",
+    "LAND READER":"\uD83C\uDFD4\uFE0F","DARK HUNT":"\uD83C\uDF11","CAMERA LOOKS":"\uD83D\uDCF7","IR LOOK":"\uD83D\uDD34",
+    "FINGERTIP PULSE":"\u2764\uFE0F","RED LIGHT":"\uD83D\uDD34","PUMP'S ECHO":"\u2699\uFE0F","CODE SIGHT":"\uD83D\uDCDD",
+    "SIGN READER":"\uD83E\uDEA7","BODY PANEL":"\uD83E\uDDCD","TOUCH FIELD":"\uD83D\uDD90\uFE0F","SUN TONE":"\u2600\uFE0F",
+    "LIGHT COMPASS":"\uD83E\uDDED","LOUDEST PITCH":"\uD83C\uDFB5","UV + AIR":"\uD83C\uDF10","ENERGY":"\uD83D\uDD0B","POWER CLOCK":"\u23F0","WHERE I STAND":"\uD83D\uDCCD",
+    "SPEED":"\uD83C\uDFCE\uFE0F","WALK-THE-LINE":"\uD83D\uDEB6","HOME ARROW":"\uD83C\uDFE0","TAG SENSE":"\uD83C\uDFF7\uFE0F",
+    "STORM WATCH":"\u26C8\uFE0F","SIGHT":"\uD83D\uDC41\uFE0F","COLOR OF THE DAY":"\uD83C\uDFA8","GLOW READER":"\u2728",
+    "BUILDER'S EYE":"\uD83D\uDCD0","TEMPERATURE":"\uD83C\uDF21\uFE0F","TRUE TIDES":"\uD83C\uDF0A","PACE DRUM":"\uD83E\uDD41",
+    "NIGHT WATCH":"\uD83C\uDF03"
+  };
+  function picFor(name){ return PIC[name] || "\uD83E\uDD85"; }
+  function startKind(name, line){
+    var t = name + " " + line;
+    if (/START LISTENING/.test(t)) return "mic";
+    if (/START THE EYE/.test(t)) return "cam";
+    return "";
+  }
+  function startBtn(kind){
+    if (kind === "mic") return '<button class="sw-startbtn" data-start="mic">\uD83C\uDFA4 START</button>';
+    if (kind === "cam") return '<button class="sw-startbtn" data-start="cam">\uD83D\uDC41\uFE0F START</button>';
+    return "";
+  }
+
   /* ---------- cards ---------- */
   var CARDS = [
     ["☀️ LIGHT", function(){ return S.light != null ? fmt(S.light, 0) + " lux" : null; }],
@@ -382,8 +418,12 @@
     CARDS.forEach(function(c){
       var v = null;
       try { v = c[1](); } catch (e) { v = null; }
-      html += '<div class="card sw-card" style="text-align:left;margin:6px 0;cursor:pointer"><b>' + c[0] + '</b><br>' +
-        (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sub">CAN\'T TELL on this page yet</span>') + '</div>';
+      var nm = c[0].replace(/^[^A-Z]+/, "");
+      var kind = v == null ? startKind(nm, nm === "SOUND LEVEL" || nm === "LOUDEST PITCH" ? "START LISTENING" : (nm === "SIGHT" || nm === "COLOR OF THE DAY" ? "START THE EYE" : "")) : "";
+      html += '<div class="card sw-card sw-face" style="text-align:left;margin:6px 0;cursor:pointer"><span class="sw-pic">' + picFor(nm) + '</span>' +
+        '<span class="sw-tmain"><span class="sw-tname">' + c[0] + '</span>' +
+        (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sw-tstate ct">? CAN\'T TELL</span>') + '</span>' +
+        startBtn(kind) + '</div>';
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
   }
@@ -395,9 +435,13 @@
     REG.forEach(function(r){
       var res; try { res = r[1](); } catch (e) { res = [CT, "the read failed on this page"]; }
       if (res[0] === W) w++; else ct++;
-      rows += '<div class="sw-trow" style="text-align:left;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.12);cursor:pointer"><b>' + r[0] + '</b> — ' +
-        (res[0] === W ? '<span style="color:#35d465;font-weight:900">WORKING</span>' : '<span style="color:#ffb02e;font-weight:900">CAN\'T TELL</span>') +
-        '<br><span class="sub" style="text-align:left">' + res[1] + '</span></div>';
+      var failed = /read failed/.test(res[1]);
+      var kind2 = res[0] === W ? "" : startKind(r[0], res[1]);
+      rows += '<div class="sw-trow sw-ttile"><span class="sw-pic">' + picFor(r[0]) + '</span>' +
+        '<span class="sw-tmain"><span class="sw-tname">' + r[0] + '</span>' +
+        '<span class="sw-tline">' + res[1] + '</span>' + startBtn(kind2) + '</span>' +
+        '<span class="sw-tstat"><span class="sw-mark ' + (res[0] === W ? "ok" : (failed ? "bad" : "ct")) + '">' + (res[0] === W ? "\u2714" : (failed ? "\u2716" : "?")) + '</span>' +
+        '<span class="sw-tstate ' + (res[0] === W ? "ok" : (failed ? "bad" : "ct")) + '">' + (res[0] === W ? "WORKING" : (failed ? "READ FAILED" : "CAN\'T TELL")) + '</span></span></div>';
     });
     setAll(".sw-rows", function(el){ el.innerHTML = rows; });
     setAll(".sw-status", function(el){ el.textContent = "THE TEST: " + w + " WORKING · " + ct + " CAN'T TELL — every line read for real, or named plain."; });
@@ -434,6 +478,7 @@
      delegated listener on the document, so the 1.5s card repaint
      (innerHTML) never strips the wiring. */
   document.addEventListener("click", function(ev){
+    if (ev.target && ev.target.closest && ev.target.closest("[data-start]")) return; // a START tap starts — the start wiring below owns it
     var el = ev.target && ev.target.closest ? (ev.target.closest(".sw-card") || ev.target.closest(".sw-trow")) : null;
     if (!el) return;
     if (typeof buzz === "function") buzz();
@@ -442,6 +487,42 @@
       if (t) speak(t);
     }
   });
+  /* slot 98: the START faces — one delegated wiring for every
+     panel's mic / camera start buttons, on tiles and cards alike. */
+  document.addEventListener("click", function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-start]") : null;
+    if (!b) return;
+    if (typeof buzz === "function") buzz();
+    var panel = b.closest ? b.closest(".swpanel") : null;
+    if (b.getAttribute("data-start") === "mic") micStart();
+    else if (b.getAttribute("data-start") === "cam") camStart(panel);
+    setTimeout(function(){ if (tested) paintTest(); }, 1500);
+  });
+
+  /* slot 98: THE TEST runs itself when a senses room opens —
+     the passive roads (motion, feeds, sky math) answer at once;
+     roads that need the owner's own tap (mic, camera, place)
+     still wait for that tap and say so on their tile. */
+  var autoRanAt = 0;
+  function autoTest(){
+    var now = Date.now();
+    if (now - autoRanAt < 15000) return;
+    autoRanAt = now;
+    tested = true;
+    fetchFeeds();
+    paintTest();
+    setTimeout(paintTest, 2500);
+    setTimeout(paintTest, 7000);
+  }
+  if (typeof window.show === "function") {
+    var showBefore98 = window.show;
+    window.show = function(n){
+      showBefore98(n);
+      if (n === "senses" || n === "tables" || n === "survival") setTimeout(autoTest, 350);
+    };
+  }
+  if (document.querySelector(".screen.on .swpanel")) setTimeout(autoTest, 600);
+
   paintCards();
   setInterval(paintCards, 1500);
   setInterval(function(){ if (tested) paintTest(); }, 8000);
