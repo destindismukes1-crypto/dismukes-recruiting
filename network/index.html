@@ -3303,7 +3303,19 @@ el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reloa
    locked out by this layer. */
 var DD_TETHER_KEY="ddNetTetherV1",ddTetherDismissed=false;
 function ddTetherGet(){try{var r=localStorage.getItem(DD_TETHER_KEY);return r?JSON.parse(r):null;}catch(e){return null;}}
-function ddTetherSave(t){try{if(t)localStorage.setItem(DD_TETHER_KEY,JSON.stringify(t));else localStorage.removeItem(DD_TETHER_KEY);}catch(e){}}
+function ddTetherSave(t){try{if(t)localStorage.setItem(DD_TETHER_KEY,JSON.stringify(t));else localStorage.removeItem(DD_TETHER_KEY);}catch(e){}ddBridgeSave(t);}
+/* Dec 27, 2026: the owner app bridge. The owner's own app (a native
+   wrapper around this page) keeps the tether record in the APP's own
+   storage (SharedPreferences), which survives even when the WebView's
+   localStorage does not. The page talks to it through
+   window.DDOwnerBridge: getTether() hands back the stored record as a
+   JSON string (or "" when the app holds none), setTether(json) stores
+   it ("" clears it). In every other browser the bridge simply does
+   not exist and every road works exactly as before. */
+function ddBridge(){try{return (window.DDOwnerBridge&&typeof window.DDOwnerBridge.getTether==="function"&&typeof window.DDOwnerBridge.setTether==="function")?window.DDOwnerBridge:null;}catch(e){return null;}}
+function ddBridgeGet(){var b=ddBridge();if(!b)return null;try{var r=b.getTether();if(!r)return null;var rec=JSON.parse(r);return (rec&&rec.email)?rec:null;}catch(e){return null;}}
+function ddBridgeSave(t){var b=ddBridge();if(!b)return;try{b.setTether(t?JSON.stringify(t):"");}catch(e){}}
+async function ddBridgeRestoreSession(){var rec=ddBridgeGet();if(!rec)return null;return ddTetherRestoreSession(rec);}
 function ddRand(n){var b=new Uint8Array(n);crypto.getRandomValues(b);return b;}
 function ddB64u(x){var b=x instanceof Uint8Array?x:new Uint8Array(x),s="";for(var i=0;i<b.length;i++)s+=String.fromCharCode(b[i]);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
 function ddB64uDec(s){s=String(s||"").replace(/-/g,"+").replace(/_/g,"/");while(s.length%4)s+="=";var bin=atob(s),b=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b;}
@@ -3370,8 +3382,8 @@ async function ddTetherSignIn(){
    phone-key prompt from ever blocking the front door; if the key
    answers after the cap, the sign-in still lands and the auth
    listener paints it then. */
-async function ddTetherRestoreSession(){
- var rec=ddTetherGet();
+async function ddTetherRestoreSession(fromRec){
+ var rec=(fromRec!==undefined)?fromRec:ddTetherGet();
  if(!rec||!rec.email)return null;
  var attempt=(async function(){
   var pw=rec.pw||null;
@@ -9466,6 +9478,7 @@ renderSameMoon();
     lands on the sign-up card again. The auth listener is held to
     the same gate: it drops every event until the boot settles,
     so an early empty event cannot flash the card either. */
+ if(!session){try{session=await ddBridgeRestoreSession();}catch(e){session=null;}}
  if(!session){try{session=await ddTetherRestoreSession();}catch(e){session=null;}}
  var bootGateOpen=false;
  db.auth.onAuthStateChange(function(_event,s){if(!bootGateOpen)return;setTimeout(function(){applySession(s);},0);});
@@ -9606,7 +9619,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122707);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122708);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
