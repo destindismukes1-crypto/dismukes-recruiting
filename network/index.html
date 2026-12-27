@@ -903,6 +903,23 @@ body.dd-sun .start-step button,body.dd-sun .invite-row button,body.dd-sun .invit
 .share-out-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .share-out-row button:active{transform:scale(.97);filter:brightness(1.4)}
 .share-out-row button{min-height:48px;flex:1 1 30%;display:flex;align-items:center;justify-content:center;border:2px solid #39FF14;border-radius:12px;background:#071207;color:#fff;font:900 15px Arial,sans-serif;padding:9px 6px;cursor:pointer;text-align:center}
+/* Dec 26, 2026 — landing SHOW block, pass-it-on shares, star burst,
+   job-row save buttons, new-since card. Lightweight, no libraries. */
+@keyframes ddPop{0%{transform:scale(1)}40%{transform:scale(.94)}100%{transform:scale(1)}}
+.dd-pop{animation:ddPop .28s ease}
+.star-burst{position:fixed;width:0;height:0;pointer-events:none;z-index:9999}
+.star-bit{position:absolute;left:0;top:0;font-size:19px;line-height:1;opacity:0;animation:ddStarFly .95s ease-out forwards}
+@keyframes ddStarFly{0%{opacity:1;transform:translate(0,0) scale(.6)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.25)}}
+body[data-auth="in"] #showBlock,body[data-auth="in"] #bossBlock{display:none}
+#showBlock{text-align:center;border:3px solid #39FF14}
+#showBlock .show-cowboy{width:132px;height:132px;object-fit:cover;border-radius:50%;border:3px solid #FF6A00;margin-top:6px}
+#showBlock .show-hero{font-size:27px;line-height:1.25;margin:12px 0 6px}
+#showBlock .show-counts{font-size:18px;font-weight:800;margin:6px 0}
+.job-row-wrap{margin:9px 0}
+.job-row-wrap .map-row{margin:0}
+.job-save-btn{display:block;margin:6px 0 0 auto;min-height:48px;padding:10px 16px;border:2px solid #FF6A00;border-radius:12px;background:#071207;color:#fff;font:900 15px Arial,sans-serif;cursor:pointer}
+.job-save-btn:active{transform:scale(.97);filter:brightness(1.4)}
+.job-save-btn[aria-pressed="true"]{border-color:#39FF14}
 #myInviteQr{display:block;margin:10px auto;background:#fff;padding:8px;border-radius:10px;max-width:220px;width:100%;height:auto}
 #myInviteLink{word-break:break-all;font-weight:700}
 /* Dec 23: the Me invite card rides small — one glance, three taps.
@@ -1192,6 +1209,63 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
      is OUT of the feed — "don't make the GET DD CHAT so damn big on the
      feed." In its place, one small envelope door (✉️ GET DD CHAT) sits
      in the Watch Hawk search card's link row below. -->
+<!-- Dec 26, 2026 — the front door, in order: (1) the phone-key strip
+     for a returning member whose phone already holds the key (shown
+     by ddTetherPaint only then); (2) the SHOW block for logged-out
+     visitors (CSS hides it once signed in); (3) PASS IT ON share
+     buttons for everybody; (4) NEW SINCE YOU WERE HERE for returning
+     members, filled from the real loaded jobs/people, never guessed. -->
+<div id="tetherStrip" class="card" hidden style="border:3px solid #39FF14">
+<h3 style="margin-top:0">🔑 THIS PHONE IS YOUR KEY</h3>
+<p style="margin-top:0" id="tetherStripText">This phone has your key. One tap — your phone checks it is really you — and you are in. No password. No code.</p>
+<button class="bigbtn" type="button" id="tetherStripBtn">📱 TAP TO GET IN WITH THIS PHONE</button>
+<p class="status" id="tetherStripStatus" role="status" aria-live="polite"></p>
+</div>
+<div id="showBlock" class="card">
+<img class="show-cowboy" src="../assets/site/outfit-cowboy.webp" alt="Cowboy DD" width="132" height="132">
+<h2 class="show-hero">PAINTERS &amp; BLASTERS GET HIRED HERE. PAY UP FRONT.</h2>
+<p class="show-counts" id="showCounts" hidden></p>
+<p>Workers join free and make a profile. Companies find you — your number stays private, and Destin makes the intro. Workers never pay. No job is guaranteed.</p>
+<button class="bigbtn" type="button" id="showJoinBtn" style="font-size:24px;min-height:78px">MAKE MY FREE PROFILE</button>
+<p class="small">Free. No password to remember — this phone becomes your key.</p>
+</div>
+<div id="bossBlock" class="card" style="border:3px solid #FF6A00">
+<h3 style="margin-top:0">🏗️ FOR COMPANIES</h3>
+<h2 style="margin:4px 0 6px;font-size:25px;line-height:1.25">NEED A CREW? THE HANDS ARE ALREADY HERE.</h2>
+<p class="show-counts" id="bossCounts" hidden style="font-size:18px;font-weight:800;margin:6px 0"></p>
+<p style="margin-top:0">Tell Destin what you need. He reads every one himself and makes the intro — workers and companies never trade contact here.</p>
+<button class="bigbtn" type="button" id="bossSeeCrewBtn">👷 SEE THE CREW</button>
+<button class="bigbtn" type="button" id="bossFormBtn" style="background:#FF6A00" aria-expanded="false">📋 POST YOUR NEED — GOES STRAIGHT TO DESTIN</button>
+<form id="bossForm" hidden novalidate>
+<label for="bossCompany">Company name</label><input id="bossCompany" maxlength="120" autocomplete="organization">
+<label for="bossName">Your name</label><input id="bossName" maxlength="80" autocomplete="name">
+<label for="bossTrade">Trade you need</label><input id="bossTrade" maxlength="100" placeholder="Example: Industrial painters and blasters">
+<label for="bossCount">How many hands</label><input id="bossCount" maxlength="40" inputmode="numeric" placeholder="Example: 6">
+<label for="bossPlace">City and state</label><input id="bossPlace" maxlength="100" placeholder="Example: Houston, TX">
+<label for="bossStart">Start window</label><input id="bossStart" maxlength="80" placeholder="Example: First week of January">
+<label for="bossPay">Pay — exactly as you state it</label><input id="bossPay" maxlength="120" placeholder="Example: $28/hr">
+<label for="bossPerDiem">Per diem — exactly as you state it</label><input id="bossPerDiem" maxlength="120" placeholder="Example: $100/day">
+<label for="bossContact">Your phone or email — private, for Destin only</label><input id="bossContact" maxlength="120" placeholder="So Destin can reach you">
+<button class="bigbtn" type="submit" id="bossSendBtn">✉️ SEND MY NEED TO DESTIN</button>
+<p class="status" id="bossStatus" role="status" aria-live="polite"></p>
+<p class="small">This form goes straight to Destin at Dismukes Recruiting — nobody else sees it, and no worker ever sees your contact. Destin makes every intro himself.</p>
+</form>
+</div>
+<div class="card" id="passItOnCard">
+<h3 style="margin-top:0">📣 PASS IT ON</h3>
+<p style="margin-top:0">One tap sends the door to a hand who needs it. Nothing sends by itself — you pick who gets it.</p>
+<button class="bigbtn" type="button" id="shareNetworkBtn">📣 SHARE THE NETWORK</button>
+<button class="bigbtn" type="button" id="shareDdChatBtn" style="background:#FF6A00">🤲 BRING A FRIEND IN — GET DD CHAT</button>
+<p class="status" id="passItOnStatus" role="status" aria-live="polite"></p>
+</div>
+<div class="card" id="newSinceCard" hidden style="border:3px solid #FFD21F">
+<h3 style="margin-top:0">🆕 NEW SINCE YOU WERE HERE</h3>
+<p style="margin-top:0" id="newSinceText"></p>
+<button class="btn orange" type="button" id="newSinceJobsBtn" hidden>🚨 SEE THE NEW JOBS</button>
+<button class="btn orange" type="button" id="newSincePeopleBtn" hidden>👷 SEE THE NEW HANDS</button>
+<button class="clear" type="button" id="newSinceHide">✕ CLOSE</button>
+<p class="status" id="newSinceStatus" role="status" aria-live="polite"></p>
+</div>
 <div id="storiesCard" aria-label="Stories, the last 24 hours">
 <div class="stories-row" id="storiesRow"><p>Loading stories…</p></div>
 <p class="status" id="storyStatus" role="status" aria-live="polite"></p>
@@ -1569,7 +1643,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <div id="tetherCard" hidden style="border:3px solid #39FF14;border-radius:12px;padding:14px;margin-bottom:14px">
 <h3 style="margin-top:0">🔑 THIS PHONE IS YOUR KEY</h3>
 <p style="margin-top:0" id="tetherCardText">This phone has your key. One tap — your phone checks it is really you — and you are in. No password. No code.</p>
-<button class="bigbtn" type="button" id="tetherGoBtn">📱 TAP TO COME IN — THIS PHONE KNOWS ME</button>
+<button class="bigbtn" type="button" id="tetherGoBtn">📱 TAP TO GET IN WITH THIS PHONE</button>
 <p class="status" id="tetherStatus" role="status" aria-live="polite"></p>
 <p class="small">Not your phone, or a new phone? Use THE RECOVERY ROAD in the sign-in box below — an email link gets you in once, then you make that phone your key.</p>
 </div>
@@ -1583,7 +1657,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <p class="auth-rule" id="pwOnceNote" hidden>One last time with the password — once you are in, make this phone your key and you will not type it again.</p>
 <button class="clear" id="showPasswordBtn" type="button" aria-pressed="false">👁️ SHOW PASSWORD</button>
 </div>
-<button class="bigbtn" type="button" id="createAccountBtn">MAKE MY FREE ACCOUNT — THIS PHONE IS MY KEY</button>
+<button class="bigbtn" type="button" id="createAccountBtn">MAKE MY FREE PROFILE — THIS PHONE IS MY KEY</button>
 <p class="auth-or">Already made one?</p>
 <button class="bigbtn" id="signInBtn" type="button" style="background:#FF6A00">LOG IN</button>
 <p class="status" id="authStatus" role="status" aria-live="polite"></p>
@@ -1594,14 +1668,15 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 </details>
 </form>
 <details><summary>How it works</summary>
-<p><strong>Free.</strong> New here? Put your email, tap MAKE MY FREE ACCOUNT, and this phone becomes your key — your phone will ask you to prove it is you, with your usual phone unlock. No password to make, none to remember, no code to type.</p>
+<p><strong>Free.</strong> New here? Put your email, tap MAKE MY FREE PROFILE, and this phone becomes your key — your phone will ask you to prove it is you, with your usual phone unlock. No password to make, none to remember, no code to type.</p>
 <p>Already made an account? Sign in one last time with your password, or with the email link on the recovery road — then tap MAKE THIS PHONE YOUR KEY. After that, this phone opens your account with one tap.</p>
 <p>New phone or lost phone? Open THE RECOVERY ROAD in the sign-in box — an email link gets you in once, then you make the new phone your key. Your profile and posts never move.</p>
 <p>Your login stays saved on this phone or browser until you tap SIGN OUT or clear your browser data. Same account as My Hawk. If you only ever used an email link, you have no password yet — the email link on the recovery road is your door.</p>
 </details>
 <button class="clear" id="signOutBtn" type="button" hidden>SIGN OUT</button>
-<div id="tetherBindCard" hidden style="margin-top:14px;border-top:2px solid #39FF14;padding-top:12px">
-<h3 style="margin-top:0" id="tetherBindHead">🔑 MAKE THIS PHONE YOUR KEY</h3>
+<div id="tetherBindCard" hidden style="margin-top:14px;border:3px solid #39FF14;border-radius:12px;padding:14px">
+<div aria-hidden="true" style="font-size:56px;text-align:center;line-height:1.15">📱🔑</div>
+<h3 style="margin-top:6px;text-align:center" id="tetherBindHead">📱 SAVE THIS PHONE — NEVER LOG IN AGAIN</h3>
 <p style="margin-top:0" id="tetherBindText">You are in. Make this phone your key and you will never type a password here again — one tap, your phone checks it is you, and you are in. After this, your old password stops working; the email link on the recovery road is how a new phone gets in.</p>
 <button class="bigbtn" type="button" id="tetherBindBtn">🔑 MAKE THIS PHONE MY KEY</button>
 <button class="clear" type="button" id="tetherSkipBtn">NOT NOW</button>
@@ -2370,6 +2445,22 @@ function ddWhenNear(x,f){/* Feed pictures/videos load near the screen,
   not all at once. Profile bubbles stay immediate (Dec 17 bubble fix). */
  if(!ddLazySeen||x.closest("#storyViewer,#galleryViewer")){f();return;}
  x.__ddLoad=f;ddLazySeen.observe(x);}
+/* Feed videos play muted on their own while on screen (the
+   standing TikTok-style order) and pause when scrolled away.
+   Only .post-media videos — feed posts and the story viewer.
+   Explore thumbnails keep their tap-to-play ▶ face. */
+var ddAutoVideoObs=null;
+function ddAutoVideo(video){
+ if(!video||!video.classList||!video.classList.contains("post-media"))return;
+ video.muted=true;
+ if(!("IntersectionObserver" in window)){var pp=video.play();if(pp&&pp.catch)pp.catch(function(){});return;}
+ if(!ddAutoVideoObs){
+  ddAutoVideoObs=new IntersectionObserver(function(entries){
+   entries.forEach(function(en){
+    var v=en.target;
+    if(en.isIntersecting&&en.intersectionRatio>=0.35){var p=v.play();if(p&&p.catch)p.catch(function(){});}
+    else if(!v.paused)v.pause();});},{threshold:[0,0.35,0.7]});}
+ ddAutoVideoObs.observe(video);}
 function hydrateImages(root){root=root||document;
  [["data-img-path","imgPath","network-profile-images"],["data-media-path","mediaPath","network-post-media"]].forEach(function(kind){
   [].forEach.call(root.querySelectorAll("["+kind[0]+"]"),function(img){
@@ -2394,7 +2485,7 @@ function hydrateImages(root){root=root||document;
  [].forEach.call(root.querySelectorAll("[data-video-path]"),function(video){
   if(video.dataset.loading)return;video.dataset.loading="1";
   ddWhenNear(video,function(){signedVideo(video.dataset.videoPath).then(function(r){
-   if(r.url)video.src=r.url;else imageProblem(r.error);});});});
+   if(r.url){video.src=r.url;ddAutoVideo(video);}else imageProblem(r.error);});});});
  [].forEach.call(root.querySelectorAll("[data-voice-path]"),function(audio){
   if(audio.dataset.loading)return;audio.dataset.loading="1";
   signedVideo(audio.dataset.voicePath).then(function(r){
@@ -3272,17 +3363,17 @@ function ddTetherFormPaint(){
   pwB.hidden=false;if(note)note.hidden=false;
   if(head)head.textContent="LOG IN ONE LAST TIME — THEN MAKE THIS PHONE YOUR KEY";
   if(lead)lead.innerHTML="<strong>Free. Sign in once with your password</strong> — or use the email link on the recovery road below — then make this phone your key and never type it again."+tail;
-  authWords.createAccountBtn="MAKE FREE ACCOUNT";el("createAccountBtn").textContent="MAKE FREE ACCOUNT";
+  authWords.createAccountBtn="MAKE MY FREE PROFILE";el("createAccountBtn").textContent="MAKE MY FREE PROFILE";
  }else if(sup){
   pwB.hidden=true;if(note)note.hidden=true;
   if(head)head.textContent="STEP 1 OF 2 — YOUR EMAIL. THIS PHONE BECOMES YOUR KEY.";
   if(lead)lead.innerHTML="<strong>Free. Put your email, tap the button, and this phone becomes your key.</strong> No password to remember, no code to type — next time, one tap and you are in. Then one short step 2: your name, trade, and town."+tail;
-  authWords.createAccountBtn="MAKE MY FREE ACCOUNT — THIS PHONE IS MY KEY";el("createAccountBtn").textContent=authWords.createAccountBtn;
+  authWords.createAccountBtn="MAKE MY FREE PROFILE — THIS PHONE IS MY KEY";el("createAccountBtn").textContent=authWords.createAccountBtn;
  }else{
   pwB.hidden=false;if(note)note.hidden=true;
   if(head)head.textContent="STEP 1 OF 2 — EMAIL + PASSWORD";
   if(lead)lead.innerHTML="<strong>Free. Email + a password you make. That is all.</strong> This browser cannot hold a phone key, so a password it is — it works the same as before. Then one short step 2: your name, trade, and town."+tail;
-  authWords.createAccountBtn="MAKE FREE ACCOUNT";el("createAccountBtn").textContent="MAKE FREE ACCOUNT";
+  authWords.createAccountBtn="MAKE MY FREE PROFILE";el("createAccountBtn").textContent="MAKE MY FREE PROFILE";
  }}
 function ddTetherPaint(){
  try{
@@ -3298,7 +3389,7 @@ function ddTetherPaint(){
     el("tetherBindBtn").hidden=true;el("tetherSkipBtn").hidden=true;ddTetherBindSay("");
    }else if(user){
     bind.hidden=ddTetherDismissed;
-    el("tetherBindHead").textContent="🔑 MAKE THIS PHONE YOUR KEY";
+    el("tetherBindHead").textContent="📱 SAVE THIS PHONE — NEVER LOG IN AGAIN";
     el("tetherBindText").textContent=(rec&&rec.email&&rec.email!==user.email?"This phone's key belongs to "+rec.email+" right now. Making it yours switches the key to this account. ":"")+"You are in. Make this phone your key and you will never type a password here again — one tap, your phone checks it is you, and you are in. After this, your old password stops working; the email link on the recovery road is how a new phone gets in.";
     el("tetherBindBtn").hidden=false;el("tetherSkipBtn").hidden=false;
    }else bind.hidden=true;
@@ -3314,6 +3405,156 @@ el("tetherSkipBtn").onclick=function(){ddTetherDismissed=true;el("tetherBindCard
 var ddAuthModeTyped=ddAuthMode;
 ddAuthMode=function(have){ddAuthModeTyped(have);try{ddTetherFormPaint();}catch(e){}};
 if(db&&db.auth&&db.auth.onAuthStateChange)db.auth.onAuthStateChange(function(){setTimeout(ddTetherPaint,60);});
+ddTetherPaint();
+/* ==== Dec 26, 2026 upgrade: landing strip, sharing, counts,
+   new-since card, boss form. All additive — the
+   tether functions above are only wrapped, never rewritten. ==== */
+var ddTetherSayBase=ddTetherSay;
+ddTetherSay=function(msg,bad){
+ ddTetherSayBase(msg,bad);
+ var strip=el("tetherStrip"),st=el("tetherStripStatus");
+ if(strip&&st&&!strip.hidden){st.className=bad?"status error":"status";st.textContent=msg||"";}};
+var ddTetherPaintBase=ddTetherPaint;
+ddTetherPaint=function(){
+ ddTetherPaintBase();
+ var strip=el("tetherStrip");
+ if(strip){
+  var rec=(!user&&ddTetherSupported())?ddTetherLoad():null;
+  strip.hidden=!rec;
+  if(rec){var tt=el("tetherStripText");
+   if(tt)tt.textContent="This phone holds the key for "+(rec.email||"your account")+". One tap and you are in — no password, no code.";}}};
+(function(){var b=el("tetherStripBtn");if(b)b.onclick=function(){ddTetherSignIn();};})();
+(function(){var b=el("showJoinBtn");if(b)b.onclick=function(){showTab("me");
+ var e=el("authEmail");if(e){e.scrollIntoView({block:"center"});try{e.focus({preventScroll:true});}catch(x){}}}})();
+/* ---- star burst + button-face flashes (the surprise) ---- */
+function ddStarBurst(anchor){
+ try{
+  if(!anchor||!anchor.getBoundingClientRect)return;
+  var r=anchor.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  var burst=document.createElement("div");burst.className="star-burst";
+  burst.style.left=cx+"px";burst.style.top=cy+"px";burst.setAttribute("aria-hidden","true");
+  for(var i=0;i<10;i++){
+   var s=document.createElement("span");s.className="star-bit";s.textContent="⭐";
+   var a=(Math.PI*2*i)/10+(Math.random()*.5),d=56+Math.random()*46;
+   s.style.setProperty("--dx",Math.round(Math.cos(a)*d)+"px");
+   s.style.setProperty("--dy",Math.round(Math.sin(a)*d)+"px");
+   burst.appendChild(s);}
+  document.body.appendChild(burst);
+  setTimeout(function(){burst.remove();},1050);
+ }catch(e){}}
+function ddFaceFlash(btn,text,ms,then){
+ if(!btn)return;
+ if(btn.dataset.ddFaceBusy)return;
+ btn.dataset.ddFaceBusy="1";
+ var old=btn.innerHTML;
+ btn.innerHTML=text;
+ setTimeout(function(){delete btn.dataset.ddFaceBusy;
+  if(then)then();else btn.innerHTML=old;},ms);}
+function ddOutThere(btn){
+ if(!btn)return;
+ ddStarBurst(btn);
+ ddFaceFlash(btn,"⭐ YOU'RE OUT THERE NOW",2400);}
+/* ---- one share road for every share button on this page ---- */
+function ddShareIt(title,text,url,btn,statusEl,outThere){
+ if(btn){btn.classList.remove("dd-pop");void btn.offsetWidth;btn.classList.add("dd-pop");}
+ function shared(){if(outThere)ddOutThere(btn);}
+ if(navigator.share){
+  navigator.share({title:title,text:text,url:url}).then(shared).catch(function(){});
+  return;}
+ ddCopyAny(text+" "+url).then(function(ok){
+  if(statusEl)statusEl.textContent=ok?"Link copied — paste it anywhere to send it.":"Copy did not work on this phone — the link is "+url;
+  if(ok)ddFaceFlash(btn,"🔗 LINK COPIED",1500,function(){shared();});
+  else shared();});}
+/* ---- PASS IT ON card: network + DD Chat shares ---- */
+(function(){
+ var st=el("passItOnStatus");
+ var nb=el("shareNetworkBtn");
+ if(nb)nb.onclick=function(){
+  var url=(user&&myProfile&&myProfile.profile_id)?ddMyInviteUrl():"https://dismukesrecruiting.com/network/";
+  ddShareIt("DD Trade Network","Working hands: join the DD Trade Network free and get matched to jobs.",url,nb,st,true);};
+ var cb=el("shareDdChatBtn");
+ if(cb)cb.onclick=function(){
+  ddShareIt("DD Chat","Get DD Chat — the crew toolbox that talks. Free.","https://dismukesrecruiting.com/ddchat/",cb,st,true);};})();
+/* ---- landing counts: only numbers this page really loaded ---- */
+function ddLandingCounts(){
+ var parts=[];
+ if(typeof crewMapLoaded!=="undefined"&&crewMapLoaded&&!crewBad)
+  parts.push("🚨 "+newestJobs().length+" crew jobs up right now");
+ if(typeof directoryLoaded!=="undefined"&&directoryLoaded&&!directoryBad&&profiles.length)
+  parts.push("👷 "+profiles.length+" hands and companies on the board");
+ var sc=el("showCounts");
+ if(sc){if(parts.length){sc.textContent=parts.join(" · ");sc.hidden=false;}else sc.hidden=true;}
+ var bc=el("bossCounts");
+ if(bc){if(parts.length){bc.textContent=parts.join(" · ");bc.hidden=false;}else bc.hidden=true;}}
+/* ---- NEW SINCE YOU WERE HERE (return visits only) ---- */
+var ddNewSinceDone=false;
+function ddNewSince(){
+ if(ddNewSinceDone)return;
+ if(!user||!crewMapLoaded||!directoryLoaded)return;
+ ddNewSinceDone=true;
+ var KEY="dd-last-visit-v1",last="";
+ try{last=localStorage.getItem(KEY)||"";}catch(e){}
+ var now=new Date().toISOString();
+ try{localStorage.setItem(KEY,now);}catch(e){}
+ if(!last)return;
+ var nj=crewRequests.filter(function(x){return x.created_at&&x.created_at>last;}).length;
+ var np=0;
+ profiles.forEach(function(p){if(p&&p.created_at&&p.created_at>last)np++;});
+ if(!nj&&!np)return;
+ var t=el("newSinceText");
+ if(t)t.textContent="While you were gone: "+nj+" new crew job"+(nj===1?"":"s")+" · "+np+" new hand"+(np===1?"":"s")+" joined.";
+ var jb=el("newSinceJobsBtn"),pb=el("newSincePeopleBtn");
+ if(jb)jb.hidden=!nj;
+ if(pb)pb.hidden=!np;
+ var card=el("newSinceCard");
+ if(card)card.hidden=false;}
+(function(){
+ var jb=el("newSinceJobsBtn");
+ if(jb)jb.onclick=function(){showTab("doors");jobDoor="pay";renderJobDoors();
+  var c=el("jobDoorsCard");if(c)c.scrollIntoView({block:"start"});};
+ var pb=el("newSincePeopleBtn");
+ if(pb)pb.onclick=function(){showTab("people");};
+ var hb=el("newSinceHide");
+ if(hb)hb.onclick=function(){var c=el("newSinceCard");if(c)c.hidden=true;};})();
+/* ---- COMPANIES: see the crew + POST YOUR NEED (Formspree,
+   the same endpoint the rest of this site sends to Destin) ---- */
+(function(){
+ var sc=el("bossSeeCrewBtn");
+ if(sc)sc.onclick=function(){showTab("people");};
+ var fb=el("bossFormBtn"),form=el("bossForm");
+ if(fb&&form)fb.onclick=function(){
+  form.hidden=!form.hidden;
+  fb.setAttribute("aria-expanded",String(!form.hidden));
+  if(!form.hidden){fb.classList.remove("dd-pop");void fb.offsetWidth;fb.classList.add("dd-pop");}};
+ if(form)form.addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var st=el("bossStatus"),btn=el("bossSendBtn");
+  function val(id){var n=el(id);return n?n.value.trim():"";}
+  var company=val("bossCompany"),trade=val("bossTrade"),place=val("bossPlace"),contact=val("bossContact");
+  if(!company||!trade||!place||!contact){
+   st.className="status error";
+   st.textContent="Four things Destin needs: your company, the trade, the city and state, and your phone or email. The rest can be rough.";
+   return;}
+  btn.disabled=true;st.className="status";st.textContent="Sending your need to Destin…";
+  fetch("https://formspree.io/f/xaeolnra",{method:"POST",
+   headers:{"Content-Type":"application/json","Accept":"application/json"},
+   body:JSON.stringify({
+    _subject:"POST YOUR NEED — "+trade+" ("+place+")",
+    company:company,name:val("bossName"),trade_needed:trade,
+    how_many:val("bossCount"),city_state:place,start_window:val("bossStart"),
+    pay_as_stated:val("bossPay"),per_diem_as_stated:val("bossPerDiem"),
+    contact_for_destin_only:contact,
+    message:"A company posted a crew need from the DD Trade Network landing. Destin makes the intro himself — no direct contact was opened."})})
+  .then(function(r){
+   btn.disabled=false;
+   if(r.ok){st.className="status";
+    st.textContent="✅ Destin has it. He reads every need himself and makes every intro — watch your phone and email.";
+    form.reset();}
+   else{st.className="status error";
+    st.textContent="That did not go through. Email Destin direct: destindismukes1@gmail.com — say POST YOUR NEED and the same words.";}})
+  .catch(function(){
+   btn.disabled=false;st.className="status error";
+   st.textContent="That did not go through. Email Destin direct: destindismukes1@gmail.com — say POST YOUR NEED and the same words.";});});})();
 ddTetherPaint();
 var CONTACT_BAD=/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|@[A-Z0-9._]{2,}|https?:\/\/|www\.|\b[A-Z0-9-]+\.(?:com|net|org|io|co|me|us|biz|info)\b|(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]\d{3}[\s.-]\d{4}|\b\d{10,11}\b|\b\d{3}[-.]\d{4}\b/i;
 /* Dec 20, 2026 — Destin's order: the OWNER's own feed posts may carry
@@ -3582,6 +3823,14 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
    +profileTop(p,true)
    +'<button class="bigbtn" type="button" id="shareMyProfileBtn" aria-expanded="false" style="background:#FF6A00">🎟️ SHARE MY PAGE</button>'
    +'<div id="mySharePanel" hidden></div>'
+   +'<div style="margin-top:14px;border:3px solid #39FF14;border-radius:12px;padding:14px">'
+   +'<h3 style="margin-top:0">🤲 BRING YOUR CREW</h3>'
+   +'<p style="margin-top:0"><strong>Every hand who joins through your link lands on your crew list.</strong></p>'
+   +'<p class="small" style="word-break:break-all">'+esc(ddMyInviteUrl())+'</p>'
+   +'<button class="bigbtn" type="button" id="bringCrewShare">🤲 SHARE MY LINK</button>'
+   +'<button class="btn" type="button" id="bringCrewCopy">🔗 COPY MY LINK</button>'
+   +'<p class="status" id="bringCrewStatus" role="status" aria-live="polite"></p>'
+   +'</div>'
    +'<button class="bigbtn" type="button" id="changeProfileBtn">✏️ CHANGE MY PROFILE</button>'
    /* Dec 24, 2026 (Destin): Command Center is a BUTTON he taps to go
       look at it — directly under SHARE MY PAGE and CHANGE MY PROFILE,
@@ -3860,7 +4109,7 @@ function postCards(posts,empty){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Work Feed report "+x.post_id);
   return '<article class="card post-card" data-post-card="'+esc(x.post_id)+'" data-feed-item="'+esc(x.item_kind+":"+x.item_id)+'">'
   +(x.item_kind==="share"?'<div class="share-head">'+profileTap(x.sharer_profile_id,avatar(x.sharer_display_name,x.sharer_avatar_path),"Open "+x.sharer_display_name+" profile")+'<p>🔁 '+profileTap(x.sharer_profile_id,esc(x.sharer_display_name))+' shared this</p></div>':"")
-  +(x.media_kind==="video"&&x.media_path?'<video class="post-media" data-video-path="'+esc(x.media_path)+'" controls playsinline preload="metadata"></video>'
+  +(x.media_kind==="video"&&x.media_path?'<video class="post-media" data-video-path="'+esc(x.media_path)+'" controls playsinline muted autoplay loop preload="metadata"></video>'
     :x.media_kind==="picture"&&x.media_path?'<img class="post-media" data-media-path="'+esc(x.media_path)+'" alt="Posted picture" hidden>':"")
   +(x.body?'<p class="post-body">'+esc(x.body)+'</p>':"")
   +tagHtml(postTags[x.post_id])
@@ -3900,6 +4149,7 @@ function crewCard(x){
    ?'<button class="rush-btn" type="button" data-rush="'+esc(x.request_id)+'" aria-pressed="'+isRush(x.request_id)+'">'+(isRush(x.request_id)?"⚡ RUSH CREW IS ON — TAP TO TURN IT OFF":"⚡ RUSH CREW FOR 24 HOURS")+'</button>'
     +'<p class="small">Free red flag at the top under Stories for 24 hours on the server clock. No fee and no guarantee anybody taps in. One request cannot restart inside 24 hours; 3 starts per poster in 24 hours.</p>':"")
  +saveBtn("crew",x.request_id)
+ +'<button class="btn" type="button" data-job-share="'+esc(x.request_id)+'">📣 SHARE THIS JOB</button>'
  +'<p class="status" data-crew-status role="status" aria-live="polite"></p>'
  +'<p class="post-small">'+(x.mine?'<button type="button" data-delcrew="'+esc(x.request_id)+'">Delete my crew request</button> · ':"")
  +'Companies take a crew by signing: <a href="../sign/">dismukesrecruiting.com/sign</a> · <a href="tel:+14235239361">CALL (423) 523-9361</a></p></article>';}
@@ -3917,7 +4167,16 @@ function bindCrew(root){if(!root)return;
   await loadFeed();};});
  [].forEach.call(root.querySelectorAll("[data-delcrew]"),function(b){b.onclick=async function(){
   b.disabled=true;var r=await db.rpc("network_delete_crew_request",{p_request:b.dataset.delcrew});
-  if(r.error){b.disabled=false;return;} await loadFeed();};});}
+  if(r.error){b.disabled=false;return;} await loadFeed();};});
+ [].forEach.call(root.querySelectorAll("[data-job-share]"),function(b){b.onclick=function(){
+  var x=crewRequests.filter(function(j){return j.request_id===b.dataset.jobShare;})[0];
+  var card=b.closest("[data-crew-card]"),st=card?card.querySelector("[data-crew-status]"):null;
+  if(!x){if(st){st.className="status error";st.textContent="That job could not load — nothing was shared.";}return;}
+  var place=safePlace(x.place);
+  var words="🚨 Crew job on the DD Trade Network: "+x.crew_count+" × "+x.trade
+   +" — "+(place.label||"town not listed")+". Pay: "+(x.pay||"not listed")
+   +". Per diem: "+(x.per_diem||"not listed")+". Starts "+x.start_text+".";
+  ddShareIt("DD Trade Network job",words,"https://dismukesrecruiting.com/network/",b,st,false);};});}
 async function loadCrewInbox(){var box=el("crewInbox");if(!box)return;
  var r=await db.rpc("network_crew_interest_for_owner");
  if(r.error){box.innerHTML='<h3>🙋 Crew interest — Destin only</h3><p>Could not load: '+esc(ddPlainError(r.error))+'</p>';return;}
@@ -4485,14 +4744,19 @@ function newestJobs(){return crewBad?[]:visibleCrews().slice().sort(function(a,b
  return new Date(b.created_at)-new Date(a.created_at);});}
 function jobDoorRow(x,why){
  var place=safePlace(x.place);
- return '<button class="map-row job" type="button" data-door-job="'+esc(x.request_id)+'">'
+ var saved=isSaved("crew",x.request_id);
+ var saveBtnHtml=mySaves===null
+  ?'<button class="btn job-save-btn" type="button" disabled>🔖 SAVE COULD NOT LOAD</button>'
+  :'<button class="btn job-save-btn" type="button" data-job-save="'+esc(x.request_id)+'" aria-pressed="'+(saved?"true":"false")+'">'
+   +(saved?"🔖 SAVED — TAP TO UNSAVE":"🔖 SAVE THIS JOB")+'</button>';
+ return '<div class="job-row-wrap"><button class="map-row job" type="button" data-door-job="'+esc(x.request_id)+'">'
   +'<span class="map-pin">🚨</span><span><strong>'+esc(x.crew_count)+' × '+esc(x.trade)+'</strong>'
   +esc(place.label||"Town / state not listed")+' · starts '+esc(x.start_text)
   +'<br>💵 Pay: '+(x.pay?esc(x.pay):"not listed")
   +'<br>🏨 Per diem: '+(x.per_diem?esc(x.per_diem):"not listed")
   +'<br>Posted by '+esc(x.display_name)
   +(why?'<br><strong>Why this may fit:</strong> '+why:"")
-  +'<br>Tap for the real job card.</span></button>';}
+  +'<br>Tap for the real job card.</span></button>'+saveBtnHtml+'</div>';}
 function tradeWords(words){
  var generic=["and","the","for","with","worker","workers","work","crew","trade",
   "industrial","commercial","residential","journey","journeyman","lead","senior",
@@ -5808,6 +6072,7 @@ function renderJobDoors(){
  var doors=[
   {key:"pay",icon:"💵",name:"PAY BOARD",
    small:crewBad?"could not load":jobs.length+" crew job"+(jobs.length===1?"":"s")},
+  {key:"saved",icon:"🔖",name:"MY SAVED JOBS",small:"jobs you bookmarked"},
   {key:"paycheck",icon:"🧾",name:"PAYCHECK CHECK",small:"private · this phone"},
   {key:"match",icon:"🎯",name:"MATCH ME",
    small:crewBad?"could not load":eligible?matches.length+" may fit":!user?"sign in first":"your profile"},
@@ -5882,6 +6147,19 @@ function renderJobDoors(){
     :'<p><strong>'+listed+' of '+jobs.length+' listed pay.</strong> Newest first — pay is never ranked, because people write it different ways.</p>'
      +jobs.map(function(x){return jobDoorRow(x);}).join(""))
    +'<p class="small">Worker pay and per diem exactly as the poster wrote them, not checked by Dismukes Recruiting. “Not listed” means they left it empty. Workers never pay; hiring goes through Dismukes Recruiting.</p></div>';}
+ else if(jobDoor==="saved"){
+  html+='<div class="job-door-panel"><h4>🔖 MY SAVED JOBS</h4>';
+  if(!user)html+='<p>Sign in and every job you save with the 🔖 button lives right here.</p>';
+  else if(mySaves===null)html+='<p><strong>Your saved jobs could not load.</strong> Nothing was counted or made up.</p>';
+  else{
+   var savedIds=mySaves.filter(function(s){return s.surface==="crew";});
+   var savedJobs=savedIds.map(function(s){return byId[s.id];}).filter(Boolean);
+   var notLoaded=savedIds.length-savedJobs.length;
+   if(!savedJobs.length)html+='<p>No saved jobs yet. Tap 🔖 SAVE THIS JOB on any job row and it waits for you here.</p>';
+   savedJobs.forEach(function(x){html+=jobDoorRow(x);});
+   if(notLoaded>0)html+='<p class="small">'+notLoaded+' saved job'+(notLoaded===1?" is":"s are")+' not in the newest jobs this page loaded — open the job from the Work Feed to see it whole.</p>';
+  }
+  html+='</div>';}
  else if(jobDoor==="match"){
   html+='<div class="job-door-panel"><p class="explore-section">🎯 MATCH ME'
    +(eligible&&!crewBad?' ('+matches.length+')':"")+'</p>'
@@ -6049,6 +6327,14 @@ function renderJobDoors(){
     if(hd)hd.scrollIntoView({behavior:"instant",block:"start"});}};});
  [].forEach.call(box.querySelectorAll("[data-door-job]"),function(b){
   b.onclick=function(){openCrewJob(b.dataset.doorJob);};});
+ [].forEach.call(box.querySelectorAll("[data-job-save]"),function(b){
+  b.onclick=async function(){
+   if(!user){ddGuestAccount("Saved jobs need your account. Make your free profile or sign in — workers never pay.");return;}
+   b.disabled=true;
+   var r=await db.rpc("network_toggle_save",{p_surface:"crew",p_id:b.dataset.jobSave});
+   if(r.error){b.disabled=false;return;}
+   await loadSaves();renderJobDoors();};});
+ ddLandingCounts();ddNewSince();
  [].forEach.call(box.querySelectorAll("[data-board-post]"),function(b){
   b.onclick=async function(){
    var key=b.dataset.boardPost,note=box.querySelector("[data-board-status]");
@@ -7531,7 +7817,10 @@ if(!navigator.onLine)ddOfflinePaint();
  function paintMeExtras(){var box=el("meExtras");if(!box)return;
   if(!user||!myProfile){box.innerHTML="";return;}
   var owner=ddIsOwner(),worker=myProfile.kind==="worker";
-  var html='<div class="card"><h3>\uD83E\uDD32 '+ddT("HANDS YOU BROUGHT","MANOS QUE TRAJISTE")+'</h3>'
+  /* Dec 26: if the brought-count door does not answer, this whole
+     tile hides itself — it never shows a guessed number. */
+  var html="";
+  if(!ddBroughtBad){html='<div class="card"><h3>\uD83E\uDD32 '+ddT("HANDS YOU BROUGHT","MANOS QUE TRAJISTE")+'</h3>'
    +'<p class="sun-line" id="broughtLine">'
    +(ddBroughtBad?ddT("\uD83E\uDD32 Hands you brought: ","\uD83E\uDD32 Manos que trajiste: ")+ddPendingWords()
      :ddBrought===null?"\u23F3 "+ddT("Counting the real hands you brought\u2026","Contando las manos reales que trajiste\u2026")
@@ -7546,7 +7835,7 @@ if(!navigator.onLine)ddOfflinePaint();
           return '<p class="sun-line">'+esc(x.display_name||x.name||"")+' \u00b7 <strong>'+(ddCountOf(x)===null?"":ddCountOf(x))+'</strong></p>';}).join("")
       :'<p class="small">'+ddT("Nobody has brought a hand yet that the count can see.","Todav\u00eda nadie ha tra\u00eddo una mano que la cuenta pueda ver.")+'</p>')
      +'</div>':"")
-   +'</div>';
+   +'</div>';}
   if(worker){
    html+='<div class="card"><h3>\uD83D\uDCCD '+ddT("YARD CHECK-IN","REGISTRO EN EL PATIO")+'</h3>'
     +(ddYardState==="in"
@@ -8194,16 +8483,21 @@ function ddBindShareLoop(){var card=el("ddShareLoop");if(!card||card.dataset.bou
  el("ddShareLoopHide").onclick=function(){card.hidden=true;};
  el("ddShareLoopCopy").onclick=async function(){var url=ddMyProfileUrl();if(!url)return;
   st.className="status";
-  st.textContent=(await ddCopyAny(url))?"✅ Profile link copied. It carries no contact.":"Copy this link: "+url;};
+  var okCopy=await ddCopyAny(url);
+  st.textContent=okCopy?"✅ Profile link copied. It carries no contact.":"Copy this link: "+url;
+  if(okCopy)ddOutThere(el("ddShareLoopCopy"));};
  el("ddShareLoopSend").onclick=async function(){var url=ddMyProfileUrl();if(!url)return;
-  var words=(myProfile.display_name||"A hand")+(myProfile.trade?" · "+myProfile.trade:"")
-   +" on DD Trade Network. Companies find you. Your number stays private. Destin makes the intro. Workers never pay. No job guaranteed.";
+  var words="I'm on the DD Trade Network — Dismukes Recruiting. Workers join free. "
+   +(myProfile.display_name||"A hand")+(myProfile.trade?" · "+myProfile.trade:"")
+   +" — companies find you here. Your number stays private. Destin makes the intro. No job guaranteed.";
   st.className="status";st.textContent="Opening your share choices…";
   if(navigator.share){try{await navigator.share({title:(myProfile.display_name||"My profile")+" — DD Trade Network",text:words,url:url});
-    st.textContent="Thank you for passing it on.";}
-   catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent."
-    :((await ddCopyAny(url))?"Profile link copied.":"Copy this link: "+url);}}
-  else st.textContent=(await ddCopyAny(url))?"Profile link copied.":"Copy this link: "+url;};
+    st.textContent="Thank you for passing it on.";ddOutThere(el("ddShareLoopSend"));}
+   catch(e){if(e&&e.name==="AbortError")st.textContent="Share closed. Nothing was sent.";
+    else{var okS=await ddCopyAny(url);st.textContent=okS?"Profile link copied.":"Copy this link: "+url;
+     if(okS)ddOutThere(el("ddShareLoopSend"));}}}
+  else{var okS2=await ddCopyAny(url);st.textContent=okS2?"Profile link copied.":"Copy this link: "+url;
+   if(okS2)ddOutThere(el("ddShareLoopSend"));}};
  el("ddShareLoopInvite").onclick=async function(){
   st.className="status";st.textContent="Opening your share choices…";
   if(navigator.share){try{await navigator.share({title:"Join DD Trade Network",text:DD_INVITE_TEXT,url:DD_JOIN});
@@ -8712,6 +9006,11 @@ document.addEventListener("click",function(e){
    phone, email, auth id or private contact, and nothing sends by
    itself. */
 function bindMyProfileShare(p){
+ var bcS=el("bringCrewShare"),bcC=el("bringCrewCopy"),bcSt=el("bringCrewStatus");
+ if(bcS)bcS.onclick=function(){ddShareIt("Join DD Trade Network",DD_INVITE_WORDS,ddMyInviteUrl(),bcS,bcSt,true);};
+ if(bcC)bcC.onclick=async function(){var ok=await ddCopyAny(ddMyInviteUrl());
+  if(bcSt)bcSt.textContent=ok?"✅ Your link is copied — send it to your crew.":"Copy this link: "+ddMyInviteUrl();
+  if(ok)ddOutThere(bcC);};
  var btn=el("shareMyProfileBtn"),panel=el("mySharePanel");
  if(!btn||!panel)return;
  btn.onclick=async function(){
@@ -8759,19 +9058,24 @@ function bindMyProfileShare(p){
   }catch(e){
    el("myShareStatus").className="status error";
    el("myShareStatus").textContent="The card or QR could not draw on this phone. Your public link is still "+url;}
-  var words=pub.name+(pub.trade?" · "+pub.trade:"")+" on DD Trade Network. "+
-   DDProfileShare.PRIVACY+" Workers never pay. No job guaranteed.";
+  var words="I'm on the DD Trade Network — Dismukes Recruiting. Workers join free. "
+   +pub.name+(pub.trade?" · "+pub.trade:"")+" — "+
+   DDProfileShare.PRIVACY+" No job guaranteed.";
   el("myShareSend").onclick=async function(){
    var st=el("myShareStatus");st.className="status";st.textContent="Opening your share choices…";
    if(navigator.share){
     try{await navigator.share({title:pub.name+" — DD Trade Network",text:words,url:url});
-     st.textContent="Thank you for passing it on.";}
-    catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent.":
-      (await DDProfileShare.copyText(url)?"Profile link copied.":"Copy this link: "+url);}}
-   else st.textContent=await DDProfileShare.copyText(url)?"Profile link copied.":"Copy this link: "+url;};
+     st.textContent="Thank you for passing it on.";ddOutThere(el("myShareSend"));}
+    catch(e){if(e&&e.name==="AbortError")st.textContent="Share closed. Nothing was sent.";
+     else{var okM=await DDProfileShare.copyText(url);st.textContent=okM?"Profile link copied.":"Copy this link: "+url;
+      if(okM)ddOutThere(el("myShareSend"));}}}
+   else{var okM2=await DDProfileShare.copyText(url);st.textContent=okM2?"Profile link copied.":"Copy this link: "+url;
+    if(okM2)ddOutThere(el("myShareSend"));}};
   el("myShareCopy").onclick=async function(){
-   el("myShareStatus").textContent=await DDProfileShare.copyText(url)?
-    "✅ Profile link copied. It carries no contact.":"Copy this link: "+url;};
+   var okC=await DDProfileShare.copyText(url);
+   el("myShareStatus").textContent=okC?
+    "✅ Profile link copied. It carries no contact.":"Copy this link: "+url;
+   if(okC)ddOutThere(el("myShareCopy"));};
   el("myShareSaveCard").onclick=async function(){
    el("myShareStatus").textContent=await DDProfileShare.download(el("myShareCanvas"),"dd-trade-network-profile-card.png")?
     "✅ Card picture saved.":"This phone would not save the picture. The card and link above still work.";};
