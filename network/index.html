@@ -18,7 +18,14 @@
 (function(){var standalone=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true,saved=false;
  try{saved=localStorage.getItem(window.__ddInstalledKey)==="1";if(standalone)localStorage.setItem(window.__ddInstalledKey,"1");}catch(e){}
  if(standalone||saved)document.documentElement.dataset.ddInstalled="true";})();
-setTimeout(function(){if(document.body&&document.body.dataset.auth==="checking")document.body.dataset.auth="out";},7000);
+/* Dec 27, 2026 fix: this timer used to flip the page to the
+   signed-out card after 7 seconds even while the real session
+   check was still running — a signed-in owner kept landing on
+   the sign-up card. The card now waits for the boot sequence
+   (saved session, then this phone's key) to settle; this is
+   only a last resort if the boot never ran at all, and it can
+   never fire once applySession has painted anything. */
+setTimeout(function(){if(!window.__ddBootSettled&&document.body&&document.body.dataset.auth==="checking")document.body.dataset.auth="out";},30000);
 /* Dec 17 fluent shell: a saved session keeps the same bottom bar
    up during the real sign-in check. Presence only; no token words
    are read out, shown, or sent anywhere by this check. */
@@ -2119,14 +2126,14 @@ setTimeout(function(){
     catch(e){st.textContent=e&&e.name==="AbortError"?"Share closed. Nothing was sent.":((await copyIt())?"Join link copied.":"Copy this link: "+JOIN);}}
    else st.textContent=(await copyIt())?"Join link copied.":"Copy this link: "+JOIN;};
  });},4000);
-setTimeout(function(){if(window.__ddAuthReady)return;
+setTimeout(function(){if(window.__ddAuthReady||window.__ddBootSettled)return;
  document.body.dataset.auth="out";
  var x=document.getElementById("authStatus");if(!x)return;
  x.className="status error";
  x.innerHTML="\u26A0\uFE0F The sign-in did not load on this phone. Check your signal, then tap here: ";
  var b=document.createElement("button");b.type="button";b.className="bigbtn";
  b.textContent="\uD83D\uDD04 TRY AGAIN";b.onclick=function(){location.reload();};
- x.appendChild(b);},8000);
+ x.appendChild(b);},30000);
 </script>
 <script>
 /* Dec 17 Spanish: main shell/screens only, saved on this phone.
@@ -3294,6 +3301,41 @@ async function ddTetherSignIn(){
   ddTetherSay("✅ You are in.");
   applySession(res.data.session);
  }catch(err){ddTetherSay(authError(err&&err.message),true);}}
+/* Dec 27, 2026 boot restore: if this phone holds a tether key and
+   no saved session came back, the boot tries the key BEFORE any
+   login UI paints. Same mechanism as the tap path above — the
+   phone-key unlock (WebAuthn, PRF derivation for a PRF key), then
+   Supabase password sign-in with the machine secret. Silent on
+   every failure: a stale or unanswered key just falls through to
+   the normal login card with no error shown, and the member can
+   still tap the tether card by hand. A 15-second cap keeps a hung
+   phone-key prompt from ever blocking the front door; if the key
+   answers after the cap, the sign-in still lands and the auth
+   listener paints it then. */
+async function ddTetherRestoreSession(){
+ var rec=ddTetherGet();
+ if(!rec||!rec.email)return null;
+ var attempt=(async function(){
+  var pw=rec.pw||null;
+  if(rec.credId){
+   try{
+    var opts={challenge:ddRand(32),rpId:location.hostname,allowCredentials:[{type:"public-key",id:ddB64uDec(rec.credId)}],userVerification:"required"};
+    if(rec.tier==="prf")opts.extensions={prf:{eval:{first:ddB64uDec(rec.salt)}}};
+    var a=await navigator.credentials.get({publicKey:opts});
+    if(rec.tier==="prf"){var r=a.getClientExtensionResults?a.getClientExtensionResults().prf:null;
+     if(r&&r.results&&r.results.first)pw=ddB64u(r.results.first);}
+   }catch(e){return null;}
+  }
+  if(!pw)return null;
+  try{
+   var res=await db.auth.signInWithPassword({email:rec.email,password:pw});
+   if(res.error||!res.data)return null;
+   return res.data.session||null;
+  }catch(e){return null;}
+ })();
+ var cap=new Promise(function(done){setTimeout(function(){done(null);},15000);});
+ return Promise.race([attempt,cap]);
+}
 var ddCreateTyped=ddCreate;
 ddCreate=async function(){
  if(ddHave){ddCreateTyped();return;}
@@ -9106,6 +9148,7 @@ function ddHandleIntro(){
  return true;}
 var shownId=undefined;
 async function applySession(session){
+ window.__ddBootSettled=true;
  var id=session&&session.user?session.user.id:null;
  if(id===shownId)return; shownId=id; user=session?session.user:null;
  document.body.dataset.auth=user?"in":"out";el("appTabs").hidden=false;
@@ -9358,8 +9401,18 @@ renderSameMoon();
   if(r&&r.data)session=r.data.session||null;
   if(!session){var g=await db.auth.getSession();session=g.data?g.data.session:null;}
  }catch(e){if(authCallback.present)linkProblem(ddPlainError(e));}
- db.auth.onAuthStateChange(function(_event,s){setTimeout(function(){applySession(s);},0);});
+ /* Dec 27, 2026 fix: nothing signed-out paints until restoration
+    has fully resolved — the saved session above first, then this
+    phone's tether key. Only when both come back empty does
+    applySession paint the login card, so a signed-in owner never
+    lands on the sign-up card again. The auth listener is held to
+    the same gate: it drops every event until the boot settles,
+    so an early empty event cannot flash the card either. */
+ if(!session){try{session=await ddTetherRestoreSession();}catch(e){session=null;}}
+ var bootGateOpen=false;
+ db.auth.onAuthStateChange(function(_event,s){if(!bootGateOpen)return;setTimeout(function(){applySession(s);},0);});
  if(session&&authCallback.present&&!el("linkStatus").textContent)el("linkStatus").textContent="✅ Signed in and saved on this phone.";
+ bootGateOpen=true;
  applySession(session);
 })();
 })();
@@ -9495,7 +9548,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122703);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122704);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
