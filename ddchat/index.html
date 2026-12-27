@@ -1208,7 +1208,7 @@ if (IN_APP) {
   var wgt = $("wavesGateText");
   if (wgt) wgt.innerHTML = "Free Waves can <b>not</b> run in this window. It rides the phone's Bluetooth and Wi-Fi Direct radios, and this chat window can't reach them — even inside the app. So this window shows no fake nearby phones and sends no fake notes.";
   var san = $("svAppNote");
-  if (san) san.textContent = "The notes below ride inside this page — no signal needed. Each sense tool below says plainly what it needs.";
+  if (san) san.textContent = "The notes below ride inside this page — no signal needed. Tap a sense tool — it opens right here and shows what it's doing.";
 }
 function refreshTok(){ return LS.get("refresh") || ""; }
 function uid(){ return LS.get("uid") || ""; }
@@ -4557,7 +4557,12 @@ function ddBridgeApplyPhoto(){
         buzz();
         var parts = b.getAttribute("data-sv").split(":"), ci = +parts[0], ti = +parts[1];
         var t = SV_CATS[ci].tiles[ti], box = $("svLine" + ci);
-        var txt = t.line + (t.app
+        /* Dec 27, 2026: inside the app, a gated tool OPENS (the
+           visual tool in sv-tools.js) instead of answering with a
+           paragraph. The words-only road stays as the fallback if
+           the tool file ever fails to load, and for browsers. */
+        var svOpen = !!(t.app && IN_APP && window.DDSvTool);
+        var txt = t.line + (t.app && !svOpen
           ? (IN_APP
               ? "\nThis tool needs " + (t.needs || "the phone's own sensors") + " — this window can't reach it, even inside the app."
               : "\nThis tool lives in the DD Chat app — it works off the phone's own sensors.")
@@ -4565,6 +4570,7 @@ function ddBridgeApplyPhoto(){
         box.textContent = txt;
         box.classList.add("on");
         speak(t.line);
+        if (svOpen) window.DDSvTool.open(t.name, t.ic, box);
         if (t.act === "sos") {
           var btn = document.createElement("button");
           btn.className = "btn red"; btn.textContent = "🆘 GO TO THE SOS BUTTON";
@@ -4621,7 +4627,8 @@ function ddBridgeApplyPhoto(){
 
 boot();
 </script>
-<script src="senses-web.js?v=20261227-ddaudit"></script>
+<script src="senses-web.js?v=20261227-svtools"></script>
+<script src="sv-tools.js?v=20261227-svtools"></script>
 <script>
 /* Dec 27, 2026: if the senses engine itself could not load, the
    room must say so in plain words — never sit on "has not run yet"
@@ -4793,6 +4800,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122708);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122709);</script>
 </body>
 </html>

@@ -62,14 +62,25 @@
     var RA = Math.atan(0.91764 * Math.tan(L * rad)) / rad;
     RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15;
     var sinDec = 0.39782 * Math.sin(L * rad), cosDec = Math.cos(Math.asin(sinDec));
-    var H = (hrs + lngHour - RA) * 15; // local hour angle, degrees (approx, no eq-time)
+    /* Dec 27, 2026 (sv-tools round): the hour angle used to be
+       (hrs + lngHour - RA) * 15, which sat ~6.3 hours off — it put
+       the sun 30° UP at local midnight and -77° at solar noon,
+       while this same function's rise/set hours were right. An
+       arc drawn off it was fake data. The hour angle now anchors
+       on the day's own solar noon — the midpoint of the rise/set
+       hours computed above — so altitude, azimuth and the
+       rise/set hours agree with each other by construction. */
+    var rsH = riseSet(true), ssH = riseSet(false);
+    var noonUTC = (rsH != null && ssH != null) ? (rsH + ssH) / 2 : 12 - lngHour;
+    var H = ((hrs - noonUTC) * 15) % 360;
+    if (H > 180) H -= 360; if (H < -180) H += 360;
     var sinAlt = sinDec * Math.sin(lat * rad) + cosDec * Math.cos(lat * rad) * Math.cos(H * rad);
     var alt = Math.asin(sinAlt) / rad;
     var cosAz = (sinDec - sinAlt * Math.sin(lat * rad)) / (Math.cos(alt * rad) * Math.cos(lat * rad));
     cosAz = Math.max(-1, Math.min(1, cosAz));
     var az = Math.acos(cosAz) / rad;
     if (H > 0) az = 360 - az; // afternoon: the sun has crossed south
-    return { alt: alt, az: az, sunrise: riseSet(true), sunset: riseSet(false) };
+    return { alt: alt, az: az, sunrise: rsH, sunset: ssH };
   }
   function moonAge(date){
     var synodic = 29.530588853;
@@ -569,6 +580,11 @@
     };
   }
   if (document.querySelector(".screen.on .swpanel")) setTimeout(autoTest, 600);
+
+  /* Dec 27, 2026: the SURVIVAL door's SUN MAP rides this same
+     sun math (one source of truth) — exported for sv-tools.js. */
+  window.DDSunAltAz = sunAltAz;
+  window.DDLocalClock = utcToLocalClock;
 
   paintCards();
   paintMoon();
