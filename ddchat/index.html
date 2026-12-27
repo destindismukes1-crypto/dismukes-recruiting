@@ -542,8 +542,12 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="card"><div class="howtext">
       <h3>ALREADY HAVE A CODE? — RECOVERY</h3>
       <p>If this is a new phone or a fresh browser and you had DD Chat before,
-      type your share code and the recovery word you set — your same code,
-      your name, your picture and your chats come back here.</p>
+      type your share code — your same code, your name, your picture and
+      your chats come back here. Nothing else to type: your code alone
+      brings your chat back.</p>
+      <p>That makes your code the key itself, so keep it close. Anybody
+      holding your code can bring your chat up on their phone, the same
+      as you — show it only to people you mean to chat with.</p>
       <p>This is the RECOVERY road — only for a new phone, or a phone whose
       key is gone. A phone that holds its code never types anything to get in.</p>
     </div>
@@ -551,16 +555,14 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="msgline" id="webKeyMsg"></div>
     <label class="flabel" for="reclaimCode">YOUR SHARE CODE</label>
     <input class="field" id="reclaimCode" type="text" maxlength="12" autocomplete="off"
-      placeholder="DD-______" enterkeyhint="next" style="text-transform:uppercase">
-    <label class="flabel" for="reclaimWord">YOUR RECOVERY WORD</label>
-    <input class="field" id="reclaimWord" type="password" maxlength="60" autocomplete="off"
-      placeholder="The word you picked" enterkeyhint="go">
+      placeholder="DD-______" enterkeyhint="go" style="text-transform:uppercase">
     <div class="msgline" id="reclaimMsg"></div>
     <button class="btn" id="reclaimGo">GET MY CHAT BACK</button>
     </div>
     <p class="foot">DD Chat rides the internet — Wi-Fi or data has to be there.<br>
-    This browser holds your DD Chat. Set a recovery word on your profile,
-    and a cleared browser can never take your code away from you.</p>
+    This browser holds your DD Chat. Your share code alone brings it back
+    on any phone — keep your code close, because anybody holding it can
+    bring your chat up.</p>
 
     <!-- v3.5.4 (Destin's order, Dec 21): the app download + iPhone
          road, right on the front door. The .apk beside this page is
@@ -918,19 +920,15 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <div class="msgline" id="pushMsg"></div>
     </div>
     <div class="card"><div class="howtext">
-      <h3>🔑 MY RECOVERY WORD</h3>
-      <p id="recStatus">Checking…</p>
-      <p>Pick a word only you know. It is kept scrambled on the server —
-      nobody can read it, and it is never shown anywhere. If this phone or
-      browser is ever wiped, your share code + this word bring your chat
-      back: same code, same name, same picture, same chats.</p>
-    </div>
-    <label class="flabel" for="recWord">RECOVERY WORD (4 LETTERS OR MORE)</label>
-    <input class="field" id="recWord" type="password" maxlength="60" autocomplete="off"
-      placeholder="A word you will remember" enterkeyhint="done">
-    <div class="msgline" id="recMsg"></div>
-    <button class="btn green" id="recSetBtn">SET MY RECOVERY WORD</button>
-    </div>
+      <h3>🔑 MY CODE IS MY KEY</h3>
+      <p>Your share code alone brings your chat back. If this phone or
+      browser is ever wiped, type your code on the first screen — RECOVERY —
+      and your same code, name, picture and chats come back. No word to
+      remember, nothing else to type.</p>
+      <p>So keep your code close: anybody holding your code can bring
+      your chat up on their phone, the same as you. Your code sits at the
+      top of this Profile — show it only to people you mean to chat with.</p>
+    </div></div>
     <div class="card"><div class="howtext">
       <h3>🔔 MY SOUNDS</h3>
       <p>Pick the sound for calls and for messages. Your picks live on
@@ -1008,7 +1006,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <p>DD Chat rides the internet — Wi-Fi or data has to be there. No internet, no messages travel — words you type wait in line and send themselves when the internet comes back.</p>
       <p>It is not a phone company. It does not text or call phone numbers — it chats with people inside DD Chat, on Destin's own platform.</p>
       <p>Yard Mode lives on Android phones. This web DD Chat talks over the internet.</p>
-      <p>There is no sign-in and no account. This browser holds your DD Chat. Your share code never changes on you: set a recovery word (above), and even a wiped browser cannot take your code, your name, your picture or your chats away — the code and the word bring them all back.</p>
+      <p>There is no sign-in and no account. This browser holds your DD Chat. Your share code never changes on you: even a wiped browser cannot take your code, your name, your picture or your chats away — your code alone brings them all back. Keep it close: anybody holding your code can bring your chat up on their phone.</p>
       <h3>NO WALLS HERE</h3>
       <p>No phone number. The big chat apps demand one, plus a text code — DD Chat never does.</p>
       <p>No email, no password — nothing to remember.</p>
@@ -3466,41 +3464,21 @@ function fillToneSelect(sel, value){
   });
 }
 
-/* ---------- recovery word (migration 061) ---------- */
+/* ---------- reclaim by code alone (migrations 061 + 100) ----------
+   Migration 061 (Dec 21, 2026) built the road back: share code +
+   a recovery word only the person knew. Migration 100 (Destin's
+   order, Dec 27, 2026) retired the word: the code alone is the
+   key now, and the page says so plainly — anybody holding your
+   code can bring your chat up, so keep it close. The word
+   setting is gone from this page; nothing here asks for a word,
+   and ddchat_reclaim is called with the code only. */
 function rpc(name, args){
   return authed("POST", "/rest/v1/rpc/" + name, args, null);
 }
 function rpcMissing(res){ return res.status === 404; }
-function refreshRecStatus(){
-  rpc("ddchat_has_recovery", {}).then(function(res){
-    var el = $("recStatus");
-    if (rpcMissing(res)) { el.textContent = "Recovery words are being switched on — try again in a bit."; return; }
-    if (res.status >= 200 && res.status < 300)
-      el.textContent = res.data === true
-        ? "Your recovery word is SET. This code is yours for good."
-        : "No recovery word set yet. Set one below and this code is yours for good.";
-    else el.textContent = "Could not check just now — the internet may be down.";
-  }).catch(function(){ var el = $("recStatus"); if (el) el.textContent = "Could not check just now — the internet may be down."; });
-}
-$("recSetBtn").addEventListener("click", function(){
-  buzz();
-  var w = $("recWord").value.trim(), msg = $("recMsg");
-  if (w.length < 4) { msg.textContent = "Pick a word with 4 letters or more."; return; }
-  msg.textContent = "Saving your word…";
-  rpc("ddchat_set_recovery", { p_word: w }).then(function(res){
-    if (rpcMissing(res)) { msg.textContent = "Recovery words are being switched on — try again in a bit."; return; }
-    if (res.status >= 200 && res.status < 300 && res.data === "ok") {
-      $("recWord").value = "";
-      msg.textContent = "Your word is saved. This code is yours for good.";
-      msg.className = "msgline good";
-      refreshRecStatus();
-    } else if (res.data === "too-short") msg.textContent = "Pick a word with 4 letters or more.";
-    else msg.textContent = "That did not save. Check the internet and try again.";
-  }).catch(function(){ msg.textContent = "Could not reach the server. Check the internet and try again."; });
-});
 $("reclaimGo").addEventListener("click", function(){
   buzz();
-  var code = $("reclaimCode").value.trim().toUpperCase(), w = $("reclaimWord").value, msg = $("reclaimMsg");
+  var code = $("reclaimCode").value.trim().toUpperCase(), msg = $("reclaimMsg");
   /* v7.10.0 WEB SAVED — ONE PHONE = ONE CODE (Destin,
      Dec 24, 2026): the claim road exists for a browser
      with NO code saved — a fresh start or a new phone.
@@ -3508,21 +3486,19 @@ $("reclaimGo").addEventListener("click", function(){
      it opens straight into its own code, every time,
      and no tap here can trade it for another account. */
   if (myCode()) { msg.textContent = "This phone already has its code — it opens straight into it. One phone holds one code."; return; }
-  if (!code || !w) { msg.textContent = "Type your share code and your recovery word."; return; }
+  if (!code) { msg.textContent = "Type your share code."; return; }
   msg.textContent = "Getting your chat back…";
   $("reclaimGo").disabled = true;
   var ensure = access() ? Promise.resolve(true) : signInAnonymously();
   ensure.then(function(ok){
     if (!ok) throw new Error("net");
-    return rpc("ddchat_reclaim", { p_code: code, p_word: w });
+    return rpc("ddchat_reclaim", { p_code: code, p_word: "" });
   }).then(function(res){
     if (rpcMissing(res)) { msg.textContent = "Getting your chat back is being switched on — try again in a bit."; return null; }
     if (!(res.status >= 200 && res.status < 300)) throw new Error("net");
     if (res.data === "ok" || res.data === "already-you") return apiMyProfile();
     $("reclaimGo").disabled = false;
     if (res.data === "not-found") msg.textContent = "That code was not found. Check the letters and try again.";
-    else if (res.data === "no-recovery") msg.textContent = "No recovery word was set for that code, so it cannot be brought back this way.";
-    else if (res.data === "wrong-word") msg.textContent = "That word does not match. Nothing was changed — try again.";
     else msg.textContent = "That did not go. Check the internet and try again.";
     return null;
   }).then(function(res){
@@ -3530,7 +3506,6 @@ $("reclaimGo").addEventListener("click", function(){
     if (!res) return;
     if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
       LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
-      $("reclaimWord").value = "";
       msg.textContent = "";
       webKeyForge();
       renderProfile(); show("home"); loadPeople(); flushOutbox();
@@ -3913,7 +3888,7 @@ function restorePlace(){
   show("home"); loadPeople();
 }
 function boot(){
-  buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); refreshRecStatus(); paintPush();
+  buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); paintPush();
   if (access() && uid() && myName()) {
     restorePlace(); flushOutbox(); ddPushSync();
     apiMyProfile().then(function(res){
@@ -4009,8 +3984,8 @@ function crewConfettiCheck(msgs){
    him and his picture rides over onto his brand-new profile.
    SAFE HALF ONLY, on purpose:
    - It never makes an account by itself — he still taps START CHATTING.
-   - It never signs anybody in, and never touches the share-code /
-     recovery-word road — a returning member uses his code as before.
+   - It never signs anybody in, and never touches the share-code
+     road — a returning member uses his code as before.
    - It is ignored completely when this browser already holds a
      DD Chat name, and the picture is only put on when a brand-new
      profile was just made in this same visit (see startWithName). */
@@ -4701,6 +4676,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122703);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122704);</script>
 </body>
 </html>
