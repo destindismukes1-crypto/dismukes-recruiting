@@ -1037,7 +1037,7 @@ body[data-tab="messages"] #meInviteCard,body[data-tab="messages"] #bringHandsCar
 }
 .dd-snd-chip{display:block;margin:6px 0 0 auto;border:2px solid #39FF14;border-radius:999px;background:#0d0d0d;color:#fff;font:800 12px Arial,sans-serif;padding:7px 12px;cursor:pointer}
 </style>
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261224-songride">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261227-oneheader">
 <script src="../assets/site/qrcode-generator.js"></script>
 <script src="../assets/site/dd-profile-card.js"></script>
 <style>
@@ -2099,7 +2099,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
    internal page only on real intent. No prerender, no data-saver
    prefetch. The bell stays top-left; these are still nine taps. */
 (function(){var t=new URLSearchParams(location.search).get("tab")||"";
- if(["feed","people","doors","bell","me"].indexOf(t)>-1){document.body.dataset.tab=t;
+ if(["feed","people","doors","bell","me","messages"].indexOf(t)>-1){document.body.dataset.tab=t;
   [].forEach.call(document.querySelectorAll("[data-app-tab]"),function(b){
    b.setAttribute("aria-pressed",b.dataset.appTab===t);});}
  [].forEach.call(document.querySelectorAll("#appTabs [data-app-tab]"),function(b){
@@ -2248,9 +2248,9 @@ setTimeout(function(){if(window.__ddAuthReady||window.__ddBootSettled)return;
  var P=[
   [/^🟢 READY TODAY \((\d+)\)$/,"🟢 LISTOS HOY ($1)"],
   [/^👍 Like \((\d+)\)$/,"👍 Me gusta ($1)"],
-  [/^💬 Comments \((\d+)\)$/,"💬 Comentarios ($1)"],
-  [/^🔁 Share \((\d+)\)$/,"🔁 Compartir ($1)"],
-  [/^✓ Shared \((\d+)\)$/,"✓ Compartido ($1)"],
+  [/^💬 \((\d+)\)$/,"💬 ($1)"],
+  [/^🔁 \((\d+)\)$/,"🔁 ($1)"],
+  [/^✓ \((\d+)\)$/,"✓ ($1)"],
   [/^🙋 I'M IN \((\d+)\)$/,"🙋 YO VOY ($1)"],
   [/^✉️ YOUR MESSAGES — (\d+) NEW$/,"✉️ TUS MENSAJES — $1 NUEVOS"],
   [/^💬 MESSAGES$/,"💬 MENSAJES"],
@@ -2854,9 +2854,9 @@ function renderProfilePage(p){
       :followBtn(p,true)
        +'<p class="small">Following only puts their real posts in your 👥 FOLLOWING feed. No messages, no contact — hiring and connections go through Dismukes Recruiting.</p>'
        +endorseBtn(p)
-       +'<div class="share-out-row"><button type="button" data-share-out-profile="'+esc(p.profile_id)+'">📣 Share this page</button>'
-       +'<button type="button" data-share-fb-profile="'+esc(p.profile_id)+'">📘 Share on Facebook</button>'
-       +'<button type="button" data-share-sms-profile="'+esc(p.profile_id)+'">💬 Send in a text</button></div>'
+       +'<div class="share-out-row"><button type="button" data-share-out-profile="'+esc(p.profile_id)+'" aria-label="Share this page">📣</button>'
+       +'<button type="button" data-share-fb-profile="'+esc(p.profile_id)+'" aria-label="Share on Facebook">📘</button>'
+       +'<button type="button" data-share-sms-profile="'+esc(p.profile_id)+'" aria-label="Send in a text">💬</button></div>'
   +'<p class="status" data-share-out-status role="status" aria-live="polite"></p>'
   +'<p class="small">🏅 Endorse is a member tap from a real signed-in person. It is not Dismukes checking this page: profiles are owner-written, not checked or endorsed by Dismukes Recruiting.</p>')
   +(myProfile&&myProfile.kind==="owner"&&!own?ownerResumeHtml(p.profile_id):"")
@@ -3009,7 +3009,7 @@ function workerCard(p){
  +followBtn(p,false)
  +(myProfile&&myProfile.kind==="owner"&&p.kind!=="owner"&&p.profile_id!==myProfile.profile_id
    ?'<button type="button" data-owner-msg="'+esc(p.profile_id)+'" data-owner-msg-name="'+esc(p.display_name)+'">✉️ MESSAGE</button>':"")
- +'<button type="button" data-send-dir="'+esc(p.profile_id)+'" data-send-name="'+esc(p.display_name)+'">📤 SEND THIS PROFILE</button>'
+ +'<button type="button" data-send-dir="'+esc(p.profile_id)+'" data-send-name="'+esc(p.display_name)+'" aria-label="Send this profile">📤</button>'
  +'<p class="status" data-share-status role="status" aria-live="polite"></p></div>';}
 
 /* Coatings field filters: only words already returned for public
@@ -4219,13 +4219,13 @@ function reactTotal(r){return (r.respect||0)+(r.super||0)+(r.love||0)+(r.pray||0
 function postBarHtml(x){
  var r=reactState(x),mine=r.mine,def=mine?reactDef(mine):REACT_DEFS[0];
  return '<div class="post-bar" data-bar="'+esc(x.post_id)+'">'
- +'<div class="pb-react"><button type="button" class="pb-main'+(mine?" r-"+mine:"")+'" data-react-main="'+esc(x.post_id)+'" aria-pressed="'+!!mine+'">'
- +(mine?def[1]+" "+def[2]:"👍 Respect")+' (<span data-react-total>'+reactTotal(r)+'</span>)</button>'
+ +'<div class="pb-react"><button type="button" class="pb-main'+(mine?" r-"+mine:"")+'" data-react-main="'+esc(x.post_id)+'" aria-pressed="'+!!mine+'" aria-label="'+(mine?def[2]:"Respect")+'">'
+ +(mine?def[1]:"👍")+' (<span data-react-total>'+reactTotal(r)+'</span>)</button>'
  +'<button type="button" class="pb-more" data-react-more="'+esc(x.post_id)+'" aria-label="Choose a reaction" aria-expanded="false">▾</button>'
  +'<div class="pb-picker" data-react-picker hidden>'+REACT_DEFS.map(function(d){
-   return '<button type="button" data-react-pick="'+d[0]+'" data-post="'+esc(x.post_id)+'" aria-pressed="'+(mine===d[0])+'"><span class="pb-emoji">'+d[1]+'</span>'+d[2]+' <span data-pick-count>'+(r[d[0]]||0)+'</span></button>';}).join("")+'</div></div>'
- +'<button type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false">💬 Comment ('+esc(commentCounts[x.post_id]||0)+')</button>'
- +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'">'+(x.i_shared?"✓ Shared":"🔁 Share")+' ('+esc(x.share_count||0)+')</button>'
+   return '<button type="button" data-react-pick="'+d[0]+'" data-post="'+esc(x.post_id)+'" aria-pressed="'+(mine===d[0])+'" aria-label="'+d[2]+'"><span class="pb-emoji">'+d[1]+'</span> <span data-pick-count>'+(r[d[0]]||0)+'</span></button>';}).join("")+'</div></div>'
+ +'<button type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false" aria-label="Comment">💬 ('+esc(commentCounts[x.post_id]||0)+')</button>'
+ +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'" aria-label="Share">'+(x.i_shared?"✓":"🔁")+' ('+esc(x.share_count||0)+')</button>'
  +'</div>';}
 function postById(id){return feedPosts.filter(function(x){return x.post_id===id;})[0];}
 function paintBar(bar){
@@ -4235,7 +4235,8 @@ function paintBar(bar){
  var mine=r.mine,def=mine?reactDef(mine):REACT_DEFS[0];
  main.className="pb-main"+(mine?" r-"+mine:"");
  main.setAttribute("aria-pressed",mine?"true":"false");
- main.innerHTML=(mine?def[1]+" "+def[2]:"👍 Respect")+' (<span data-react-total>'+reactTotal(r)+'</span>)';
+ main.setAttribute("aria-label",mine?def[2]:"Respect");
+ main.innerHTML=(mine?def[1]:"👍")+' (<span data-react-total>'+reactTotal(r)+'</span>)';
  [].forEach.call(bar.querySelectorAll("[data-react-pick]"),function(b){
   b.setAttribute("aria-pressed",mine===b.dataset.reactPick?"true":"false");
   var c=b.querySelector("[data-pick-count]");if(c)c.textContent=r[b.dataset.reactPick]||0;});}
@@ -4305,16 +4306,16 @@ function postCards(posts,empty){
   +'<p class="post-date">'+esc(new Date(x.created_at).toLocaleDateString())+'</p></div></div>'
   +postBarHtml(x)
   +'<div class="post-actions">'
-  +(!mySaves?'<button type="button" disabled>📌 PIN COULD NOT LOAD</button>'
-    :'<button type="button" data-pin="'+esc(x.post_id)+'" class="'+(isSaved("post",x.post_id)?"pin-on":"")+'" aria-pressed="'+!!isSaved("post",x.post_id)+'">'+(isSaved("post",x.post_id)?"📌 Pinned":"📌 Pin")+'</button>')
-  +'<button type="button" data-share-out="'+esc(x.post_id)+'">📣 Share this post</button>'
-  +'<button type="button" data-share-fb="'+esc(x.post_id)+'">📘 Share on Facebook</button>'
-  +'<button type="button" data-share-sms="'+esc(x.post_id)+'">💬 Send in a text</button>'
-  +'<button type="button" data-send-post="'+esc(x.profile_id)+'" data-send-name="'+esc(x.display_name)+'">📤 SEND</button></div>'
+  +(!mySaves?'<button type="button" disabled aria-label="Pin">📌</button>'
+    :'<button type="button" data-pin="'+esc(x.post_id)+'" class="'+(isSaved("post",x.post_id)?"pin-on":"")+'" aria-pressed="'+!!isSaved("post",x.post_id)+'" aria-label="Pin">📌</button>')
+  +'<button type="button" data-share-out="'+esc(x.post_id)+'" aria-label="Share this post">📣</button>'
+  +'<button type="button" data-share-fb="'+esc(x.post_id)+'" aria-label="Share on Facebook">📘</button>'
+  +'<button type="button" data-share-sms="'+esc(x.post_id)+'" aria-label="Send in a text">💬</button>'
+  +'<button type="button" data-send-post="'+esc(x.profile_id)+'" data-send-name="'+esc(x.display_name)+'" aria-label="Send">📤</button></div>'
   +saveBtn("post",x.post_id)
   +'<div class="comment-thread" data-comment-thread hidden></div>'
   +'<p class="status" data-share-status role="status" aria-live="polite"></p>'
-  +(myProfile&&myProfile.kind==="owner"&&x.item_kind==="post"?'<button class="comments-btn" type="button" data-friday-pick="'+esc(x.post_id)+'">'+(fridayPost&&fridayPost.post_id===x.post_id?"✓ FRIDAY PICK — TAP TO TAKE IT OFF":"🌅 PICK FOR FRIDAY WIND-DOWN")+'</button>':"")
+  +(myProfile&&myProfile.kind==="owner"&&x.item_kind==="post"?'<button class="comments-btn" type="button" data-friday-pick="'+esc(x.post_id)+'" aria-label="'+(fridayPost&&fridayPost.post_id===x.post_id?"Friday pick — tap to take it off":"Pick for Friday Wind-Down")+'">'+(fridayPost&&fridayPost.post_id===x.post_id?"✓":"🌅")+'</button>':"")
   +'<p class="post-small">'+(x.mine&&x.item_kind==="post"?'<button type="button" data-delpost="'+esc(x.post_id)+'">Delete my post</button> · ':"")
   +'<a href="'+report+'">Report</a> · <button type="button" data-hidepost="'+esc(x.post_id)+'">Hide on my phone</button></p></article>';}).join("");}
 
@@ -4391,7 +4392,7 @@ async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
  if(r.error)return false;
  commentCounts={};(r.data||[]).forEach(function(x){commentCounts[x.post_id]=x.comment_count;});
  [].forEach.call(document.querySelectorAll("[data-comments]"),function(b){
-  b.textContent="💬 Comment ("+(commentCounts[b.dataset.comments]||0)+")";});
+  b.textContent="💬 ("+(commentCounts[b.dataset.comments]||0)+")";});
  return true;}
 function commentHtml(c,tags){
  var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network comment report "+c.comment_id);
@@ -4412,7 +4413,7 @@ async function openThread(card,postId){
  var canWrite=user&&myProfile&&myProfile.is_public;
  box.innerHTML=(rows.length?rows.map(function(c){return commentHtml(c,ctags[c.comment_id]);}).join(""):"<p><strong>No comments yet.</strong></p>")
  +(canWrite?'<div class="comment-box"><label>Write a comment<textarea data-comment-body maxlength="500" placeholder="Say it plain. No phone number, email, link, or social handle."></textarea></label>'
-    +tagPickerHtml()+'<button class="comment-send" type="button" data-send-comment>💬 POST COMMENT</button></div>'
+    +tagPickerHtml()+'<button class="comment-send" type="button" data-send-comment aria-label="Post comment">💬</button></div>'
    :user?"<p><strong>Publish your public profile first, then you can comment.</strong></p>"
         :"<p><strong>Sign in first to comment.</strong></p>")
  +'<p class="status" data-comment-status role="status" aria-live="polite"></p>';
@@ -4535,10 +4536,10 @@ async function loadSaves(){
 function isSaved(surface,id){return !!(mySaves&&mySaves.some(function(x){
  return x.surface===surface&&x.content_id===id;}));}
 function saveBtn(surface,id){
- if(!mySaves)return '<button class="save-btn" type="button" disabled>🔖 SAVE COULD NOT LOAD</button>';
+ if(!mySaves)return '<button class="save-btn" type="button" disabled aria-label="Save">🔖</button>';
  var on=isSaved(surface,id);
- return '<button class="save-btn" type="button" data-save="'+surface+'" data-save-id="'+esc(id)+'" aria-pressed="'+on+'">'
-  +(on?"🔖 SAVED — TAP TO UNSAVE":"🔖 SAVE")+'</button>';}
+ return '<button class="save-btn" type="button" data-save="'+surface+'" data-save-id="'+esc(id)+'" aria-pressed="'+on+'" aria-label="'+(on?"Saved — tap to unsave":"Save")+'">'
+  +"🔖</button>";}
 function renderSaved(){
  var box=el("mySaved");if(!box)return;
  if(!user){box.innerHTML="";return;}
@@ -4553,7 +4554,7 @@ function renderSaved(){
   +'<p class="small">Private. Only you see yours — no public count, no notice to the person who posted.</p>'
   +(items.length?items.map(function(x){return x.html;}).join("")
    :mySaves.length?'<div class="card"><p><strong>Your saved work is not in the newest loaded feed, or it is hidden on this phone.</strong> The count above is real; nothing was replaced with a guess.</p></div>'
-   :'<div class="card"><p><strong>Nothing saved yet.</strong> Tap 🔖 SAVE on a real post or crew job and it lands here.</p></div>')
+   :'<div class="card"><p><strong>Nothing saved yet.</strong> Tap 🔖 on a real post or crew job and it lands here.</p></div>')
   +(items.length&&items.length<mySaves.length?'<p class="small">'+(mySaves.length-items.length)+' saved item(s) are older than the newest loaded feed or hidden on this phone, so they are counted but not shown as cards here.</p>':"");
  bindPosts(box);bindCrew(box);hydrateImages(box);}
 function wordsOf(){return [].slice.call(arguments).join(" ").toLowerCase();}
@@ -9742,7 +9743,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122711);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122712);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED

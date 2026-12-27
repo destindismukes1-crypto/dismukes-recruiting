@@ -15,6 +15,13 @@
    existing thread door marks it read when opened; the network
    badge has that same limit. */
 (function () {
+  /* Dec 27, 2026: back-bar.js can load this file a second time (its
+     "already loaded?" check runs before the page's own app-tabs
+     script tag is parsed, so it cannot see it). One run only —
+     a second run used to stack duplicate song-ride holders and
+     re-bind the bars. */
+  if (window.__ddAppShellLoaded) return;
+  window.__ddAppShellLoaded = true;
   var path = location.pathname;
   if (/\/network\/?$/.test(path) || document.getElementById("appTabs")) return;
 
@@ -280,14 +287,26 @@
     if (!document.body) return null;
     var shell = document.createElement("div");
     shell.id = "ddTopShell";
+    /* Dec 27, 2026 ONE HEADER (Destin, pinned on the live call): the
+       shell header IS the network's #ddTopBar — same pieces, same
+       order, same clothes: bell slot (bell + WORLD seat themselves
+       in .dd-top-left), crest, the wordmark as <strong>/<small>
+       (DISMUKES RECRUITING over DD TRADE NETWORK), Friends, Messages,
+       Language, Menu. At phone width the wordmark takes its own row
+       under the icons, exactly like the network (app-shell.css,
+       Dec 27 canonical block). The old shell variant — wordmark
+       squeezed inline in a smaller stack, no Messages, no Language —
+       is gone. Messages/Language are doors into the network, where
+       those buttons live; every control here answers its tap. */
     shell.innerHTML =
       '<div class="dd-top-left"></div>' +
       '<img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo">' +
       '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
-      '<span class="dd-wm-stack">' +
-      '<span class="dd-wm-top">DISMUKES <em>RECRUITING</em></span>' +
-      '<span class="dd-wm-sub">DD TRADE NETWORK</span></span></a>' +
+      '<strong>DISMUKES <em>RECRUITING</em></strong>' +
+      '<small>DD TRADE NETWORK</small></a>' +
       '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
+      '<a class="dd-top-messages" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a>' +
+      '<a class="dd-top-lang" href="/network/" aria-label="Language / Idioma"><span aria-hidden="true">🌐</span></a>' +
       '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>';
     document.body.insertBefore(shell, document.body.firstChild);
     return shell;
