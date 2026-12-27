@@ -4962,7 +4962,8 @@ paintTuneToggle();
    plain and falls back to opening the song in HIS OWN
    Spotify. It never fakes playback. The per-world motif
    tones are separate and stay as they are. */
-var songPlayer=null, songState="idle", songApiTried=false, songCurrent=null;
+var songPlayer=null, songState="idle", songCurrent=null;
+var songPlayerReady=false, songPendingKey=null, songApiWarming=false, songWatchTimer=null;
 var SONGS={
   jupiter:{vid:"7Xf-Lesrkuc", name:"Drops of Jupiter, by Train"},
   showmix:{vid:"BK5l-m2_uiY", name:"Show Mix, by J Truth"}
@@ -4982,6 +4983,7 @@ function pauseSong(){
   if(songState==="playing" && songPlayer && songPlayer.pauseVideo) songPlayer.pauseVideo();
 }
 function songFallback(){
+  songPlayer=null; songPlayerReady=false; songPendingKey=null;
   songState="idle"; songCurrent=null; paintSongBtn(); pumpSpeech();
   var w=null;
   try{ w=window.open("https://open.spotify.com/track/2hKdd3qO7cWr2Jo0Bcs0MA","_blank"); }catch(e){}
@@ -4989,40 +4991,79 @@ function songFallback(){
     ? "The song's video couldn't play from here — opening Drops of Jupiter in your Spotify instead, on your own account."
     : "CAN'T TELL — the song couldn't play from here, and Spotify didn't open either. Check the connection and try again.");
 }
-function songPlay(key){
-  var S=SONGS[key]; if(!S) return;
-  if(songPlayer && songPlayer.loadVideoById){
-    if(songCurrent===key){ songPlayer.playVideo(); }
-    else { songCurrent=key; songPlayer.loadVideoById(S.vid); }
-    paintSongBtn();
-    return;
-  }
-  if(songApiTried) return;
-  songApiTried=true; songCurrent=key;
-  var failTimer=setTimeout(function(){ if(songState!=="playing" && !songPlayer) songFallback(); },7000);
-  window.onYouTubeIframeAPIReady=function(){
-    clearTimeout(failTimer);
-    try{
-      songPlayer=new YT.Player("songHolder",{
-        width:"200", height:"150",
-        videoId:SONGS[songCurrent].vid,
-        playerVars:{playsinline:1, rel:0, modestbranding:1},
-        events:{
-          onReady:function(e){ e.target.playVideo(); },
-          onStateChange:function(e){
-            if(e.data===YT.PlayerState.PLAYING){ songState="playing"; paintSongBtn(); }
-            else if(e.data===YT.PlayerState.PAUSED){ songState="paused"; paintSongBtn(); pumpSpeech(); }   /* paused by its own control — the waiting lines may speak now */
-            else if(e.data===YT.PlayerState.ENDED){ songState="idle"; paintSongBtn(); pumpSpeech(); }   /* the song ended — the waiting lines speak, in order */
-          },
-          onError:function(){ songPlayer=null; songFallback(); }
-        }
-      });
-    }catch(err){ songFallback(); }
-  };
+/* Dec 27, 2026 FULL AUDIT (owner, on his phone: tapping the ring
+   around the planet did not play the song). Three defects fixed:
+   (1) The first tap spent the tap loading the YouTube API, and
+   playVideo() was only called later, inside onReady — outside the
+   tap. Phone browsers and WebViews refuse sound nobody's finger
+   asked for, so the ring sat silent. The player is now WARMED UP
+   when the world loads (cued, silent), so a tap on the ring calls
+   loadVideoById inside the tap itself.
+   (2) The old fail timer only fell back when NO player object
+   existed; a created-but-blocked player (the common phone case)
+   failed in silence forever — no song, no word. A watch now
+   covers every play attempt: if the song is not playing in 8
+   seconds, the seat says so plain and hands the tap back.
+   (3) A one-shot latch (songApiTried) killed the ring for the
+   whole visit after any single failure. It is gone; a failed
+   attempt can always be retried with a fresh tap. */
+function armSongWatch(){
+  if(songWatchTimer)clearTimeout(songWatchTimer);
+  songWatchTimer=setTimeout(function(){
+    if(songState==="playing")return;
+    if(!songPlayer){ songFallback(); return; }
+    /* a player exists but the song never started: tell the
+       truth and hand the tap back — the next tap calls
+       playVideo/loadVideoById inside the tap, on a warm player */
+    songState="idle"; paintSongBtn();
+    speakLine("The song didn't start — tap the ring once more.");
+  },8000);
+}
+function songMakePlayer(){
+  if(songPlayer) return;
+  try{
+    songPlayer=new YT.Player("songHolder",{
+      width:"200", height:"150",
+      videoId:SONGS[songPendingKey||"jupiter"].vid,
+      playerVars:{playsinline:1, rel:0, modestbranding:1, autoplay:0},
+      events:{
+        onReady:function(e){ songPlayerReady=true;
+          if(songPendingKey){ var k=songPendingKey; songPendingKey=null; songCurrent=k; e.target.loadVideoById(SONGS[k].vid); }
+        },
+        onStateChange:function(e){
+          if(e.data===YT.PlayerState.PLAYING){ songState="playing"; paintSongBtn(); }
+          else if(e.data===YT.PlayerState.PAUSED){ songState="paused"; paintSongBtn(); pumpSpeech(); }   /* paused by its own control — the waiting lines may speak now */
+          else if(e.data===YT.PlayerState.ENDED){ songState="idle"; paintSongBtn(); pumpSpeech(); }   /* the song ended — the waiting lines speak, in order */
+        },
+        onError:function(){ songFallback(); }
+      }
+    });
+  }catch(err){ songPlayer=null; if(songPendingKey){ songPendingKey=null; songFallback(); } }
+}
+function songWarm(){
+  if(songPlayer||songApiWarming) return;
+  if(window.YT&&YT.Player){ songMakePlayer(); return; }
+  songApiWarming=true;
+  window.onYouTubeIframeAPIReady=function(){ songMakePlayer(); };
   var tag=document.createElement("script");
   tag.src="https://www.youtube.com/iframe_api";
-  tag.onerror=function(){ clearTimeout(failTimer); songFallback(); };
+  tag.onerror=function(){ songApiWarming=false; if(songPendingKey){ songPendingKey=null; songFallback(); } };
   document.head.appendChild(tag);
+}
+function songPlay(key){
+  var S=SONGS[key]; if(!S) return;
+  var same=(songCurrent===key);
+  songCurrent=key;
+  if(songPlayer && songPlayer.loadVideoById){
+    if(!songPlayerReady){ songPendingKey=key; }        /* warm but not ready: onReady loads it */
+    else if(same){ try{ songPlayer.playVideo(); }catch(e){} }
+    else { songPlayer.loadVideoById(S.vid); }          /* inside the tap, on a warm player */
+    armSongWatch();
+    return;
+  }
+  songPendingKey=key;
+  songWarm();
+  armSongWatch();
 }
 /* THE RECORD RING (Destin's design, refined by him three
    times): a SEE-THROUGH glass ring around the planet — a
@@ -5165,6 +5206,10 @@ $("songBtn").onclick=function(){
   if(songState==="paused" && songPlayer){ songPlayer.playVideo(); speakLine("Playing again."); return; }
   openSongList();
 };
+/* Dec 27, 2026 audit: warm the song player up front (cued and
+   silent) so a tap on the ring starts the song inside the tap. */
+songWarm();
+window.addEventListener("pointerdown",function songPw(){ songWarm(); window.removeEventListener("pointerdown",songPw); },{passive:true});
 /* Dec 24, 2026 (Destin's untouchable-song rule): the old
    visibilitychange auto-pause is REMOVED. A song stops only
    from its own controls or by ending — nothing else in the

@@ -1133,7 +1133,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 </head>
 <body class="easy-board" data-auth="checking" data-tab="feed">
 <main class="wrap">
-<div id="ddTopBar"><button id="bellBtn" type="button" data-app-tab="bell" aria-pressed="false" aria-label="Notifications"><span aria-hidden="true">🔔</span><span id="noticeBadge" hidden></span></button><a class="worldTop" href="../globe/?door=1" aria-label="World — open the globe. Drag it to spin it."><span class="worldTopBall" aria-hidden="true">🌍</span><span class="worldTopLab" aria-hidden="true">WORLD</span></a><img class="dd-top-logo" src="../assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-wordmark" aria-label="Dismukes Recruiting — DD Trade Network"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></div><button id="ddPeopleTopBtn" type="button" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></button><button id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu">☰</button></div>
+<div id="ddTopBar"><button id="bellBtn" type="button" data-app-tab="bell" aria-pressed="false" aria-label="Notifications"><span aria-hidden="true">🔔</span><span id="noticeBadge" hidden></span></button><a class="worldTop" href="../globe/?door=1" aria-label="World — open the globe. Drag it to spin it."><span class="worldTopBall" aria-hidden="true">🌍</span><span class="worldTopLab" aria-hidden="true">WORLD</span></a><img class="dd-top-logo" src="../assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-wordmark" aria-label="Dismukes Recruiting — DD Trade Network"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></div><button id="ddPeopleTopBtn" type="button" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></button><button id="ddMessagesTopBtn" type="button" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></button><button id="ddLangBtn" type="button" aria-label="Language / Idioma" aria-expanded="false"><span aria-hidden="true">🌐</span></button><button id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu">☰</button></div>
 <div id="ddOfflineBar" role="status" aria-live="polite" hidden></div>
 <p class="brand">DISMUKES RECRUITING</p>
 <h1>DD TRADE <span>NETWORK</span></h1>
@@ -6958,7 +6958,14 @@ el("feedRefreshBtn").onclick=async function(){var b=this;if(b.disabled)return;
  try{await Promise.all([loadFeed(),loadStories()]);}
  finally{el("feedList").setAttribute("aria-busy","false");b.disabled=false;
   b.textContent=ddT("🔄 REFRESH FEED","🔄 ACTUALIZAR");}};
-async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(),loadReactions(),loadRespectCounts(),loadSaves(),loadReadyToday()]);
+async function loadFeed(){
+ /* Dec 27, 2026 audit: the crew-requests read goes FIRST. It is
+    the key that unlocks the Crew Map and the Job Doors
+    (crewMapLoaded); it used to sit near the END of this function,
+    behind ~20 other reads, so one bad read anywhere above it left
+    the Doors view sitting on "Loading the job doors…" forever. */
+ var cr0=await db.rpc("network_crew_requests_feed");crewBad=!!cr0.error;crewRequests=cr0.error?[]:(cr0.data||[]);crewMapLoaded=true;
+ await Promise.all([loadCommentCounts(),loadSuperLikes(),loadReactions(),loadRespectCounts(),loadSaves(),loadReadyToday()]);
  /* Dec 17 speed: independent reads ride together, not one by one. */
  var _b=await Promise.all([db.rpc("network_friday_pick"),db.rpc("network_rush_crew_feed"),
   db.rpc("network_crew_of_week_pick"),db.rpc("network_member_boards_feed"),
@@ -7014,7 +7021,7 @@ async function loadFeed(){await Promise.all([loadCommentCounts(),loadSuperLikes(
    ownerTipoffsLive=!tf.error;ownerTipoffsBad=!!tf.error&&resumeErrorKind(tf.error)!=="missing";
    ownerTipoffs=tf.error?[]:(tf.data||[]);
    ownerDataLoaded=true;paintOwnerCommand();}}
- var cr=await db.rpc("network_crew_requests_feed");crewBad=!!cr.error;crewRequests=cr.error?[]:(cr.data||[]);crewMapLoaded=true;
+ /* crew requests were already read at the top of loadFeed (Dec 27 audit) */
  var r=await db.rpc("network_feed");feedBad=!!r.error;
  if(r.error){el("feedStatus").textContent="The Work Feed could not load. Profiles still work.";el("feedList").classList.remove("clips");el("feedList").innerHTML='<p><strong>The Work Feed could not load.</strong> Nothing was made up.</p><button class="bigbtn" type="button" id="feedRetryBtn">🔄 TRY AGAIN</button>';el("feedRetryBtn").onclick=function(){el("feedRefreshBtn").click();};el("feedList").setAttribute("aria-busy","false");el("respectBoard").innerHTML="<p>Respect could not load.</p>";renderRush();renderCrewWeek();renderSaved();renderExplore();renderToday();renderCrewMap();renderJobDoors();syncClips();return;}
  feedPosts=r.data||[];
@@ -9735,7 +9742,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122710);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
@@ -9812,15 +9819,31 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
 (function(){
  var btn=document.getElementById("doorsSongBtn");
  if(!btn) return;
- var holder=document.getElementById("doorsSongHolder");
  var status=document.getElementById("doorsSongStatus");
  var SONG={vid:"7Xf-Lesrkuc",name:"Drops of Jupiter — Train",len:262};
  var RIDE_KEY="ddSongRide";
- var player=null, playerReady=false, wantPlay=false, fbPlaying=false, fbPending=false, tick=null, confirmed=false;
- function setBtn(playing){
-   btn.classList.toggle("on",!!playing);
-   btn.setAttribute("aria-pressed",playing?"true":"false");
-   btn.innerHTML=playing?"⏹ STOP<br>THE SONG":"▶ PLAY<br>THE SONG";
+ var player=null, playerReady=false, wantPlay=false, fbPlaying=false, fbPending=false, fbLoaded=false, tick=null, confirmed=false, apiLoading=false, confirmTimer=null;
+ /* Dec 27, 2026 FULL AUDIT (owner, on his phone: "the damn song
+    don't even play when you click on play"): three defects fixed.
+    (1) The button LIED — it flipped to STOP and announced "Now
+    playing" the instant it was tapped, before a single note was
+    confirmed. Now the button has a truthful STARTING state and only
+    shows STOP / "Now playing" when the player itself reports
+    playing; if nothing is confirmed within the watch window, the
+    button hands itself back to PLAY and says so plain.
+    (2) The first tap spent the tap loading the YouTube API, so the
+    actual play call happened seconds later, outside the tap —
+    and phone browsers/WebViews refuse sound that was not asked
+    for by a finger. The player is now WARMED UP when the page
+    loads (cued, silent, off-screen), so a tap on PLAY calls
+    loadVideoById inside the tap itself.
+    (3) A second tap while the song was still starting used to
+    CANCEL the start (the old handler read it as STOP). Now a tap
+    while starting pushes the start again, in that tap. */
+ function setBtn(mode){
+   btn.classList.toggle("on",mode!=="off");
+   btn.setAttribute("aria-pressed",mode==="on"?"true":"false");
+   btn.innerHTML=mode==="on"?"⏹ STOP<br>THE SONG":mode==="starting"?"⏳ STARTING<br>THE SONG":"▶ PLAY<br>THE SONG";
  }
  function say(t){ if(status) status.textContent=t; }
  function isPlayingNow(){
@@ -9853,11 +9876,21 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
  }
  function armConfirmWatch(){
    confirmed=false;
-   setTimeout(function(){
-     if(wantPlay&&!confirmed&&!isPlayingNow()){
-       say("🎵 Still starting — if it stays quiet, tap STOP, then PLAY once more.");
-     }
-   },4500);
+   if(confirmTimer)clearTimeout(confirmTimer);
+   var tries=0;
+   var check=function(){
+     if(!wantPlay||confirmed||isPlayingNow())return;
+     var fb=document.getElementById("doorsSongFallback");
+     if(tries<1&&(fbPending||(fb&&!fbLoaded))){ tries++; confirmTimer=setTimeout(check,4000); return; }
+     /* Nothing confirmed playing: tell the truth, hand the
+        button back to PLAY so the next tap is a fresh start. */
+     wantPlay=false; fbPending=false;
+     setBtn("off");
+     say((player||fb)
+       ? "🎵 The song didn't start — tap PLAY once more."
+       : "That song couldn't play from here.");
+   };
+   confirmTimer=setTimeout(check,6000);
  }
  function events(){
    return {
@@ -9865,18 +9898,30 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
        var est=rideRead();
        if(wantPlay){ try{ if(est>2) player.seekTo(est,true); player.playVideo(); }catch(e){} } },
      onStateChange:function(e){
-       if(e.data===1){ confirmed=true; say("🎵 Now playing: "+SONG.name); setBtn(true); rideSave(0); startTick(); }
-       if(e.data===2){ setBtn(false); say(""); }
-       if(e.data===0){ wantPlay=false; rideClear(); stopTick(); setBtn(false); say(""); }
+       if(e.data===1){ confirmed=true; if(confirmTimer)clearTimeout(confirmTimer); say("🎵 Now playing: "+SONG.name); setBtn("on"); rideSave(0); startTick(); }
+       if(e.data===2){ setBtn("off"); say(""); }
+       if(e.data===0){ wantPlay=false; rideClear(); stopTick(); setBtn("off"); say(""); }
      },
-     onError:function(){ wantPlay=false; rideClear(); stopTick(); setBtn(false); say("That song couldn't play from here."); }
+     onError:function(){ wantPlay=false; rideClear(); stopTick(); setBtn("off"); say("That song couldn't play from here."); }
    };
  }
  function createPlayer(){
    if(player||!window.YT||!YT.Player) return;
+   if(document.getElementById("doorsSongFallback")) return;
    player=new YT.Player("doorsSongPlayer",{ width:104, height:58, videoId:SONG.vid,
-     playerVars:{ rel:0, playsinline:1, autoplay:1 }, events:events() });
+     playerVars:{ rel:0, playsinline:1, autoplay:0 }, events:events() });
    fixAllow();
+ }
+ function ensureApi(){
+   if(window.YT&&YT.Player){ createPlayer(); return; }
+   if(apiLoading) return;
+   apiLoading=true;
+   var tag=document.createElement("script"); tag.src="https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
+   var prev=window.onYouTubeIframeAPIReady;
+   window.onYouTubeIframeAPIReady=function(){ if(prev)prev(); createPlayer(); };
+ }
+ function armFallbackTimer(){
+   setTimeout(function(){ if(!player&&!document.getElementById("doorsSongFallback")&&wantPlay) buildFallback(); },4500);
  }
  function buildFallback(){
    var host=document.getElementById("doorsSongPlayer");
@@ -9888,7 +9933,7 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
    ifr.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write");
    ifr.setAttribute("allowfullscreen","");
    host.appendChild(ifr);
-   ifr.addEventListener("load",function(){ fbListen(ifr); fbCommand(true); });
+   ifr.addEventListener("load",function(){ fbLoaded=true; fbListen(ifr); if(wantPlay) fbCommand(true); });
  }
  function fbListen(f){ try{ f.contentWindow.postMessage('{"event":"listening","id":"doorsSongFallback","channel":"widget"}',"*"); }catch(e){} }
  function fbCommand(on){
@@ -9908,50 +9953,51 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
    var d; try{ d=JSON.parse(e.data); }catch(err){ return; }
    if(d.event==="onReady") fbListen(f);
    if(d.event==="infoDelivery"&&d.info){
-     if(d.info.playerState===1){ fbPlaying=true; fbPending=false; confirmed=true; say("🎵 Now playing: "+SONG.name); setBtn(true); rideSave(0); startTick(); }
-     if(d.info.playerState===2){ fbPlaying=false; fbPending=false; setBtn(false); say(""); }
-     if(d.info.playerState===0){ wantPlay=false; fbPlaying=false; rideClear(); stopTick(); setBtn(false); say(""); }
+     if(d.info.playerState===1){ fbPlaying=true; fbPending=false; confirmed=true; if(confirmTimer)clearTimeout(confirmTimer); say("🎵 Now playing: "+SONG.name); setBtn("on"); rideSave(0); startTick(); }
+     if(d.info.playerState===2){ fbPlaying=false; fbPending=false; setBtn("off"); say(""); }
+     if(d.info.playerState===0){ wantPlay=false; fbPlaying=false; rideClear(); stopTick(); setBtn("off"); say(""); }
    }
  });
- function loadApiOrFallback(){
-   if(window.YT&&YT.Player){ createPlayer(); return; }
-   if(!window.__doorsSongApiLoading){
-     window.__doorsSongApiLoading=true;
-     var tag=document.createElement("script"); tag.src="https://www.youtube.com/iframe_api"; document.head.appendChild(tag);
-     var prev=window.onYouTubeIframeAPIReady;
-     window.onYouTubeIframeAPIReady=function(){ if(prev)prev(); if(wantPlay&&!player&&!document.getElementById("doorsSongFallback")) createPlayer(); };
-     setTimeout(function(){ if(!player&&!document.getElementById("doorsSongFallback")&&wantPlay) buildFallback(); },4500);
-   } else {
-     setTimeout(function(){ if(!player&&!document.getElementById("doorsSongFallback")&&wantPlay) buildFallback(); },4500);
-   }
+ function pushPlay(){
+   /* the play call itself — always run inside the tap when a
+      player is ready, so the phone hears a finger asking */
+   if(player&&playerReady){ try{ player.loadVideoById(SONG.vid); }catch(e){ try{ player.playVideo(); }catch(e2){} } return true; }
+   if(player){ return true; } /* not ready yet: onReady plays, wantPlay is set */
+   if(document.getElementById("doorsSongFallback")){ fbCommand(true); return true; }
+   ensureApi(); armFallbackTimer();
+   return true;
  }
  function startSong(){
-   wantPlay=true; setBtn(true); say("🎵 Now playing: "+SONG.name); armConfirmWatch();
-   if(player&&playerReady){ try{ player.loadVideoById(SONG.vid); }catch(e){ try{ player.playVideo(); }catch(e2){} } return; }
-   if(player) return;
-   if(document.getElementById("doorsSongFallback")){ fbCommand(true); return; }
-   loadApiOrFallback();
+   wantPlay=true; setBtn("starting"); say("🎵 Starting the song…");
+   pushPlay();
+   armConfirmWatch();
  }
  function stopAll(){
-   wantPlay=false; rideClear(); stopTick();
+   wantPlay=false; confirmed=false; if(confirmTimer)clearTimeout(confirmTimer);
+   rideClear(); stopTick();
    if(player&&playerReady){ try{ player.pauseVideo(); player.seekTo(0); }catch(e){} }
    else if(player){ try{ player.pauseVideo(); }catch(e){} }
    else if(document.getElementById("doorsSongFallback")){ fbCommand(false); }
-   setBtn(false); say("");
+   setBtn("off"); say("");
  }
  btn.addEventListener("click",function(){
-   if(isPlayingNow()||fbPending||(wantPlay&&(player||document.getElementById("doorsSongFallback"))&&confirmed)){ stopAll(); return; }
-   if(wantPlay&&!confirmed){ stopAll(); return; }
+   if(isPlayingNow()){ stopAll(); return; }
+   if(wantPlay&&!confirmed){ /* still starting: this tap pushes it again, in the gesture — never cancels */
+     setBtn("starting"); say("🎵 Starting the song…"); pushPlay(); armConfirmWatch(); return; }
+   if(wantPlay&&confirmed){ stopAll(); return; } /* it played, then something paused it: a tap clears it back to the top */
    startSong();
  });
+ /* Warm the player up front (cued and silent) so the first tap
+    can start the song inside the tap itself. */
+ ensureApi();
+ window.addEventListener("pointerdown",function pw(){ ensureApi(); window.removeEventListener("pointerdown",pw); },{passive:true});
  /* The ride home: if the song was left playing on another page of
     the site, pick it back up here at the same spot. */
  (function(){
    var est=rideRead();
    if(est>=0){
-     wantPlay=true; setBtn(true); say("🎵 "+SONG.name+" — riding on from where it left off…");
-     loadApiOrFallback();
-     armConfirmWatch();
+     wantPlay=true; setBtn("starting"); say("🎵 "+SONG.name+" — riding on from where it left off…");
+     ensureApi(); armFallbackTimer(); armConfirmWatch();
    }
  })();
 })();
