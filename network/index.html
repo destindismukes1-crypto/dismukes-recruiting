@@ -531,6 +531,7 @@ body[data-auth="checking"] #ddChecking{display:block}
 #authCard input{min-height:66px;font-size:20px}
 #createAccountBtn,#signInBtn{min-height:78px;font-size:23px;font-weight:900;width:100%}
 #emailLinkBtn{min-height:66px;font-size:18px}
+#pasteLinkBtn{min-height:66px;font-size:18px}
 #authStatus{font-size:18px;font-weight:800;min-height:26px}
 #authCard button:active{transform:translateY(2px);filter:brightness(1.3)}
 #authCard button:disabled{opacity:.65}
@@ -1665,6 +1666,11 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <details id="recoveryRoad"><summary>🚪 NEW PHONE OR LOST PHONE? THE RECOVERY ROAD</summary>
 <p>New phone, lost phone, or this phone forgot you? Come in once with an email link — then make the new phone your key. Your account, your profile, and your posts stay right where you left them. There are no passwords here — the email link is always your door back in.</p>
 <button class="clear" id="emailLinkBtn" type="button">📧 FORGOT PASSWORD? EMAIL ME A SIGN-IN LINK</button>
+<p style="margin-top:16px">Got the email? Long-press the Sign in link, copy it, paste it here — this puts your key in THIS app.</p>
+<label for="pasteLinkField">PASTE YOUR SIGN-IN LINK HERE</label>
+<input id="pasteLinkField" type="text" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Paste the link from the email">
+<button class="clear" id="pasteLinkBtn" type="button">OPEN MY LINK</button>
+<p class="status" id="pasteLinkStatus" role="status" aria-live="polite"></p>
 </details>
 </form>
 <details><summary>How it works</summary>
@@ -3209,6 +3215,30 @@ el("emailLinkBtn").onclick=async function(){ if(authProblem(false))return;
   if(r.error)authSay(authError(ddPlainError(r.error)),true);
   else authSay("Check that inbox on this phone and tap the sign-in link. Your profile opens \u2014 it will not make a second account. Check spam too.");
  }catch(err){authBusy(false);authSay(authError(err&&err.message),true);}};
+/* Dec 27, 2026: the paste road — the owner's order: "Never a login,
+   just the phone key." A sign-in link tapped in the mail app opens in
+   the mail viewer or the browser, so the session lands in the WRONG
+   pocket and the Trade Network app (its own WebView, its own storage)
+   never receives it. Pasting the link here navigates THIS window to
+   it, so the session is planted in the storage of the very app or
+   browser showing this page, where the boot handler picks it up.
+   The pasted value is only checked against the hosts a real sign-in
+   link can live on — our site, our Supabase door, or the mail
+   tracker's redirect host — and then used as this window's address.
+   It is never sent, stored, or logged anywhere else. */
+el("pasteLinkBtn").onclick=function(){
+ var st=el("pasteLinkStatus");
+ var raw=(el("pasteLinkField").value||"").trim();
+ var url=null;try{url=new URL(raw);}catch(e){url=null;}
+ var ok=false;
+ if(url&&url.protocol==="https:"){
+  var h=url.hostname;
+  if(h==="dismukesrecruiting.com"||h==="wwqorezsjerwpizvindp.supabase.co"||h==="r.mail.dismukesrecruiting.com")ok=true;
+ }
+ if(!ok){st.textContent="That does not look like a sign-in link. Long-press the link in the email and copy it, then paste it here.";return;}
+ st.textContent="Opening your link\u2026";
+ location.href=url.href;
+};
 /* Dec 27, 2026: the password-reset door was removed by the owner's
    order — no passwords anywhere on this page. The email sign-in link
    above is the only way back in, and it always works. */
@@ -9548,7 +9578,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122704);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122705);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
