@@ -56,7 +56,7 @@ header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;g
   padding:11px 14px;border-radius:999px;white-space:nowrap;}
 
 /* ---------- layout ---------- */
-main{max-width:640px;margin:0 auto;padding:14px 14px 96px;}
+main{max-width:640px;margin:0 auto;padding:14px 14px calc(110px + env(safe-area-inset-bottom));}
 section.screen{display:none;}
 section.screen.on{display:block;}
 h1.big{font-size:27px;margin:8px 0 4px;font-weight:800;}
@@ -119,6 +119,13 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
 /* ---------- chat ---------- */
 .chathead{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap;}
 .chathead .cname{font-size:22px;font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Dec 27, 2026 (owner's order): a BACK bar that STAYS at the top
+   of the chat — the old back button rode the chathead, which
+   scrolls away down a long conversation, leaving no way back
+   on screen. This bar sticks under the top bar, thumb-sized,
+   always there while the chat is open. */
+.chatbackbar{position:sticky;top:66px;z-index:25;background:var(--dark);padding:6px 0 8px;}
+#chatBackTop{width:100%;min-height:54px;font-size:19px;font-weight:800;padding:14px 18px;text-align:left;background:var(--card2);}
 .backbtn{background:var(--card2);font-size:17px;font-weight:700;padding:11px 15px;}
 /* v3.1 — the CALL button fix. On Destin's phone the old shared
    .backbtn padding left the label squeezed: the letters were
@@ -153,9 +160,11 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
   padding:7px 16px;border-radius:999px;text-align:center;max-width:92%;}
 .phrases{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;-webkit-overflow-scrolling:touch;}
 .phrases button{flex:0 0 auto;background:var(--card2);font-size:16.5px;font-weight:700;padding:11px 15px;border-radius:999px;}
-.composer{position:sticky;bottom:64px;background:var(--dark);padding:8px 0 4px;z-index:20;}
+.composer{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));background:var(--dark);padding:8px 0 4px;z-index:20;}
 .composer .crow{display:flex;gap:8px;align-items:flex-end;}
-.composer textarea{flex:1;font-size:18px;padding:13px 14px;border-radius:16px;border:2px solid var(--card2);
+.composer .brow{display:flex;gap:8px;margin-top:8px;}
+.composer .brow .iconbtn{flex:1 1 0;min-width:0;width:auto;}
+.composer textarea{flex:1 1 auto;min-width:0;font-size:18px;padding:13px 14px;border-radius:16px;border:2px solid var(--card2);
   background:var(--panel);color:var(--light);resize:none;max-height:110px;outline:none;}
 .composer textarea:focus{border-color:var(--green);}
 .iconbtn{flex:0 0 auto;width:56px;height:56px;border-radius:16px;background:var(--card2);font-size:20px;
@@ -181,20 +190,23 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
 #banner .bsub{font-size:14.5px;font-weight:600;opacity:.9;}
 
 /* ---------- bottom nav ---------- */
-nav.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(20,26,22,.97);
+nav.bottombar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#141A16;box-shadow:0 -2px 14px rgba(0,0,0,.45);
   border-top:1px solid rgba(255,255,255,.09);display:flex;padding-bottom:env(safe-area-inset-bottom);}
 nav.bottombar button{flex:1 1 0;min-width:0;background:transparent;border-radius:0;padding:9px 0 10px;color:var(--muted);
   font-size:12.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;white-space:nowrap;overflow:hidden;}
 nav.bottombar button .nico{font-size:23px;line-height:1;}
 /* slot 98: the bar FITS — six doors, icon + full label, one row,
    at 360px and at 320px. Labels shrink, nothing clips, no scroll. */
+@media (max-width:480px){
+  nav.bottombar button{font-size:10.5px;letter-spacing:-.3px;}
+}
 @media (max-width:380px){
-  nav.bottombar button{font-size:10px;padding:8px 0 9px;letter-spacing:-.4px;}
+  nav.bottombar button{font-size:9.5px;padding:8px 0 9px;letter-spacing:-.5px;}
   nav.bottombar button .nico{font-size:19px;}
   nav.bottombar button .sensesmark{width:22px;height:22px;}
 }
 @media (max-width:330px){
-  nav.bottombar button{font-size:9px;letter-spacing:-.5px;}
+  nav.bottombar button{font-size:8.5px;letter-spacing:-.5px;}
   nav.bottombar button .nico{font-size:17px;}
 }
 /* v7.14.0 (slot 96): the SENSES seat's mark — ONE drawn emblem
@@ -666,6 +678,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 
   <!-- ============ CHAT ============ -->
   <section class="screen" id="scr-chat">
+    <div class="chatbackbar"><button class="backbtn" id="chatBackTop">← BACK TO MY PEOPLE</button></div>
     <div class="chathead">
       <button class="backbtn" id="chatBack">← BACK</button>
       <div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div>
@@ -685,14 +698,22 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     </div>
     <div class="composer">
       <div class="phrases" id="phraseRow"></div>
+      <!-- Dec 27, 2026 (owner's screenshot): the typing row used to
+           carry all five picture buttons PLUS the box and SEND in one
+           flex row — 464px of row on a 360px phone, so the box was
+           crushed to 32px and SEND sat off the right edge. Now the
+           box and SEND own the first row, and the five picture
+           buttons get their own row under it, labels and all. -->
       <div class="crow">
+        <textarea id="chatInput" rows="1" placeholder="Type a message" enterkeyhint="send"></textarea>
+        <button class="sendbtn" id="sendBtn">SEND</button>
+      </div>
+      <div class="brow">
         <button class="iconbtn" id="photoBtn" title="Send a photo">📷<span class="ilabel">PHOTO</span></button>
         <button class="iconbtn" id="hawkBtn" title="Send a hawk cry">🦅<span class="ilabel">HAWK SOUND</span></button>
         <button class="iconbtn" id="whistleBtn" title="Send a whistle">🎵<span class="ilabel">WHISTLE</span></button>
         <button class="iconbtn" id="knockBtn" title="Send a knock">🚪<span class="ilabel">KNOCK</span></button>
         <button class="iconbtn" id="hereBtn" title="Send where you are">📍<span class="ilabel">WHERE I AM</span></button>
-        <textarea id="chatInput" rows="1" placeholder="Type a message" enterkeyhint="send"></textarea>
-        <button class="sendbtn" id="sendBtn">SEND</button>
       </div>
       <div class="talkrow">
         <button id="talkBtn">🎙️ HOLD TO TALK</button>
@@ -862,9 +883,9 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     </div></div>
     <div class="card"><div class="howtext">
       <h3>ON THIS WEB PAGE</h3>
-      <p>Free Waves can <b>not</b> run here. A web page cannot reach the phone's Bluetooth and Wi-Fi Direct radios — the very radios the mesh rides on. So this page shows no fake nearby phones and sends no fake notes. The working Free Waves lives in the DD Chat app:</p>
+      <p id="wavesGateText">Free Waves can <b>not</b> run here. A web page cannot reach the phone's Bluetooth and Wi-Fi Direct radios — the very radios the mesh rides on. So this page shows no fake nearby phones and sends no fake notes. The working Free Waves lives in the DD Chat app:</p>
     </div>
-    <a class="btn green" style="text-decoration:none" href="ddchat.apk?v=20261226-slot99" download>⬇ GET THE DD CHAT APP — FREE WAVES IS IN IT</a>
+    <a class="btn green" id="wavesGateBtn" style="text-decoration:none" href="ddchat.apk?v=20261226-slot99" download>⬇ GET THE DD CHAT APP — FREE WAVES IS IN IT</a>
     </div>
   </section>
 
@@ -873,7 +894,7 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <h1 class="big">🎒 The Survival Kit</h1>
     <p class="sub">Tools for a hard night, under one roof. Tap a tool to hear what it does. The reading pages at the bottom open with no signal at all.</p>
     <div class="tcard" id="svBattery" style="font-size:19px">Battery: —</div>
-    <p class="sub" style="color:var(--amber)">The notes below ride inside this page — no signal needed. The sense tools themselves live in the DD Chat app, and each one says so.</p>
+    <p class="sub" style="color:var(--amber)" id="svAppNote">The notes below ride inside this page — no signal needed. The sense tools themselves live in the DD Chat app, and each one says so.</p>
     <div id="svWalls"></div>
     <div class="wallhead">🦅 THE SENSES</div>
     <p class="sub">The live senses — the test, the games, the room that reads this phone — live in the SENSES door, one tap away. One room, one door.</p>
@@ -893,6 +914,52 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <button class="btn green" id="avatarBtn">📸 PUT MY PICTURE</button>
     <input type="file" id="avatarInput" accept="image/*" class="hidden">
     <div class="msgline center" id="avatarMsg"></div>
+    <!-- Dec 27, 2026 (owner's order): MAKE IT YOURS rides
+         right under PUT MY PICTURE — picture, wallpaper and
+         colors together at the top of Profile, one of each,
+         nothing doubled. It used to sit below the sounds
+         and voice cards, where he could not find it. -->
+    <div class="card"><div class="howtext">
+      <h3>🎨 MAKE IT YOURS</h3>
+      <p>Your background and your layout. Yours only, saved on this
+      phone, and they stay put. Buttons never
+      move — only the look changes.</p>
+      <h3>BACKGROUND &amp; COLORS</h3>
+    </div>
+    <div class="bgswatch" id="bgSwatch">
+      <button data-bg="classic" class="sw-classic">Classic Dark</button>
+      <button data-bg="green" class="sw-green">DD Green</button>
+      <button data-bg="blue" class="sw-blue">Night Blue</button>
+      <button data-bg="sunset" class="sw-sunset">Sunset</button>
+      <button data-bg="camo" class="sw-camo">Camo</button>
+      <button data-bg="photo" class="sw-photo">📷 My Photo</button>
+    </div>
+    <input type="file" id="bgFile" accept="image/*" class="hidden">
+    <div class="msgline" id="bgMsg"></div>
+    <div class="howtext"><h3>MY PICTURE</h3></div>
+    <div class="togglewrap">
+      <button class="toggle" id="hatToggle" aria-label="Cowboy hat on my picture"></button>
+      <div><div class="tlabel">🤠 Cowboy hat on my picture</div>
+      <div class="tsub">A little cowboy hat rides on your own picture, everywhere your face shows in DD Chat.</div></div>
+    </div>
+    <div class="howtext"><h3>LAYOUT</h3></div>
+    <div class="bgswatch" id="layoutSwatch">
+      <button data-layout="classic">Classic</button>
+      <button data-layout="roomy">Roomy — bigger</button>
+      <button data-layout="compact">Compact — tighter</button>
+    </div>
+    <div class="howtext"><h3>MY VIDEO CALL PICTURE</h3>
+    <p>How you see <b>yourself</b> on a video call. <b>Mirror view</b> is
+    like looking in a mirror. <b>True view</b> shows you the way
+    everybody else sees you. Pick either one — the picture they get
+    never changes. They always see you the right way around; this
+    only turns your own little picture.</p></div>
+    <div class="bgswatch" id="viewSwatch">
+      <button data-view="mirror">Mirror view</button>
+      <button data-view="true">True view</button>
+    </div>
+    <div class="msgline" id="viewMsg"></div>
+    </div>
     <button class="btn" id="startBtn">🤠 START HERE — HOW THIS WORKS</button>
     <button class="btn" id="hsBtn">📲 PUT DD CHAT ON MY HOME SCREEN</button>
     <button class="btn" id="accountsBtn" style="display:none">👑 ALL DD CHAT ACCOUNTS</button>
@@ -957,47 +1024,6 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
       <button class="btn" id="mvRec">● RECORD</button>
       <button class="btn" id="mvPrev">▶ HEAR IT</button>
     </div>
-    </div>
-    <div class="card"><div class="howtext">
-      <h3>🎨 MAKE IT YOURS</h3>
-      <p>Your background and your layout. Yours only, saved on this
-      phone, and they stay put. Buttons never
-      move — only the look changes.</p>
-      <h3>BACKGROUND</h3>
-    </div>
-    <div class="bgswatch" id="bgSwatch">
-      <button data-bg="classic" class="sw-classic">Classic Dark</button>
-      <button data-bg="green" class="sw-green">DD Green</button>
-      <button data-bg="blue" class="sw-blue">Night Blue</button>
-      <button data-bg="sunset" class="sw-sunset">Sunset</button>
-      <button data-bg="camo" class="sw-camo">Camo</button>
-      <button data-bg="photo" class="sw-photo">📷 My Photo</button>
-    </div>
-    <input type="file" id="bgFile" accept="image/*" class="hidden">
-    <div class="msgline" id="bgMsg"></div>
-    <div class="howtext"><h3>MY PICTURE</h3></div>
-    <div class="togglewrap">
-      <button class="toggle" id="hatToggle" aria-label="Cowboy hat on my picture"></button>
-      <div><div class="tlabel">🤠 Cowboy hat on my picture</div>
-      <div class="tsub">A little cowboy hat rides on your own picture, everywhere your face shows in DD Chat.</div></div>
-    </div>
-    <div class="howtext"><h3>LAYOUT</h3></div>
-    <div class="bgswatch" id="layoutSwatch">
-      <button data-layout="classic">Classic</button>
-      <button data-layout="roomy">Roomy — bigger</button>
-      <button data-layout="compact">Compact — tighter</button>
-    </div>
-    <div class="howtext"><h3>MY VIDEO CALL PICTURE</h3>
-    <p>How you see <b>yourself</b> on a video call. <b>Mirror view</b> is
-    like looking in a mirror. <b>True view</b> shows you the way
-    everybody else sees you. Pick either one — the picture they get
-    never changes. They always see you the right way around; this
-    only turns your own little picture.</p></div>
-    <div class="bgswatch" id="viewSwatch">
-      <button data-view="mirror">Mirror view</button>
-      <button data-view="true">True view</button>
-    </div>
-    <div class="msgline" id="viewMsg"></div>
     </div>
     <!-- v4.1.0: the share code moved to the TOP of Profile,
          right under your name and picture — see below. -->
@@ -1125,6 +1151,25 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
    Same road as the Android app: same server, same tables,
    same message shapes. No sign-in, no account — the browser
    quietly opens an anonymous session and keeps it here. */
+/* IN_APP — is this page riding inside the DD Chat app itself?
+   (Dec 27, 2026: the survival/free-waves gates used to pitch
+   "GET THE APP" at everybody, owner included, while he sat
+   inside the app — the page never actually checked where it
+   was running. The old native app exposed bridges; the wrapper
+   app does not, so the honest signals are the ones an Android
+   WebView always carries: the "; wv)" user-agent token, a
+   DDChat token in the user agent, or one of the app's own
+   bridges (window.DDApp / window.DDHomeScreen) on window.
+   Inside the app, no page may pitch downloading the app.) */
+var IN_APP = (function(){
+  try {
+    if (window.DDApp || window.DDHomeScreen) return true;
+    var ua = navigator.userAgent || "";
+    if (/; wv\)/.test(ua)) return true;
+    if (/DDChat/i.test(ua)) return true;
+  } catch(e){}
+  return false;
+})();
 var BASE = "https://wwqorezsjerwpizvindp.supabase.co";
 var KEY  = "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu";
 var BUCKET = "ddchat-voice";
@@ -1135,6 +1180,15 @@ var LS = {
   del: function(k){ try { localStorage.removeItem("ddchat_" + k); } catch(e){} }
 };
 function access(){ return LS.get("access") || ""; }
+/* Inside the app, the get-the-app pitches go away and the two
+   gates say their plain truth instead (Dec 27, 2026). */
+if (IN_APP) {
+  document.querySelectorAll('a[href^="ddchat.apk"]').forEach(function(a){ a.style.display = "none"; });
+  var wgt = $("wavesGateText");
+  if (wgt) wgt.innerHTML = "Free Waves can <b>not</b> run in this window. It rides the phone's Bluetooth and Wi-Fi Direct radios, and this chat window can't reach them — even inside the app. So this window shows no fake nearby phones and sends no fake notes.";
+  var san = $("svAppNote");
+  if (san) san.textContent = "The notes below ride inside this page — no signal needed. Each sense tool below says plainly what it needs.";
+}
 function refreshTok(){ return LS.get("refresh") || ""; }
 function uid(){ return LS.get("uid") || ""; }
 function expiresAt(){ return parseInt(LS.get("expires") || "0", 10); }
@@ -2318,7 +2372,9 @@ function openPhotoFull(path){
    Tap-to-listen lives with the voice-out code above. */
 $("photoFullX").addEventListener("click", function(){ $("photoFull").style.display = "none"; });
 $("photoFull").addEventListener("click", function(e){ if (e.target === this) this.style.display = "none"; });
-$("chatBack").addEventListener("click", function(){ buzz(); stopSpeak(); state.chatWith = null; show("home"); loadPeople(); });
+function leaveChat(){ buzz(); stopSpeak(); state.chatWith = null; show("home"); loadPeople(); }
+$("chatBack").addEventListener("click", leaveChat);
+$("chatBackTop").addEventListener("click", leaveChat);
 
 /* send text */
 function doSend(){
@@ -3504,12 +3560,29 @@ $("reclaimGo").addEventListener("click", function(){
   msg.textContent = "Getting your chat back…";
   $("reclaimGo").disabled = true;
   var ensure = access() ? Promise.resolve(true) : signInAnonymously();
+  var savedPic = null, reclaimed = false;
   ensure.then(function(ok){
     if (!ok) throw new Error("net");
-    return rpc("ddchat_reclaim", { p_code: code, p_word: "" });
+    /* Dec 27, 2026: the picture rides over too. A reclaim
+       re-makes the profile under a NEW id, and the picture
+       lives in storage at <old id>/avatar.jpg — so fetch the
+       old profile's picture down BEFORE the reclaim, and put
+       it up under the new id AFTER, by the Storage API (the
+       one road the server allows; migration 102's note).
+       Best effort: a picture that can't ride never blocks
+       the reclaim itself. */
+    return apiFindByCode(code).then(function(fr){
+      if (fr && fr.status === 200 && Array.isArray(fr.data) && fr.data.length && fr.data[0].id && fr.data[0].id !== uid())
+        return fetchAvatar(fr.data[0].id);
+      return null;
+    }).catch(function(){ return null; }).then(function(u){
+      savedPic = u;
+      return rpc("ddchat_reclaim", { p_code: code, p_word: "" });
+    });
   }).then(function(res){
     if (rpcMissing(res)) { msg.textContent = "Getting your chat back is being switched on — try again in a bit."; return null; }
     if (!(res.status >= 200 && res.status < 300)) throw new Error("net");
+    if (res.data === "ok") reclaimed = true;
     if (res.data === "ok" || res.data === "already-you") return apiMyProfile();
     $("reclaimGo").disabled = false;
     if (res.data === "not-found") msg.textContent = "That code was not found. Check the letters and try again.";
@@ -3520,6 +3593,11 @@ $("reclaimGo").addEventListener("click", function(){
     if (!res) return;
     if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
       LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
+      if (reclaimed && savedPic) {
+        fetch(savedPic).then(function(r){ return r.blob(); }).then(function(b){
+          return storageUpload(uid() + "/avatar.jpg", b, "image/jpeg", true);
+        }).then(function(){ avatarSave(uid(), savedPic); renderProfile(); }).catch(function(){});
+      }
       msg.textContent = "";
       webKeyForge();
       renderProfile(); show("home"); loadPeople(); flushOutbox();
@@ -4402,31 +4480,31 @@ function ddBridgeApplyPhoto(){
       paint();
       b.addEventListener("levelchange", paint);
       b.addEventListener("chargingchange", paint);
-    }).catch(function(){ $("svBattery").textContent = "Battery: this browser won't say. The DD Chat app shows it on the kit's face."; });
+    }).catch(function(){ $("svBattery").textContent = IN_APP ? "Battery: this window won't say." : "Battery: this browser won't say. The DD Chat app shows it on the kit's face."; });
   } else {
-    $("svBattery").textContent = "Battery: this browser won't say. The DD Chat app shows it on the kit's face.";
+    $("svBattery").textContent = IN_APP ? "Battery: this window won't say." : "Battery: this browser won't say. The DD Chat app shows it on the kit's face.";
   }
   var SV_CATS = [
     { head: "🆘 GET FOUND", tiles: [
       { ic: "🆘", name: "SOS BEACON", line: "Beacons your DD Chat people for help. Not 911 — not a safety guarantee.", act: "sos" },
       { ic: "📣", name: "WHISTLE", line: "A loud whistle from the speaker — one blast, or three for distress.", act: "whistle" },
-      { ic: "🔦", name: "BLINK LINK", line: "Talk in light — flash Morse or a light-knock so somebody can see you.", app: true },
+      { ic: "🔦", name: "BLINK LINK", line: "Talk in light — flash Morse or a light-knock so somebody can see you.", app: true, needs: "the camera flash" },
       { ic: "📍", name: "WHERE I STAND", line: "Your coordinates — and how sure the phone is of them.", act: "geo" }
     ]},
     { head: "🧭 FIND YOUR WAY", tiles: [
-      { ic: "🧭", name: "COMPASS", line: "The needle — magnetic north and true north, both shown.", app: true },
-      { ic: "🔦", name: "LIGHT COMPASS", line: "Find north by light — compass and torch in one door.", app: true },
-      { ic: "🏠", name: "HOME ARROW", line: "An arrow home to the one place you saved. Kept on this phone only.", app: true },
-      { ic: "☀️", name: "SUN MAP", line: "Where the sun is now — and its whole day, dawn to dusk.", app: true },
-      { ic: "⛈", name: "STORM WATCH", line: "Flash, light and sound — how far the storm is, and which way it leans.", app: true },
-      { ic: "🌧", name: "RAIN GLASS", line: "The old sailor's weather glass — a lean, not a promise.", app: true }
+      { ic: "🧭", name: "COMPASS", line: "The needle — magnetic north and true north, both shown.", app: true, needs: "the compass sensor" },
+      { ic: "🔦", name: "LIGHT COMPASS", line: "Find north by light — compass and torch in one door.", app: true, needs: "the compass sensor and the camera flash" },
+      { ic: "🏠", name: "HOME ARROW", line: "An arrow home to the one place you saved. Kept on this phone only.", app: true, needs: "the location and compass sensors" },
+      { ic: "☀️", name: "SUN MAP", line: "Where the sun is now — and its whole day, dawn to dusk.", app: true, needs: "your location" },
+      { ic: "⛈", name: "STORM WATCH", line: "Flash, light and sound — how far the storm is, and which way it leans.", app: true, needs: "the camera flash, the light sensor and the mic" },
+      { ic: "🌧", name: "RAIN GLASS", line: "The old sailor's weather glass — a lean, not a promise.", app: true, needs: "the pressure sensor" }
     ]},
     { head: "🔋 STAY READY", tiles: [
-      { ic: "🔋", name: "POWER CLOCK", line: "The battery's slope as a die-time. An estimate, not a promise.", app: true },
-      { ic: "📶", name: "SIGNAL TOUCH", line: "Feel your signal in your hand — hunt signal without looking.", app: true },
-      { ic: "🌙", name: "NIGHT WATCH", line: "The phone lies still in the dark and watches for movement and light.", app: true },
-      { ic: "🌎", name: "QUAKE SENSE", line: "Feel the shaking through the phone — the hardest bump is kept.", app: true },
-      { ic: "🧲", name: "METAL SENSE", line: "Sweep slow — watch the field bend near metal. Calibrate first, away from metal.", app: true }
+      { ic: "🔋", name: "POWER CLOCK", line: "The battery's slope as a die-time. An estimate, not a promise.", app: true, needs: "the battery's charge history" },
+      { ic: "📶", name: "SIGNAL TOUCH", line: "Feel your signal in your hand — hunt signal without looking.", app: true, needs: "the phone's radio signal" },
+      { ic: "🌙", name: "NIGHT WATCH", line: "The phone lies still in the dark and watches for movement and light.", app: true, needs: "the camera and the motion sensor" },
+      { ic: "🌎", name: "QUAKE SENSE", line: "Feel the shaking through the phone — the hardest bump is kept.", app: true, needs: "the motion sensor" },
+      { ic: "🧲", name: "METAL SENSE", line: "Sweep slow — watch the field bend near metal. Calibrate first, away from metal.", app: true, needs: "the magnet sensor" }
     ]}
   ];
   var SV_NOTE_LINES = [
@@ -4458,7 +4536,11 @@ function ddBridgeApplyPhoto(){
         buzz();
         var parts = b.getAttribute("data-sv").split(":"), ci = +parts[0], ti = +parts[1];
         var t = SV_CATS[ci].tiles[ti], box = $("svLine" + ci);
-        var txt = t.line + (t.app ? "\nThis tool lives in the DD Chat app — it works off the phone's own sensors." : "");
+        var txt = t.line + (t.app
+          ? (IN_APP
+              ? "\nThis tool needs " + (t.needs || "the phone's own sensors") + " — this window can't reach it, even inside the app."
+              : "\nThis tool lives in the DD Chat app — it works off the phone's own sensors.")
+          : "");
         box.textContent = txt;
         box.classList.add("on");
         speak(t.line);
@@ -4485,7 +4567,7 @@ function ddBridgeApplyPhoto(){
           gb.className = "btn green"; gb.textContent = "📍 SHOW WHERE I STAND";
           gb.addEventListener("click", function(){
             buzz();
-            if (!navigator.geolocation) { box.firstChild.textContent = t.line + "\nThis browser has no location road — the app shows where you stand."; return; }
+            if (!navigator.geolocation) { box.firstChild.textContent = t.line + (IN_APP ? "\nThis window has no location road — it can't say where you stand." : "\nThis browser has no location road — the app shows where you stand."); return; }
             box.firstChild.textContent = t.line + "\nGetting a fix…";
             navigator.geolocation.getCurrentPosition(function(pos){
               box.firstChild.textContent = t.line + "\nYou stand at " + pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5) +
@@ -4495,7 +4577,7 @@ function ddBridgeApplyPhoto(){
             }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
           });
           box.appendChild(gb);
-        } else if (t.app) {
+        } else if (t.app && !IN_APP) {
           var ab = document.createElement("a");
           ab.className = "btn"; ab.style.textDecoration = "none"; ab.href = "ddchat.apk?v=20261226-slot99"; ab.setAttribute("download", "");
           ab.textContent = "⬇ GET THE APP — THIS TOOL IS IN IT";
@@ -4690,6 +4772,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122705);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122706);</script>
 </body>
 </html>
