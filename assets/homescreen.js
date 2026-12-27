@@ -38,6 +38,62 @@
    ============================================================ */
 (function(){
   "use strict";
+  /* ---------- INSTANT UPDATE (Dec 27, 2026 — Destin's order:
+     updates reach the network of people "without them having
+     to do anything") ----------
+     Defined FIRST, before every early return below, so it is
+     available in the browser, in the installed home-screen app,
+     and inside the native app shell alike.
+     Each door's page calls DDVersionWatch(door, BUILT) with the
+     stamp it was built with. The watcher fetches /version.json
+     fresh — on load, and again every time the page comes back
+     into view — with cache:"no-store" and a cache-busting query,
+     so it never reads a cached copy. If the live stamp is newer
+     than the running page's stamp, the page reloads itself ONCE
+     to the fresh version: no taps, no prompts, no dialogs.
+     Loop guard: the one reload is remembered per stamp in
+     sessionStorage; if the stamp still mismatches after that
+     reload (a stale copy somewhere in between), it stops and
+     shows nothing — it never loops. If sessionStorage is
+     unavailable it fails closed (no reload at all) rather than
+     risk a loop.
+     HOW FUTURE PUSHES BUMP THE STAMP: when you change
+     network/index.html or ddchat/index.html, raise that door's
+     number in /version.json AND the matching number in the
+     page's own DDVersionWatch(...) call, in the same commit.
+     Stamp shape: YYYYMMDD + a 2-digit count for the day
+     (2026122701 = first bump on Dec 27, 2026). */
+  window.DDVersionWatch = function (key, built) {
+    if (window.__ddVersionWatchOn) return;
+    window.__ddVersionWatchOn = true;
+    built = Number(built) || 0;
+    var GUARD = "ddvw_tried_" + key;
+    function tried(live) {
+      try { return sessionStorage.getItem(GUARD) === String(live); }
+      catch (e) { return true; }  /* no storage: fail closed, never loop */
+    }
+    function mark(live) {
+      try { sessionStorage.setItem(GUARD, String(live)); } catch (e) {}
+    }
+    function check() {
+      var p;
+      try { p = fetch("/version.json?ts=" + Date.now(), { cache: "no-store" }); }
+      catch (e) { return; }
+      p.then(function (r) { return r && r.ok ? r.json() : null; })
+       .then(function (v) {
+         if (!v) return;
+         var live = Number(v[key]) || 0;
+         if (live > built && !tried(live)) { mark(live); location.reload(); }
+       })
+       .catch(function () {});
+    }
+    check();
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") check();
+    });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) check(); });
+  };
+
   if (window.DDApp) return;               /* inside the app already */
   var script = document.currentScript;
   var door = (script && script.getAttribute("data-door")) || "ddchat";
