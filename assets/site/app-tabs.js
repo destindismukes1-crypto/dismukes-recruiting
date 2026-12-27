@@ -34,7 +34,7 @@
 
   function activeTab(p) {
     if (p === "/" || p === "/index.html") return "home";
-    if (/^\/(bid|bid-barn|all-boards-pass)(\/|$)/.test(p)) return "bid";
+    if (/^\/(bid|bid-barn|bid-board|all-boards-pass)(\/|$)/.test(p)) return "bid";
     if (/^\/per-diem-stays(\/|$)/.test(p)) return "rooms";
     if (/^\/marketplace(\/|$)/.test(p)) return "market";
     if (/^\/(hawks|my-hawk|watchhawk|texthawk|cert-hawk|pay-hawk|failure-log|second-chance-seal|form-hawk|name-hawk|listing-hawk|watch-hawk-outbound|quiet-quote|jsa-builder|traffichawk|document-looker|pitch-hawk)(\/|$)/.test(p)) return "hawk";
