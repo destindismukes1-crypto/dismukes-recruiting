@@ -37,7 +37,12 @@ window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();win
     still wins: the app itself never needs a download button. */
  if(!((window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true)){
   try{localStorage.removeItem(window.__ddInstalledKey);}catch(x){}
-  delete document.documentElement.dataset.ddInstalled;}});</script>
+  delete document.documentElement.dataset.ddInstalled;}});
+/* Dec 27, 2026: the owner's own app hands the page its
+   DDOwnerBridge before the page loads. Mark the document now, in
+   the head, so the sign-in card can never paint in his app — the
+   owner panel further down replaces it for him. */
+try{if(window.DDOwnerBridge)document.documentElement.classList.add("dd-owner-app");}catch(e){}</script>
 <title>DD Trade Network — Workers and Companies | Dismukes Recruiting</title>
 <meta name="description" content="Destin Alexander Dismukes is an entrepreneur and business owner — founder and owner of Dismukes Recruiting. DD Trade Network: free worker and company profiles, work feed and Stories. Contact stays private.">
 <link rel="canonical" href="../network/">
@@ -527,6 +532,11 @@ body[data-auth="out"] #put-dd-on-my-phone{display:block}
 body[data-auth="out"] #frontDoor{display:none}
 #ddChecking{display:none;text-align:center;font-size:20px;font-weight:900;color:#39FF14;padding:34px 12px}
 body[data-auth="checking"] #ddChecking{display:block}
+/* Dec 27, 2026: in the owner's own app the sign-in card never
+   paints — not for one frame. The owner panel replaces it. */
+html.dd-owner-app #authForm,html.dd-owner-app #tetherCard{display:none!important}
+#ownerOpenBtn,#ownerCodeBtn{min-height:78px;font-size:23px;font-weight:900;width:100%}
+#ownerStatus{font-size:18px;font-weight:800;min-height:26px}
 .auth-pick{display:none}
 #authCard input{min-height:66px;font-size:20px}
 #createAccountBtn,#signInBtn{min-height:78px;font-size:23px;font-weight:900;width:100%}
@@ -1654,6 +1664,22 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <button class="bigbtn" type="button" id="tetherGoBtn">📱 TAP TO GET IN WITH THIS PHONE</button>
 <p class="status" id="tetherStatus" role="status" aria-live="polite"></p>
 <p class="small">Not your phone, or a new phone? Use THE RECOVERY ROAD in the sign-in box below — an email link gets you in once, then you make that phone your key.</p>
+</div>
+<div id="ownerPanel" hidden style="border:3px solid #39FF14;border-radius:12px;padding:14px;margin-bottom:14px">
+<div aria-hidden="true" style="font-size:56px;text-align:center;line-height:1.15">👑</div>
+<h3 style="margin-top:6px;text-align:center">Destin Dismukes — Owner</h3>
+<p style="margin-top:0" id="ownerPanelText">This is your app, Destin. No card, no password. One tap and you are in.</p>
+<button class="bigbtn" type="button" id="ownerOpenBtn">OPEN MY NETWORK</button>
+<div id="ownerBindBox" hidden>
+<div id="ownerEmailBox" hidden>
+<label for="ownerEmail">Your email</label>
+<input id="ownerEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="name@gmail.com">
+</div>
+<label for="ownerCode">TYPE THE CODE FROM YOUR EMAIL</label>
+<input id="ownerCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="8-digit code">
+<button class="bigbtn" type="button" id="ownerCodeBtn">LET ME IN</button>
+</div>
+<p class="status" id="ownerStatus" role="status" aria-live="polite"></p>
 </div>
 <form id="authForm" autocomplete="on" novalidate>
 <div class="auth-pick" role="group" aria-label="New here or already have an account"><button type="button" id="authNew" aria-pressed="true">NEW HERE</button><button type="button" id="authHave" aria-pressed="false">I HAVE AN ACCOUNT</button></div>
@@ -3272,6 +3298,95 @@ el("pasteLinkBtn").onclick=function(){
    above is the only way back in, and it always works. */
 window.__ddAuthReady=true;
 el("signOutBtn").onclick=async function(){await db.auth.signOut();location.reload();};
+/* Dec 27, 2026: the owner panel — the owner's direct order: "Take
+   the card away. It don't need to show for me." Inside his own app
+   (window.DDOwnerBridge exists) the sign-in card is never shown to
+   him again: signed out means the owner panel — his name and one
+   button, OPEN MY NETWORK. If the app already holds his phone key,
+   that button runs the same bridge restore the boot runs. If the
+   app holds nothing yet, the one-time bind happens right inside the
+   panel: an emailed 8-digit code, and the moment the code checks
+   out, the phone key plants ITSELF — the same bind the MAKE THIS
+   PHONE MY KEY button runs, fired automatically, no second tap
+   for him to miss. The record lands through ddTetherSave, which
+   mirrors it into the app's own storage. In every other browser
+   the bridge does not exist, none of this runs, and the card and
+   every road on it work exactly as they always have. */
+var ddOwnerNote="",ddOwnerCodeSentFor="";
+function ddOwnerSay(msg,bad){var x=el("ownerStatus");if(x){x.className=bad?"status error":"status";x.textContent=msg||"";}}
+function ddOwnerEmail(){
+ var rec=ddBridgeGet();if(rec&&rec.email)return rec.email;
+ var em=el("authEmail")?el("authEmail").value.trim():"";if(em)return em;
+ try{return (localStorage.getItem("dd-network-email")||"").trim();}catch(e){return "";}}
+function ddOwnerApply(usr){
+ var panel=el("ownerPanel");if(!panel)return;
+ if(!ddBridge()){panel.hidden=true;return;}
+ document.documentElement.classList.add("dd-owner-app");
+ if(usr){
+  panel.hidden=!ddOwnerNote;
+  if(ddOwnerNote){el("ownerOpenBtn").hidden=true;el("ownerBindBox").hidden=true;ddOwnerSay(ddOwnerNote,true);}
+ }else{
+  panel.hidden=false;
+  el("authForm").hidden=true;
+  var tc=el("tetherCard");if(tc)tc.hidden=true;
+  el("accountHeading").textContent="Your network";
+ }}
+async function ddOwnerSendCode(email){
+ var r=await db.auth.signInWithOtp({email:email,options:{emailRedirectTo:"https://dismukesrecruiting.com/network/"}});
+ if(r.error)return {ok:false,why:authError(ddPlainError(r.error))};
+ ddOwnerCodeSentFor=email;return {ok:true};}
+async function ddOwnerStartBind(){
+ var email=ddOwnerEmail(),box=el("ownerBindBox"),emBox=el("ownerEmailBox");
+ box.hidden=false;
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+  emBox.hidden=false;
+  ddOwnerSay("One last setup, Destin: put your email here, then tap LET ME IN and we email your 8-digit code. After this once, this app never asks again.");
+  var oe=el("ownerEmail");if(oe)oe.focus();
+  return;}
+ emBox.hidden=true;
+ el("authEmail").value=email;
+ ddOwnerSay("Sending your code to "+email+"…");
+ var s=await ddOwnerSendCode(email);
+ if(!s.ok){ddOwnerSay(s.why,true);return;}
+ ddOwnerSay("Code sent to "+email+". Check that inbox on this phone — spam too — type the 8-digit code here and tap LET ME IN. This phone becomes your key on its own, no second tap.");
+ var cf=el("ownerCode");if(cf)cf.focus();}
+el("ownerOpenBtn").onclick=async function(){
+ var b=this;b.disabled=true;ddOwnerSay("Opening your network…");
+ try{
+  var g=await db.auth.getSession(),sess=g&&g.data?g.data.session:null;
+  if(sess){applySession(sess);b.disabled=false;return;}
+  if(ddBridgeGet()){
+   var rs=await ddBridgeRestoreSession();
+   if(rs){applySession(rs);b.disabled=false;return;}
+   ddOwnerSay("Your saved key did not open it — let's set it fresh. One code, and the key plants itself.");}
+  await ddOwnerStartBind();
+ }catch(e){ddOwnerSay("That did not go through. Tap OPEN MY NETWORK to try again.",true);}
+ b.disabled=false;};
+el("ownerCodeBtn").onclick=async function(){
+ var emBox=el("ownerEmailBox"),email=ddOwnerEmail();
+ if(emBox&&!emBox.hidden)email=(el("ownerEmail").value||"").trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ddOwnerSay("That email does not look finished. It needs an @ and a dot, like name@gmail.com.",true);return;}
+ el("authEmail").value=email;
+ try{localStorage.setItem("dd-network-email",email);}catch(e){}
+ var code=(el("ownerCode").value||"").trim().replace(/\s+/g,""),b=this;
+ if(!code||ddOwnerCodeSentFor!==email){
+  b.disabled=true;ddOwnerSay("Sending your code to "+email+"…");
+  var s=await ddOwnerSendCode(email);b.disabled=false;
+  if(!s.ok){ddOwnerSay(s.why,true);return;}
+  ddOwnerSay("Code sent to "+email+". Check that inbox on this phone — spam too — type the 8-digit code here and tap LET ME IN.");
+  el("ownerCode").focus();return;}
+ b.disabled=true;ddOwnerSay("Checking your code…");
+ try{
+  var r=await db.auth.verifyOtp({email:email,token:code,type:"email"});
+  if(r.error){b.disabled=false;ddOwnerSay("That code did not work. Codes last an hour — use the one in your newest email.",true);return;}
+  ddOwnerSay("You are in. Planting this phone's key by itself…");
+  var bind=await ddTetherBind();
+  b.disabled=false;
+  if(bind&&bind.ok)ddOwnerSay("✅ You are in — and this phone is your key now. Open this app and you are in, every time.");
+  else ddOwnerNote="You are in — but the phone key did not plant. Tap MAKE THIS PHONE MY KEY once inside and it is set for good.";
+  if(r.data&&r.data.session)applySession(r.data.session);
+  else{var g2=await db.auth.getSession();applySession(g2&&g2.data?g2.data.session:null);}
+ }catch(err){b.disabled=false;ddOwnerSay("That did not go through: "+(err&&err.message||err),true);}};
 /* ================= PHONE TETHER SIGN-IN (Dec 24, 2026) =================
    Destin's order: the same tether as DD Chat, second door — one key for
    the whole house. The Network is web-first, so the key here is the
@@ -9223,6 +9338,7 @@ async function applySession(session){
  if(id===shownId)return; shownId=id; user=session?session.user:null;
  document.body.dataset.auth=user?"in":"out";el("appTabs").hidden=false;
  el("authForm").hidden=!!user;el("signOutBtn").hidden=!user;el("profileForm").hidden=!user;el("postForm").hidden=!user;
+ ddOwnerApply(user);
  el("accountBtn").textContent=user?"✅ MY PROFILE":"SIGN IN / MAKE MY ACCOUNT";
  el("accountBtn").href=user?"#my-profile-first":"#make-my-profile";
  el("accountHeading").textContent=user?"Your profile":"Sign in / make your account";
@@ -9619,7 +9735,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122708);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122709);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
