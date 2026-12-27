@@ -8,16 +8,16 @@
 (function(){
   "use strict";
   function $(id){ return document.getElementById(id); }
-  /* v7.14.0 (slot 96): the senses live in THREE panels on this
-     page now — the TABLES room (the original, keeps its IDs),
-     the SENSES door's playground, and the SURVIVAL room's
-     senses section. One engine, one shared state S: painting
-     is class-based (.sw-cards / .sw-rows / .sw-status) so
-     every panel shows the same live senses, and the controls
-     (.sw-run / .sw-mic / .sw-cam / .sw-read / .sw-video /
-     .sw-canvas) work from whichever panel they were tapped
-     in. The TABLES panel's elements carry the classes beside
-     their IDs, so both roads reach them. */
+  window.__ddSensesAlive = true; /* the page's load watchdog reads this */
+  /* Dec 27, 2026 dedupe: the senses live in ONE panel now — the
+     SENSES door's playground. (They used to be copied into the
+     TABLES room and the SURVIVAL room too — three doors, one
+     room; the owner called it. TABLES and SURVIVAL now carry a
+     single door tile each, pointing here.) One engine, one
+     shared state S: painting is class-based (.sw-cards /
+     .sw-rows / .sw-status) and the controls (.sw-run / .sw-mic /
+     .sw-cam / .sw-read / .sw-video / .sw-canvas) are wired by
+     class, so the one room always shows the live senses. */
   function all(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
   function setAll(sel, fn){ all(sel).forEach(fn); }
   var W = 0, CT = 1; // WORKING, CAN'T TELL
@@ -413,6 +413,28 @@
     ["🌡 TEMPERATURE", function(){ return S.feeds.airT != null ? S.feeds.airT + " °F outside" : null; }],
     ["🧲 NORTHERN LIGHTS", function(){ return S.feeds.kp != null ? "Kp " + fmt(S.feeds.kp, 1) : null; }]
   ];
+  /* Dec 27, 2026 teaching: every card carries one plain HOW line —
+     how the reading is really made. It prints on the card, and the
+     tap-to-speak listener below reads the whole card out loud,
+     HOW line included. Looks stay looks, feeds say they are feeds. */
+  var HOW = {
+    "LIGHT": "How: the phone's own light sensor, when the browser shares it.",
+    "SOUND LEVEL": "How: the microphone hears the room — a best guess, not a meter.",
+    "LOUDEST PITCH": "How: the microphone's sound is split into pitches; the strongest one wins.",
+    "GRAVITY": "How: the motion sensor feels the pull that holds everything down.",
+    "HEADING": "How: the compass sensor points toward magnetic north.",
+    "EARTH'S FIELD": "How: the magnet sensor feels the earth's own magnet pull.",
+    "THE SUN": "How: figured from the date, the time and your place — sun math, no feed.",
+    "THE MOON": "How: figured from the moon's 29½-day cycle — math, no feed.",
+    "WHERE I STAND": "How: the phone's location — satellites and towers together.",
+    "BATTERY": "How: the phone reports its own charge.",
+    "SIGHT": "How: the camera looks and the page measures the picture's brightness. A look, not a heat reading.",
+    "COLOR OF THE DAY": "How: the camera's picture is averaged to its strongest color. A look only.",
+    "UV + AIR": "How: read off a live weather feed — needs the internet.",
+    "TRUE TIDES": "How: read off a live tide feed for your shore — needs the internet.",
+    "TEMPERATURE": "How: read off a live weather feed for your place — needs the internet.",
+    "NORTHERN LIGHTS": "How: the Kp number rides a live space-weather feed — needs the internet."
+  };
   function paintCards(){
     var html = "";
     CARDS.forEach(function(c){
@@ -422,10 +444,35 @@
       var kind = v == null ? startKind(nm, nm === "SOUND LEVEL" || nm === "LOUDEST PITCH" ? "START LISTENING" : (nm === "SIGHT" || nm === "COLOR OF THE DAY" ? "START THE EYE" : "")) : "";
       html += '<div class="card sw-card sw-face" style="text-align:left;margin:6px 0;cursor:pointer"><span class="sw-pic">' + picFor(nm) + '</span>' +
         '<span class="sw-tmain"><span class="sw-tname">' + c[0] + '</span>' +
-        (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sw-tstate ct">? CAN\'T TELL</span>') + '</span>' +
+        (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sw-tstate ct">? CAN\'T TELL</span>') +
+        (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') + '</span>' +
         startBtn(kind) + '</div>';
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
+  }
+
+  /* ---------- tonight's moon (Dec 27, 2026) ----------
+     A real delight, figured on the spot with the same synodic
+     math THE MOON sense uses — phase name, percent lit, and
+     where it is in its 29½-day road. No feed, nothing faked. */
+  function moonPhaseName(age){
+    if (age < 1.8 || age >= 28.7) return "New Moon";
+    if (age < 7.4) return "Waxing Crescent";
+    if (age < 9.4) return "First Quarter";
+    if (age < 14.8) return "Waxing Gibbous";
+    if (age < 16.8) return "Full Moon";
+    if (age < 22.1) return "Waning Gibbous";
+    if (age < 24.1) return "Last Quarter";
+    return "Waning Crescent";
+  }
+  function paintMoon(){
+    var el = $("moonLine");
+    if (!el) return;
+    var now = new Date();
+    var pct = Math.round(moonIllum(now) * 100);
+    var age = moonAge(now);
+    el.textContent = "Tonight the moon is a " + moonPhaseName(age) + " — " + pct + "% lit, " +
+      fmt(age, 1) + " days into its 29½-day road. Figured right here from the cycle — the same math the MOON sense below uses. No feed, nothing faked.";
   }
 
   /* ---------- THE TEST ---------- */
@@ -473,7 +520,7 @@
     if (typeof speak === "function") speak("D D Senses. Every sense in one room. Tap Run the Test and every sense reports plain: working, with its live value — or can't tell, with the reason. Start Listening opens the ear. Start the Eye opens the camera.");
   }); });
   /* slot 97: TAP-TO-SPEAK — tapping any sense card or THE TEST row
-     in any of the three panels speaks that card/row's own text
+     in the room speaks that card/row's own text
      (name + its current line) through the page's speak(). One
      delegated listener on the document, so the 1.5s card repaint
      (innerHTML) never strips the wiring. */
@@ -518,12 +565,14 @@
     var showBefore98 = window.show;
     window.show = function(n){
       showBefore98(n);
-      if (n === "senses" || n === "tables" || n === "survival") setTimeout(autoTest, 350);
+      if (n === "senses") setTimeout(autoTest, 350);
     };
   }
   if (document.querySelector(".screen.on .swpanel")) setTimeout(autoTest, 600);
 
   paintCards();
+  paintMoon();
+  setInterval(paintMoon, 60000);
   setInterval(paintCards, 1500);
   setInterval(function(){ if (tested) paintTest(); }, 8000);
 })();
