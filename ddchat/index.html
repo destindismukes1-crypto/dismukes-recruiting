@@ -5177,13 +5177,19 @@ function ddBridgeApplyPhoto(){
         var box = openItemPage(t.ic, t.name);
         /* Dec 27, 2026: inside the app, a gated tool OPENS (the
            visual tool in sv-tools.js) instead of answering with a
-           paragraph. Dec 29, 2026: BLINK LINK and LIGHT COMPASS
-           open on the WEB too — they ride plain web roads
-           (camera + torch constraints), and their faces carry
-           the honest fallbacks. Other app tools keep the
-           words-only road on web, as before. */
-        var webTool = (t.name === "BLINK LINK" || t.name === "LIGHT COMPASS");
-        var svOpen = !!(t.app && window.DDSvTool && (IN_APP || webTool));
+           paragraph. Dec 29, 2026, first step: BLINK LINK and
+           LIGHT COMPASS opened on the web too. Dec 29, 2026,
+           Destin's exact rule, the whole step: "You can download
+           the app OPTIONAL, but all the senses still work even
+           if you don't download the app." Every tool face in
+           sv-tools.js rides plain web roads — orientation,
+           motion, location, battery, camera, the generic
+           sensors — and carries its own honest CAN'T TELL for
+           the one road this window can't reach. So on the web
+           EVERY tool opens, same as in the app. The words-only
+           answer remains only for a tile with no tool face
+           behind it (open() answers false and nothing opens). */
+        var svOpen = !!(t.app && window.DDSvTool && window.DDSvTool.open(t.name, t.ic, box));
         var txt = t.line + (t.app && !svOpen
           ? (IN_APP
               ? "\nThis tool needs " + (t.needs || "the phone's own sensors") + " — this window can't reach it, even inside the app."
@@ -5194,7 +5200,6 @@ function ddBridgeApplyPhoto(){
         line.textContent = txt;
         box.appendChild(line);
         speak(t.line);
-        if (svOpen) window.DDSvTool.open(t.name, t.ic, box);
         if (t.act === "sos") {
           var btn = document.createElement("button");
           btn.className = "btn red"; btn.textContent = "🆘 GO TO THE SOS BUTTON";
@@ -5265,8 +5270,8 @@ function ddBridgeApplyPhoto(){
 
 boot();
 </script>
-<script src="senses-web.js?v=20261229-web4"></script>
-<script src="sv-tools.js?v=20261229-sv2"></script>
+<script src="senses-web.js?v=20261229-web6"></script>
+<script src="sv-tools.js?v=20261229-sv3"></script>
 <script>
 /* Dec 27, 2026: if the senses engine itself could not load, the
    room must say so in plain words — never sit on "has not run yet"
@@ -5507,6 +5512,6 @@ setTimeout(function(){
 })();
 </script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122916);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122918);</script>
 </body>
 </html>

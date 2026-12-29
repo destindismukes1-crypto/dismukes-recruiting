@@ -521,6 +521,12 @@
       trendEl.textContent = per3 < -1.6 ? "⬇ FALLING — RAIN LEANS IN" : per3 > 1.6 ? "⬆ RISING — FAIR LEANS IN" : "➡ STEADY";
     }
     function paint(p){
+      /* Dec 29, 2026: Chrome's PressureSensor is the COMPUTER's
+         pressure, not the air's — its readings carry no numeric
+         pressure at all. A reading that isn't a number is no
+         reading: the CAN'T TELL face stays up, nothing NaN-born
+         is ever painted. */
+      if (typeof p !== "number" || isNaN(p)) { waitEl.style.display = "block"; return; }
       hpaEl.textContent = Math.round(p) + " hPa";
       var ang = Math.max(-88, Math.min(88, (p - 1000) / 50 * 88));
       needle.setAttribute("transform", "rotate(" + ang + " 140 150)");

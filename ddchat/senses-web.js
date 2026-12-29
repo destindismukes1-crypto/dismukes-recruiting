@@ -130,9 +130,16 @@
     }
   } catch (e) { /* no magnetometer road */ }
   try {
-    if ("Barometer" in window) {
-      var br = new Barometer({ frequency: 1 });
-      br.addEventListener("reading", function(){ S.pressure = br.pressure; if (S.pressLo == null || br.pressure < S.pressLo) S.pressLo = br.pressure; if (S.pressHi == null || br.pressure > S.pressHi) S.pressHi = br.pressure; });
+    /* Dec 29, 2026: try every pressure road the browser offers —
+       the generic-sensor Barometer where it exists, and
+       PressureSensor — but only a reading that carries a real
+       numeric pressure counts (Chrome's PressureSensor is the
+       computer's pressure and carries none, so its readings are
+       ignored and the sense stays honestly CAN'T TELL). */
+    var PSC = ("Barometer" in window) ? window.Barometer : (("PressureSensor" in window) ? window.PressureSensor : null);
+    if (PSC) {
+      var br = new PSC({ frequency: 1 });
+      br.addEventListener("reading", function(){ if (typeof br.pressure !== "number" || isNaN(br.pressure)) return; S.pressure = br.pressure; if (S.pressLo == null || br.pressure < S.pressLo) S.pressLo = br.pressure; if (S.pressHi == null || br.pressure > S.pressHi) S.pressHi = br.pressure; });
       br.addEventListener("error", function(){ S.pressure = null; });
       br.start();
     }
@@ -391,7 +398,7 @@
   function need(what){ return [CT, what]; }
   function sun(){ return S.loc ? sunAltAz(new Date(), S.loc.lat, S.loc.lon) : null; }
   var REG = [
-    ["LIGHT", function(){ return S.light != null ? [W, fmt(S.light, 0) + " lux on the light sensor"] : need("this browser gives the page no light sensor — the app reads it"); }],
+    ["LIGHT", function(){ return S.light != null ? [W, fmt(S.light, 0) + " lux on the light sensor"] : need("this browser gives the page no light sensor"); }],
     ["SOUND LEVEL", function(){ return S.mic.on ? [W, fmt(S.mic.level, 0) + " dB under full blast (mic live)"] : need("tap START LISTENING — the mic is the owner's tap, like the app"); }],
     ["SOUND SIGHT", function(){ return S.mic.on && S.mic.pitch ? [W, "loudest pitch " + fmt(S.mic.pitch, 0) + " Hz"] : need(S.mic.on ? "no clear pitch in the room right now" : "tap START LISTENING first"); }],
     ["SOUND MAP", function(){ return S.mic.on && S.mic.band ? [W, "the sound leans on " + S.mic.band] : need(S.mic.on ? "not enough sound to map yet" : "tap START LISTENING first"); }],
@@ -406,7 +413,7 @@
     ["GRAVITY", function(){ return S.g != null ? [W, fmt(S.g, 2) + " m/s² pulling on this phone"] : need("this browser shares no motion sensor with the page"); }],
     ["QUAKE SENSE", function(){ return S.steady != null ? [W, S.steady ? "the ground under the phone reads STEADY" : "the phone is MOVING"] : need("needs a few seconds of motion readings"); }],
     ["PLUMB TRUE", function(){ return S.tilt != null ? [W, "tilt " + fmt(S.tilt, 0) + "° off upright"] : need("this browser shares no tilt with the page"); }],
-    ["EARTH'S FIELD", function(){ return S.mag != null ? [W, fmt(S.mag, 0) + " µT of field at the phone"] : need("this browser gives the page no magnetometer — the app reads it"); }],
+    ["EARTH'S FIELD", function(){ return S.mag != null ? [W, fmt(S.mag, 0) + " µT of field at the phone"] : need("this browser gives the page no magnetometer"); }],
     ["METAL SENSE", function(){ return S.mag != null ? [W, "field steady at " + fmt(S.mag, 0) + " µT — a jump would name metal"] : need("needs the field first — no magnetometer road here"); }],
     ["HEADING", function(){ return S.heading != null ? [W, fmt(S.heading, 0) + "° — pointing " + compass(S.heading)] : need("this browser shares no compass heading until motion is allowed"); }],
     ["THE HORIZON", function(){ return S.tilt != null ? [W, "the phone's tilt is the horizon's tilt here: " + fmt(S.tilt, 0) + "°"] : need("needs the tilt first"); }],
