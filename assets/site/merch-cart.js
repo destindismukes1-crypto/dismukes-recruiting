@@ -113,6 +113,13 @@
       btn.className = 'dd-addcart'; btn.type = 'button'; btn.textContent = '🛒 ADD TO CART';
       var anchor = document.querySelector('.notebox') || priceEl;
       anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+      /* Dec 29, 2026 — MAKE IT YOURS: one small line under the buy area
+         of every item page, into the custom photo door. */
+      var cust = document.createElement('a');
+      cust.href = '/merch/custom/';
+      cust.textContent = '📷 WANT YOUR OWN PHOTO ON ONE? MAKE IT YOURS →';
+      cust.style.cssText = 'display:block;text-align:center;margin:10px 0 2px;color:#39FF14;font-weight:800;font-size:16px;text-decoration:underline;';
+      btn.parentNode.insertBefore(cust, btn.nextSibling);
       btn.addEventListener('click', function () {
         var on = document.querySelector('#sizes button.on');
         var ss = sizeSet(slug);
@@ -145,17 +152,21 @@
           return '<option' + (s === it.size ? ' selected' : '') + '>' + s + '</option>';
         }).join('') + '</select>';
       }
+      var isCustom = /^custom-/.test(it.slug);
       html += '<div class="dd-crow">' +
         (it.img ? '<img src="' + it.img + '" alt="">' : '') +
-        '<div><div class="dd-cname">' + it.name + '</div>' + sel +
+        '<div><div class="dd-cname">' + it.name + '</div>' +
+        (isCustom ? '<div style="font-size:14px;line-height:1.45;color:#FFD54F;margin-top:4px;">📷 YOUR PHOTO: after you order, text your photo + your name to <b>(423) 523-0228</b> so it matches this order. DD confirms by text before it\'s made.</div>' : '') + sel +
         '<div class="dd-qty"><button data-dec="' + idx + '">−</button><b>' + it.qty + '</b><button data-inc="' + idx + '">+</button></div></div>' +
         '<div class="dd-cline"><div class="dd-cprice">' + money(it.price * it.qty) + '</div>' +
         '<button class="dd-rm" data-rm="' + idx + '">✖ REMOVE</button></div></div>';
     });
     var t = total(c);
+    var hasCustom = c.some(function (it) { return /^custom-/.test(it.slug); });
     var order = 'MY ORDER — DISMUKES RECRUITING MERCH\n' + c.map(function (it) {
       return '• ' + it.name + (it.size ? ' — Size ' + it.size : '') + ' ×' + it.qty + ' — ' + money(it.price * it.qty);
-    }).join('\n') + '\nTOTAL: ' + money(t);
+    }).join('\n') + '\nTOTAL: ' + money(t) +
+      (hasCustom ? '\nCUSTOM PHOTO: I will text my photo + my name to (423) 523-0228 so it matches this order.' : '');
     html += '<div class="dd-totalrow">YOUR TOTAL: <span>' + money(t) + '</span></div>';
     if (STRIPE_LINK) {
       html += '<a class="dd-bigbtn" href="' + STRIPE_LINK + '" target="_blank" rel="noopener">💳 PAY BY CARD (STRIPE)</a>' +
@@ -167,6 +178,7 @@
       '<p class="step">No card machine, no middleman. You send the money straight to DD:</p>' +
       '<p class="step"><span class="n">1.</span> Send your total — <b>' + money(t) + '</b> — on <b>Cash App: $dismukes2</b> or <b>Chime: $DDBABY12</b>. Put your order in the payment note — tap COPY MY ORDER above and paste it in.</p>' +
       '<p class="step"><span class="n">2.</span> Text your name + mailing address to <b>(423) 523-0228</b> so DD knows where it goes.</p>' +
+      (hasCustom ? '<p class="step">📷 <b>Got a CUSTOM piece in this order?</b> Text your photo + your name to <b>(423) 523-0228</b> too — that\'s how DD matches your photo to your order.</p>' : '') +
       '<p class="step"><span class="n">3.</span> DD confirms your order by text before anything is made.</p>' +
       '<p class="shipdate">🚚 IT GETS SHIPPED TO YOU — YOUR ARRIVAL DATE COMES BY EMAIL.</p>' +
       '<button class="dd-clear" id="ddClear">clear the whole cart</button>';
