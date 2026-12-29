@@ -30,31 +30,7 @@
 <div id="hub" hidden>
 <p><a href="../command-center/">‹ Command Center</a></p>
 <h1>🧰 BUSINESS TOOLKIT</h1>
-<p class="sub">Everything Destin owns, reachable in one or two taps — now on his own domain.</p>
-
-<a class="door" href="../call-board/"><b>📞 Call Board</b><span>The Elite call script and every call note.</span></a>
-<a class="door" href="../pipeline/"><b>🧭 Dismukes Pipeline</b><span>Companies and hands, stage by stage. $0 signed until it isn't.</span></a>
-<a class="door" href="../pitch-tracker/"><b>🎯 Pitch Tracker</b><span>Who got pitched, who answered, who is never-again.</span></a>
-<a class="door" href="../deadlines/"><b>⏰ Deadlines Board</b><span>Every dated door, one board.</span></a>
-<a class="door" href="../vendor-doors/"><b>🚪 Vendor Doors</b><span>The vendor toolkit — every door and where it's parked.</span></a>
-<a class="door" href="https://dashboard.stripe.com"><b>💳 Stripe Dashboard</b><span>Where the real money, payouts, and payment links live. Stripe is the money rail — the boards here are the notebook; Stripe is the bank feed.</span></a>
-<a class="door" href="https://zapier.com"><b>⚡ Zapier</b><span>Destin's chosen automation tool — the repeats run there so they don't burn chat tokens.</span></a>
-
-<div class="card">
-<h2 style="margin-top:0">Automation starters</h2>
-<ul>
-<li>New lead added → send me a text reminder to call them</li>
-<li>Call logged → add a follow-up task for the next day</li>
-<li>Deadline 3 days out → buzz my phone</li>
-<li>New crew member marked Ready → add them to the match list</li>
-</ul>
-<p>These run in Zapier once they are switched on there — they do not need DD awake to fire.</p>
-</div>
-
-<div class="card">
-<h2 style="margin-top:0">The crew board</h2>
-<p>The named crew board itself — the hands and their details — stays in Destin's Muse toolkit, where it has always lived. It is not copied onto this domain. These pages carry the boards' working snapshots as of Dec 24, 2026; the living originals are in Muse.</p>
-</div>
+<div id="boardDoc"><p><strong>Loading your board\u2026</strong></p></div>
 </div>
 <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.</p>
 </main>
@@ -67,12 +43,23 @@
  var API="https://wwqorezsjerwpizvindp.supabase.co";
  var st=null; try{st=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");}catch(e){}
  function show(id){["gateCard","hub"].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=(x!==id);});}
+
+ function loadDoc(){
+  var box=document.getElementById("boardDoc");if(!box)return;
+  var NOTE="<p><strong>This board's notes no longer sit in the public page.</strong> They live in your private board store and load right here once the store is switched on. Nothing of this board is left in the page source.</p>";
+  fetch(API+"/rest/v1/network_board_docs?select=body_html&board=eq.toolkit",
+   {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
+  .then(function(r){return r.ok?r.json():null;})
+  .then(function(rows){
+    if(rows&&rows.length&&rows[0].body_html){box.innerHTML=rows[0].body_html;}
+    else box.innerHTML=NOTE;})
+  .catch(function(){box.innerHTML=NOTE;});}
  if(!st||!st.access_token||!st.user){show("gateCard");return;}
  fetch(API+"/rest/v1/network_profiles?select=kind&owner_id=eq."+encodeURIComponent(st.user.id),
   {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
  .then(function(r){return r.ok?r.json():null;})
  .then(function(rows){
-   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");}
+   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");loadDoc();}
    else show("gateCard");
  }).catch(function(){show("gateCard");});
 })();

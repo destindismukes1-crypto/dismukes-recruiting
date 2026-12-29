@@ -32,35 +32,7 @@
 <div id="hub" hidden>
 <p><a href="../command-center/">‹ Command Center</a></p>
 <h1>🧭 DISMUKES PIPELINE</h1>
-<p class="sub">Companies and hands, stage by stage. A snapshot of the board as of Dec 24, 2026; the living board lives in Muse.</p>
-<div class="strip">$0 signed · $0 received</div>
-
-<div class="card green">
-<h2 style="margin-top:0">Companies</h2>
-<div class="item"><b>Interested</b> <span class="tag warn">1 company</span>
-<p><strong>Elite Outdoor Services LLC</strong> — Tomball / Houston, TX. Osvaldo Rodriguez replied Dec 23, 2026: interested in the labor. Follow-up email sent Dec 23, 5:34 PM EST. Next step: Destin's personal call.</p></div>
-<div class="item"><b>Talking</b>
-<p>Nothing here yet.</p></div>
-<div class="item"><b>Signed</b>
-<p>Nothing here yet. $0 signed — that's the honest count.</p></div>
-<div class="item"><b>Working</b>
-<p>Nothing here yet.</p></div>
-</div>
-
-<div class="card">
-<h2 style="margin-top:0">Hands</h2>
-<div class="item"><b>Replied on Indeed — Houston interest</b> <span class="tag warn">7 hands · replies owed</span>
-<p>Richard Backman · Caleb Holloway · Hugh Troutt · Steven Fultz · Robert Nino · Anbrielle Salters · Dylon Doucet</p>
-<p>All seven answered the Houston / Elite interest message on Indeed, Dec 23, 2026. Replies on Indeed are owed to each of them. Contact stays private — it moves through Destin only.</p></div>
-<div class="item"><b>Placed</b>
-<p>Nothing here yet. $0 received — no worker has started through Dismukes yet.</p></div>
-</div>
-
-<div class="card">
-<h2 style="margin-top:0">Invoices</h2>
-<p>Invoices run DR-001, DR-002, and on. The rates in the agreement: <strong>$1,000 per worker who starts + $5 per qualified applicant</strong> — the company pays; workers never pay.</p>
-<p><strong>No invoices issued yet.</strong> $0 invoiced · $0 received.</p>
-</div>
+<div id="boardDoc"><p><strong>Loading your board\u2026</strong></p></div>
 </div>
 <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.</p>
 </main>
@@ -73,12 +45,23 @@
  var API="https://wwqorezsjerwpizvindp.supabase.co";
  var st=null; try{st=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");}catch(e){}
  function show(id){["gateCard","hub"].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=(x!==id);});}
+
+ function loadDoc(){
+  var box=document.getElementById("boardDoc");if(!box)return;
+  var NOTE="<p><strong>This board's notes no longer sit in the public page.</strong> They live in your private board store and load right here once the store is switched on. Nothing of this board is left in the page source.</p>";
+  fetch(API+"/rest/v1/network_board_docs?select=body_html&board=eq.pipeline",
+   {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
+  .then(function(r){return r.ok?r.json():null;})
+  .then(function(rows){
+    if(rows&&rows.length&&rows[0].body_html){box.innerHTML=rows[0].body_html;}
+    else box.innerHTML=NOTE;})
+  .catch(function(){box.innerHTML=NOTE;});}
  if(!st||!st.access_token||!st.user){show("gateCard");return;}
  fetch(API+"/rest/v1/network_profiles?select=kind&owner_id=eq."+encodeURIComponent(st.user.id),
   {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
  .then(function(r){return r.ok?r.json():null;})
  .then(function(rows){
-   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");}
+   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");loadDoc();}
    else show("gateCard");
  }).catch(function(){show("gateCard");});
 })();

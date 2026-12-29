@@ -313,7 +313,7 @@
       '<a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a>' +
       '<img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo">' +
       '<div class="dd-top-center"></div>' +
-      '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
+      '<a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network\'s people"><span aria-hidden="true">👷</span><small>People</small></a>' +
       '<span class="dd-top-keyslot"></span>' +
       '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>' +
       '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
@@ -422,6 +422,7 @@
         '<a class="tool-tile" href="/boards/"><span class="tt-ico" aria-hidden="true">🚪</span><span class="tt-name">ALL BOARDS</span></a>' +
         '<a class="tool-tile" href="/match-board/"><span class="tt-ico" aria-hidden="true">🎯</span><span class="tt-name">MATCH BOARD — OWNER</span></a>' +
         '<a class="tool-tile" href="/vendor-doors/"><span class="tt-ico" aria-hidden="true">🚪</span><span class="tt-name">VENDOR DOORS</span></a>' +
+        '<a class="tool-tile" href="/my-hawk/"><span class="tt-ico" aria-hidden="true">🦅</span><span class="tt-name">MY HAWK</span></a>' +
         '<a class="tool-tile" href="/command-center/"><span class="tt-ico" aria-hidden="true">🎛️</span><span class="tt-name">COMMAND CENTER</span></a>' +
         '<a class="tool-tile" href="/send-the-buzz/"><span class="tt-ico" aria-hidden="true">📣</span><span class="tt-name">SEND THE BUZZ</span></a>' +
         '</div>';
@@ -453,7 +454,8 @@
      owner never sees this button — he gets the gold key — and
      nobody ever sees both: the owner check runs first and this
      mount does nothing at all for the owner's row. Profiles with
-     no Ready Light on them (companies) get neither button. */
+     no Ready Light on them (companies) get the HIRING LIGHT in
+     this same seat instead (mountShellHiringLight, below). */
   function rpcPost(session, fn, body) {
     return fetch(API + "/rest/v1/rpc/" + fn, {
       method: "POST",
@@ -534,6 +536,50 @@
      network profile answers kind === "owner" — guests and members
      never get the element at all, not greyed out, not present. */
   /* Dec 24, 2026 (Destin): Command Center is NOT a bottom-bar door — it lives inside Me on the network. The shell bar never carries it. */
+
+  /* Dec 29, 2026 (Destin): the HIRING LIGHT — the company's seat on
+     shell pages, mirroring the Ready Light mount above. Where the
+     owner gets the gold key and a worker gets the Ready Light, a
+     company gets this seat instead: a door showing THEIR OWN hiring
+     state (network_profiles.hiring_open — lit green when ON, dim
+     when OFF), and its tap takes them into the network at Find a
+     Crew / My Picks (/network/?door=handshake — the network opens
+     the crew door for a company arriving on that link). The flip
+     switches live in the network (Company Profile + Find a Crew);
+     this seat only ever reads the signed-in company's own row.
+     Guests get nothing here — the Ready mount already paints the
+     sign-in door for them — and the owner/worker checks in the
+     other mounts keep the seat single: nobody ever sees two. */
+  function mountShellHiringLight() {
+    var slot = document.querySelector("#ddTopShell .dd-top-keyslot");
+    if (!slot || slot.querySelector(".dd-top-hiring")) return;
+    liveSession(false).then(function (session) {
+      if (!session) return null;
+      var q = "network_profiles?select=kind,hiring_open&owner_id=eq." +
+        encodeURIComponent(session.user.id);
+      return tableGet(session, q).catch(function (e) {
+        if (!e || !e.auth) throw e;
+        return liveSession(true).then(function (fresh) {
+          if (!fresh) return null;
+          return tableGet(fresh, q);
+        });
+      }).then(function (rows) {
+        if (!rows || !rows.length) return;
+        var row = rows[0];
+        if (row.kind !== "company") return;
+        if (slot.querySelector(".dd-top-hiring")) return;
+        var on = !!row.hiring_open;
+        var a = document.createElement("a");
+        a.className = "dd-top-hiring" + (on ? " dd-hiring-on" : "");
+        a.href = "/network/?door=handshake";
+        a.setAttribute("aria-label", on
+          ? "Hiring Light — yours is ON. Tap to go to Find a Crew."
+          : "Hiring Light — yours is OFF. Tap to go to Find a Crew — the switch is there and on your company profile.");
+        a.innerHTML = '<span aria-hidden="true">' + (on ? "🟢" : "⚪") + '</span><small>Hiring</small>';
+        slot.appendChild(a);
+      });
+    }).catch(function () { /* no seat filler: the bar stays as it was */ });
+  }
 
   /* Dec 24, 2026 (Destin): "Take the world off the bottom bar and put
      it up in the top bar — on the left, like a little world floating
@@ -714,6 +760,7 @@
     mountShellTools();
     mountShellOwnerKey();
     mountShellReadyLight();
+    mountShellHiringLight();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {

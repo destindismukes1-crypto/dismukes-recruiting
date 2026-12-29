@@ -35,40 +35,7 @@
 <div id="hub" hidden>
 <p><a href="../command-center/">‹ Command Center</a></p>
 <h1>🚪 VENDOR DOORS</h1>
-<p class="sub">Every vendor and supplier registration door — its status, its next step, and whose hand the next step is. A snapshot of the board as of Dec 24, 2026; the living board lives in Muse.</p>
-
-<div class="card red">
-<p style="margin:0"><strong>HARD RULE:</strong> No EIN, SSN, bank number, or signature ever appears on this page or in this toolkit. Those stay blank in every form — the work stops at that step and the field is filled by Destin's hand only. Nothing here submits a registration.</p>
-</div>
-
-<div class="card green">
-<h2 style="margin-top:0">Company Card — copy a line, never retype it</h2>
-<p class="kv"><b>Legal / taxpayer name</b> DESTIN ALEXANDER DISMUKES</p>
-<p class="kv"><b>Business name</b> DISMUKES RECRUITING</p>
-<p class="kv"><b>Entity type</b> Sole Proprietor / Individual</p>
-<p class="kv"><b>Business address</b> 1806 Wagon Wheel Dr Apt 8, Morristown, TN 37814</p>
-<p class="kv"><b>Portal email</b> destindismukes1@gmail.com</p>
-<p class="kv"><b>Business phone</b> (423) 523-9361</p>
-<p class="kv"><b>Website</b> dismukesrecruiting.com</p>
-<p class="kv"><b>NAICS codes</b> 561311 Employment Placement Agencies · 561320 Temporary Help Services</p>
-<p>Dismukes Recruiting is a staffing agency founded by Destin Dismukes, who brings about 13 years of industrial coatings experience. Workers from everywhere can apply free — the specialty is industrial painters, blasters, and coatings hands. The home office is Morristown, Tennessee only. It is a second-chance company: the founder's story is out front, and the site is plain and easy.</p>
-</div>
-
-<div class="card">
-<h2 style="margin-top:0">The doors</h2>
-<div class="item"><b>Arizona Procurement Portal</b> <span class="tag warn">PART 1 IN — PART 2 BY JAN 6</span>
-<p>Part 1 SUBMITTED and accepted Dec 23, 2026. Part 2 comes by emailed link, due by about Jan 6, 2027, or the registration restarts. Blocker: the saved password was rejected ("Invalid login or password") — Destin's hand: re-enter it exactly as created, or use "Lost your password?". Supplier ID, if any, is in Arizona's email only.</p></div>
-<div class="item"><b>Utah U3P / Bonfire</b> <span class="tag warn">PARKED AT ACTIVATION</span>
-<p>Account created for DISMUKES RECRUITING, NOT activated. Destin's hand: open the Bonfire activation email and set the password, or use Forgot password. Then office work finishes the vendor profile and parks at the EIN field — EIN is Destin's hand only.</p></div>
-<div class="item"><b>ColoradoVSS</b> <span class="tag stop">PORTAL OFFLINE</span>
-<p>The portal is OFFLINE — taken down by its vendor over a security issue. Nothing submitted; the packet is fully ready. Support: vsshelp@state.co.us. When it returns, the only step left is the EIN field, Destin's hand.</p></div>
-<div class="item"><b>SAM.gov</b> <span class="tag warn">PARKED AT HIS EIN STEP</span>
-<p>Not started. The registration is lined up and parks where Destin types the EIN himself.</p></div>
-<div class="item"><b>State supplier portals — IL · IN · MO · OH · WV · PA</b> <span class="tag warn">PARKED AT HIS EIN STEP</span>
-<p>Lined up, not started. Each one parks at Destin's EIN / signature step. West Virginia carries a $125 fee door — parked.</p></div>
-<div class="item"><b>PNC Bank</b> <span class="tag warn">WAITS ON PAPER</span>
-<p>Waits only on the filed, stamped Hamblen County assumed-name registration. Do NOT email Tiffany Clarke-White before that paper exists, and not without Destin's fresh word.</p></div>
-</div>
+<div id="boardDoc"><p><strong>Loading your board\u2026</strong></p></div>
 </div>
 <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.</p>
 </main>
@@ -81,12 +48,23 @@
  var API="https://wwqorezsjerwpizvindp.supabase.co";
  var st=null; try{st=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");}catch(e){}
  function show(id){["gateCard","hub"].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=(x!==id);});}
+
+ function loadDoc(){
+  var box=document.getElementById("boardDoc");if(!box)return;
+  var NOTE="<p><strong>This board's notes no longer sit in the public page.</strong> They live in your private board store and load right here once the store is switched on. Nothing of this board is left in the page source.</p>";
+  fetch(API+"/rest/v1/network_board_docs?select=body_html&board=eq.vendor-doors",
+   {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
+  .then(function(r){return r.ok?r.json():null;})
+  .then(function(rows){
+    if(rows&&rows.length&&rows[0].body_html){box.innerHTML=rows[0].body_html;}
+    else box.innerHTML=NOTE;})
+  .catch(function(){box.innerHTML=NOTE;});}
  if(!st||!st.access_token||!st.user){show("gateCard");return;}
  fetch(API+"/rest/v1/network_profiles?select=kind&owner_id=eq."+encodeURIComponent(st.user.id),
   {headers:{apikey:KEY,Authorization:"Bearer "+st.access_token}})
  .then(function(r){return r.ok?r.json():null;})
  .then(function(rows){
-   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");}
+   if(rows&&rows.length&&rows[0].kind==="owner"){show("hub");loadDoc();}
    else show("gateCard");
  }).catch(function(){show("gateCard");});
 })();
