@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Flip Yard — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;max-width:430px;margin:0 auto}
+ .cell{aspect-ratio:1;background:#1f5c2e;border-radius:6px;border:0;width:100%;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+ .cell.hint{background:#2e7d32}
+ .disc{width:80%;height:80%;border-radius:50%}
+ .disc.you{background:#111;border:3px solid #39FF14}
+ .disc.ai{background:#ECEFF1;border:3px solid #90A4AE}
+ .dot{width:26%;height:26%;border-radius:50%;background:#FFD21F88}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:12px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">FLIP YARD</h1>
+<p class="sub">Trap his discs between yours and the whole line flips to DD green-black.</p>
+<div id="wrap">
+<div class="hud"><span id="hudCount">YOU 2 · GRUMP 2</span><span id="hudTurn">YOUR MOVE</span></div>
+<div id="board"></div>
+<div id="msg">Tap a gold-dotted square to play.</div>
+<div class="overlay" id="menu"><h2>FLIP YARD</h2><p>The flip game. Set your black disc so his white discs sit trapped in a line between it and one of yours &mdash; the whole trapped line flips to your color. Gold dots mark your legal spots. Corners are gold: they can never be flipped. Most discs when the board fills takes the yard.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=8,board,over,busy;
+var boardEl=document.getElementById("board");
+var DIRS=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+function flipsFor(idx,side){
+ if(board[idx]!==0)return [];
+ var r=(idx/N)|0,c=idx%N,all=[];
+ DIRS.forEach(function(d){
+  var line=[],nr=r+d[0],nc=c+d[1];
+  while(nr>=0&&nr<N&&nc>=0&&nc<N&&board[nr*N+nc]===-side){line.push(nr*N+nc);nr+=d[0];nc+=d[1];}
+  if(line.length&&nr>=0&&nr<N&&nc>=0&&nc<N&&board[nr*N+nc]===side)all=all.concat(line);
+ });
+ return all;
+}
+function legalMoves(side){var out=[];for(var i=0;i<N*N;i++){var f=flipsFor(i,side);if(f.length)out.push({idx:i,flips:f});}return out;}
+function counts(){var y=0,a=0;board.forEach(function(v){if(v===1)y++;if(v===-1)a++;});return[y,a];}
+function render(){
+ boardEl.innerHTML="";
+ var moves=legalMoves(1),hint={};
+ moves.forEach(function(m){hint[m.idx]=1;});
+ for(var i=0;i<N*N;i++){(function(idx){
+  var b=document.createElement("button");b.className="cell"+(hint[idx]?" hint":"");
+  if(board[idx]!==0){var d=document.createElement("div");d.className="disc "+(board[idx]===1?"you":"ai");b.appendChild(d);}
+  else if(hint[idx]&&!over){var dot=document.createElement("div");dot.className="dot";b.appendChild(dot);}
+  b.addEventListener("click",function(){play(idx);});
+  boardEl.appendChild(b);})(i);}
+ var c=counts();
+ document.getElementById("hudCount").textContent="YOU "+c[0]+" · GRUMP "+c[1];
+}
+function msg(t){document.getElementById("msg").textContent=t;}
+function play(idx){
+ if(over||busy)return;
+ var f=flipsFor(idx,1);if(!f.length)return;
+ board[idx]=1;f.forEach(function(n){board[n]=1;});
+ render();msg("Flipped "+f.length+"! Grump thinking...");
+ if(gameOver())return;
+ busy=true;document.getElementById("hudTurn").textContent="GRUMP MOVING...";
+ setTimeout(aiTurn,560);
+}
+function aiTurn(){
+ if(over)return;
+ var moves=legalMoves(-1);
+ if(!moves.length){busy=false;document.getElementById("hudTurn").textContent="YOUR MOVE";msg("Grump has no move — he passes. Again!");if(gameOver())return;render();return;}
+ moves.forEach(function(m){var r=(m.idx/N)|0,c=m.idx%N;m.score=m.flips.length+(((r===0||r===7)&&(c===0||c===7))?14:(r===0||r===7||c===0||c===7)?3:0);});
+ moves.sort(function(a,b){return b.score-a.score;});
+ var pick=moves[0];
+ board[pick.idx]=-1;pick.flips.forEach(function(n){board[n]=-1;});
+ busy=false;document.getElementById("hudTurn").textContent="YOUR MOVE";render();
+ msg("Grump flipped "+pick.flips.length+". Your move.");
+ if(!legalMoves(1).length){msg("You have no move — you pass.");busy=true;setTimeout(aiTurn,700);}
+ gameOver();
+}
+function gameOver(){
+ var c=counts();
+ if(legalMoves(1).length||legalMoves(-1).length){if(c[0]+c[1]<64)return false;}
+ over=true;render();
+ var won=c[0]>c[1];
+ document.getElementById("endTitle").textContent=won?"THE YARD IS YOUR COLOR \u{1F3C6}":"THE YARD FLIPS AWAY";
+ document.getElementById("endText").textContent="Final discs — you "+c[0]+", grump "+c[1]+". "+(won?"Line by line, you took the whole board.":"He out-flipped you this time. Corners first, always.");
+ document.getElementById("end").style.display="flex";
+ return true;
+}
+function start(){
+ board=new Array(N*N).fill(0);
+ board[27]=-1;board[28]=1;board[35]=1;board[36]=-1;
+ over=false;busy=false;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("hudTurn").textContent="YOUR MOVE";msg("Tap a gold-dotted square to play.");render();
+}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+board=new Array(N*N).fill(0);board[27]=-1;board[28]=1;board[35]=1;board[36]=-1;over=true;render();
+})();
+</script>
+<script type="module" data-dd-game="flip-yard" data-dd-title="Flip Yard" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>

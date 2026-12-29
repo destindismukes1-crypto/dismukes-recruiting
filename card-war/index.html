@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Card War — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#14532d;border:3px solid #39FF14;border-radius:10px;padding:14px;min-height:430px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:12px}
+ .table{display:flex;align-items:center;justify-content:center;gap:16px;margin:12px 0}
+ .card{width:92px;height:130px;background:#fff;border-radius:10px;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 34px Arial,sans-serif;box-shadow:0 4px 10px #0008}
+ .card.red{color:#c62828}.card.back{background:#1a5c1a;color:#39FF14;font-size:15px;text-align:center;padding:6px}
+ .card.empty{background:#00000030;box-shadow:none;color:#ffffff44;font-size:15px}
+ .vs{font:900 20px Arial,sans-serif;color:#FFD21F}
+ .lab{text-align:center;font:700 13px Arial,sans-serif;color:#c8f7c0}
+ #msg{text-align:center;font:900 17px Arial,sans-serif;color:#FFD21F;min-height:24px;margin:10px 0}
+ #btns{text-align:center}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 17px Arial,sans-serif;padding:14px 28px;border-radius:12px;min-height:56px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">CARD WAR</h1>
+<p class="sub">Half the deck each. High card takes both — ties mean WAR.</p>
+<div id="wrap">
+<div class="hud"><span id="hudYou">YOUR CARDS 26</span><span id="hudGrump">GRUMP 26</span></div>
+<div class="lab">THE GRUMP&rsquo;S CARD</div>
+<div class="table"><div class="card empty" id="aiCard">?</div></div>
+<div class="table"><div class="vs">VS</div></div>
+<div class="table"><div class="card empty" id="youCard">?</div></div>
+<div class="lab">YOUR CARD</div>
+<div id="msg">Flip your top card.</div>
+<div id="btns"><button class="cbtn" id="bFlip">FLIP &#128293;</button></div>
+<div class="overlay" id="menu"><h2>CARD WAR</h2><p>The oldest duel in the deck. Tap FLIP: you and the grump throw your top cards. High card takes both. A tie declares WAR &mdash; three cards down, one up, winner takes the whole pile. Own every card, or hold more when 40 flips run out, and the deck is yours.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var SUITS=["\u2660","\u2665","\u2666","\u2663"],RANKS=["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
+var you,ai,flips,pot,over,busy;
+function cardHTML(c){
+ if(!c)return "?";
+ return "<div style='font-size:19px'>"+RANKS[c.v]+"</div><div>"+SUITS[c.s]+"</div>";
+}
+function render(){
+ document.getElementById("hudYou").textContent="YOUR CARDS "+you.length;
+ document.getElementById("hudGrump").textContent="GRUMP "+ai.length;
+ document.getElementById("bFlip").disabled=busy||over;
+}
+function showCard(el,c){
+ if(!c){el.className="card empty";el.innerHTML="?";return;}
+ el.className="card"+(c.s===1||c.s===2?" red":"");
+ el.innerHTML=cardHTML(c);
+}
+function endCheck(){
+ if(you.length===0)return end(false);
+ if(ai.length===0)return end(true);
+ if(flips>=40)return end(you.length>ai.length);
+ return false;
+}
+function flip(){
+ if(busy||over)return;
+ busy=true;pot=pot||[];
+ var yc=you.shift(),ac=ai.shift();
+ showCard(document.getElementById("youCard"),yc);
+ showCard(document.getElementById("aiCard"),ac);
+ pot.push(yc,ac);
+ if(yc.v>ac.v){you.push.apply(you,shuffle(pot));pot=[];flips++;msg("Your "+RANKS[yc.v]+" beats his "+RANKS[ac.v]+". Pile's yours.");done();}
+ else if(ac.v>yc.v){ai.push.apply(ai,shuffle(pot));pot=[];flips++;msg("His "+RANKS[ac.v]+" beats your "+RANKS[yc.v]+".");done();}
+ else{msg("\u{1FA96} WAR! Three down, one up...");setTimeout(war,900);}
+ render();
+}
+function war(){
+ if(you.length<4||ai.length<4){ // not enough cards for war: bigger stack wins the pot by default
+  if(you.length>=ai.length){you.push.apply(you,pot);msg("He can't field a war — the pile defaults to you!");}else{ai.push.apply(ai,pot);msg("You can't field a war — the pile defaults to him.");}
+  pot=[];flips++;done();render();return;
+ }
+ var potBefore=pot.length;
+ for(var i=0;i<3;i++){pot.push(you.shift());pot.push(ai.shift());}
+ var yc=you.shift(),ac=ai.shift();
+ showCard(document.getElementById("youCard"),yc);
+ showCard(document.getElementById("aiCard"),ac);
+ pot.push(yc,ac);
+ if(yc.v>ac.v){you.push.apply(you,shuffle(pot));pot=[];flips++;msg("WAR WON! Your "+RANKS[yc.v]+" takes a pile of "+(potBefore+8)+".");done();}
+ else if(ac.v>yc.v){ai.push.apply(ai,shuffle(pot));pot=[];flips++;msg("War lost. His "+RANKS[ac.v]+" takes the pile.");done();}
+ else{msg("DOUBLE WAR! Deeper we go...");setTimeout(war,900);}
+ render();
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function msg(t){document.getElementById("msg").textContent=t;}
+function done(){busy=false;render();endCheck();}
+function end(wonGame){over=true;document.getElementById("endTitle").textContent=wonGame?"THE DECK IS YOURS \u{1F3C6}":"THE GRUMP TAKES THE DECK";document.getElementById("endText").textContent="Final count — you "+you.length+", grump "+ai.length+" after "+flips+" flips. "+(wonGame?"Every card in the yard answers to you.":"Shuffle up and take it back.");document.getElementById("end").style.display="flex";}
+function start(){
+ var deck=[];for(var s=0;s<4;s++)for(var v=0;v<13;v++)deck.push({v:v,s:s});
+ shuffle(deck);you=deck.slice(0,26);ai=deck.slice(26);flips=0;pot=[];over=false;busy=false;
+ showCard(document.getElementById("youCard"),null);showCard(document.getElementById("aiCard"),null);
+ document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";
+ msg("Flip your top card.");render();
+}
+document.getElementById("bFlip").addEventListener("click",flip);
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+you=[];ai=[];flips=0;pot=[];over=true;busy=false;render();
+})();
+</script>
+<script type="module" data-dd-game="card-war" data-dd-title="Card War" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tile Match Yard — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+ .tile{aspect-ratio:1;background:#1f3a17;border:3px solid #39FF1455;border-radius:10px;font-size:clamp(19px,6vw,28px);display:flex;align-items:center;justify-content:center;cursor:pointer;width:100%}
+ .tile.sel{border-color:#FFD21F;background:#3a3417;transform:scale(1.05)}
+ .tile.gone{visibility:hidden}
+ .tile.blocked{opacity:.45}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:12px}
+ #btns{text-align:center;margin-top:8px}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 15px Arial,sans-serif;padding:11px 18px;border-radius:12px;min-height:50px;cursor:pointer}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">TILE MATCH YARD</h1>
+<p class="sub">A yard full of tool tiles. Clear them two at a time — if they can slide free.</p>
+<div id="wrap">
+<div class="hud"><span id="hudLeft">TILES 36</span><span id="hudScore">SCORE 0</span><span id="hudTime">&#9201; 0:00</span></div>
+<div id="board"></div>
+<div id="msg">Tap two matching tiles that are free on a side.</div>
+<div id="btns"><button class="cbtn" id="bShuffle">SHUFFLE THE REST &#128256;</button></div>
+<div class="overlay" id="menu"><h2>TILE MATCH YARD</h2><p>Thirty-six tiles, eighteen pairs of yard gear. A tile is FREE when its left or right side is open. Tap two free tiles that match and they clear the yard &mdash; boxed-in tiles have to wait their turn. Clear the whole yard as fast as you can. Stuck? Shuffle the rest, once a game.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var ICONS=["\u{1F529}","\u{1F527}","\u26CF","\u{1F528}","\u{1F9F0}","\u{1F5DC}","\u{1FA9A}","\u{1F691}","\u26D3","\u{1F9EA}","\u{1FAA3}","\u{1F6E2}","\u2699","\u{1F50B}","\u{1F526}","\u{1FA93}","\u{1F9E4}","\u{1F3D7}"];
+var COLS=6,ROWS=6,tiles,sel,score,t0,timer,over,shuffles;
+var boardEl=document.getElementById("board");
+function isFree(i){
+ if(!tiles[i])return false;
+ var r=(i/COLS)|0,c=i%COLS;
+ var leftOpen=c===0||!tiles[i-1],rightOpen=c===COLS-1||!tiles[i+1];
+ return leftOpen||rightOpen;
+}
+function build(){
+ var deck=[];
+ ICONS.forEach(function(ic){deck.push(ic);deck.push(ic);});
+ for(var i=deck.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=deck[i];deck[i]=deck[j];deck[j]=t;}
+ tiles=deck;sel=-1;shuffles=1;render();
+ document.getElementById("bShuffle").disabled=false;
+ document.getElementById("bShuffle").textContent="SHUFFLE THE REST \u{1F500} (1 left)";
+}
+function render(){
+ boardEl.innerHTML="";
+ tiles.forEach(function(ic,i){var b=document.createElement("button");
+  b.className="tile"+(ic?"":" gone")+(sel===i?" sel":"")+(ic&&!isFree(i)?" blocked":"");
+  b.textContent=ic||"";
+  (function(idx){b.addEventListener("click",function(){tap(idx);});})(i);
+  boardEl.appendChild(b);});
+ var left=tiles.filter(Boolean).length;
+ document.getElementById("hudLeft").textContent="TILES "+left;
+ document.getElementById("hudScore").textContent="SCORE "+score;
+}
+function tap(i){
+ if(over||!tiles[i])return;
+ if(!isFree(i)){document.getElementById("msg").textContent="That tile is boxed in — free its side first.";return;}
+ if(sel<0){sel=i;render();return;}
+ if(sel===i){sel=-1;render();return;}
+ if(tiles[sel]===tiles[i]){
+  var ic=tiles[i];tiles[sel]="";tiles[i]="";sel=-1;score+=20;render();
+  document.getElementById("msg").textContent="Pair of "+ic+" cleared! +20";
+  if(tiles.every(function(t){return !t;})){over=true;clearInterval(timer);var s=((Date.now()-t0)/1000)|0;document.getElementById("endTitle").textContent="YARD CLEARED! \u{1F3C6}";document.getElementById("endText").textContent="Every tile matched in "+((s/60)|0)+":"+("0"+(s%60)).slice(-2)+" for "+score+" points. Nothing left but clean concrete.";document.getElementById("end").style.display="flex";}
+ }else{score=Math.max(0,score-2);sel=i;render();document.getElementById("msg").textContent="No match — that one's your new pick.";}
+}
+document.getElementById("bShuffle").addEventListener("click",function(){
+ if(over||shuffles<=0)return;shuffles--;
+ var rest=tiles.filter(Boolean);
+ for(var i=rest.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=rest[i];rest[i]=rest[j];rest[j]=t;}
+ var k=0;tiles=tiles.map(function(t){return t?rest[k++]:"";});
+ sel=-1;render();
+ this.disabled=true;this.textContent="SHUFFLE SPENT";
+ document.getElementById("msg").textContent="The rest got shuffled.";
+});
+function fmt(s){return ((s/60)|0)+":"+("0"+(s%60)).slice(-2);}
+function start(){score=0;over=false;build();t0=Date.now();clearInterval(timer);timer=setInterval(function(){document.getElementById("hudTime").textContent="\u23F1 "+fmt(((Date.now()-t0)/1000)|0);},500);document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("msg").textContent="Tap two matching tiles that are free on a side.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;over=true;build();
+})();
+</script>
+<script type="module" data-dd-game="tile-match-yard" data-dd-title="Tile Match Yard" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>

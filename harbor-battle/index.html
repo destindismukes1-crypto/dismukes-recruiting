@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Harbor Battle — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:8px}
+ .glabel{font:900 14px Arial,sans-serif;color:#FFD21F;margin:10px 0 5px}
+ .grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-width:400px}
+ .cell{aspect-ratio:1;border-radius:4px;border:0;width:100%;padding:0;font-size:clamp(11px,3.6vw,17px);display:flex;align-items:center;justify-content:center}
+ .sea{background:#14456b}.sea.aim{cursor:pointer}.sea.aim:hover{background:#1d639e}
+ .hit{background:#8e1414}.miss{background:#263238}.ship{background:#4e7a3a}.sunk{background:#5a1616}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:12px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">HARBOR BATTLE</h1>
+<p class="sub">His fleet hides in the fog. Yours hides better. Sink him first.</p>
+<div id="wrap">
+<div class="hud"><span id="hudPhase">PLACE YOUR FLEET</span><span id="hudShips">SHIPS 0/3 SET</span></div>
+<div class="glabel">ENEMY WATERS — TAP TO FIRE</div>
+<div class="grid" id="enemyGrid"></div>
+<div class="glabel">YOUR HARBOR</div>
+<div class="grid" id="myGrid"></div>
+<div id="msg">Tap YOUR harbor: place a carrier (4), a tug (3), and a skiff (2) — each tap starts a ship, direction alternates.</div>
+<div class="overlay" id="menu"><h2>HARBOR BATTLE</h2><p>Place your three boats on your harbor grid &mdash; tap a square to drop the bow, ships run right or down (the arrow by your tap shows which). Then trade fire with the grump&rsquo;s hidden fleet: tap his waters to shoot. Red is a hit, dark is a miss. Sink all three of his before he sinks yours.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=8,FLEET=[4,3,2];
+var mine,enemy,myShots,aiShots,phase,placeIdx,horizontal,over,busy;
+var myEl=document.getElementById("myGrid"),enEl=document.getElementById("enemyGrid");
+function emptyGrid(){var g=[];for(var i=0;i<N*N;i++)g.push(0);return g;} // 0 water, 1 ship, 2 hit, 3 miss
+function canPlace(g,idx,len,horiz){
+ var r=(idx/N)|0,c=idx%N;
+ for(var i=0;i<len;i++){var cc=horiz?c+i:c,rr=horiz?r:r+i;if(cc>=N||rr>=N||g[rr*N+cc]!==0)return false;}
+ return true;
+}
+function doPlace(g,idx,len,horiz){var r=(idx/N)|0,c=idx%N;for(var i=0;i<len;i++){var cc=horiz?c+i:c,rr=horiz?r:r+i;g[rr*N+cc]=1;}}
+function aiPlace(){
+ enemy=emptyGrid();
+ FLEET.forEach(function(len){
+  var tries=0;
+  while(tries<300){var idx=(Math.random()*N*N)|0,horiz=Math.random()<0.5;if(canPlace(enemy,idx,len,horiz)){doPlace(enemy,idx,len,horiz);break;}tries++;}
+ });
+}
+function render(){
+ myEl.innerHTML="";enEl.innerHTML="";
+ for(var i=0;i<N*N;i++){
+  (function(idx){
+   var b=document.createElement("button");var v=mine[idx];
+   b.className="cell "+(v===1?"ship":v===2?"hit":v===3?"miss":"sea");
+   b.textContent=v===2?"\u{1F525}":v===3?"·":"";
+   b.addEventListener("click",function(){placeTap(idx);});
+   myEl.appendChild(b);
+   var e=document.createElement("button");var ev=myShots[idx];
+   e.className="cell "+(ev===2?"hit":ev===3?"miss":"sea")+(phase==="fire"?" aim":"");
+   e.textContent=ev===2?"\u{1F525}":ev===3?"·":"";
+   e.addEventListener("click",function(){fireTap(idx);});
+   enEl.appendChild(e);
+  })(i);
+ }
+ document.getElementById("hudPhase").textContent=over?"BATTLE OVER":phase==="place"?"PLACE YOUR FLEET":"FIRE AT WILL";
+ document.getElementById("hudShips").textContent="SHIPS "+placeIdx+"/3 SET";
+}
+function msg(t){document.getElementById("msg").textContent=t;}
+function placeTap(idx){
+ if(over||phase!=="place")return;
+ var len=FLEET[placeIdx];
+ if(canPlace(mine,idx,len,horizontal)){doPlace(mine,idx,len,horizontal);placeIdx++;horizontal=placeIdx%2===0;
+  if(placeIdx>=3){phase="fire";msg("Fleet set! Tap his waters to fire the first shot.");}
+  else msg("Ship down. Next one runs "+(horizontal?"RIGHT":"DOWN")+" — tap its bow.");
+ }else{horizontal=!horizontal;msg("Won't fit there — direction flipped to "+(horizontal?"RIGHT":"DOWN")+". Tap again.");}
+ render();
+}
+function shipSunk(g,shots,idx){
+ // flood from idx over hit cells; sunk if all connected ship cells hit
+ var seen={},q=[idx];seen[idx]=1;var cells=[];
+ while(q.length){var cur=q.pop();cells.push(cur);var r=(cur/N)|0,c=cur%N;
+  [[-1,0],[1,0],[0,-1],[0,1]].forEach(function(d){var nr=r+d[0],nc=c+d[1];if(nr<0||nr>=N||nc<0||nc>=N)return;var n=nr*N+nc;if(!seen[n]&&(g[n]===1||shots[n]===2)){seen[n]=1;q.push(n);}});}
+ return cells.every(function(n){return shots[n]===2||(g===mine&&aiShots[n]===2);});
+}
+function fireTap(idx){
+ if(over||busy||phase!=="fire"||myShots[idx]!==0)return;
+ busy=true;
+ if(enemy[idx]===1){myShots[idx]=2;var sunk=shipSunk(enemy,myShots,idx);msg(sunk?"\u{1F525} SUNK HER! A whole boat goes down!":"\u{1F525} HIT! Right in the hull.");}
+ else{myShots[idx]=3;msg("Splash. Miss.");}
+ render();
+ if(enemy.every(function(v,i){return v!==1||myShots[i]===2;})){end(true);return;}
+ setTimeout(aiFire,750);
+}
+var aiTargets=[];
+function aiFire(){
+ if(over)return;
+ var idx;
+ if(aiTargets.length){idx=aiTargets.shift();}
+ else{do{idx=(Math.random()*N*N)|0;}while(aiShots[idx]!==0);}
+ if(mine[idx]===1){aiShots[idx]=2;msg("He HIT your fleet! "+(shipSunk(mine,aiShots,idx)?"One of your boats is SUNK.":""));
+  var r=(idx/N)|0,c=idx%N;
+  [[-1,0],[1,0],[0,-1],[0,1]].forEach(function(d){var nr=r+d[0],nc=c+d[1];if(nr>=0&&nr<N&&nc>=0&&nc<N&&aiShots[nr*N+nc]===0)aiTargets.push(nr*N+nc);});
+ }
+ else{aiShots[idx]=3;msg("His shot splashes wide. Your fire.");}
+ busy=false;render();
+ if(mine.every(function(v,i){return v!==1||aiShots[i]===2;}))end(false);
+}
+function end(wonGame){over=true;render();document.getElementById("endTitle").textContent=wonGame?"HARBOR CLEARED \u{1F3C6}":"YOUR FLEET IS DOWN";document.getElementById("endText").textContent=wonGame?"All three of his boats sleep with the fishes. The harbor flies your flag.":"He found every boat. Next tide, hide them meaner.";document.getElementById("end").style.display="flex";}
+function start(){mine=emptyGrid();myShots=emptyGrid();aiShots=emptyGrid();aiTargets=[];aiPlace();phase="place";placeIdx=0;horizontal=true;over=false;busy=false;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";msg("Tap YOUR harbor: first ship runs RIGHT — tap its bow.");render();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+mine=emptyGrid();myShots=emptyGrid();aiShots=emptyGrid();enemy=emptyGrid();phase="place";placeIdx=0;horizontal=true;over=true;busy=false;render();
+})();
+</script>
+<script type="module" data-dd-game="harbor-battle" data-dd-title="Harbor Battle" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>

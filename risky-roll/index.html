@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Risky Roll — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#14532d;border:3px solid #39FF14;border-radius:10px;padding:16px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .scores{display:flex;gap:10px;justify-content:space-between;margin-bottom:12px}
+ .score{flex:1;background:#00000038;border:2px solid #39FF1455;border-radius:10px;padding:10px;text-align:center;font:900 17px Arial,sans-serif;color:#fff}
+ .score small{display:block;font-size:12px;color:#c8f7c0}
+ #die{width:92px;height:92px;margin:8px auto;background:#fff;border-radius:16px;color:#111;display:flex;align-items:center;justify-content:center;font-size:56px;box-shadow:0 4px 12px #0009}
+ #pot{text-align:center;font:900 19px Arial,sans-serif;color:#FFD21F;margin:6px 0}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#fff;min-height:24px;margin:8px 0}
+ #btns{display:flex;gap:10px;justify-content:center}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 17px Arial,sans-serif;padding:14px 24px;border-radius:12px;min-height:56px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">RISKY ROLL</h1>
+<p class="sub">One die, all nerve. Bank your points before the 1 takes them.</p>
+<div id="wrap">
+<div class="scores"><div class="score"><small>YOU</small><span id="youScore">0</span></div><div class="score"><small>TARGET</small>100</div><div class="score"><small>GRUMP</small><span id="aiScore">0</span></div></div>
+<div id="die">⚀</div>
+<div id="pot">POT 0</div>
+<div id="msg">Your roll. Push your luck.</div>
+<div id="btns"><button class="cbtn" id="bRoll">ROLL &#127922;</button><button class="cbtn" id="bBank">BANK &#128176;</button></div>
+<div class="overlay" id="menu"><h2>RISKY ROLL</h2><p>Roll the die and the pot grows by what you roll &mdash; but roll a 1 and the whole pot BUSTS to zero. Bank anytime to lock the pot into your score and pass the die. The grump plays greedy to about 20 a turn. First to 100 banked points wins. Nerve or greed &mdash; pick right.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var FACES=["","⚀","⚁","⚂","⚃","⚄","⚅"];
+var you,ai,pot,over,busy;
+function render(){
+ document.getElementById("youScore").textContent=you;
+ document.getElementById("aiScore").textContent=ai;
+ document.getElementById("pot").textContent="POT "+pot;
+ document.getElementById("bRoll").disabled=busy||over;
+ document.getElementById("bBank").disabled=busy||over||pot===0;
+}
+function msg(t){document.getElementById("msg").textContent=t;}
+function rollDie(){return 1+((Math.random()*6)|0);}
+function showDie(v){document.getElementById("die").textContent=FACES[v];}
+document.getElementById("bRoll").addEventListener("click",function(){
+ if(busy||over)return;
+ var v=rollDie();showDie(v);
+ if(v===1){pot=0;msg("A ONE! The pot busts. Grump's die...");render();busy=true;setTimeout(aiTurn,1000);}
+ else{pot+=v;msg("Rolled "+v+". Pot's at "+pot+" — roll again or bank?");render();}
+});
+document.getElementById("bBank").addEventListener("click",function(){
+ if(busy||over||pot===0)return;
+ you+=pot;msg("Banked "+pot+"! Your score: "+you+". Grump's die...");pot=0;render();
+ if(you>=100)return end(true);
+ busy=true;setTimeout(aiTurn,1000);
+});
+function aiTurn(){
+ if(over)return;
+ var aiPot=0,guard=0;
+ (function step(){
+  if(over)return;
+  var v=rollDie();showDie(v);guard++;
+  if(v===1){msg("Grump rolled a 1 — his pot busts! Your die.");busy=false;render();return;}
+  aiPot+=v;
+  if(aiPot>=20||ai+aiPot>=100){ai+=aiPot;msg("Grump banks "+aiPot+". His score: "+ai+". Your die.");busy=false;render();if(ai>=100)end(false);return;}
+  msg("Grump's pot is at "+aiPot+" and he's still rolling...");
+  if(guard<12)setTimeout(step,620);
+ })();
+}
+function end(youWon){over=true;render();document.getElementById("endTitle").textContent=youWon?"FIRST TO 100 \u{1F3C6}":"GRUMP BANKS THE WIN";document.getElementById("endText").textContent="Final — you "+you+", grump "+ai+". "+(youWon?"Nerve and timing. The pot respects you.":"Greed is a teacher. Roll again and charge tuition to him.");document.getElementById("end").style.display="flex";}
+function start(){you=0;ai=0;pot=0;over=false;busy=false;showDie(1);document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";msg("Your roll. Push your luck.");render();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+you=0;ai=0;pot=0;over=true;busy=false;render();
+})();
+</script>
+<script type="module" data-dd-game="risky-roll" data-dd-title="Risky Roll" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>

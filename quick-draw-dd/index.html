@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Quick Draw DD — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#1a120b;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:14px;display:none}
+ .cbtn{border:3px solid #FFD21F;background:rgba(90,16,16,.85);color:#fff;font:900 20px Arial,sans-serif;padding:15px 34px;border-radius:14px;min-height:62px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">QUICK DRAW DD</h1>
+<p class="sub">High noon in the yard. Wait for the word... then DRAW.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="560"></canvas>
+<div class="hud"><span id="hudScore">WINS 0</span><span id="hudRound">DUEL 1/5</span><span id="hudBest">BEST —</span></div>
+<button class="cbtn ctl" id="drawBtn" style="display:none">&#128165; DRAW!</button>
+<div class="overlay" id="menu"><h2>QUICK DRAW DD</h2><p>Face down the grump at high noon. Stare at the screen and WAIT &mdash; the second the word DRAW! flashes, smash the DRAW button. Too early is a foul and the duel is his. Beat his draw time to win the duel. Five duels make a match &mdash; fastest hand takes the yard.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=560;
+var state,wins,round,best,goAt,grumpTime,over,waitTimer,resultMsg,resultCol;
+function reset(){wins=0;round=1;best=null;over=false;}
+function draw(){
+ ctx.fillStyle="#1a120b";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#c98f3d";ctx.fillRect(0,H-120,W,120);
+ ctx.fillStyle="#87CEEB";ctx.fillRect(0,0,W,130);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(70,58,30,0,7);ctx.fill();
+ ctx.fillStyle="#5d4037";ctx.fillRect(150,130,16,310);ctx.fillRect(350,130,16,310);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(140,300,34,0,7);ctx.fill();
+ ctx.fillStyle="#04150a";ctx.font="900 17px Arial";ctx.fillText("DD",128,306);
+ ctx.fillStyle="#90A4AE";ctx.fillRect(96,318,88,110);
+ ctx.fillStyle="#c62828";ctx.beginPath();ctx.arc(370,300,34,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.font="900 15px Arial";ctx.fillText("GRUMP",338,306);
+ ctx.fillStyle="#37474f";ctx.fillRect(326,318,88,110);
+ ctx.fillStyle="#fff";ctx.textAlign="center";
+ if(state==="wait"){ctx.font="900 34px Arial";ctx.fillStyle="#ECEFF1";ctx.fillText("WAIT FOR IT...",W/2,200);}
+ else if(state==="go"){ctx.font="900 64px Arial";ctx.fillStyle="#FF5252";ctx.fillText("DRAW!",W/2,205);}
+ else if(state==="done"){ctx.font="900 27px Arial";ctx.fillStyle=resultCol;ctx.fillText(resultMsg,W/2,195);}
+ else if(state==="ready"){ctx.font="900 24px Arial";ctx.fillStyle="#FFD21F";ctx.fillText("DUEL "+round+" — GET READY",W/2,200);}
+ ctx.textAlign="left";
+ document.getElementById("hudScore").textContent="WINS "+wins;
+ document.getElementById("hudRound").textContent="DUEL "+Math.min(round,5)+"/5";
+ document.getElementById("hudBest").textContent="BEST "+(best===null?"—":best+"ms");
+}
+function loop(){draw();requestAnimationFrame(loop);}
+function newDuel(){
+ state="wait";draw();
+ document.getElementById("drawBtn").style.display="block";
+ waitTimer=setTimeout(function(){state="go";goAt=Date.now();grumpTime=260+Math.random()*260;},1200+Math.random()*2800);
+}
+function press(){
+ if(over)return;
+ if(state==="wait"){clearTimeout(waitTimer);state="done";resultMsg="TOO SOON — FOUL! Duel to the grump.";resultCol="#FF5252";next();}
+ else if(state==="go"){
+  var t=Date.now()-goAt;
+  if(t<grumpTime){wins++;if(best===null||t<best)best=t;state="done";resultMsg="YOU DREW IN "+t+"ms — grump needed "+Math.round(grumpTime)+"ms!";resultCol="#39FF14";}
+  else{state="done";resultMsg="GRUMP DREW IN "+Math.round(grumpTime)+"ms — you took "+t+"ms.";resultCol="#FF5252";}
+  next();
+ }
+}
+function next(){
+ setTimeout(function(){
+  round++;
+  if(round>5){over=true;document.getElementById("endTitle").textContent=wins>=3?"FASTEST HAND IN THE YARD \u{1F3C6}":"THE GRUMP OUTDREW YOU";document.getElementById("endText").textContent="You won "+wins+" of 5 duels"+(best!==null?", best draw "+best+"ms":"")+". "+(wins>=3?"High noon belongs to DD.":"His hand is quick — yours can be quicker.");document.getElementById("end").style.display="flex";document.getElementById("drawBtn").style.display="none";return;}
+  newDuel();
+ },2100);
+}
+document.getElementById("drawBtn").addEventListener("pointerdown",function(e){e.preventDefault();press();});
+function start(){reset();state="ready";document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";setTimeout(newDuel,900);}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();state="ready";loop();
+})();
+</script>
+<script type="module" data-dd-game="quick-draw-dd" data-dd-title="Quick Draw DD" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>

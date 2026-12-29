@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Math Dash — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:16px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:8px}
+ #bar{height:14px;background:#263238;border-radius:7px;overflow:hidden;margin-bottom:14px}
+ #fill{height:100%;background:#39FF14;width:100%}
+ #q{text-align:center;font:900 44px Arial,sans-serif;color:#fff;margin:16px 0 6px}
+ #story{text-align:center;font:700 16px Arial,sans-serif;color:#c8f7c0;min-height:22px}
+ #answers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+ .ans{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#fff;font:900 26px Arial,sans-serif;padding:18px;border-radius:14px;min-height:72px;cursor:pointer}
+ .ans.good{background:#39FF14;color:#04150a}.ans.bad{background:#8e1414;border-color:#FF5252}
+ #streak{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;margin-top:12px;min-height:22px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">MATH DASH</h1>
+<p class="sub">Real yard math — pay, gallons, hours — against the clock.</p>
+<div id="wrap">
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudQ">QUESTION 1</span><span id="hudTime">&#9201; 60</span></div>
+<div id="bar"><div id="fill"></div></div>
+<div id="q">? + ?</div>
+<div id="story"></div>
+<div id="answers"></div>
+<div id="streak"></div>
+<div class="overlay" id="menu"><h2>MATH DASH</h2><p>Sixty seconds of yard math: crew pay, per diem, gallons, hours. Tap the right answer fast &mdash; right answers pay points and a little time, wrong ones cost time. Streaks multiply. This is the math that keeps a crew paid right.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var score,qNum,timeLeft,streak,over,timer,answer,busy,unit="$";
+var answersEl=document.getElementById("answers");
+function R(a,b){return a+((Math.random()*(b-a+1))|0);}
+function question(){
+ var kind=R(0,3),a,b,ans,q,st;
+ if(kind===0){a=R(4,28);b=R(3,14);ans=a*b;q=a+" \u00D7 "+b;st=a+" hands at $"+b+" a head for the day — what's the total?";}
+ else if(kind===1){a=R(20,95);b=R(2,9);ans=a*b;q=a+" \u00D7 "+b;st="Per diem is $"+a+" a day for "+b+" days. Total per diem?";}
+ else if(kind===2){a=R(40,300);b=R(5,45);ans=a-b;q=a+" \u2212 "+b;st="The check was $"+a+" and the supply house took $"+b+". What's left?";}
+ else{a=R(12,60)*2;b=2;ans=a/b;q=a+" \u00F7 "+b;st=a+" gallons split even between 2 rigs. Each rig gets?";}
+ unit=kind===3?" gal":"$";
+ answer=ans;
+ document.getElementById("q").textContent=q+" = ?";
+ document.getElementById("story").textContent=st;
+ var opts={};opts[ans]=1;
+ var guard=0;
+ while(Object.keys(opts).length<4&&guard<50){guard++;var off=[-10,-5,-2,-1,1,2,5,10][R(0,7)]*R(1,2);var v=ans+off;if(v>=0)opts[v]=1;}
+ answersEl.innerHTML="";
+ Object.keys(opts).map(Number).sort(function(){return Math.random()-0.5;}).forEach(function(v){
+  var btn=document.createElement("button");btn.className="ans";btn.textContent=(unit==="$"?"$":"")+v+(unit===" gal"?" gal":"");
+  btn.addEventListener("click",function(){pick(btn,v);});
+  answersEl.appendChild(btn);
+ });
+ document.getElementById("hudQ").textContent="QUESTION "+qNum;
+}
+function pick(btn,v){
+ if(over||busy)return;busy=true;
+ if(v===answer){streak++;var pts=10+Math.min(streak,5)*2;score+=pts;timeLeft=Math.min(75,timeLeft+2);btn.classList.add("good");document.getElementById("streak").textContent="\u{1F525} Streak "+streak+" — +"+pts+" pts, +2s";}
+ else{streak=0;timeLeft-=4;btn.classList.add("bad");document.getElementById("streak").textContent="Wrong — the answer was "+(unit==="$"?"$":"")+answer+(unit===" gal"?" gal":"")+". \u22124s";}
+ upd();
+ setTimeout(function(){if(!over){qNum++;busy=false;question();}},650);
+}
+function upd(){
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudTime").textContent="\u23F1 "+Math.max(0,Math.ceil(timeLeft));
+ document.getElementById("fill").style.width=Math.max(0,timeLeft/75*100)+"%";
+ document.getElementById("fill").style.background=timeLeft<12?"#FF5252":"#39FF14";
+}
+function end(){over=true;clearInterval(timer);document.getElementById("endTitle").textContent="CLOCK'S DEAD";document.getElementById("endText").textContent="You answered "+(qNum-1)+" questions for "+score+" points. "+(score>=260?"Payroll brain — nobody's check comes up short on your watch.":score>=150?"Sharp. The books balance.":"The numbers will come. Run it again.");document.getElementById("end").style.display="flex";}
+function start(){
+ score=0;qNum=1;timeLeft=60;streak=0;over=false;busy=false;
+ document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";
+ document.getElementById("streak").textContent="";
+ question();upd();
+ clearInterval(timer);var last=Date.now();
+ timer=setInterval(function(){var now=Date.now();timeLeft-=(now-last)/1000;last=now;if(timeLeft<=0){timeLeft=0;upd();end();}else upd();},200);
+}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;qNum=1;timeLeft=60;streak=0;over=true;question();upd();
+})();
+</script>
+<script type="module" data-dd-game="math-dash" data-dd-title="Math Dash" src="../assets/dd-game-server.js?v=2026122925"></script>
+</body>
+</html>
