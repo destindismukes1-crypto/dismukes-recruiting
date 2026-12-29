@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sign Slide — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">SIGN SLIDE</h1>
+<p class="sub">The shop sign fell apart into 15 tiles. Slide them home till it reads right.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="520"></canvas>
+<div class="hud"><span id="hudScore">MOVES 0</span><span>SIGN SLIDE</span></div>
+<div id="grid" style="position:absolute;left:6%;right:6%;top:12%;bottom:6%;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;z-index:4"></div>
+<style>#grid .tile{background:#12330a;border:3px solid #39FF14;color:#fff;font:900 34px Arial,sans-serif;border-radius:12px;cursor:pointer;min-height:56px}
+#grid .tile.blank{background:transparent;border:3px dashed #2a4a2a;cursor:default}</style>
+<div class="overlay" id="menu"><h2>SIGN SLIDE</h2><p>Tap a tile next to the empty space to slide it. Put every letter back in order - D-I-S-M-U-K-E-S R-E-C-R-U-I-T across the rows - and the sign is raised. Fewest moves wins.</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var N=4,tiles=[],moves=0,won=false;
+var grid=document.getElementById("grid");
+function solved(){return tiles.every(function(t,i){return t===i;});}
+function shuffle(){
+ tiles=[];for(var i=0;i<16;i++)tiles.push(i);
+ do{for(var i=15;i>0;i--){var j=(Math.random()*(i+1))|0;var t=tiles[i];tiles[i]=tiles[j];tiles[j]=t;}
+ }while(!solvable()||solved());
+ moves=0;won=false;paint();
+}
+function solvable(){var inv=0;for(var i=0;i<16;i++)for(var j=i+1;j<16;j++)if(tiles[i]!==15&&tiles[j]!==15&&tiles[j]<tiles[i])inv++;
+ var blankRow=N-((tiles.indexOf(15)/N)|0);return (inv+blankRow)%2===1;}
+var LABELS=["D","I","S","M","U","K","E","S","R","E","C","R","U","I","T",""];
+function paint(){
+ grid.innerHTML="";
+ tiles.forEach(function(t,i){
+  var d=document.createElement("button");
+  d.className="tile"+(t===15?" blank":"");
+  d.textContent=t===15?"":LABELS[t];
+  d.setAttribute("aria-label",t===15?"Empty space":"Tile "+LABELS[t]);
+  d.addEventListener("click",function(){tap(i);});
+  grid.appendChild(d);});
+ document.getElementById("hudScore").textContent="MOVES "+moves;
+}
+function tap(i){
+ if(won)return;
+ var z=tiles.indexOf(15);
+ var zx=z%N,zy=(z/N)|0,ix=i%N,iy=(i/N)|0;
+ if(Math.abs(zx-ix)+Math.abs(zy-iy)!==1)return;
+ tiles[z]=tiles[i];tiles[i]=15;moves++;paint();
+ if(solved()){won=true;setTimeout(function(){
+  document.getElementById("endTitle").textContent="SIGN RAISED!";
+  document.getElementById("endText").textContent="DISMUKES RECRUITING, spelled out in "+moves+" moves. The whole road can read it now.";
+  document.getElementById("end").style.display="flex";},250);}
+}
+function start(){document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";shuffle();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+shuffle();
+})();
+
+</script>
+<script type="module" data-dd-game="sign-slide" data-dd-title="Sign Slide" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

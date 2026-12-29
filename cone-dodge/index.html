@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cone Dodge — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">CONE DODGE</h1>
+<p class="sub">Top-down through the cone yard. Drag to steer the truck - don't clip a cone.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="560"></canvas>
+<div class="hud"><span id="hudScore">YARDS 0</span><span>CONE DODGE</span></div>
+<div class="overlay" id="menu"><h2>CONE DODGE</h2><p>Drag left and right (or arrow keys) to steer. Cones and barrels keep coming faster the farther you get. One round: how many yards can you run?</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,truck,obs,dist,state,speed,spawnT;
+function reset(){truck={x:W/2};obs=[];dist=0;speed=3.4;spawnT=0;state="play";}
+function draw(){
+ ctx.fillStyle="#232323";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#2e2e2e";ctx.fillRect(W*.18,0,W*.64,H);
+ ctx.strokeStyle="#FFD21F";ctx.setLineDash([26,30]);ctx.lineWidth=5;
+ ctx.beginPath();ctx.moveTo(W/2,-((dist*10)%56));ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+ obs.forEach(function(o){if(o.type==="cone"){ctx.fillStyle="#FF6A00";ctx.beginPath();
+   ctx.moveTo(o.x,o.y+22);ctx.lineTo(o.x+11,o.y-14);ctx.lineTo(o.x+22,o.y+22);ctx.fill();}
+  else{ctx.fillStyle="#7a4a12";ctx.fillRect(o.x-16,o.y-14,32,28);}});
+ ctx.fillStyle="#39FF14";ctx.fillRect(truck.x-24,H-92,48,64);
+ ctx.fillStyle="#bfefff";ctx.fillRect(truck.x-17,H-80,34,16);
+ ctx.fillStyle="#111";ctx.fillRect(truck.x-28,H-88,8,18);ctx.fillRect(truck.x+20,H-88,8,18);
+ ctx.fillRect(truck.x-28,H-46,8,18);ctx.fillRect(truck.x+20,H-46,8,18);
+ document.getElementById("hudScore").textContent="YARDS "+Math.floor(dist);
+}
+function end(){state="over";document.getElementById("endTitle").textContent="CRUNCH!";
+ document.getElementById("endText").textContent="You ran "+Math.floor(dist)+" yards through the cone yard before the crunch.";
+ document.getElementById("end").style.display="flex";}
+function loop(){
+ if(state!=="play")return;
+ dist+=speed/9;speed+=0.0016;
+ spawnT-=16;
+ if(spawnT<=0){spawnT=560+Math.random()*380;
+  obs.push({x:W*.18+30+Math.random()*(W*.64-60),y:-30,type:Math.random()<.6?"cone":"barrel"});}
+ obs.forEach(function(o){o.y+=speed;});
+ obs=obs.filter(function(o){return o.y<H+40;});
+ for(var i=0;i<obs.length;i++){var o=obs[i];
+  if(Math.abs(o.x-truck.x)<34&&o.y>H-118&&o.y<H-40){draw();end();return;}}
+ draw();requestAnimationFrame(loop);
+}
+function steer(clientX){var r=cv.getBoundingClientRect();var x=(clientX-r.left)*(W/r.width);
+ truck.x=Math.max(W*.18+28,Math.min(W*.82-28,x));}
+cv.addEventListener("pointermove",function(e){if(e.buttons||e.pointerType==="touch")steer(e.clientX);});
+cv.addEventListener("pointerdown",function(e){steer(e.clientX);});
+document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")truck.x=Math.max(W*.18+28,truck.x-24);if(e.key==="ArrowRight")truck.x=Math.min(W*.82-28,truck.x+24);});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";requestAnimationFrame(loop);}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();state="idle";draw();
+})();
+
+</script>
+<script type="module" data-dd-game="cone-dodge" data-dd-title="Cone Dodge" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

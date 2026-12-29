@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Star Hawk — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">STAR HAWK</h1>
+<p class="sub">The Watch Hawk takes the sky lane. Break the space rocks before they break you.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="520"></canvas>
+<div class="hud"><span id="hudScore">ROCKS 0</span><span>STAR HAWK</span></div>
+<div class="ctl" id="controls" style="display:none;left:0;right:0;bottom:6px">
+ <div style="display:flex;justify-content:space-between;padding:0 10px">
+  <div style="display:flex;gap:8px"><button class="cbtn" id="bLeft">&#9664;</button><button class="cbtn" id="bRight">&#9654;</button></div>
+  <div style="display:flex;gap:8px"><button class="cbtn" id="bThrust">&#9650;</button><button class="cbtn" id="bFire" style="border-color:#FFD21F;color:#FFD21F">&#9679;</button></div>
+ </div>
+</div>
+<div class="overlay" id="menu"><h2>STAR HAWK</h2><p>Steer with the arrows inside the screen: turn, thrust, and fire (gold). Big rocks split in two. You have 3 hawks - clear rocks and rack up the count.</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,ship,rocks,shots,score,lives,state,keys={};
+function reset(){ship={x:W/2,y:H/2,a:-Math.PI/2,vx:0,vy:0};rocks=[];shots=[];score=0;lives=3;state="play";
+ for(var i=0;i<5;i++)spawnRock();}
+function spawnRock(big,x,y){var a=Math.random()*7;
+ rocks.push({x:x!==undefined?x:Math.random()*W,y:y!==undefined?y:Math.random()*H,
+  vx:Math.cos(a)*.7,vy:Math.sin(a)*.7,r:big?34:18,big:!!big,rot:Math.random()*7});}
+function draw(){
+ ctx.fillStyle="#05070d";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#ffffff";
+ for(var i=0;i<40;i++){ctx.fillRect((i*97)%W,(i*57)%H,2,2);}
+ rocks.forEach(function(r){ctx.strokeStyle="#b08968";ctx.lineWidth=2;ctx.beginPath();
+  for(var k=0;k<8;k++){var a=r.rot+k*Math.PI/4;var px=r.x+Math.cos(a)*r.r,py=r.y+Math.sin(a)*r.r;
+   if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.stroke();});
+ shots.forEach(function(s){ctx.fillStyle="#FFD21F";ctx.fillRect(s.x-2,s.y-2,4,4);});
+ ctx.save();ctx.translate(ship.x,ship.y);ctx.rotate(ship.a);
+ ctx.fillStyle="#39FF14";ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-10,9);ctx.lineTo(-6,0);ctx.lineTo(-10,-9);ctx.fill();ctx.restore();
+ document.getElementById("hudScore").textContent="ROCKS "+score+" - HAWKS "+lives;
+}
+function end(win){state="over";document.getElementById("endTitle").textContent=win?"SKY CLEARED!":"THE HAWK GOES DOWN";
+ document.getElementById("endText").textContent="You broke "+score+" space rocks. The sky lane is yours.";
+ document.getElementById("end").style.display="flex";}
+function wrap(o){if(o.x<-20)o.x=W+20;if(o.x>W+20)o.x=-20;if(o.y<-20)o.y=H+20;if(o.y>H+20)o.y=-20;}
+function loop(){
+ if(state!=="play")return;
+ if(keys.left)ship.a-=.09;if(keys.right)ship.a+=.09;
+ if(keys.thrust){ship.vx+=Math.cos(ship.a)*.14;ship.vy+=Math.sin(ship.a)*.14;}
+ ship.vx*=.99;ship.vy*=.99;ship.x+=ship.vx;ship.y+=ship.vy;wrap(ship);
+ if(keys.fire&&shots.length<6&&Math.random()<.6){shots.push({x:ship.x+Math.cos(ship.a)*14,y:ship.y+Math.sin(ship.a)*14,
+  vx:Math.cos(ship.a)*6+ship.vx,vy:Math.sin(ship.a)*6+ship.vy,life:50});}
+ shots.forEach(function(s){s.x+=s.vx;s.y+=s.vy;s.life--;wrap(s);});
+ shots=shots.filter(function(s){return s.life>0;});
+ rocks.forEach(function(r){r.x+=r.vx;r.y+=r.vy;r.rot+=.008;wrap(r);});
+ for(var i=rocks.length-1;i>=0;i--){var r=rocks[i],hit=false;
+  for(var j=shots.length-1;j>=0;j--){var s=shots[j];
+   if((s.x-r.x)*(s.x-r.x)+(s.y-r.y)*(s.y-r.y)<r.r*r.r){shots.splice(j,1);hit=true;break;}}
+  if(hit){score++;rocks.splice(i,1);
+   if(r.big){spawnRock(false,r.x-14,r.y);spawnRock(false,r.x+14,r.y);}
+   if(rocks.length<3)spawnRock(true);continue;}
+  if((ship.x-r.x)*(ship.x-r.x)+(ship.y-r.y)*(ship.y-r.y)<(r.r+9)*(r.r+9)){
+   lives--;rocks.splice(i,1);ship.x=W/2;ship.y=H/2;ship.vx=ship.vy=0;
+   if(lives<0){draw();end(false);return;}}
+ }
+ draw();requestAnimationFrame(loop);
+}
+function bind(id,key){var el=document.getElementById(id);
+ el.addEventListener("pointerdown",function(e){e.preventDefault();keys[key]=true;});
+ ["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,function(){keys[key]=false;});});}
+bind("bLeft","left");bind("bRight","right");bind("bThrust","thrust");bind("bFire","fire");
+document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")keys.left=true;if(e.key==="ArrowRight")keys.right=true;
+ if(e.key==="ArrowUp")keys.thrust=true;if(e.key===" ")keys.fire=true;});
+document.addEventListener("keyup",function(e){if(e.key==="ArrowLeft")keys.left=false;if(e.key==="ArrowRight")keys.right=false;
+ if(e.key==="ArrowUp")keys.thrust=false;if(e.key===" ")keys.fire=false;});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";
+ document.getElementById("controls").style.display="block";requestAnimationFrame(loop);}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();state="idle";draw();
+})();
+
+</script>
+<script type="module" data-dd-game="star-hawk" data-dd-title="Star Hawk" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

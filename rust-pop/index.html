@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Rust Pop — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">RUST POP</h1>
+<p class="sub">Rust bubbles float up off the panel. Pop every one before it escapes.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="560"></canvas>
+<div class="hud"><span id="hudScore">POPPED 0</span><span>RUST POP</span></div>
+<div class="overlay" id="menu"><h2>RUST POP</h2><p>Tap the bubbles to pop them. Gold ones are worth 3. You have 45 seconds - how many can you pop before the whistle?</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,bubs=[],score,missed,left,t0,state,spawnT;
+function reset(){bubs=[];score=0;missed=0;left=45;state="play";spawnT=0;t0=performance.now();}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#12260f";ctx.fillRect(0,0,W,26);
+ ctx.fillStyle="#ff5252";ctx.fillRect(0,0,W*(Math.max(0,left)/45),4);
+ bubs.forEach(function(b){ctx.fillStyle=b.gold?"#FFD21F":"#c96a2c";ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.arc(b.x-b.r/3,b.y-b.r/3,b.r/3,0,7);ctx.fill();});
+ document.getElementById("hudScore").textContent="POPPED "+score+" - ESCAPED "+missed;
+}
+function end(){state="over";document.getElementById("endTitle").textContent="WHISTLE!";
+ document.getElementById("endText").textContent="You popped "+score+" rust bubbles and "+missed+" got away. The panel thanks you.";
+ document.getElementById("end").style.display="flex";}
+function loop(now){
+ if(state!=="play")return;
+ left=45-(now-t0)/1000;
+ if(left<=0){draw();end();return;}
+ spawnT-=16;
+ if(spawnT<=0){spawnT=520+Math.random()*420;
+  bubs.push({x:26+Math.random()*(W-52),y:H+24,r:15+Math.random()*13,vy:.9+Math.random()*1.1+score/60,gold:Math.random()<.12});}
+ bubs.forEach(function(b){b.y-=b.vy;});
+ var before=bubs.length;
+ bubs=bubs.filter(function(b){return b.y>-30;});
+ missed+=before-bubs.length;
+ draw();requestAnimationFrame(loop);
+}
+cv.addEventListener("pointerdown",function(e){
+ if(state!=="play")return;
+ var r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*(W/r.width),y=(e.clientY-r.top)*(H/r.height);
+ for(var i=bubs.length-1;i>=0;i--){var b=bubs[i];
+  if((x-b.x)*(x-b.x)+(y-b.y)*(y-b.y)<=(b.r+8)*(b.r+8)){score+=b.gold?3:1;bubs.splice(i,1);draw();return;}}
+});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";requestAnimationFrame(loop);}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();state="idle";draw();
+})();
+
+</script>
+<script type="module" data-dd-game="rust-pop" data-dd-title="Rust Pop" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

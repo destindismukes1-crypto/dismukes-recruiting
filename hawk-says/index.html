@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hawk Says — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">HAWK SAYS</h1>
+<p class="sub">The Hawk flashes a pattern. Your eyes and ears repeat it - longer every round.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="520"></canvas>
+<div class="hud"><span id="hudScore">ROUND 0</span><span>HAWK SAYS</span></div>
+<p id="sayText" style="position:absolute;top:34px;left:0;right:0;text-align:center;font-weight:900;color:#FFD21F;z-index:5;text-shadow:0 1px 3px #000">Tap START, then watch.</p>
+<div style="position:absolute;left:8%;right:8%;top:22%;bottom:8%;display:grid;grid-template-columns:1fr 1fr;gap:10px;z-index:4">
+ <button id="pad-green" aria-label="Green pad" style="border-radius:16px;border:3px solid #39FF14;background:rgba(20,80,20,.55)"></button>
+ <button id="pad-gold" aria-label="Gold pad" style="border-radius:16px;border:3px solid #FFD21F;background:rgba(90,75,10,.55)"></button>
+ <button id="pad-red" aria-label="Red pad" style="border-radius:16px;border:3px solid #ff5252;background:rgba(90,20,20,.55)"></button>
+ <button id="pad-blue" aria-label="Blue pad" style="border-radius:16px;border:3px solid #4da3ff;background:rgba(15,40,90,.55)"></button>
+</div>
+<style>#wrap .lit{filter:brightness(2.4)} #wrap button{cursor:pointer}</style>
+<div class="overlay" id="menu"><h2>HAWK SAYS</h2><p>Watch the pads flash and sing, then tap the same pads in the same order. One wrong pad ends the round. How many rounds can you hold?</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var seq=[],mine=[],round=0,accept=false,busy=false;
+var NAMES=["green","gold","red","blue"];
+var TONES={green:392,gold:523,red:330,blue:262};
+var AC=null;
+function beep(f){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+ var o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;o.type="sine";
+ g.gain.setValueAtTime(.18,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+.35);
+ o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.36);}catch(e){}}
+function light(name,on){var el=document.getElementById("pad-"+name);if(el)el.classList.toggle("lit",!!on);}
+function say(t){document.getElementById("sayText").textContent=t;}
+function playSeq(){
+ busy=true;accept=false;mine=[];say("Watch the Hawk...");
+ var i=0;function next(){if(i>=seq.length){busy=false;accept=true;say("Your turn - repeat it!");return;}
+  var n=seq[i++];light(n,true);beep(TONES[n]);setTimeout(function(){light(n,false);setTimeout(next,180);},430);}
+ setTimeout(next,500);
+}
+function nextRound(){round++;seq.push(NAMES[(Math.random()*4)|0]);
+ document.getElementById("hudScore").textContent="ROUND "+round;playSeq();}
+function end(){document.getElementById("endTitle").textContent="THE HAWK BLINKS";
+ document.getElementById("endText").textContent="You matched "+(round-1)+" rounds in a row. Sharp eyes, sharp ears.";
+ document.getElementById("end").style.display="flex";}
+NAMES.forEach(function(n){
+ document.getElementById("pad-"+n).addEventListener("pointerdown",function(){
+  if(!accept||busy)return;
+  light(n,true);beep(TONES[n]);setTimeout(function(){light(n,false);},260);
+  mine.push(n);
+  if(n!==seq[mine.length-1]){accept=false;say("Wrong pad!");setTimeout(end,650);return;}
+  if(mine.length===seq.length){accept=false;say("You got it!");setTimeout(nextRound,800);}
+ });});
+function start(){seq=[];round=0;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";nextRound();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+})();
+
+</script>
+<script type="module" data-dd-game="hawk-says" data-dd-title="Hawk Says" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

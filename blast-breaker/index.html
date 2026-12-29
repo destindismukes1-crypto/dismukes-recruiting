@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Blast Breaker — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">BLAST BREAKER</h1>
+<p class="sub">Bounce the blast ball. Knock every rust brick off the panel.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="560"></canvas>
+<div class="hud"><span id="hudScore">BRICKS 0</span><span>BLAST BREAKER</span></div>
+<div class="overlay" id="menu"><h2>BLAST BREAKER</h2><p>Drag on the screen to move the paddle. Tap to launch the ball. Clear all 40 bricks before you run out of balls - 3 lives, one round.</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,pad,ball,bricks,score,lives,state;
+var ROWS=5,COLS=8,BW=(W-40)/COLS,BH=20;
+function reset(){pad={x:W/2-45,w:90};ball={x:W/2,y:H-40,vx:3.2,vy:-3.6,stuck:true};
+ bricks=[];for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++)bricks.push({x:20+c*BW+2,y:56+r*(BH+6),w:BW-4,h:BH,hit:false,hue:r});
+ score=0;lives=3;state="play";}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ bricks.forEach(function(b){if(b.hit)return;ctx.fillStyle=["#c0392b","#e67e22","#b7950b","#7d3c98","#616a6b"][b.hue];ctx.fillRect(b.x,b.y,b.w,b.h);});
+ ctx.fillStyle="#39FF14";ctx.fillRect(pad.x,H-18,pad.w,10);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(ball.x,ball.y,8,0,7);ctx.fill();
+ document.getElementById("hudScore").textContent="BRICKS "+score+" - LIVES "+lives;
+}
+function end(win){state="over";document.getElementById("endTitle").textContent=win?"PANEL CLEAN!":"OUT OF BALLS";
+ document.getElementById("endText").textContent="You blasted "+score+" rust bricks loose.";document.getElementById("end").style.display="flex";}
+function loop(){
+ if(state!=="play")return;
+ if(!ball.stuck){ball.x+=ball.vx;ball.y+=ball.vy;
+  if(ball.x<10||ball.x>W-10)ball.vx*=-1;
+  if(ball.y<10)ball.vy*=-1;
+  if(ball.y>H+14){lives--;if(lives<0){draw();end(false);return;}ball.stuck=true;}
+  if(ball.vy>0&&ball.y+8>=H-18&&ball.y+8<=H-4&&ball.x>=pad.x&&ball.x<=pad.x+pad.w){
+   ball.vy=-Math.abs(ball.vy);ball.vx=((ball.x-(pad.x+pad.w/2))/(pad.w/2))*4.4;ball.y=H-27;}
+  for(var i=0;i<bricks.length;i++){var b=bricks[i];if(b.hit)continue;
+   if(ball.x>b.x-6&&ball.x<b.x+b.w+6&&ball.y>b.y-6&&ball.y<b.y+b.h+6){b.hit=true;score++;ball.vy*=-1;break;}}
+  if(score>=ROWS*COLS){draw();end(true);return;}
+ } else {ball.x=pad.x+pad.w/2;ball.y=H-30;}
+ draw();requestAnimationFrame(loop);
+}
+function move(clientX){var r=cv.getBoundingClientRect();var x=(clientX-r.left)*(W/r.width);pad.x=Math.max(0,Math.min(W-pad.w,x-pad.w/2));}
+cv.addEventListener("pointermove",function(e){move(e.clientX);});
+cv.addEventListener("pointerdown",function(e){move(e.clientX);if(ball.stuck)ball.stuck=false;});
+document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")pad.x=Math.max(0,pad.x-22);if(e.key==="ArrowRight")pad.x=Math.min(W-pad.w,pad.x+22);if(e.key===" ")ball.stuck=false;});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";draw();requestAnimationFrame(loop);}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();draw();
+})();
+
+</script>
+<script type="module" data-dd-game="blast-breaker" data-dd-title="Blast Breaker" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

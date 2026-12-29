@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Pong — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD PONG</h1>
+<p class="sub">You against the rival crew's paddle. First to 7 takes the yard.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="520"></canvas>
+<div class="hud"><span id="hudScore">YOU 0 - 0 RIVAL</span><span>YARD PONG</span></div>
+<div class="overlay" id="menu"><h2>YARD PONG</h2><p>Drag up and down on the screen to move your paddle (green). The rival paddle (orange) plays back. First to 7 goals wins.</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,me,ai,ball,myScore,aiScore,state;
+function reset(){me={y:H/2-40};ai={y:H/2-40};myScore=0;aiScore=0;serve(1);state="play";}
+function serve(d){ball={x:W/2,y:H/2,vx:3.4*d,vy:(Math.random()*2-1)*2.4};}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="#2a4a2a";ctx.setLineDash([8,12]);ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle="#39FF14";ctx.fillRect(12,me.y,12,80);
+ ctx.fillStyle="#FF6A00";ctx.fillRect(W-24,ai.y,12,80);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(ball.x,ball.y,8,0,7);ctx.fill();
+ document.getElementById("hudScore").textContent="YOU "+myScore+" - "+aiScore+" RIVAL";
+}
+function end(){state="over";var win=myScore>aiScore;
+ document.getElementById("endTitle").textContent=win?"YOU TAKE THE YARD!":"THE RIVAL TAKES IT";
+ document.getElementById("endText").textContent="Final: you "+myScore+", rival "+aiScore+". First to 7 wins the yard.";
+ document.getElementById("end").style.display="flex";}
+function loop(){
+ if(state!=="play")return;
+ ball.x+=ball.vx;ball.y+=ball.vy;
+ if(ball.y<10||ball.y>H-10)ball.vy*=-1;
+ var c=ai.y+40;ai.y+=Math.max(-3.1,Math.min(3.1,(ball.y-c)*.09));
+ if(ball.vx<0&&ball.x-8<=24&&ball.x-8>=8&&ball.y>=me.y&&ball.y<=me.y+80){ball.vx=Math.abs(ball.vx)*1.04;ball.vy+=((ball.y-(me.y+40))/40)*1.6;}
+ if(ball.vx>0&&ball.x+8>=W-24&&ball.x+8<=W-8&&ball.y>=ai.y&&ball.y<=ai.y+80){ball.vx=-Math.abs(ball.vx)*1.04;ball.vy+=((ball.y-(ai.y+40))/40)*1.6;}
+ if(ball.x<-14){aiScore++;if(aiScore>=7){draw();end();return;}serve(1);}
+ if(ball.x>W+14){myScore++;if(myScore>=7){draw();end();return;}serve(-1);}
+ draw();requestAnimationFrame(loop);
+}
+function move(clientY){var r=cv.getBoundingClientRect();var y=(clientY-r.top)*(H/r.height);me.y=Math.max(0,Math.min(H-80,y-40));}
+cv.addEventListener("pointermove",function(e){move(e.clientY);});
+cv.addEventListener("pointerdown",function(e){move(e.clientY);});
+document.addEventListener("keydown",function(e){if(e.key==="ArrowUp")me.y=Math.max(0,me.y-20);if(e.key==="ArrowDown")me.y=Math.min(H-80,me.y+20);});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";requestAnimationFrame(loop);}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();state="idle";draw();
+})();
+
+</script>
+<script type="module" data-dd-game="yard-pong" data-dd-title="Yard Pong" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>

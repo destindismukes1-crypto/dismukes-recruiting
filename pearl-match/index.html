@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pearl Match — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{width:60px;height:60px;border-radius:50%;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">PEARL MATCH</h1>
+<p class="sub">Swap the sea's tools and pearls. Three in a row dives them up.</p>
+<div id="wrap">
+<canvas id="game" width="520" height="540"></canvas>
+<div class="hud"><span id="hudScore">PEARLS 0</span><span>PEARL MATCH</span></div>
+<div id="grid" style="position:absolute;left:5%;right:5%;top:11%;bottom:5%;display:grid;grid-template-columns:repeat(7,1fr);gap:5px;z-index:4"></div>
+<style>#grid .gem{border:2px solid rgba(255,255,255,.35);border-radius:10px;font-size:20px;cursor:pointer;min-height:40px;padding:0}
+#grid .gem.sel{outline:3px solid #fff;outline-offset:1px}</style>
+<div class="overlay" id="menu"><h2>PEARL MATCH</h2><p>Tap a gem, then tap one next to it to swap. Make 3 or more in a row to clear them - more fall from the surface. 90 seconds: how many can you raise?</p><button class="bigbtn" id="startBtn">▶ START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+
+(function(){"use strict";
+var N=7,board=[],score=0,left=90,t0=0,state="idle",sel=null,busy=false;
+var grid=document.getElementById("grid");
+var KINDS=["#FFD21F","#39FF14","#4da3ff","#ff5252","#e879f9","#FF6A00"];
+var FACE=["\u{1F9F0}","\u{1F6FB}","\u{1F4A7}","\u{1F525}","\u{1FA9D}","\u{2693}"];
+function rnd(){return (Math.random()*KINDS.length)|0;}
+function makesRun(b){for(var y=0;y<N;y++)for(var x=0;x<N;x++){var v=b[y][x];
+  if(x+2<N&&b[y][x+1]===v&&b[y][x+2]===v)return true;
+  if(y+2<N&&b[y+1][x]===v&&b[y+2][x]===v)return true;}return false;}
+function fresh(){do{board=[];for(var y=0;y<N;y++){board.push([]);for(var x=0;x<N;x++)board[y].push(rnd());}}while(makesRun(board));}
+function paint(){
+ grid.innerHTML="";
+ for(var y=0;y<N;y++)for(var x=0;x<N;x++){(function(x,y){
+  var d=document.createElement("button");var v=board[y][x];
+  d.className="gem"+(sel&&sel.x===x&&sel.y===y?" sel":"");
+  d.style.background=KINDS[v];d.textContent=FACE[v];
+  d.setAttribute("aria-label","Gem");
+  d.addEventListener("click",function(){tap(x,y);});
+  grid.appendChild(d);})(x,y);}
+ document.getElementById("hudScore").textContent="PEARLS "+score+" - "+Math.max(0,Math.ceil(left))+"s";
+}
+function findRuns(){var hit={};
+ for(var y=0;y<N;y++)for(var x=0;x<N;x++){var v=board[y][x];
+  if(x+2<N&&board[y][x+1]===v&&board[y][x+2]===v){hit[x+","+y]=hit[(x+1)+","+y]=hit[(x+2)+","+y]=1;}
+  if(y+2<N&&board[y+1][x]===v&&board[y+2][x]===v){hit[x+","+y]=hit[x+","+(y+1)]=hit[x+","+(y+2)]=1;}}
+ return Object.keys(hit).map(function(k){var p=k.split(",");return{x:+p[0],y:+p[1]};});}
+function settle(){
+ var runs=findRuns();
+ if(!runs.length){busy=false;paint();return;}
+ score+=runs.length;
+ runs.forEach(function(c){board[c.y][c.x]=-1;});
+ for(var x=0;x<N;x++){var col=board.map(function(r){return r[x];}).filter(function(v){return v>=0;});
+  while(col.length<N)col.unshift(rnd());
+  for(var y=0;y<N;y++)board[y][x]=col[y];}
+ paint();setTimeout(settle,240);
+}
+function tap(x,y){
+ if(state!=="play"||busy)return;
+ if(!sel){sel={x:x,y:y};paint();return;}
+ if(Math.abs(sel.x-x)+Math.abs(sel.y-y)!==1){sel={x:x,y:y};paint();return;}
+ var sx=sel.x,sy=sel.y;sel=null;
+ var t=board[y][x];board[y][x]=board[sy][sx];board[sy][sx]=t;
+ if(makesRun(board)){busy=true;paint();setTimeout(settle,200);}
+ else{t=board[y][x];board[y][x]=board[sy][sx];board[sy][sx]=t;paint();}
+}
+function start(){score=0;left=90;state="play";t0=performance.now();sel=null;
+ document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";
+ fresh();paint();tick();}
+function tick(){
+ if(state!=="play")return;
+ left=90-(performance.now()-t0)/1000;
+ if(left<=0){state="over";
+  document.getElementById("endTitle").textContent="THE TIDE GOES OUT";
+  document.getElementById("endText").textContent="You matched "+score+" pearls and tools out of the kingdom sea.";
+  document.getElementById("end").style.display="flex";return;}
+ paint();requestAnimationFrame(tick);
+}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+fresh();paint();
+})();
+
+</script>
+<script type="module" data-dd-game="pearl-match" data-dd-title="Pearl Match" src="../assets/dd-game-server.js?v=2026122921"></script>
+</body>
+</html>
