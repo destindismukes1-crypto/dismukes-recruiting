@@ -546,9 +546,12 @@
     "TEMPERATURE": "How: read off a live weather feed for your place — needs the internet.",
     "NORTHERN LIGHTS": "How: the Kp number rides a live space-weather feed — needs the internet."
   };
+  function shareBtn(attr){
+    return '<button class="sw-sharebtn" type="button" ' + attr + '>📤 SHARE</button>';
+  }
   function paintCards(){
     var html = "";
-    CARDS.forEach(function(c){
+    CARDS.forEach(function(c, ci){
       var v = null;
       try { v = c[1](); } catch (e) { v = null; }
       var nm = c[0].replace(/^[^A-Z]+/, "");
@@ -561,7 +564,8 @@
       html += '<div class="card sw-card sw-face2" style="text-align:left;margin:6px 0;cursor:pointer">' +
         '<div class="sw-top"><span class="sw-pic">' + picFor(nm) + '</span><span class="sw-tname">' + c[0] + '</span>' + startBtn(kind) + '</div>' +
         (v != null ? '<div class="sw-bigval">' + v + '</div>' : '<div class="sw-bigval ct">? CAN\'T TELL</div>') +
-        (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') + '</div>';
+        (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') +
+        shareBtn('data-share-card="' + ci + '"') + '</div>';
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
   }
@@ -594,14 +598,15 @@
   var tested = false;
   function paintTest(){
     var rows = "", w = 0, ct = 0;
-    REG.forEach(function(r){
+    REG.forEach(function(r, ri){
       var res; try { res = r[1](); } catch (e) { res = [CT, "the read failed on this page"]; }
       if (res[0] === W) w++; else ct++;
       var failed = /read failed/.test(res[1]);
       var kind2 = res[0] === W ? "" : startKind(r[0], res[1]);
       rows += '<div class="sw-trow sw-ttile"><span class="sw-pic">' + picFor(r[0]) + '</span>' +
         '<span class="sw-tmain"><span class="sw-tname">' + r[0] + '</span>' +
-        '<span class="sw-tline">' + res[1] + '</span>' + startBtn(kind2) + '</span>' +
+        '<span class="sw-tline">' + res[1] + '</span>' + startBtn(kind2) +
+        (res[0] === W ? shareBtn('data-share-test="' + ri + '"') : '') + '</span>' +
         '<span class="sw-tstat"><span class="sw-mark ' + (res[0] === W ? "ok" : (failed ? "bad" : "ct")) + '">' + (res[0] === W ? "\u2714" : (failed ? "\u2716" : "?")) + '</span>' +
         '<span class="sw-tstate ' + (res[0] === W ? "ok" : (failed ? "bad" : "ct")) + '">' + (res[0] === W ? "WORKING" : (failed ? "READ FAILED" : "CAN\'T TELL")) + '</span></span></div>';
     });
@@ -634,6 +639,149 @@
     if (typeof buzz === "function") buzz();
     if (typeof speak === "function") speak("D D Senses. Every sense in one room. Tap Run the Test and every sense reports plain: working, with its live value — or can't tell, with the reason. Start Listening opens the ear. Start the Eye opens the camera.");
   }); });
+  /* ---------- Dec 29, 2026 — SENSE MOMENTS: the spread piece ----------
+     The one-page plan's engine: a hook spreads when people can SEND
+     it. Every big card carries one SHARE door, and so does every
+     TEST row that reads WORKING. The tap builds ONE clean picture
+     from the reading the card holds AT THAT TAP — the card's own
+     value function is re-run on the spot, never scraped off the
+     page, never invented. A card with no reading shares its
+     CAN'T TELL plain, with the registry's reason when it has one.
+     The phone's own share sheet carries the picture where the
+     browser allows it; where that road is shut, the picture opens
+     full-screen to be held, saved and sent anywhere. No accounts,
+     no server, no sign-in, no keys are touched by any of this. */
+  var CARDREG = { "LOUDEST PITCH": "SOUND SIGHT", "THE SUN": "SUN MAP", "THE MOON": "MOONLIGHT",
+    "NORTHERN LIGHTS": "NORTHERN LIGHTS × MAGNETS", "BATTERY": "ENERGY", "STEPS": "STEPS & PACE" };
+  function regRes(name){
+    for (var i = 0; i < REG.length; i++){
+      if (REG[i][0] === name){ try { return REG[i][1](); } catch (e) { return [CT, "the read failed on this page"]; } }
+    }
+    return null;
+  }
+  function wrapLines(ctx, text, maxW){
+    var words = String(text).split(/\s+/), lines = [], cur = "";
+    words.forEach(function(wd){
+      var t = cur ? cur + " " + wd : wd;
+      if (cur && ctx.measureText(t).width > maxW){ lines.push(cur); cur = wd; }
+      else cur = t;
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function fitText(ctx, text, maxW, startPx, minPx, maxLines, fontFn){
+    var px = startPx, lines = [String(text)];
+    while (px >= minPx){
+      ctx.font = fontFn(px);
+      lines = wrapLines(ctx, text, maxW);
+      if (lines.length <= maxLines) break;
+      px -= 4;
+    }
+    return { px: px, lines: lines };
+  }
+  function drawMoment(pic, name, big, sub, isCT){
+    var cv = document.createElement("canvas"); cv.width = 1080; cv.height = 1080;
+    var ctx = cv.getContext("2d");
+    ctx.fillStyle = "#101412"; ctx.fillRect(0, 0, 1080, 1080);
+    var grd = ctx.createLinearGradient(0, 0, 1080, 1080);
+    grd.addColorStop(0, "rgba(29,185,84,0.17)"); grd.addColorStop(1, "rgba(29,185,84,0)");
+    ctx.fillStyle = grd; ctx.fillRect(0, 0, 1080, 1080);
+    ctx.strokeStyle = "#168C3C"; ctx.lineWidth = 10; ctx.strokeRect(26, 26, 1028, 1028);
+    ctx.strokeStyle = "rgba(29,185,84,0.55)"; ctx.lineWidth = 3; ctx.strokeRect(48, 48, 984, 984);
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = "#1DB954";
+    ctx.font = "900 46px Arial, sans-serif";
+    ctx.fillText("D D   C H A T", 540, 116);
+    ctx.font = "290px Arial, sans-serif";
+    ctx.fillText(pic, 540, 322);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "900 60px Arial, sans-serif";
+    ctx.fillText(name, 540, 522);
+    var bigFit = fitText(ctx, big, 920, 96, 42, 3, function(px){ return "900 " + px + "px Arial, sans-serif"; });
+    ctx.font = "900 " + bigFit.px + "px Arial, sans-serif";
+    ctx.fillStyle = isCT ? "#FFB02E" : "#FFFFFF";
+    var lh = bigFit.px * 1.18, totalH = bigFit.lines.length * lh;
+    var y0 = 706 - totalH / 2 + lh / 2;
+    bigFit.lines.forEach(function(ln, i){ ctx.fillText(ln, 540, y0 + i * lh); });
+    if (sub){
+      var subFit = fitText(ctx, sub, 900, 35, 25, bigFit.lines.length >= 3 ? 1 : 2, function(px){ return px + "px Arial, sans-serif"; });
+      ctx.font = subFit.px + "px Arial, sans-serif";
+      ctx.fillStyle = "#A9BCB0";
+      var sy = 706 + totalH / 2 + 22;
+      subFit.lines.forEach(function(ln){ sy += subFit.px * 1.22; ctx.fillText(ln, 540, sy); });
+    }
+    ctx.strokeStyle = "#168C3C"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(190, 902); ctx.lineTo(890, 902); ctx.stroke();
+    ctx.fillStyle = "#E8F5EC";
+    ctx.font = "italic 700 41px Arial, sans-serif";
+    ctx.fillText("DD Chat sees & hears the world with you.", 540, 944);
+    ctx.fillStyle = "#1DB954";
+    ctx.font = "900 43px Arial, sans-serif";
+    ctx.fillText("dismukesrecruiting.com/ddchat/", 540, 998);
+    return cv;
+  }
+  function showMomentFull(cv){
+    var ov = document.createElement("div");
+    ov.setAttribute("style", "position:fixed;inset:0;background:rgba(6,10,8,0.97);z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:18px");
+    var img = document.createElement("img");
+    img.src = cv.toDataURL("image/png");
+    img.alt = "Your sense moment picture";
+    img.setAttribute("style", "max-width:94%;max-height:72%;border-radius:14px");
+    var cap = document.createElement("div");
+    cap.setAttribute("style", "color:#fff;font-weight:900;font-size:19px;text-align:center;line-height:1.4");
+    cap.textContent = "Hold the picture to save it — then send it anywhere.";
+    var cls = document.createElement("div");
+    cls.setAttribute("style", "color:#1DB954;font-weight:900;font-size:17px");
+    cls.textContent = "TAP ANYWHERE TO CLOSE";
+    ov.appendChild(img); ov.appendChild(cap); ov.appendChild(cls);
+    ov.addEventListener("click", function(){ ov.remove(); });
+    document.body.appendChild(ov);
+  }
+  function shareMoment(pic, name, big, sub, isCT){
+    if (typeof buzz === "function") buzz();
+    var cv = drawMoment(pic, name, big, sub, isCT);
+    var settled = false;
+    function fall(){ if (!settled){ settled = true; showMomentFull(cv); } }
+    try {
+      if (navigator.share && navigator.canShare && cv.toBlob){
+        cv.toBlob(function(blob){
+          if (!blob) return fall();
+          var f = null;
+          try { f = new File([blob], "dd-chat-sense.png", { type: "image/png" }); } catch (e) { return fall(); }
+          var data = { files: [f] };
+          if (navigator.canShare(data)){
+            settled = true;
+            navigator.share(data).catch(function(){});
+          } else fall();
+        }, "image/png");
+      } else fall();
+    } catch (e) { fall(); }
+  }
+  /* Capture phase, so a SHARE tap never falls through to the
+     tap-to-speak wiring below — the share door is its own door. */
+  document.addEventListener("click", function(ev){
+    var b = ev.target && ev.target.closest ? ev.target.closest("[data-share-card],[data-share-test]") : null;
+    if (!b) return;
+    ev.stopPropagation();
+    if (b.hasAttribute("data-share-card")){
+      var c = CARDS[parseInt(b.getAttribute("data-share-card"), 10)];
+      if (!c) return;
+      var nm = c[0].replace(/^[^A-Z]+/, "").trim();
+      var pic = c[0].split(" ")[0];
+      var v = null; try { v = c[1](); } catch (e) { v = null; }
+      if (v != null){ shareMoment(pic, nm, v, "", false); return; }
+      var rr = regRes(CARDREG[nm] || nm);
+      var why = (rr && rr[0] === CT) ? rr[1] : (HOW[nm] ? HOW[nm].replace(/^How: /, "") : "");
+      shareMoment(pic, nm, "CAN'T TELL", why, true);
+    } else {
+      var r = REG[parseInt(b.getAttribute("data-share-test"), 10)];
+      if (!r) return;
+      var res; try { res = r[1](); } catch (e) { res = [CT, "the read failed on this page"]; }
+      if (res[0] === W) shareMoment(picFor(r[0]), r[0], res[1], "", false);
+      else if (typeof speak === "function") speak(r[0] + " — can't tell. " + res[1]);
+    }
+  }, true);
+
   /* slot 97: TAP-TO-SPEAK — tapping any sense card or THE TEST row
      in the room speaks that card/row's own text
      (name + its current line) through the page's speak(). One
