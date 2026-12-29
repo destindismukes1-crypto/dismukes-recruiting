@@ -44,17 +44,22 @@
   .pill.gold { border-color:#FFD21F; color:#FFD21F; }
   .pill.reply { border-color:#FF6A00; color:#FF6A00; }
   .note { color:#bbb; font-size:16px; }
+  .pick-card { background:#0d0d0d; border:2px solid #FF6A00; border-radius:12px; padding:14px; margin:0 0 12px; text-align:left; }
+  .pick-card p { margin:0 0 8px; }
+  .pick-card .small { color:#bbb; font-size:14.5px; }
+  .pick-card .btn { display:inline-block; background:#111; color:#39FF14; border:2px solid #39FF14; border-radius:10px; font-weight:bold; font-size:16px; padding:10px 14px; margin:4px 6px 0 0; cursor:pointer; font-family:inherit; }
+  .pick-card .btn:disabled { opacity:.55; }
   a { color:#39FF14; }
   .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
-<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261229-ready">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261229-picks">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>if(!window.supabase)document.write('<script src="https:\/\/unpkg.com\/@supabase\/supabase-js@2"><\/script>');</script>
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
-<script src="/assets/site/back-bar.js?v=20261229-ready"></script><script src="/assets/site/app-tabs.js?v=20261229-ready"></script>
+<script src="/assets/site/back-bar.js?v=20261229-picks"></script><script src="/assets/site/app-tabs.js?v=20261229-picks"></script>
 <div class="wrap">
 
   <!-- THE DOOR — all a signed-out or non-owner visitor ever sees. -->
@@ -113,6 +118,10 @@
   <h2>🏢 COMPANIES</h2>
   <p>Company cards that live in the network stand here, with what each one says it needs — in their own words. There is no signed-company list behind this page yet: when a company signs, it lands in Destin's hands first, and the matcher above is how its crew gets answered.</p>
   <div id="mbCompanies"><p class="note">Loading…</p></div>
+
+  <h2>📥 COMPANY PICKS — CREW ORDERS WAITING ON YOU</h2>
+  <p>When a company in the network picks a crew — trade, how many, where, when — the pick lands <strong>here</strong>, behind your key, with the company's own details so you can work it. The company only ever sees counts and one plain word back: their pick went to Destin and he will reach out. No company ever gets a worker's name or number from a pick — every intro is yours.</p>
+  <div id="mbPicks"><p class="note">Loading picks…</p></div>
 
   <p class="note">Straight words, like the rest of the house: a match on this board is a hand whose own card names that trade and place. It is not a promise the man is free that week — Destin makes the call and the intro, the way it has always worked here. Workers free, always. No job is guaranteed.</p>
   </div>
@@ -362,6 +371,59 @@
   });
   if (window.speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = function () {};
 
+  /* ---------- company picks: the crew-order inbox behind the key ----------
+     Dec 29, 2026 (Destin): a company's pick — trade, how many, where,
+     when — lands HERE in his MY TOOLS (Match Board), with the company's
+     details so he works it. Same RPCs the network's own leads section
+     uses (network_crew_orders_for_owner / network_owner_crew_order_status);
+     the server only answers them for the owner. The company never sees
+     a worker's name or contact out of a pick — Destin is the bridge. */
+  function pickStatus(x) {
+    return x.status === "open" ? "🆕 NEW — WAITING ON YOU"
+      : x.status === "seen" ? "👀 SEEN BY YOU"
+      : x.status === "connected" ? "✅ CONNECTED THROUGH DISMUKES" : "✕ CLOSED";
+  }
+  function loadPicks() {
+    var box = document.getElementById("mbPicks");
+    if (!box || !db) return;
+    db.rpc("network_crew_orders_for_owner").then(function (r) {
+      if (r.error) {
+        var missing = /PGRST202|42883|42P01|\b404\b|Could not find the function|does not exist|schema cache/i.test([r.error.code, r.error.status, r.error.message, r.error.details, r.error.hint].join(" "));
+        box.innerHTML = missing
+          ? "<p class='note'><strong>Company picks are not switched on in the database yet.</strong> Nothing was made up. Picks sent from the network land here once the crew-order doors are on.</p>"
+          : "<p class='note'><strong>Company picks could not load just now.</strong> Nothing was made up.</p><button type='button' class='clearbtn' id='mbPicksRetry'>🔄 TRY AGAIN</button>";
+        var rb = document.getElementById("mbPicksRetry");
+        if (rb) rb.addEventListener("click", function () { rb.disabled = true; rb.textContent = "⏳ TRYING AGAIN…"; loadPicks(); });
+        return;
+      }
+      var rows = r.data || [];
+      if (!rows.length) { box.innerHTML = "<p class='note'><strong>0 company picks in yet.</strong> Real ones land here, only for you.</p>"; return; }
+      box.innerHTML = rows.map(function (x) {
+        return "<div class='pick-card'><p>👷 <strong>" + esc(x.company_name) + "</strong> · " + esc(x.company_trade)
+          + (x.company_place ? " · " + esc(x.company_place) : "") + (x.company_public ? "" : " · profile not public now")
+          + "<br><strong>" + esc(x.crew_count) + " × " + esc(x.trade) + "</strong> · " + esc(x.place)
+          + "<br>Start: " + esc(x.start_text) + "<br>Pay: " + esc(x.pay || "Not Stated") + " · Per diem: " + esc(x.per_diem || "Not Stated") + "</p>"
+          + "<p class='small'>" + pickStatus(x) + " · sent " + esc(new Date(x.created_at).toLocaleDateString()) + " · a request, not a contract or guaranteed crew.</p>"
+          + (x.company_contact ? "<p class='small'>🔒 Their private contact, for you alone: <strong>" + esc(x.company_contact) + "</strong></p>" : "<p class='small'>No private contact on their profile.</p>")
+          + (x.status === "open" ? "<button class='btn' type='button' data-pick-seen='" + esc(x.order_id) + "'>👀 MARK SEEN</button>" : "")
+          + ((x.status === "open" || x.status === "seen") ? "<button class='btn' type='button' data-pick-connected='" + esc(x.order_id) + "'>✅ MARK CONNECTED</button>" : "")
+          + (x.status !== "closed" ? "<button class='btn' type='button' data-pick-close='" + esc(x.order_id) + "'>✕ CLOSE THIS PICK</button>" : "")
+          + "<p class='small'>Work it from here, or message them through the network — your leads section holds the conversation. The company never gets a worker's name or number from you here — you make the intro.</p></div>";
+      }).join("");
+      [["data-pick-seen", "seen"], ["data-pick-connected", "connected"], ["data-pick-close", "closed"]].forEach(function (k) {
+        box.querySelectorAll("[" + k[0] + "]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            b.disabled = true;
+            db.rpc("network_owner_crew_order_status", { p_order: b.getAttribute(k[0]), p_status: k[1] }).then(function (rr) {
+              if (rr.error) { b.disabled = false; return; }
+              loadPicks();
+            });
+          });
+        });
+      });
+    });
+  }
+
   /* ---------- load the board from the owner-only people list ---------- */
   function loadBoard() {
     loadNote.textContent = "Loading the board…";
@@ -393,6 +455,7 @@
     document.getElementById("mbRoom").hidden = false;
     statusEl.textContent = "Signed in as Destin — Match Board is open, and the board is yours alone.";
     loadBoard();
+    loadPicks();
   }
   function checkGate() {
     if (!db) { lockSay("Sign-in could not load here — the room stays locked.", true); return; }
