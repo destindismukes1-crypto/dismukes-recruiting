@@ -99,8 +99,8 @@
     var x = r.left + r.width / 2 - w / 2;
     x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
     var y = r.top - h - 16;
-    if (y < 8) y = r.bottom + 14;
-    if (y + h > window.innerHeight - 8) y = Math.max(8, window.innerHeight - h - 96);
+    if (y < 118) y = r.bottom + 14; /* keep the pair below the app top bar, never under it */
+    if (y + h > window.innerHeight - 8) y = Math.max(118, window.innerHeight - h - 96);
     stage.style.left = x + "px";
     stage.style.top = y + "px";
   }
@@ -112,7 +112,9 @@
     s.el.classList.add("dog-here");
     hl = s.el;
     tag.textContent = s.line;
-    setTimeout(function () { if (touring) placeFor(s.el); }, reduce ? 60 : 480);
+    /* place once mid-scroll and once settled, so the pair lands true */
+    setTimeout(function () { if (touring) placeFor(s.el); }, reduce ? 60 : 500);
+    if (!reduce) setTimeout(function () { if (touring) placeFor(s.el); }, 1100);
     if (n === stops.length - 1) {
       /* Last stop: the line shows, then the pair rides off on its own. */
       endTimer = setTimeout(rideOff, 3000);
