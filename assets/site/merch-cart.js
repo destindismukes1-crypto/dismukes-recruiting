@@ -37,6 +37,14 @@
     '#ddCartBar{margin-left:auto;background:#FF6A00;color:#000;font-weight:900;font-size:16px;' +
     'padding:9px 13px;border-radius:999px;border:2px solid #39FF14;text-decoration:none;white-space:nowrap}' +
     '#ddCartBar:active{background:#39FF14}' +
+    /* Dec 29, 2026 — Destin's phone: the CART pill ran off the right edge
+       of the header on a 360px screen. On narrow screens the whole brand
+       row slims down (logo, name, pill) so the pill fits fully on screen. */
+    '@media (max-width:520px){.brandbar{gap:8px;padding:10px 10px 2px}' +
+    '.brandbar img{height:42px}' +
+    '.brandbar .bname{font-size:16.5px}' +
+    '.brandbar .bname small{font-size:11.5px}' +
+    '#ddCartBar{font-size:13.5px;padding:7px 9px;border-width:2px}}' +
     '.dd-addcart{display:block;width:100%;margin:12px 0 4px;background:#FF6A00;color:#000;border:3px solid #39FF14;' +
     'border-radius:12px;font-size:20px;font-weight:900;letter-spacing:.4px;padding:15px 10px;cursor:pointer}' +
     '.dd-addcart:active{background:#39FF14}' +
