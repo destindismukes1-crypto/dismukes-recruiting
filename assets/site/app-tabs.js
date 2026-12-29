@@ -278,12 +278,14 @@
   /* ---- one top bar everywhere: bell slot left, wordmark, MENU ---- */
   function mountTopShell() {
     if (document.getElementById("ddTopShell") || document.getElementById("ddTopBar")) return null;
-    /* Dec 24, 2026 (Destin): the recruiting HOME page carries ONE
-       fluent top bar of its own (brand stack, song, games, menu) —
-       the shell does not stack a second bar on top of it there.
-       Home test is the same one home-song.js uses. */
-    if (/^\/(index\.html)?$/.test(location.pathname)) return null;
-    if (document.getElementById("menuBtn") && document.getElementById("the-song")) return null;
+    /* Dec 29, 2026 (Destin): the old Home exemption is DEAD. His word:
+       the homepage carries the exact Feed-picture bar like every
+       other page — bell, screwdriver, envelope, WORLD dead center,
+       People, key/Ready Light seat, hamburger, name line + boot.
+       The homepage's own Dec 24 bar (globe left, language globe, no
+       screwdriver) was removed from index.html in the same run; its
+       song / read-aloud / books controls live on as a strip of page
+       content under the bar, not as bar pieces. */
     if (!document.body) return null;
     var shell = document.createElement("div");
     shell.id = "ddTopShell";
