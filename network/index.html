@@ -4352,7 +4352,7 @@ if(!window.__ddPbDoc){window.__ddPbDoc=true;
    puts you right back at the same spot: the page never moves
    and nobody is signed out. Only media really in the feed is
    collected — nothing is added that is not already there. */
-var mvItems=[],mvIdx=0,mvOpen=false,mvTx=0,mvTy=0,mvCtl=false;
+var mvItems=[],mvIdx=0,mvOpen=false,mvTx=0,mvTy=0,mvCtl=false,mvBtnGuard=0;
 function mvCollect(){
  var list=[];
  [].forEach.call(document.querySelectorAll("#feedList .post-media"),function(m){
@@ -4402,9 +4402,11 @@ function mvCloseFn(){
  el("mvStage").innerHTML="";document.body.style.overflow="";}
 document.addEventListener("click",function(e){
  if(!mvOpen)return;
- if(e.target&&e.target.id==="mvClose"){mvCloseFn();return;}
- if(e.target&&e.target.id==="mvPrev"){mvGo(-1);return;}
- if(e.target&&e.target.id==="mvNext"){mvGo(1);return;}
+ var tid=e.target&&e.target.id;
+ if(tid==="mvClose"||tid==="mvPrev"||tid==="mvNext"){
+  if(Date.now()-mvBtnGuard<600)return; /* pointerup already ran it — don't double-step */
+  if(tid==="mvClose")mvCloseFn();else if(tid==="mvPrev")mvGo(-1);else mvGo(1);
+  return;}
 });
 document.addEventListener("click",function(e){
  if(mvOpen)return;
@@ -4419,6 +4421,17 @@ document.addEventListener("click",function(e){
  mvOpenEl(m);});
 (function(){
  var box=el("mediaViewer");if(!box)return;
+ /* The viewer's buttons act on pointerup, not click alone: a thumb tap
+    always lands its pointerup on the button pressed (pointer capture),
+    while the follow-up click can get retargeted to the stage media if
+    the layout breathes mid-tap (viewport shift) — the arrows read as
+    dead. mvBtnGuard keeps a healthy click from stepping twice. */
+ ["mvClose","mvPrev","mvNext"].forEach(function(id){
+  var b=el(id);if(!b)return;
+  b.addEventListener("pointerup",function(e){
+   if(!mvOpen)return;
+   e.preventDefault();mvBtnGuard=Date.now();
+   if(id==="mvClose")mvCloseFn();else if(id==="mvPrev")mvGo(-1);else mvGo(1);});});
  box.addEventListener("touchstart",function(e){
   var t=e.changedTouches[0];mvTx=t.clientX;mvTy=t.clientY;mvCtl=false;
   if(e.target&&e.target.tagName==="VIDEO"){
@@ -9940,7 +9953,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122902);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122903);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
