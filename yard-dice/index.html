@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Dice — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#14532d;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #dice{display:flex;gap:9px;justify-content:center;margin:10px 0}
+ .die{width:56px;height:56px;background:#fff;border-radius:12px;color:#111;display:flex;align-items:center;justify-content:center;font:900 29px Arial,sans-serif;cursor:pointer;border:4px solid transparent;box-shadow:0 3px 8px #0007}
+ .die.held{border-color:#FFD21F;background:#FFF8E1}
+ #btns{display:flex;gap:8px;justify-content:center;margin:8px 0}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 16px Arial,sans-serif;padding:13px 20px;border-radius:12px;min-height:54px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ #cats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+ .cat{border:2px solid #39FF1466;border-radius:10px;padding:9px 11px;font:700 14px Arial,sans-serif;color:#c8f7c0;display:flex;justify-content:space-between;background:#00000030}
+ .cat.avail{cursor:pointer;border-color:#FFD21F;color:#fff}
+ .cat.used{opacity:.45}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:8px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD DICE</h1>
+<p class="sub">Five dice, three rolls a turn, eight ways to score. Fill the whole card.</p>
+<div id="wrap">
+<div class="hud"><span id="hudTurn">TURN 1/8</span><span id="hudScore">SCORE 0</span><span id="hudRolls">ROLLS 3</span></div>
+<div id="dice"></div>
+<div id="btns"><button class="cbtn" id="bRoll">ROLL &#127922;</button></div>
+<div id="msg">Roll the dice to start your turn.</div>
+<div id="cats"></div>
+<div class="overlay" id="menu"><h2>YARD DICE</h2><p>Roll five dice. Tap dice to HOLD them, then roll again &mdash; three rolls a turn. When you&rsquo;re happy, tap a scoring row: pairs, kinds, straights, a full house, or the mighty FIVE OF A KIND for 50. Eight turns fill the card &mdash; every row used once.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var FACES=["","⚀","⚁","⚂","⚃","⚄","⚅"];
+var dice,held,rolls,turn,score,used,over;
+var diceEl=document.getElementById("dice"),catsEl=document.getElementById("cats");
+var CATS=[
+ {id:"ones",name:"All Dice Total",fn:function(d){return d.reduce(function(a,b){return a+b;},0);}},
+ {id:"pair",name:"One Pair ×2",fn:function(d){var c=counts(d);return c.some(function(v){return v>=2;})?bestKind(d,2)*2:0;}},
+ {id:"twopair",name:"Two Pair Sum",fn:function(d){var c=counts(d);var pairs=[];for(var v=6;v>=1;v--)if(c[v]>=2)pairs.push(v);return pairs.length>=2?(pairs[0]+pairs[1])*2:0;}},
+ {id:"three",name:"Three of a Kind Sum",fn:function(d){var c=counts(d);return c.some(function(v){return v>=3;})?d.reduce(function(a,b){return a+b;},0):0;}},
+ {id:"four",name:"Four of a Kind Sum",fn:function(d){var c=counts(d);return c.some(function(v){return v>=4;})?d.reduce(function(a,b){return a+b;},0):0;}},
+ {id:"house",name:"Full House = 25",fn:function(d){var c=counts(d);return(c.indexOf(3)>=0&&c.indexOf(2)>=0)?25:0;}},
+ {id:"straight",name:"Straight 1-5 or 2-6 = 30",fn:function(d){var s=[...new Set(d)].sort().join("");return(s==="12345"||s==="23456")?30:0;}},
+ {id:"five",name:"FIVE OF A KIND = 50",fn:function(d){var c=counts(d);return c.some(function(v){return v===5;})?50:0;}}
+];
+function counts(d){var c=[0,0,0,0,0,0,0];d.forEach(function(v){c[v]++;});return c;}
+function bestKind(d,n){var c=counts(d);for(var v=6;v>=1;v--)if(c[v]>=n)return v;return 0;}
+function render(){
+ diceEl.innerHTML="";
+ dice.forEach(function(v,i){var b=document.createElement("button");b.className="die"+(held[i]?" held":"");b.textContent=FACES[v];(function(idx){b.addEventListener("click",function(){if(rolls<3&&!over){held[idx]=!held[idx];render();}});})(i);diceEl.appendChild(b);});
+ catsEl.innerHTML="";
+ CATS.forEach(function(cat){var div=document.createElement("div");var avail=!used[cat.id]&&rolls<3;
+  div.className="cat"+(used[cat.id]?" used":avail?" avail":"");
+  div.innerHTML="<span>"+cat.name+"</span><span>"+(used[cat.id]!==undefined&&used[cat.id]!==false?used[cat.id]:(avail?cat.fn(dice):"—"))+"</span>";
+  if(avail)div.addEventListener("click",function(){take(cat);});
+  catsEl.appendChild(div);});
+ document.getElementById("hudTurn").textContent="TURN "+Math.min(turn,8)+"/8";
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudRolls").textContent="ROLLS "+rolls;
+ document.getElementById("bRoll").disabled=rolls<=0||over;
+}
+function roll(){
+ if(rolls<=0||over)return;
+ for(var i=0;i<5;i++)if(!held[i])dice[i]=1+((Math.random()*6)|0);
+ rolls--;render();
+ document.getElementById("msg").textContent=rolls>0?"Tap dice to hold, roll again — or tap a row to score.":"No rolls left — tap a row to score this turn.";
+}
+function take(cat){
+ var pts=cat.fn(dice);used[cat.id]=pts;score+=pts;turn++;rolls=3;held=[false,false,false,false,false];dice=[1,1,1,1,1];
+ if(turn>8){over=true;render();document.getElementById("endTitle").textContent="CARD FULL!";document.getElementById("endText").textContent="Final score "+score+". "+(score>=180?"Dice royalty — the yard bows.":score>=120?"A fat card. The crew nods.":"The dice were cold. Shake them again.");document.getElementById("end").style.display="flex";return;}
+ render();document.getElementById("msg").textContent="Scored "+pts+". Roll for turn "+turn+".";
+}
+function start(){dice=[1,1,1,1,1];held=[false,false,false,false,false];rolls=3;turn=1;score=0;used={};over=false;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";render();document.getElementById("msg").textContent="Roll the dice to start your turn.";}
+document.getElementById("bRoll").addEventListener("click",roll);
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+dice=[1,1,1,1,1];held=[false,false,false,false,false];rolls=3;turn=1;score=0;used={};over=true;render();
+})();
+</script>
+<script type="module" data-dd-game="yard-dice" data-dd-title="Yard Dice" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>

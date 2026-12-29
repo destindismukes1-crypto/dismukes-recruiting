@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tower Bounce — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0a1428;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:0;right:0;bottom:6px;display:none}
+ .cbtn{width:64px;height:60px;border-radius:14px;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:18px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">TOWER BOUNCE</h1>
+<p class="sub">Bounce beam to beam all the way up the tower. Don't look down.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="620"></canvas>
+<div class="hud"><span id="hudHeight">HEIGHT 0 FT</span><span id="hudBest">BEST 0</span></div>
+<div class="ctl" id="controls">
+ <div style="display:flex;justify-content:space-between;padding:0 10px">
+  <button class="cbtn" id="bLeft">&#9664;</button>
+  <button class="cbtn" id="bRight">&#9654;</button>
+ </div>
+</div>
+<div class="overlay" id="menu"><h2>TOWER BOUNCE</h2><p>DD bounces on his own — you just steer. Hold the arrows inside the screen (or tilt your finger on the tower) to lean left and right, land on beam after beam, and climb. Gold beams bounce you higher. Miss a beam and the ground is a long way down...</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=620;
+var dd,plats,camY,height,best,over,keys={},topY=0;
+function reset(){
+ dd={x:W/2,y:0,vy:0,vx:0};
+ plats=[{x:W/2-60,y:40,w:120,gold:false}];
+ var y=40;
+ while(y>-1600){y-=78+Math.random()*36;plats.push({x:Math.random()*(W-110),y:y,w:96,gold:Math.random()<0.14});}
+ topY=y;
+ camY=0;height=0;over=false;
+}
+function draw(){
+ ctx.fillStyle="#0a1428";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#ffffff2a";for(var i=0;i<26;i++){var sx=(i*97)%W,sy=((i*61)-camY*0.4)%H;if(sy<0)sy+=H;ctx.fillRect(sx,sy,2,2);}
+ plats.forEach(function(p){var sy=p.y-camY;if(sy<-20||sy>H+20)return;ctx.fillStyle=p.gold?"#FFD21F":"#39FF14";ctx.fillRect(p.x,sy,p.w,13);ctx.fillStyle="#04150a";ctx.fillRect(p.x,sy,p.w,3);});
+ var sy2=dd.y-camY;
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(dd.x,sy2,15,0,7);ctx.fill();
+ ctx.fillStyle="#04150a";ctx.font="900 11px Arial";ctx.fillText("DD",dd.x-8,sy2+4);
+ document.getElementById("hudHeight").textContent="HEIGHT "+height+" FT";
+ document.getElementById("hudBest").textContent="BEST "+best;
+}
+function tick(){
+ if(!over){
+  if(keys.l)dd.vx=Math.max(-6.5,dd.vx-0.55);
+  if(keys.r)dd.vx=Math.min(6.5,dd.vx+0.55);
+  if(!keys.l&&!keys.r)dd.vx*=0.9;
+  dd.vy+=0.34;dd.x+=dd.vx;dd.y+=dd.vy;
+  if(dd.x<-14)dd.x=W+14;if(dd.x>W+14)dd.x=-14;
+  if(dd.vy>0){plats.forEach(function(p){
+   if(dd.x+11>p.x&&dd.x-11<p.x+p.w&&dd.y+15>=p.y&&dd.y+15-dd.vy<=p.y+13){dd.y=p.y-15;dd.vy=p.gold?-17.5:-12.6;}
+  });}
+  if(dd.y-190<camY)camY=dd.y-190;
+  while(topY>camY-900){topY-=78+Math.random()*36;plats.push({x:Math.random()*(W-110),y:topY,w:96,gold:Math.random()<0.14});}
+  if(plats.length>260)plats=plats.filter(function(p){return p.y<dd.y+H;});
+  height=Math.max(height,Math.round(-dd.y/10)+4);
+  if(dd.y-camY>H+30)end();
+ }
+ draw();requestAnimationFrame(tick);
+}
+function hold(id,on,off){var el=document.getElementById(id);el.addEventListener("pointerdown",function(e){e.preventDefault();on();});["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,off);});}
+hold("bLeft",function(){keys.l=1;},function(){keys.l=0;});
+hold("bRight",function(){keys.r=1;},function(){keys.r=0;});
+cv.addEventListener("pointermove",function(e){if(over)return;var r=cv.getBoundingClientRect();var x=(e.clientX-r.left)*(W/r.width);dd.vx=(x-dd.x)*0.06;});
+document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")keys.l=1;if(e.key==="ArrowRight")keys.r=1;});
+document.addEventListener("keyup",function(e){if(e.key==="ArrowLeft")keys.l=0;if(e.key==="ArrowRight")keys.r=0;});
+function end(){over=true;best=Math.max(best,height);document.getElementById("endTitle").textContent="BACK ON THE GROUND";document.getElementById("endText").textContent="You climbed "+height+" feet up the tower. "+(height>=120?"Skyline status — the hawk is jealous.":height>=60?"Solid climb. The top is still up there.":"The tower keeps its secrets. Bounce again.");document.getElementById("end").style.display="flex";document.getElementById("controls").style.display="none";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("controls").style.display="block";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+best=0;reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="tower-bounce" data-dd-title="Tower Bounce" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>

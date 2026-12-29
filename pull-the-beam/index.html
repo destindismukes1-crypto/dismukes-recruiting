@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pull the Beam — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:8px}
+ #lean{text-align:center;font:900 15px Arial,sans-serif;margin-bottom:10px}
+ #tower{display:flex;flex-direction:column-reverse;gap:3px;max-width:430px;margin:0 auto}
+ .layer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px}
+ .beam{height:30px;border-radius:5px;border:2px solid #00000055;cursor:pointer;display:flex;align-items:center;justify-content:center;font:900 12px Arial,sans-serif;color:#00000088}
+ .beam.gone{visibility:hidden}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:12px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">PULL THE BEAM</h1>
+<p class="sub">Strip the tower beam by beam. Pull the wrong one and she leans...</p>
+<div id="wrap">
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudPulled">PULLED 0</span><span id="hudTower">TOWER 1</span></div>
+<div id="lean"></div>
+<div id="tower"></div>
+<div id="msg">Tap a beam to pull it.</div>
+<div class="overlay" id="menu"><h2>PULL THE BEAM</h2><p>The tower is stacked in layers of three beams. Tap a beam to pull it out for points &mdash; but every layer needs at least one beam left holding, and pulling from one side makes the tower lean that way. Lean too far (watch the meter!) and she topples. Strip as many beams as you dare.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var LAYERS=12,COLS=["#c0c0c0","#b87333","#FFD21F","#90A4AE","#a1887f","#80cbc4"];
+var tower,pulled,score,towerNum,lean,over;
+var towerEl=document.getElementById("tower");
+function build(){
+ tower=[];lean=0;
+ for(var l=0;l<LAYERS;l++){tower.push([true,true,true]);}
+ render();
+}
+function render(){
+ towerEl.innerHTML="";
+ tower.forEach(function(layer,li){
+  var row=document.createElement("div");row.className="layer";
+  layer.forEach(function(present,ci){
+   var d=document.createElement("div");d.className="beam"+(present?"":" gone");d.style.background=COLS[li%COLS.length];
+   if(present){(function(l2,c2){d.addEventListener("click",function(){pull(l2,c2);});})(li,ci);}
+   row.appendChild(d);
+  });
+  towerEl.appendChild(row);
+ });
+ var leanEl=document.getElementById("lean");
+ var mag=Math.abs(lean);
+ leanEl.textContent=mag===0?"\u{1F7E2} STEADY":mag<=2?"\u{1F7E1} LEANING "+(lean<0?"LEFT":"RIGHT"):mag<=4?"\u{1F7E0} LEANING HARD "+(lean<0?"LEFT":"RIGHT"):"\u{1F534} ABOUT TO GO "+(lean<0?"LEFT":"RIGHT")+"!";
+ leanEl.style.color=mag===0?"#39FF14":mag<=2?"#FFD21F":mag<=4?"#FF9800":"#FF5252";
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudPulled").textContent="PULLED "+pulled;
+ document.getElementById("hudTower").textContent="TOWER "+towerNum;
+ towerEl.style.transform="rotate("+(lean*0.7)+"deg)";
+}
+function pull(l,c){
+ if(over||!tower[l][c])return;
+ var remaining=tower[l].filter(Boolean).length;
+ if(remaining<=1){document.getElementById("msg").textContent="That layer needs one beam holding — pull a different one.";return;}
+ tower[l][c]=false;pulled++;score+=10;
+ lean+=(c-1)*(l>=LAYERS-4?1.6:1);
+ var aboveEmpty=false;
+ for(var l2=l+1;l2<LAYERS;l2++){if(tower[l2].every(function(x){return !x;}))aboveEmpty=true;}
+ render();
+ if(Math.abs(lean)>=6){topple();return;}
+ var anyLeft=tower.some(function(layer){return layer.filter(Boolean).length>1;});
+ if(!anyLeft){score+=150;towerNum++;document.getElementById("msg").textContent="TOWER STRIPPED CLEAN! +150 — a taller one rises...";setTimeout(function(){if(!over){build();document.getElementById("msg").textContent="Fresh tower. Tap a beam.";}},1000);}
+ else document.getElementById("msg").textContent="Beam out clean. +10";
+}
+function topple(){
+ over=true;render();
+ document.getElementById("endTitle").textContent="TIMBER! \u{1FA93}";
+ document.getElementById("endText").textContent="The tower came down after "+pulled+" beams for "+score+" points. The yard crew saw it all.";
+ document.getElementById("end").style.display="flex";
+}
+function start(){score=0;pulled=0;towerNum=1;over=false;build();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("msg").textContent="Tap a beam to pull it.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;pulled=0;towerNum=1;over=true;build();
+})();
+</script>
+<script type="module" data-dd-game="pull-the-beam" data-dd-title="Pull the Beam" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>

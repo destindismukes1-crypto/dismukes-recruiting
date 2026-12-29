@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pool Break — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:760px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#14532d;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:460px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 15px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+ #turnPhone{display:none}
+ @media (orientation:portrait) and (max-width:900px){
+  #turnPhone{display:flex;position:fixed;inset:0;z-index:99999;background:#071a12f2;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+  #turnPhone .tp-pic{font-size:92px;line-height:1;animation:tpTilt 1.6s ease-in-out infinite}
+  #turnPhone .tp-words{font-size:27px;font-weight:1000;letter-spacing:1px;color:#ffe28a;font-family:system-ui,sans-serif}
+  #turnPhone .tp-sub{font-size:14.5px;font-weight:700;color:#dfffd2;font-family:system-ui,sans-serif}
+  #turnPhone .tp-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:14px;border:2px solid #ffd75e88;background:#071006d9;color:#fff;font-size:19px;font-weight:900;cursor:pointer}
+  @keyframes tpTilt{0%,100%{transform:rotate(0deg)}50%{transform:rotate(90deg)}}
+ }
+</style>
+</head>
+<body>
+<h1 class="logo">POOL BREAK</h1>
+<p class="sub">Break-room pool, DD rules: sink every colored ball, don't sink the white.</p>
+<div id="wrap">
+<canvas id="game" width="720" height="400"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudRack">RACK 1 · BALLS 6</span></div>
+<div class="overlay" id="menu"><h2>POOL BREAK</h2><p>Press on the table and drag back from the white cue ball to aim &mdash; the longer the drag, the harder the shot. Let go to shoot. Every colored ball you sink pays 50. Sink the white and it costs you 25 and a re-spot. Clear the rack and a fresh one breaks.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<div id="turnPhone" role="dialog" aria-label="Turn your phone sideways">
+ <button class="tp-x" type="button" aria-label="Play upright anyway" onclick="document.getElementById('turnPhone').style.display='none'">&#10005;</button>
+ <div class="tp-pic" aria-hidden="true">&#128241;</div>
+ <div class="tp-words">TURN YOUR PHONE SIDEWAYS</div>
+ <div class="tp-sub">Pool Break plays wide. Turn the phone and it fills the screen.</div>
+</div>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=720,H=400,RAIL=26,BR=13,PR=21;
+var POCKETS=[{x:RAIL,y:RAIL},{x:W/2,y:RAIL-4},{x:W-RAIL,y:RAIL},{x:RAIL,y:H-RAIL},{x:W/2,y:H-RAIL+4},{x:W-RAIL,y:H-RAIL}];
+var COLS=["#e53935","#FFD21F","#1e88e5","#fb8c00","#8e24aa","#43a047"];
+var balls,score,rack,drag,over,shots;
+function rackUp(){
+ balls=[{x:170,y:H/2,vx:0,vy:0,cue:true,c:"#fff",in:true}];
+ var pos=[[520,200],[552,182],[552,218],[584,164],[584,200],[584,236]];
+ pos.forEach(function(p,i){balls.push({x:p[0],y:p[1],vx:0,vy:0,c:COLS[i],in:true});});
+ document.getElementById("hudRack").textContent="RACK "+rack+" · BALLS 6";
+}
+function reset(){score=0;rack=1;shots=0;over=false;rackUp();}
+function moving(){return balls.some(function(b){return b.in&&(Math.abs(b.vx)>0.05||Math.abs(b.vy)>0.05);});}
+function draw(){
+ ctx.fillStyle="#14532d";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#6d4c2f";ctx.fillRect(0,0,W,RAIL);ctx.fillRect(0,H-RAIL,W,RAIL);ctx.fillRect(0,0,RAIL,H);ctx.fillRect(W-RAIL,0,RAIL,H);
+ POCKETS.forEach(function(p){ctx.fillStyle="#0a0a0a";ctx.beginPath();ctx.arc(p.x,p.y,PR,0,7);ctx.fill();});
+ balls.forEach(function(b){if(!b.in)return;ctx.fillStyle=b.c;ctx.beginPath();ctx.arc(b.x,b.y,BR,0,7);ctx.fill();ctx.fillStyle="rgba(255,255,255,.5)";ctx.beginPath();ctx.arc(b.x-4,b.y-4,4,0,7);ctx.fill();});
+ var cue=balls[0];
+ if(drag&&cue.in&&!moving()){ctx.strokeStyle="#FFD21F";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cue.x,cue.y);ctx.lineTo(cue.x+(cue.x-drag.x)*1.8,cue.y+(cue.y-drag.y)*1.8);ctx.stroke();ctx.lineWidth=1;
+  ctx.strokeStyle="#D7CCC8";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(cue.x-(cue.x-drag.x)*0.9,cue.y-(cue.y-drag.y)*0.9);ctx.lineTo(cue.x-(cue.x-drag.x)*2.2,cue.y-(cue.y-drag.y)*2.2);ctx.stroke();ctx.lineWidth=1;}
+ document.getElementById("hudScore").textContent="SCORE "+score;
+}
+function tick(){
+ balls.forEach(function(b){if(!b.in)return;
+  b.x+=b.vx;b.y+=b.vy;b.vx*=0.988;b.vy*=0.988;
+  if(Math.abs(b.vx)<0.05)b.vx=0;if(Math.abs(b.vy)<0.05)b.vy=0;
+  if(b.x<RAIL+BR){b.x=RAIL+BR;b.vx=Math.abs(b.vx)*0.85;}if(b.x>W-RAIL-BR){b.x=W-RAIL-BR;b.vx=-Math.abs(b.vx)*0.85;}
+  if(b.y<RAIL+BR){b.y=RAIL+BR;b.vy=Math.abs(b.vy)*0.85;}if(b.y>H-RAIL-BR){b.y=H-RAIL-BR;b.vy=-Math.abs(b.vy)*0.85;}
+  for(var i=0;i<POCKETS.length;i++){var p=POCKETS[i];if(Math.hypot(b.x-p.x,b.y-p.y)<PR){b.in=false;b.vx=b.vy=0;
+   if(b.cue){score-=25;b.x=170;b.y=H/2;b.in=true;}
+   else{score+=50;var left=balls.filter(function(x){return x.in&&!x.cue;}).length;document.getElementById("hudRack").textContent="RACK "+rack+" · BALLS "+left;if(left===0){rack++;setTimeout(rackUp,800);}}
+   break;}}
+ });
+ for(var i=0;i<balls.length;i++)for(var j=i+1;j<balls.length;j++){var a=balls[i],b2=balls[j];if(!a.in||!b2.in)continue;
+  var dx=b2.x-a.x,dy=b2.y-a.y,d=Math.hypot(dx,dy);
+  if(d<BR*2&&d>0){var nx=dx/d,ny=dy/d,overlap=(BR*2-d)/2;a.x-=nx*overlap;a.y-=ny*overlap;b2.x+=nx*overlap;b2.y+=ny*overlap;
+   var avn=a.vx*nx+a.vy*ny,bvn=b2.vx*nx+b2.vy*ny;var diff=bvn-avn;
+   a.vx+=diff*nx;a.vy+=diff*ny;b2.vx-=diff*nx;b2.vy-=diff*ny;}}
+ draw();requestAnimationFrame(tick);
+}
+function pt(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)};}
+cv.addEventListener("pointerdown",function(e){if(over||moving())return;drag=pt(e);});
+cv.addEventListener("pointermove",function(e){if(drag)drag=pt(e);});
+cv.addEventListener("pointerup",function(e){if(!drag)return;var cue=balls[0];var p=pt(e);var vx=(cue.x-p.x)*0.16,vy=(cue.y-p.y)*0.16;var sp=Math.hypot(vx,vy);if(sp>1.4){if(sp>17){vx*=17/sp;vy*=17/sp;}cue.vx=vx;cue.vy=vy;shots++;}drag=null;});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="pool-break" data-dd-title="Pool Break" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Code Breaker — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ .row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+ .slots{display:flex;gap:7px}
+ .slot{width:44px;height:44px;border-radius:50%;border:3px solid #39FF1455;background:#131a13;display:flex;align-items:center;justify-content:center;font-size:21px}
+ .slot.cur{border-color:#FFD21F;cursor:pointer}
+ .clues{display:flex;gap:4px;margin-left:4px}
+ .clue{width:15px;height:15px;border-radius:50%;background:#263238}
+ .clue.exact{background:#39FF14}.clue.near{background:#ECEFF1}
+ #pad{display:flex;gap:7px;justify-content:center;margin:14px 0 10px;flex-wrap:wrap}
+ .pick{width:52px;height:52px;border-radius:50%;border:3px solid #fff3;font-size:23px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+ #btns{display:flex;gap:8px;justify-content:center}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 15px Arial,sans-serif;padding:12px 18px;border-radius:12px;min-height:52px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:10px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">CODE BREAKER</h1>
+<p class="sub">The yard gate code is 4 crew colors in order. Crack it in 8 tries.</p>
+<div id="wrap">
+<div class="hud"><span id="hudTries">TRY 1/8</span><span id="hudScore">SCORE 0</span><span id="hudCodes">CODES CRACKED 0</span></div>
+<div id="rows"></div>
+<div id="pad"></div>
+<div id="btns"><button class="cbtn" id="bCheck">CHECK &#128272;</button><button class="cbtn" id="bClear">CLEAR</button></div>
+<div id="msg">Tap a color, then a slot — or tap colors to fill in order.</div>
+<div class="overlay" id="menu"><h2>CODE BREAKER</h2><p>The gate code is 4 crew colors in a secret order &mdash; colors can repeat. Build a guess and hit CHECK. Green clue pins: right color, right spot. White pins: right color, wrong spot. Crack the code inside 8 tries and the gate swings open. Then a new code, harder money.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var COLORS=[{e:"\u{1F534}",c:"#e53935"},{e:"\u{1F535}",c:"#1e88e5"},{e:"\u{1F7E2}",c:"#43a047"},{e:"\u{1F7E1}",c:"#fdd835"},{e:"\u{1F7E0}",c:"#fb8c00"},{e:"\u{1F7E3}",c:"#8e24aa"}];
+var secret,guess,tries,score,cracked,over;
+var rowsEl=document.getElementById("rows"),padEl=document.getElementById("pad");
+COLORS.forEach(function(col,i){var b=document.createElement("button");b.className="pick";b.style.background=col.c;b.textContent=col.e;b.addEventListener("click",function(){place(i);});padEl.appendChild(b);});
+function newCode(){secret=[];for(var i=0;i<4;i++)secret.push((Math.random()*COLORS.length)|0);guess=[-1,-1,-1,-1];tries=0;rowsEl.innerHTML="";addRow();upd();}
+function upd(){document.getElementById("hudTries").textContent="TRY "+Math.min(tries+1,8)+"/8";document.getElementById("hudScore").textContent="SCORE "+score;document.getElementById("hudCodes").textContent="CODES CRACKED "+cracked;}
+function addRow(){
+ var row=document.createElement("div");row.className="row";row.id="row-"+tries;
+ var slots=document.createElement("div");slots.className="slots";
+ for(var i=0;i<4;i++){(function(idx){var s=document.createElement("div");s.className="slot cur";s.id="slot-"+tries+"-"+idx;s.addEventListener("click",function(){if(guess[idx]>=0){guess[idx]=-1;s.textContent="";s.style.background="#131a13";}});slots.appendChild(s);})(i);}
+ var clues=document.createElement("div");clues.className="clues";clues.id="clues-"+tries;
+ for(var j=0;j<4;j++){var cl=document.createElement("div");cl.className="clue";clues.appendChild(cl);}
+ row.appendChild(slots);row.appendChild(clues);rowsEl.appendChild(row);
+}
+function place(ci){
+ var idx=guess.indexOf(-1);if(idx<0||over)return;
+ guess[idx]=ci;var s=document.getElementById("slot-"+tries+"-"+idx);s.textContent=COLORS[ci].e;s.style.background=COLORS[ci].c+"55";
+ document.getElementById("bCheck").disabled=guess.indexOf(-1)>=0;
+}
+document.getElementById("bClear").addEventListener("click",function(){if(over)return;guess=[-1,-1,-1,-1];for(var i=0;i<4;i++){var s=document.getElementById("slot-"+tries+"-"+i);s.textContent="";s.style.background="#131a13";}document.getElementById("bCheck").disabled=true;});
+document.getElementById("bCheck").addEventListener("click",function(){
+ if(over||guess.indexOf(-1)>=0)return;
+ var exact=0,near=0,sLeft={},gLeft={};
+ for(var i=0;i<4;i++){if(guess[i]===secret[i])exact++;else{sLeft[secret[i]]=(sLeft[secret[i]]||0)+1;gLeft[i]=guess[i];}}
+ Object.keys(gLeft).forEach(function(i){var g=gLeft[i];if(sLeft[g]>0){near++;sLeft[g]--;}});
+ var clues=document.getElementById("clues-"+tries).children;
+ for(var j=0;j<4;j++){clues[j].className="clue"+(j<exact?" exact":j<exact+near?" near":"");}
+ for(var k=0;k<4;k++)document.getElementById("slot-"+tries+"-"+k).classList.remove("cur");
+ if(exact===4){var pts=300-tries*25;score+=pts;cracked++;upd();document.getElementById("msg").textContent="GATE OPEN! +"+pts+" — new code coming...";setTimeout(function(){if(!over){newCode();document.getElementById("msg").textContent="New code set. Crack it.";}},1300);return;}
+ tries++;upd();
+ if(tries>=8){over=true;document.getElementById("endTitle").textContent="LOCKED OUT";document.getElementById("endText").textContent="The code was "+secret.map(function(i){return COLORS[i].e;}).join(" ")+". You cracked "+cracked+" code"+(cracked===1?"":"s")+" for "+score+" points.";document.getElementById("end").style.display="flex";return;}
+ guess=[-1,-1,-1,-1];addRow();document.getElementById("bCheck").disabled=true;
+ document.getElementById("msg").textContent=exact+" dead-on, "+near+" right color wrong spot.";
+});
+function start(){score=0;cracked=0;over=false;newCode();document.getElementById("bCheck").disabled=true;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("msg").textContent="Build your first guess.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;cracked=0;over=true;newCode();
+})();
+</script>
+<script type="module" data-dd-game="code-breaker" data-dd-title="Code Breaker" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>

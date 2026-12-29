@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Color Flood — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:430px;margin:0 auto}
+ .cell{aspect-ratio:1;border-radius:4px}
+ #pad{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+ .pick{width:54px;height:54px;border-radius:50%;border:3px solid #fff3;cursor:pointer;font-size:20px}
+ .pick.cur{border-color:#fff;transform:scale(1.12)}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:12px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">COLOR FLOOD</h1>
+<p class="sub">Flood the whole board one color, starting from the top-left corner.</p>
+<div id="wrap">
+<div class="hud"><span id="hudBoard">BOARD 1/3</span><span id="hudMoves">MOVES 0/22</span><span id="hudScore">SCORE 0</span></div>
+<div id="board"></div>
+<div id="pad"></div>
+<div id="msg">Tap a color — the flood spreads from the corner.</div>
+<div class="overlay" id="menu"><h2>COLOR FLOOD</h2><p>Your flood starts in the top-left corner. Tap a color below: your whole flooded patch turns that color and swallows any same-colored squares touching it. Make the ENTIRE board one color inside 25 moves. Three boards, each a little bigger-hearted than the last.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=10,COLS=["#e53935","#1e88e5","#43a047","#fdd835","#fb8c00","#8e24aa"];
+var grid,moves,score,boardNum,over,MAXM=25;
+var boardEl=document.getElementById("board"),padEl=document.getElementById("pad");
+COLS.forEach(function(col,i){var b=document.createElement("button");b.className="pick";b.style.background=col;b.id="pick-"+i;b.addEventListener("click",function(){flood(i);});padEl.appendChild(b);});
+function newBoard(){
+ grid=[];for(var i=0;i<N*N;i++)grid.push((Math.random()*COLS.length)|0);
+ moves=0;render();
+}
+function floodRegion(){
+ var target=grid[0],seen={},q=[0];seen[0]=1;
+ while(q.length){var cur=q.pop();var r=(cur/N)|0,c=cur%N;
+  [[-1,0],[1,0],[0,-1],[0,1]].forEach(function(d){var nr=r+d[0],nc=c+d[1];if(nr<0||nr>=N||nc<0||nc>=N)return;var idx=nr*N+nc;if(!seen[idx]&&grid[idx]===target){seen[idx]=1;q.push(idx);}});}
+ return seen;
+}
+function flood(ci){
+ if(over||grid[0]===ci)return;
+ var region=floodRegion();
+ Object.keys(region).forEach(function(k){grid[k]=ci;});
+ moves++;render();
+ if(grid.every(function(v){return v===ci;})){
+  var pts=150+(MAXM-moves)*12;score+=pts;
+  document.getElementById("msg").textContent="BOARD FLOODED in "+moves+" moves! +"+pts;
+  if(boardNum>=3){over=true;setTimeout(function(){document.getElementById("endTitle").textContent="ALL BOARDS FLOODED! \u{1F3C6}";document.getElementById("endText").textContent="Three boards, one color each, "+score+" points total. Smooth as a fresh coat.";document.getElementById("end").style.display="flex";},700);return;}
+  boardNum++;setTimeout(function(){newBoard();document.getElementById("msg").textContent="Next board — tap a color.";},1100);
+  return;
+ }
+ if(moves>=MAXM){over=true;document.getElementById("endTitle").textContent="OUT OF MOVES";document.getElementById("endText").textContent="Board "+boardNum+" beat you at "+moves+" moves. Score "+score+". Flood it again, smarter.";document.getElementById("end").style.display="flex";}
+}
+function render(){
+ boardEl.innerHTML="";
+ grid.forEach(function(v){var d=document.createElement("div");d.className="cell";d.style.background=COLS[v];boardEl.appendChild(d);});
+ COLS.forEach(function(col,i){document.getElementById("pick-"+i).classList.toggle("cur",grid[0]===i);});
+ document.getElementById("hudBoard").textContent="BOARD "+boardNum+"/3";
+ document.getElementById("hudMoves").textContent="MOVES "+moves+"/"+MAXM;
+ document.getElementById("hudScore").textContent="SCORE "+score;
+}
+function start(){score=0;boardNum=1;over=false;newBoard();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("msg").textContent="Tap a color — the flood spreads from the corner.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;boardNum=1;over=true;newBoard();
+})();
+</script>
+<script type="module" data-dd-game="color-flood" data-dd-title="Color Flood" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>

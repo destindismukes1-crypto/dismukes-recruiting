@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sudoku Yard — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;max-width:400px;margin:0 auto}
+ .cell{aspect-ratio:1;background:#16290f;border-radius:7px;font:900 clamp(17px,5.4vw,25px) Arial,sans-serif;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;border:0;width:100%}
+ .cell.given{background:#263238;color:#FFD21F;cursor:default}
+ .cell.sel{outline:3px solid #FFD21F;outline-offset:-3px}
+ .cell.bad{background:#5a1616}
+ .cell.br{border-right:3px solid #39FF1488}.cell.bb{border-bottom:3px solid #39FF1488}
+ #pad{display:flex;gap:6px;justify-content:center;margin-top:14px}
+ .num{width:52px;height:52px;border-radius:12px;border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 19px Arial,sans-serif;cursor:pointer}
+ .num:active{background:#39FF14;color:#04150a}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:10px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">SUDOKU YARD</h1>
+<p class="sub">Every row, column, and block needs 1 through 6 — no repeats.</p>
+<div id="wrap">
+<div class="hud"><span id="hudPuzzle">PUZZLE 1/3</span><span id="hudMist">&#10060; 0</span><span id="hudLeft">LEFT 0</span></div>
+<div id="board"></div>
+<div id="pad"></div>
+<div id="msg">Tap a square, then tap a number.</div>
+<div class="overlay" id="menu"><h2>SUDOKU YARD</h2><p>A six-by-six brain bender. Tap an empty square, then tap a number to set it. Every row, every column, and every 2-by-3 block must hold 1 through 6 exactly once. Wrong numbers flash red and count as a mistake. Finish all three puzzles!</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=6,sol,grid,given,sel,mistakes,puzzle,over;
+var boardEl=document.getElementById("board"),padEl=document.getElementById("pad");
+for(var n=1;n<=6;n++){(function(v){var b=document.createElement("button");b.className="num";b.textContent=v;b.addEventListener("click",function(){place(v);});padEl.appendChild(b);})(n);}
+var eb=document.createElement("button");eb.className="num";eb.textContent="⌫";eb.addEventListener("click",function(){if(sel>=0&&!given[sel]){grid[sel]=0;render();}});padEl.appendChild(eb);
+function solvedGrid(){
+ var g=[],rows=[],cols=[],boxes=[];
+ for(var i=0;i<N;i++){rows.push({});cols.push({});boxes.push({});}
+ function bt(pos){
+  if(pos===N*N)return true;
+  var r=(pos/N)|0,c=pos%N,b=((r/2)|0)*2+((c/3)|0);
+  var nums=[1,2,3,4,5,6].sort(function(){return Math.random()-0.5;});
+  for(var k=0;k<6;k++){var v=nums[k];if(rows[r][v]||cols[c][v]||boxes[b][v])continue;
+   rows[r][v]=cols[c][v]=boxes[b][v]=1;g[pos]=v;
+   if(bt(pos+1))return true;
+   rows[r][v]=cols[c][v]=boxes[b][v]=0;}
+  return false;
+ }
+ bt(0);return g;
+}
+function newPuzzle(){
+ sol=solvedGrid();grid=sol.slice();given=new Array(N*N).fill(false);
+ var holes=puzzle===1?16:puzzle===2?20:24;
+ var order=[];for(var i=0;i<N*N;i++)order.push(i);
+ order.sort(function(){return Math.random()-0.5;});
+ for(var h=0;h<holes;h++)grid[order[h]]=0;
+ for(var j=0;j<N*N;j++)given[j]=grid[j]!==0;
+ sel=-1;render();
+}
+function render(){
+ boardEl.innerHTML="";
+ grid.forEach(function(v,i){var b=document.createElement("button");
+  b.className="cell"+(given[i]?" given":"")+(sel===i?" sel":"")+((i%N)===2?" br":"")+((((i/N)|0)===1||((i/N)|0)===3)?" bb":"");
+  b.textContent=v||"";
+  (function(idx){b.addEventListener("click",function(){if(!given[idx]&&!over){sel=idx;render();}});})(i);
+  boardEl.appendChild(b);});
+ var left=grid.filter(function(v){return v===0;}).length;
+ document.getElementById("hudPuzzle").textContent="PUZZLE "+puzzle+"/3";
+ document.getElementById("hudMist").textContent="\u274C "+mistakes;
+ document.getElementById("hudLeft").textContent="LEFT "+left;
+}
+function place(v){
+ if(sel<0||over||given[sel])return;
+ grid[sel]=v;render();
+ if(v!==sol[sel]){mistakes++;var cells=boardEl.children;cells[sel].classList.add("bad");document.getElementById("hudMist").textContent="\u274C "+mistakes;document.getElementById("msg").textContent="That number breaks the rule somewhere — check the row, column, and block.";}
+ else document.getElementById("msg").textContent="That one sits right.";
+ if(grid.every(function(x,i){return x===sol[i];})){
+  if(puzzle>=3){over=true;setTimeout(function(){document.getElementById("endTitle").textContent="ALL THREE SOLVED! \u{1F3C6}";document.getElementById("endText").textContent="Three clean grids with "+mistakes+" mistake"+(mistakes===1?"":"s")+". A foreman's brain — everything in its place.";document.getElementById("end").style.display="flex";},500);}
+  else{puzzle++;document.getElementById("msg").textContent="PUZZLE SOLVED! Next one...";setTimeout(function(){newPuzzle();document.getElementById("msg").textContent="Fresh grid. Tap a square.";},1000);}
+ }
+}
+function start(){puzzle=1;mistakes=0;over=false;newPuzzle();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("msg").textContent="Tap a square, then tap a number.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+puzzle=1;mistakes=0;over=true;newPuzzle();
+})();
+</script>
+<script type="module" data-dd-game="sudoku-yard" data-dd-title="Sudoku Yard" src="../assets/dd-game-server.js?v=2026122924"></script>
+</body>
+</html>
