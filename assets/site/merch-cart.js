@@ -1,5 +1,6 @@
 /* Dismukes Recruiting merch cart — Dec 29, 2026.
-   One cart for the whole store: ADD TO CART on item pages and tiles,
+   One cart for the whole store: ADD TO CART on item pages only (tiles
+   are for looking — Destin's ruling, Dec 29, 2026),
    a cart button in the store header on every merch page, and one cart
    page at /merch/cart/. The cart lives in the shopper's own browser
    (localStorage). Checkout = the store's real ways to pay: card through
@@ -39,10 +40,9 @@
     '.dd-addcart{display:block;width:100%;margin:12px 0 4px;background:#FF6A00;color:#000;border:3px solid #39FF14;' +
     'border-radius:12px;font-size:20px;font-weight:900;letter-spacing:.4px;padding:15px 10px;cursor:pointer}' +
     '.dd-addcart:active{background:#39FF14}' +
-    '.mg-tile{position:relative}' +
-    '.mg-add{position:absolute;top:8px;left:8px;background:#FF6A00;color:#000;font-weight:900;font-size:13.5px;' +
-    'padding:7px 10px;border-radius:999px;border:2px solid #000;cursor:pointer;letter-spacing:.3px}' +
-    '.mg-add:active{background:#39FF14}' +
+    /* Dec 29, 2026 — Destin's correction: tiles carry NO add-to-cart
+       button at all. A tile is for looking: clean picture, name, price,
+       tap opens the item. ADD TO CART lives only on the item page. */
     '#ddToast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#39FF14;color:#000;' +
     'font-weight:900;font-size:16.5px;padding:12px 18px;border-radius:999px;border:2px solid #000;z-index:99;' +
     'box-shadow:0 6px 24px rgba(0,0,0,.5);display:none;max-width:92vw;text-align:center}' +
@@ -116,29 +116,6 @@
       });
     }
   }
-
-  /* tiles: ADD button (skips coming-soon tiles, which have no price) */
-  document.querySelectorAll('a.mg-tile').forEach(function (tile) {
-    var priceSpan = tile.querySelector('.mg-price');
-    var nameSpan = tile.querySelector('.mg-name');
-    var href = tile.getAttribute('href') || '';
-    var mm = href.match(/item\/([a-z0-9-]+)\//);
-    if (!priceSpan || !nameSpan || !mm) return;
-    var tslug = mm[1];
-    var b = document.createElement('span');
-    b.className = 'mg-add'; b.textContent = '＋ ADD TO CART';
-    tile.appendChild(b);
-    b.addEventListener('click', function (e) {
-      e.preventDefault(); e.stopPropagation();
-      var img = tile.querySelector('img');
-      var ss = sizeSet(tslug);
-      addItem({
-        slug: tslug, name: nameSpan.textContent.trim(),
-        price: parseFloat(priceSpan.textContent.replace(/[^0-9.]/g, '')),
-        size: ss ? ss.def : null, qty: 1, img: img ? abs(img.getAttribute('src')) : ''
-      });
-    });
-  });
 
   /* cart page */
   var root = document.getElementById('ddCartRoot');
