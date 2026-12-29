@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Picture Puzzle — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #boardWrap{display:flex;justify-content:center}
+ table{border-collapse:collapse}
+ td{width:36px;height:36px;text-align:center;vertical-align:middle}
+ td.clue{font:900 12.5px Arial,sans-serif;color:#FFD21F;padding:1px}
+ td.cell button{width:34px;height:34px;border-radius:6px;border:2px solid #39FF1444;background:#131a13;color:#90A4AE;font-size:15px;cursor:pointer;padding:0}
+ td.cell button.on{background:#39FF14;border-color:#39FF14}
+ td.cell button.mark{background:#263238}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:12px}
+ #btns{text-align:center;margin-top:6px}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 15px Arial,sans-serif;padding:11px 18px;border-radius:12px;min-height:50px;cursor:pointer}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">PICTURE PUZZLE</h1>
+<p class="sub">The numbers hide a picture. Logic paints it in.</p>
+<div id="wrap">
+<div class="hud"><span id="hudPuzzle">PICTURE 1/3</span><span id="hudMode">MODE: PAINT</span><span id="hudLeft">CELLS 0</span></div>
+<div id="boardWrap"></div>
+<div id="msg">Tap cells to paint them. Numbers say how many in a row are painted in each line.</div>
+<div id="btns"><button class="cbtn" id="bMode">SWITCH TO MARK ✕</button> <button class="cbtn" id="bCheck">CHECK IT ✓</button></div>
+<div class="overlay" id="menu"><h2>PICTURE PUZZLE</h2><p>Each number tells you a run of painted cells in that row or column &mdash; two numbers means two runs with a gap between. Tap cells to paint them green; switch to MARK mode to X the ones you&rsquo;ve ruled out. Paint exactly the hidden picture and CHECK IT. Three pictures hide in here.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var PICS=[
+ ["..X....X..","..X....X..","..XX..XX..","..XXXXXX..","..XXXXXX..","...XXXX...","....XX....","...XXXX...","..XXXXXX..",".........."],
+ [".XXXXXX...",".X....X...",".X.XX.X...",".X....X...",".XXXXXX...","....X.....","...XXX....","..XX.XX...",".XX...XX..",".........."],
+ ["....X.....","...XXX....","..XXXXX...",".XXXXXXX..","XXXXXXXXX.","..XX.XX...","..XX.XX...","..X...X...",".XX...XX..",".........."]
+];
+var N=10,sol,grid,pic,mode,over;
+var wrapEl=document.getElementById("boardWrap");
+function cluesFor(line){
+ var out=[],run=0;
+ line.forEach(function(v){if(v){run++;}else if(run){out.push(run);run=0;}});
+ if(run)out.push(run);
+ return out.length?out:[0];
+}
+function newPic(){
+ var src=PICS[pic-1];
+ sol=src.map(function(row){return row.split("").map(function(ch){return ch==="X"?1:0;});});
+ grid=[];for(var i=0;i<N;i++){grid.push(new Array(N).fill(0));} // 0 empty, 1 paint, 2 mark
+ render();
+}
+function render(){
+ var rowClues=sol.map(function(row){return cluesFor(row);});
+ var colClues=[];for(var c=0;c<N;c++){var col=[];for(var r=0;r<N;r++)col.push(sol[r][c]);colClues.push(cluesFor(col));}
+ var maxR=Math.max.apply(null,rowClues.map(function(x){return x.length;}));
+ var maxC=Math.max.apply(null,colClues.map(function(x){return x.length;}));
+ var html="<table>";
+ for(var cr=0;cr<maxC;cr++){html+="<tr><td colspan='"+maxR+"'></td>";
+  for(var c2=0;c2<N;c2++){var cl=colClues[c2];var v=cl[cl.length-maxC+cr];html+="<td class='clue'>"+(v!==undefined?v:"")+"</td>";}
+  html+="</tr>";}
+ for(var r=0;r<N;r++){
+  html+="<tr>";
+  var rc=rowClues[r];
+  for(var k=0;k<maxR;k++){var rv=rc[rc.length-maxR+k];html+="<td class='clue'>"+(rv!==undefined?rv:"")+"</td>";}
+  for(var c3=0;c3<N;c3++){var v2=grid[r][c3];html+="<td class='cell'><button data-r='"+r+"' data-c='"+c3+"' class='"+(v2===1?"on":v2===2?"mark":"")+"'>"+(v2===2?"✕":"")+"</button></td>";}
+  html+="</tr>";
+ }
+ html+="</table>";
+ wrapEl.innerHTML=html;
+ wrapEl.querySelectorAll("button").forEach(function(b){b.addEventListener("click",function(){tap(+b.getAttribute("data-r"),+b.getAttribute("data-c"));});});
+ var painted=0,total=0;
+ for(var i=0;i<N;i++)for(var j=0;j<N;j++){if(sol[i][j])total++;if(grid[i][j]===1)painted++;}
+ document.getElementById("hudPuzzle").textContent="PICTURE "+pic+"/3";
+ document.getElementById("hudMode").textContent="MODE: "+(mode==="paint"?"PAINT":"MARK ✕");
+ document.getElementById("hudLeft").textContent="PAINTED "+painted+"/"+total;
+}
+function tap(r,c){
+ if(over)return;
+ if(mode==="paint")grid[r][c]=grid[r][c]===1?0:1;
+ else grid[r][c]=grid[r][c]===2?0:2;
+ render();
+}
+document.getElementById("bMode").addEventListener("click",function(){
+ mode=mode==="paint"?"mark":"paint";
+ this.textContent=mode==="paint"?"SWITCH TO MARK ✕":"SWITCH TO PAINT 🟩";
+ render();
+});
+document.getElementById("bCheck").addEventListener("click",function(){
+ if(over)return;
+ var wrong=0;
+ for(var i=0;i<N;i++)for(var j=0;j<N;j++){if((grid[i][j]===1)!==(sol[i][j]===1))wrong++;}
+ if(wrong===0){
+  if(pic>=3){over=true;document.getElementById("endTitle").textContent="ALL THREE PICTURES PAINTED \u{1F3C6}";document.getElementById("endText").textContent="Pure logic, not one lucky guess needed. The yard's hidden pictures are yours.";document.getElementById("end").style.display="flex";}
+  else{pic++;document.getElementById("msg").textContent="PICTURE PERFECT! Next one...";setTimeout(function(){newPic();document.getElementById("msg").textContent="Fresh picture. Read the numbers.";},1100);}
+ }else document.getElementById("msg").textContent=wrong+" cell"+(wrong===1?"":"s")+" off. Somewhere a run doesn't match its number.";
+});
+function start(){pic=1;mode="paint";over=false;newPic();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("msg").textContent="Tap cells to paint them.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+pic=1;mode="paint";over=true;newPic();
+})();
+</script>
+<script type="module" data-dd-game="picture-puzzle" data-dd-title="Picture Puzzle" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>

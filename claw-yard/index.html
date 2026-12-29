@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Claw Yard — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#101828;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.87);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:0;right:0;bottom:8px;display:none}
+ .cbtn{width:60px;height:58px;border-radius:14px;border:3px solid #39FF14;background:rgba(13,26,13,.72);color:#e8f5e9;font-size:17px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .cbtn.drop{border-color:#FFD21F;width:auto;padding:0 20px;font:900 17px Arial,sans-serif}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">CLAW YARD</h1>
+<p class="sub">The crane claw over a pit of prizes. Line it up and drop it.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="520"></canvas>
+<div class="hud"><span id="hudGrabs">GRABS 8</span><span id="hudScore">SCORE 0</span></div>
+<div class="ctl" id="controls">
+ <div style="display:flex;justify-content:space-between;align-items:center;padding:0 10px">
+  <button class="cbtn" id="bLeft">&#9664;</button>
+  <button class="cbtn drop" id="bDrop">&#11015; DROP THE CLAW</button>
+  <button class="cbtn" id="bRight">&#9654;</button>
+ </div>
+</div>
+<div class="overlay" id="menu"><h2>CLAW YARD</h2><p>Eight grabs at the prize pit. Slide the claw with the arrows inside the screen, then DROP it. It sinks, closes on whatever&rsquo;s under it, and hauls up &mdash; heavy prizes need a dead-center grab or they slip. Gold eggs pay the most, then gems, then the little stuff. Empty the pit or beat 400 points to master the machine.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=520,FLOOR=452;
+var PRIZES=[
+ {e:"\u{1F95A}",pts:120,r:20},{e:"\u{1F48E}",pts:90,r:17},{e:"\u{1F4B0}",pts:80,r:18},
+ {e:"\u{1F9F8}",pts:40,r:19},{e:"\u{1F36C}",pts:25,r:14},{e:"\u{1F36B}",pts:25,r:14},
+ {e:"\u{1F527}",pts:45,r:15},{e:"\u{1F3C6}",pts:100,r:18},{e:"\u{1F36A}",pts:20,r:13},
+ {e:"\u{1F9E6}",pts:30,r:15},{e:"\u{1F48D}",pts:70,r:14},{e:"\u{1F381}",pts:60,r:19}
+];
+var prizes,clawX,clawY,phase,grabs,score,over,held,keys={},msgLine;
+function reset(){
+ prizes=PRIZES.map(function(p,i){return{e:p.e,pts:p.pts,r:p.r,x:56+ (i%6)*82+((i/6)|0)*20,y:FLOOR-16-((i/6)|0)*6,taken:false};});
+ clawX=W/2;clawY=64;phase="aim";grabs=8;score=0;held=null;over=false;msgLine="Line the claw over a prize, then DROP.";
+}
+function draw(){
+ ctx.fillStyle="#101828";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#1d2a44";ctx.fillRect(14,86,W-28,FLOOR-86+34);
+ ctx.strokeStyle="#39FF1455";ctx.strokeRect(14,86,W-28,FLOOR-86+34);
+ ctx.fillStyle="#FFD21F";ctx.fillRect(24,30,64,54);
+ ctx.fillStyle="#04150a";ctx.font="900 11px Arial";ctx.fillText("PRIZE",38,52);ctx.fillText("CHUTE",38,68);
+ ctx.strokeStyle="#90A4AE";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(clawX,40);ctx.lineTo(clawX,clawY-16);ctx.stroke();ctx.lineWidth=1;
+ ctx.fillStyle="#B0BEC5";ctx.fillRect(clawX-24,clawY-18,48,16);
+ ctx.strokeStyle="#ECEFF1";ctx.lineWidth=4;
+ var open=phase==="down"||phase==="aim"?14:4;
+ ctx.beginPath();ctx.moveTo(clawX-10,clawY);ctx.quadraticCurveTo(clawX-22,clawY+16,clawX-open,clawY+30);ctx.moveTo(clawX+10,clawY);ctx.quadraticCurveTo(clawX+22,clawY+16,clawX+open,clawY+30);ctx.stroke();ctx.lineWidth=1;
+ prizes.forEach(function(p){if(p.taken)return;ctx.font=(p.r*2)+"px Arial";ctx.fillText(p.e,p.x-p.r,p.y+p.r*0.7);});
+ if(held){ctx.font=(held.r*2)+"px Arial";ctx.fillText(held.e,clawX-held.r,clawY+44);}
+ ctx.fillStyle="#fff";ctx.font="900 15px Arial";ctx.fillText(msgLine,14,H-12);
+ document.getElementById("hudGrabs").textContent="GRABS "+grabs;
+ document.getElementById("hudScore").textContent="SCORE "+score;
+}
+function tick(){
+ if(!over){
+  if(phase==="aim"){
+   if(keys.l)clawX=Math.max(44,clawX-3.6);
+   if(keys.r)clawX=Math.min(W-44,clawX+3.6);
+  }else if(phase==="down"){
+   clawY+=4.6;
+   var target=null;
+   prizes.forEach(function(p){if(!p.taken&&Math.abs(p.x-clawX)<30&&(target===null||p.y<target.y))target=p;});
+   var bottom=target?target.y-target.r-26:FLOOR-30;
+   if(clawY>=bottom){clawY=bottom;phase="grab";
+    if(target){var off=Math.abs(target.x-clawX);var chance=off<8?0.95:off<18?0.75:0.45;
+     if(Math.random()<chance){held=target;target.taken=true;msgLine="Got the "+target.e+" — hauling up!";}
+     else msgLine="It SLIPPED at the last second!";}
+    else msgLine="Empty claw. The pit laughs.";
+    setTimeout(function(){phase="up";},260);}
+  }else if(phase==="up"){
+   clawY-=4.2;
+   if(clawY<=64){clawY=64;phase="return";}
+  }else if(phase==="return"){
+   clawX-=5.2;
+   if(clawX<=56){clawX=56;
+    if(held){score+=held.pts;msgLine=held.e+" in the chute! +"+held.pts;held=null;}
+    phase="reset";
+    setTimeout(function(){
+     if(grabs<=0)return end(score>=400);
+     if(prizes.every(function(p){return p.taken;}))return end(true);
+     phase="aim";msgLine="Line the claw over a prize, then DROP.";
+    },500);}
+  }
+ }
+ draw();requestAnimationFrame(tick);
+}
+function hold(id,on,off){var el=document.getElementById(id);el.addEventListener("pointerdown",function(e){e.preventDefault();on();});["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,off);});}
+hold("bLeft",function(){keys.l=1;},function(){keys.l=0;});
+hold("bRight",function(){keys.r=1;},function(){keys.r=0;});
+document.getElementById("bDrop").addEventListener("click",function(){
+ if(over||phase!=="aim")return;
+ grabs--;phase="down";
+ document.getElementById("hudGrabs").textContent="GRABS "+grabs;
+});
+document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")keys.l=1;if(e.key==="ArrowRight")keys.r=1;if(e.key===" "&&phase==="aim")document.getElementById("bDrop").click();});
+document.addEventListener("keyup",function(e){if(e.key==="ArrowLeft")keys.l=0;if(e.key==="ArrowRight")keys.r=0;});
+function end(big){over=true;document.getElementById("endTitle").textContent=big?"CLAW MASTER \u{1F3C6}":"OUT OF GRABS";document.getElementById("endText").textContent="Final score "+score+". "+(big?"The machine respects the hand on the claw.":"The pit keeps the rest — this time.");document.getElementById("end").style.display="flex";document.getElementById("controls").style.display="none";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("controls").style.display="block";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="claw-yard" data-dd-title="Claw Yard" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Dominoes DD — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#14532d;border:3px solid #39FF14;border-radius:10px;padding:14px;min-height:460px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ .lab{font:900 13px Arial,sans-serif;color:#FFD21F;margin:8px 0 5px}
+ #chain{display:flex;gap:5px;flex-wrap:wrap;min-height:52px}
+ .dom{background:#ECEFF1;color:#111;border-radius:7px;font:900 16px Arial,sans-serif;padding:9px 10px;display:inline-flex;gap:6px;align-items:center}
+ .dom .mid{color:#b0bec5}
+ #hand{display:flex;gap:6px;flex-wrap:wrap}
+ .mydom{background:#fff;color:#111;border:3px solid #39FF1455;border-radius:8px;font:900 17px Arial,sans-serif;padding:11px 10px;cursor:pointer;min-height:52px}
+ .mydom.playable{border-color:#FFD21F}
+ .mydom.sel{border-color:#39FF14;background:#e8f5e9}
+ #btns{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 15px Arial,sans-serif;padding:12px 16px;border-radius:12px;min-height:52px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ #msg{font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:10px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">DOMINOES DD</h1>
+<p class="sub">Match the ends, empty your hand, slam the table.</p>
+<div id="wrap">
+<div class="hud"><span id="hudYou">YOUR BONES 7</span><span id="hudYard">BONEYARD 14</span><span id="hudAi">GRUMP 7</span></div>
+<div class="lab">THE CHAIN</div>
+<div id="chain"></div>
+<div class="lab">YOUR HAND — TAP A BONE, THEN AN END</div>
+<div id="hand"></div>
+<div id="btns"><button class="cbtn" id="bLeft">&#9664; LEFT END</button><button class="cbtn" id="bRight">RIGHT END &#9654;</button><button class="cbtn" id="bDraw">DRAW FROM THE YARD</button></div>
+<div id="msg"></div>
+<div class="overlay" id="menu"><h2>DOMINOES DD</h2><p>Double-six bones, draw rules. Match either open end of the chain with a bone from your hand &mdash; tap the bone, then tap which end. No match? Draw from the boneyard until you can play. Empty your hand to win the round; if the yard runs dry and nobody can move, the lighter hand wins. First to 2 rounds.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var you,ai,yard,chain,sel,over,busy,roundsYou,roundsAi,roundNum;
+var chainEl=document.getElementById("chain"),handEl=document.getElementById("hand");
+function ends(){if(!chain.length)return null;return[chain[0][0],chain[chain.length-1][1]];}
+function pips(hand){return hand.reduce(function(a,d){return a+d[0]+d[1];},0);}
+function render(){
+ chainEl.innerHTML=chain.length?chain.map(function(d){return "<span class='dom'>"+d[0]+"<span class='mid'>|</span>"+d[1]+"</span>";}).join(""):"<span style='color:#c8f7c0'>Empty table — open with any bone.</span>";
+ handEl.innerHTML="";
+ you.forEach(function(d,i){
+  var e=ends();var playable=!e||d[0]===e[0]||d[1]===e[0]||d[0]===e[1]||d[1]===e[1];
+  var b=document.createElement("button");b.className="mydom"+(playable?" playable":"")+(sel===i?" sel":"");
+  b.textContent=d[0]+" | "+d[1];
+  (function(idx){b.addEventListener("click",function(){if(!busy&&!over){sel=idx;render();}});})(i);
+  handEl.appendChild(b);
+ });
+ document.getElementById("hudYou").textContent="YOUR BONES "+you.length;
+ document.getElementById("hudYard").textContent="BONEYARD "+yard.length;
+ document.getElementById("hudAi").textContent="GRUMP "+ai.length;
+ var e2=ends();
+ document.getElementById("bLeft").disabled=sel<0||busy||over;
+ document.getElementById("bRight").disabled=sel<0||busy||over;
+ document.getElementById("bDraw").disabled=busy||over||!yard.length||(e2&&you.some(function(d){return d[0]===e2[0]||d[1]===e2[0]||d[0]===e2[1]||d[1]===e2[1];}));
+}
+function msg(t){document.getElementById("msg").textContent=t;}
+function playSide(leftEnd){
+ if(sel<0||busy||over)return;
+ var d=you[sel],e=ends();
+ if(!e){chain.push(d);you.splice(sel,1);sel=-1;afterMove("Opened with "+d[0]+"|"+d[1]+".");return;}
+ var endVal=leftEnd?e[0]:e[1];
+ if(d[0]!==endVal&&d[1]!==endVal){msg("That bone doesn't touch the "+(leftEnd?"left":"right")+" end ("+endVal+").");return;}
+ var placed;
+ if(leftEnd)placed=d[1]===endVal?[d[1],d[0]]:[d[0],d[1]];
+ else placed=d[0]===endVal?[d[0],d[1]]:[d[1],d[0]];
+ if(leftEnd)chain.unshift(placed);else chain.push(placed);
+ you.splice(sel,1);sel=-1;
+ afterMove("Played "+placed[0]+"|"+placed[1]+" on the "+(leftEnd?"left":"right")+".");
+}
+function afterMove(text){
+ render();
+ if(you.length===0)return roundEnd(true);
+ if(blocked())return blockedEnd();
+ msg(text+" Grump's move...");
+ busy=true;setTimeout(aiTurn,800);
+}
+function blocked(){
+ var e=ends();if(!e)return false;
+ if(yard.length>0)return false;
+ var can=function(h){return h.some(function(d){return d[0]===e[0]||d[1]===e[0]||d[0]===e[1]||d[1]===e[1];});};
+ return !can(you)&&!can(ai);
+}
+function aiTurn(){
+ if(over)return;
+ var e=ends();
+ var tryPlay=function(){
+  for(var i=0;i<ai.length;i++){var d=ai[i];
+   if(!e){chain.push(d);ai.splice(i,1);return "Grump opens "+d[0]+"|"+d[1]+".";}
+   if(d[0]===e[0]||d[1]===e[0]){chain.unshift(d[1]===e[0]?[d[1],d[0]]:[d[0],d[1]]);ai.splice(i,1);return "Grump plays left.";}
+   if(d[0]===e[1]||d[1]===e[1]){chain.push(d[0]===e[1]?[d[0],d[1]]:[d[1],d[0]]);ai.splice(i,1);return "Grump plays right.";}
+  }
+  return null;
+ };
+ var res=tryPlay();
+ if(!res){
+  while(!res&&yard.length){ai.push(yard.pop());e=ends();res=tryPlay();}
+  if(!res)res="Grump can't play — he passes.";
+ }
+ busy=false;render();msg(res+" Your move.");
+ if(ai.length===0)return roundEnd(false);
+ if(blocked())return blockedEnd();
+}
+function roundEnd(youWon){
+ if(youWon)roundsYou++;else roundsAi++;
+ if(roundsYou>=2||roundsAi>=2)return end(roundsYou>=2);
+ roundNum++;msg((youWon?"DOMINO! You emptied your hand!":"Grump emptied his hand.")+" Round "+roundNum+" coming...");
+ setTimeout(newRound,1800);
+}
+function blockedEnd(){
+ var yp=pips(you),ap=pips(ai);
+ var youWon=yp<ap;
+ msg("Blocked table! Your pips "+yp+" vs his "+ap+".");
+ setTimeout(function(){roundEnd(youWon);},1200);
+}
+function end(youWon){over=true;render();document.getElementById("endTitle").textContent=youWon?"TABLE CHAMPION \u{1F3C6}":"THE GRUMP SLAMS IT";document.getElementById("endText").textContent="Rounds — you "+roundsYou+", grump "+roundsAi+". "+(youWon?"Bones answer to you in this yard.":"He read the ends better tonight. Shuffle the bones.");document.getElementById("end").style.display="flex";}
+function newRound(){
+ var deck=[];for(var a=0;a<=6;a++)for(var b=a;b<=6;b++)deck.push([a,b]);
+ for(var i=deck.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=deck[i];deck[i]=deck[j];deck[j]=t;}
+ you=deck.slice(0,7);ai=deck.slice(7,14);yard=deck.slice(14);chain=[];sel=-1;busy=false;
+ render();msg("Round "+roundNum+" — your move. Open with any bone.");
+}
+function start(){roundsYou=0;roundsAi=0;roundNum=1;over=false;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";newRound();}
+document.getElementById("bLeft").addEventListener("click",function(){playSide(true);});
+document.getElementById("bRight").addEventListener("click",function(){playSide(false);});
+document.getElementById("bDraw").addEventListener("click",function(){
+ if(busy||over||!yard.length)return;
+ you.push(yard.pop());sel=-1;render();msg("Drew a bone. Play if you can.");
+});
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+you=[];ai=[];yard=[];chain=[];sel=-1;over=true;busy=false;roundsYou=0;roundsAi=0;roundNum=1;render();
+})();
+</script>
+<script type="module" data-dd-game="dominoes-dd" data-dd-title="Dominoes DD" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Slots Yard — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#1c1030;border:3px solid #39FF14;border-radius:10px;padding:16px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:14px}
+ #reels{display:flex;gap:10px;justify-content:center}
+ .reel{width:96px;height:110px;background:#fff;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:56px;box-shadow:inset 0 0 0 4px #FFD21F}
+ #pay{text-align:center;font:900 19px Arial,sans-serif;color:#FFD21F;min-height:26px;margin:14px 0 6px}
+ #table{font:700 13.5px Arial,sans-serif;color:#c8f7c0;text-align:center;line-height:1.65}
+ #btns{text-align:center;margin-top:12px}
+ .cbtn{border:3px solid #FFD21F;background:#39FF14;color:#04150a;font:900 20px Arial,sans-serif;padding:15px 36px;border-radius:14px;min-height:62px;cursor:pointer}
+ .cbtn:disabled{opacity:.4}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">SLOTS YARD</h1>
+<p class="sub">One-armed bandit, yard edition. Bolts are wild about paying.</p>
+<div id="wrap">
+<div class="hud"><span id="hudChips">CHIPS 100</span><span id="hudSpins">SPINS 0</span><span id="hudBest">BEST WIN 0</span></div>
+<div id="reels"><div class="reel" id="r0">&#128295;</div><div class="reel" id="r1">&#129520;</div><div class="reel" id="r2">&#128296;</div></div>
+<div id="pay">Pull the lever — 5 chips a spin.</div>
+<div id="btns"><button class="cbtn" id="bSpin">&#127920; SPIN</button></div>
+<div id="table">THREE &#128176; = 250 &nbsp; THREE &#11088; = 120 &nbsp; THREE &#128295; = 60<br>THREE OF ANY TOOL = 40 &nbsp; ANY PAIR = 8 &nbsp; TWO &#128176; ANYWHERE = 20</div>
+<div class="overlay" id="menu"><h2>SLOTS YARD</h2><p>The break-room bandit. You start with 100 chips; every spin costs 5. Line three money bags for the 250 jackpot, pairs pay 8, two bags anywhere pay 20. Reach 300 chips to beat the machine &mdash; hit zero and the machine eats your lunch money. Pure luck, no real money, all bragging rights.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var SYMS=["\u{1F527}","\u{1F529}","\u{1F528}","\u{1F9F0}","\u2B50","\u{1F4B0}","\u{1FA9A}","\u{1F691}"];
+var chips,spins,best,over,busy;
+function render(){
+ document.getElementById("hudChips").textContent="CHIPS "+chips;
+ document.getElementById("hudSpins").textContent="SPINS "+spins;
+ document.getElementById("hudBest").textContent="BEST WIN "+best;
+ document.getElementById("bSpin").disabled=busy||over;
+}
+function spin(){
+ if(busy||over)return;
+ if(chips<5)return end(false);
+ chips-=5;spins++;busy=true;render();
+ document.getElementById("pay").textContent="Spinning...";
+ var final=[SYMS[(Math.random()*SYMS.length)|0],SYMS[(Math.random()*SYMS.length)|0],SYMS[(Math.random()*SYMS.length)|0]];
+ var ticks=0;
+ var iv=setInterval(function(){
+  ticks++;
+  for(var i=0;i<3;i++){if(ticks<6+i*4)document.getElementById("r"+i).textContent=SYMS[(Math.random()*SYMS.length)|0];else document.getElementById("r"+i).textContent=final[i];}
+  if(ticks>=18){clearInterval(iv);settle(final);}
+ },70);
+}
+function settle(f){
+ var pay=0,label="";
+ if(f[0]===f[1]&&f[1]===f[2]){
+  if(f[0]==="\u{1F4B0}")pay=250;else if(f[0]==="\u2B50")pay=120;else if(f[0]==="\u{1F527}")pay=60;else pay=40;
+  label="THREE IN A ROW! +"+pay;
+ }else{
+  var bags=f.filter(function(s){return s==="\u{1F4B0}";}).length;
+  if(bags===2){pay=20;label="TWO MONEY BAGS! +20";}
+  else if(f[0]===f[1]||f[1]===f[2]||f[0]===f[2]){pay=8;label="A PAIR! +8";}
+ }
+ chips+=pay;if(pay>best)best=pay;
+ document.getElementById("pay").textContent=pay>0?label+"\u{1F389}":"No line. The bandit shrugs.";
+ busy=false;render();
+ if(chips>=300)return end(true);
+ if(chips<5)return end(false);
+}
+function end(wonGame){over=true;render();document.getElementById("endTitle").textContent=wonGame?"YOU BEAT THE BANDIT \u{1F3C6}":"THE BANDIT EATS";document.getElementById("endText").textContent=wonGame?"300 chips in "+spins+" spins — best win "+best+". Quit while you're ahead, like a legend.":"Out of chips after "+spins+" spins — best win "+best+". The machine sends its regards.";document.getElementById("end").style.display="flex";}
+function start(){chips=100;spins=0;best=0;over=false;busy=false;document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("pay").textContent="Pull the lever — 5 chips a spin.";render();}
+document.getElementById("bSpin").addEventListener("click",spin);
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+chips=100;spins=0;best=0;over=true;busy=false;render();
+})();
+</script>
+<script type="module" data-dd-game="slots-yard" data-dd-title="Slots Yard" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>

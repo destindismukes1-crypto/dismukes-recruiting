@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>One Card DD — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px;min-height:440px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ .lab{font:900 13px Arial,sans-serif;color:#FFD21F;margin:8px 0 5px;text-align:center}
+ #pile{display:flex;justify-content:center;margin:6px 0}
+ .card{width:74px;height:104px;border-radius:10px;display:flex;align-items:center;justify-content:center;font:900 30px Arial,sans-serif;color:#fff;box-shadow:0 3px 8px #0008}
+ #hand{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+ .mycard{width:64px;height:92px;border-radius:10px;border:3px solid transparent;display:flex;align-items:center;justify-content:center;font:900 26px Arial,sans-serif;color:#fff;cursor:pointer}
+ .mycard.playable{border-color:#FFD21F}
+ .mycard.dim{opacity:.45;cursor:default}
+ #colors{display:none;gap:8px;justify-content:center;margin-top:10px}
+ .colpick{width:52px;height:52px;border-radius:50%;border:3px solid #fff;cursor:pointer}
+ #btns{text-align:center;margin-top:10px}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 15px Arial,sans-serif;padding:12px 18px;border-radius:12px;min-height:52px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:22px;margin-top:10px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">ONE CARD DD</h1>
+<p class="sub">Match the color or the number. Last card in hand loses — first to shed wins.</p>
+<div id="wrap">
+<div class="hud"><span id="hudYou">YOUR CARDS 7</span><span id="hudAi">GRUMP 7</span></div>
+<div class="lab">ON THE PILE</div>
+<div id="pile"></div>
+<div class="lab">YOUR HAND — GOLD RING MEANS IT PLAYS</div>
+<div id="hand"></div>
+<div id="colors"></div>
+<div id="btns"><button class="cbtn" id="bDraw">DRAW A CARD</button></div>
+<div id="msg"></div>
+<div class="overlay" id="menu"><h2>ONE CARD DD</h2><p>Shed your whole hand first. Play a card that matches the pile&rsquo;s COLOR or NUMBER. &#8857; is a WILD &mdash; it plays on anything and you name the new color. No play? Draw one. The grump plays by the same rules and he holds a grudge.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var COLS=[{n:"red",c:"#c62828"},{n:"blue",c:"#1565c0"},{n:"green",c:"#2e7d32"},{n:"gold",c:"#a8860a"}];
+var deck,you,ai,top,colorNow,over,busy,pendingWild;
+function build(){
+ var d=[];
+ for(var ci=0;ci<4;ci++)for(var v=1;v<=9;v++){d.push({col:ci,v:v});d.push({col:ci,v:v});}
+ for(var w=0;w<4;w++)d.push({col:-1,v:0});
+ for(var i=d.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=d[i];d[i]=d[j];d[j]=t;}
+ return d;
+}
+function drawCard(){if(!deck.length)deck=build();return deck.pop();}
+function playable(card){return card.col===-1||card.col===colorNow||card.v===top.v;}
+function render(){
+ var pile=document.getElementById("pile");
+ pile.innerHTML="<div class='card' style='background:"+(top.col===-1?"#37474f":COLS[colorNow].c)+"'>"+(top.col===-1?"\u2299":top.v)+"</div>";
+ var hand=document.getElementById("hand");hand.innerHTML="";
+ you.forEach(function(card,i){
+  var b=document.createElement("button");
+  b.className="mycard"+(playable(card)?" playable":" dim");
+  b.style.background=card.col===-1?"#37474f":COLS[card.col].c;
+  b.textContent=card.col===-1?"\u2299":card.v;
+  (function(idx){b.addEventListener("click",function(){playCard(idx);});})(i);
+  hand.appendChild(b);
+ });
+ document.getElementById("hudYou").textContent="YOUR CARDS "+you.length;
+ document.getElementById("hudAi").textContent="GRUMP "+ai.length;
+ document.getElementById("bDraw").disabled=busy||over;
+}
+function msg(t){document.getElementById("msg").textContent=t;}
+function playCard(i){
+ if(busy||over)return;
+ var card=you[i];
+ if(!playable(card)){msg("That one doesn't match color or number. Gold rings play.");return;}
+ you.splice(i,1);top=card;
+ if(card.col===-1){pendingWild=true;render();showColors();msg("WILD! Name the new color.");return;}
+ colorNow=card.col;
+ afterYou("You played "+(card.col===-1?"WILD":COLS[card.col].n+" "+card.v)+".");
+}
+function showColors(){
+ var box=document.getElementById("colors");box.innerHTML="";box.style.display="flex";
+ COLS.forEach(function(col,ci){
+  var b=document.createElement("button");b.className="colpick";b.style.background=col.c;
+  b.addEventListener("click",function(){colorNow=ci;pendingWild=false;box.style.display="none";afterYou("Wild! Color is now "+col.n+".");});
+  box.appendChild(b);
+ });
+}
+function afterYou(text){
+ render();
+ if(you.length===0)return end(true);
+ msg(text+" Grump plays...");
+ busy=true;setTimeout(aiTurn,850);
+}
+function aiTurn(){
+ if(over)return;
+ var idx=-1;
+ for(var i=0;i<ai.length;i++)if(playable(ai[i])){idx=i;break;}
+ if(idx<0){ai.push(drawCard());busy=false;render();msg("Grump had nothing — he draws. Your move.");return;}
+ var card=ai.splice(idx,1)[0];top=card;
+ if(card.col===-1){var cnt=[0,0,0,0];ai.forEach(function(c){if(c.col>=0)cnt[c.col]++;});colorNow=cnt.indexOf(Math.max.apply(null,cnt));}
+ else colorNow=card.col;
+ busy=false;render();
+ msg("Grump played "+(card.col===-1?"a WILD":COLS[card.col].n+" "+card.v)+". Your move.");
+ if(ai.length===0)end(false);
+}
+function end(youWon){over=true;render();document.getElementById("endTitle").textContent=youWon?"HAND EMPTIED \u{1F3C6}":"THE GRUMP SHEDS FIRST";document.getElementById("endText").textContent=youWon?"Every card gone while he still held "+ai.length+". Clean hands, clean win.":"He shed his last card with you holding "+you.length+". The wild timing was his tonight.";document.getElementById("end").style.display="flex";}
+function start(){
+ deck=build();you=[];ai=[];
+ for(var i=0;i<7;i++){you.push(deck.pop());ai.push(deck.pop());}
+ top=deck.pop();while(top.col===-1)top=deck.pop();
+ colorNow=top.col;over=false;busy=false;pendingWild=false;
+ document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";
+ render();msg("Match the pile's color or number. Gold rings play.");
+}
+document.getElementById("bDraw").addEventListener("click",function(){
+ if(busy||over)return;
+ you.push(drawCard());render();
+ msg("You drew. Grump plays...");
+ busy=true;setTimeout(aiTurn,700);
+});
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+deck=build();you=[];ai=[];for(var i=0;i<7;i++){you.push(deck.pop());ai.push(deck.pop());}top={col:0,v:5};colorNow=0;over=true;busy=false;render();
+})();
+</script>
+<script type="module" data-dd-game="one-card-dd" data-dd-title="One Card DD" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>

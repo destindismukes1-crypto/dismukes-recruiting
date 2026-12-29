@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Higher Lower DD — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0d2136;border:3px solid #39FF14;border-radius:10px;padding:16px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:12px}
+ #stage{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0}
+ .card{width:104px;height:146px;background:#fff;border-radius:12px;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 38px Arial,sans-serif;box-shadow:0 4px 12px #0009}
+ .card.red{color:#c62828}.card.back{background:#1a5c1a;color:#39FF14;font-size:17px}
+ .lab{font:700 13px Arial,sans-serif;color:#c8f7c0;text-align:center}
+ #odds{text-align:center;font:900 16px Arial,sans-serif;color:#FFD21F;min-height:24px;margin:8px 0}
+ #btns{display:flex;gap:10px;justify-content:center}
+ .cbtn{flex:1;max-width:200px;border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 19px Arial,sans-serif;padding:16px;border-radius:12px;min-height:62px;cursor:pointer}
+ .cbtn:disabled{opacity:.35}
+ #msg{text-align:center;font:900 16px Arial,sans-serif;color:#fff;min-height:22px;margin-top:10px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">HIGHER LOWER DD</h1>
+<p class="sub">One card showing. Is the next one higher or lower? Ride the streak.</p>
+<div id="wrap">
+<div class="hud"><span id="hudStreak">STREAK 0</span><span id="hudScore">SCORE 0</span><span id="hudBest">BEST STREAK 0</span></div>
+<div id="stage">
+ <div><div class="card" id="curCard">?</div><div class="lab">SHOWING</div></div>
+ <div style="font:900 24px Arial;color:#FFD21F">?</div>
+ <div><div class="card back" id="nextCard">NEXT</div><div class="lab">NEXT CARD</div></div>
+</div>
+<div id="odds"></div>
+<div id="btns"><button class="cbtn" id="bHigh">&#9650; HIGHER</button><button class="cbtn" id="bLow">LOWER &#9660;</button></div>
+<div id="msg">Call it.</div>
+<div class="overlay" id="menu"><h2>HIGHER LOWER DD</h2><p>The gut-feel game. A card&rsquo;s showing &mdash; call whether the next card off the deck is HIGHER or LOWER. Right calls build your streak and every streak step pays more than the last. A tie kills the streak cold. Three lives: three dead streaks and the deck wins. The odds line tells you the honest math, if you trust math over guts.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var SUITS=["\u2660","\u2665","\u2666","\u2663"],RANKS=["2","3","4","5","6","7","8","9","10","J","Q","K","A"];
+var deck,cur,streak,best,score,lives,over,busy;
+function buildDeck(){var d=[];for(var s=0;s<4;s++)for(var v=0;v<13;v++)d.push({v:v,s:s});for(var i=d.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=d[i];d[i]=d[j];d[j]=t;}return d;}
+function showCard(el,c,back){
+ if(back){el.className="card back";el.textContent="NEXT";return;}
+ el.className="card"+(c.s===1||c.s===2?" red":"");
+ el.innerHTML="<div style='font-size:21px'>"+RANKS[c.v]+"</div><div>"+SUITS[c.s]+"</div>";
+}
+function oddsLine(){
+ var higher=0,lower=0;
+ deck.forEach(function(c){if(c.v>cur.v)higher++;else if(c.v<cur.v)lower++;});
+ var total=higher+lower;
+ if(!total)return "Only ties left in the deck — any call rides the streak's luck.";
+ return "Honest odds: "+Math.round(higher/total*100)+"% the next is HIGHER · "+Math.round(lower/total*100)+"% LOWER ("+deck.length+" cards left)";
+}
+function render(){
+ showCard(document.getElementById("curCard"),cur,false);
+ document.getElementById("hudStreak").textContent="STREAK "+streak+" · LIVES "+"♥".repeat(Math.max(lives,0));
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudBest").textContent="BEST STREAK "+best;
+ document.getElementById("odds").textContent=oddsLine();
+}
+function call(higher){
+ if(over||busy||deck.length<1)return;
+ busy=true;
+ var next=deck.pop();
+ showCard(document.getElementById("nextCard"),next,false);
+ var right=(higher&&next.v>cur.v)||(!higher&&next.v<cur.v);
+ var tie=next.v===cur.v;
+ setTimeout(function(){
+  if(tie){streak=0;lives--;document.getElementById("msg").textContent="A TIE — "+RANKS[next.v]+" matches. Streak dies. Lives left: "+lives;}
+  else if(right){streak++;if(streak>best)best=streak;var pts=streak*10;score+=pts;document.getElementById("msg").textContent=RANKS[next.v]+" — CALLED IT! +"+pts+" (streak "+streak+")";}
+  else{streak=0;lives--;document.getElementById("msg").textContent=RANKS[next.v]+" — wrong way. Streak dies. Lives left: "+lives;}
+  cur=next;busy=false;
+  showCard(document.getElementById("nextCard"),null,true);
+  render();
+  if(lives<=0)return end();
+  if(deck.length<1){deck=buildDeck();document.getElementById("msg").textContent+=" Fresh deck shuffled in.";}
+ },850);
+}
+function end(){over=true;document.getElementById("endTitle").textContent="THE DECK WINS THIS ONE";document.getElementById("endText").textContent="Best streak "+best+", final score "+score+". "+(best>=10?"Ten-plus in a row — your gut is a instrument. Trust it.":best>=6?"A real streak. The deck just caught up.":"The cards were ice cold. Guts warm up — call it again.");document.getElementById("end").style.display="flex";}
+function start(){
+ deck=buildDeck();cur=deck.pop();streak=0;best=0;score=0;lives=3;over=false;busy=false;
+ showCard(document.getElementById("nextCard"),null,true);
+ document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";
+ document.getElementById("msg").textContent="Call it — higher or lower?";
+ render();
+}
+document.getElementById("bHigh").addEventListener("click",function(){call(true);});
+document.getElementById("bLow").addEventListener("click",function(){call(false);});
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+deck=buildDeck();cur=deck.pop();streak=0;best=0;score=0;lives=3;over=true;busy=false;render();
+})();
+</script>
+<script type="module" data-dd-game="higher-lower-dd" data-dd-title="Higher Lower DD" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>

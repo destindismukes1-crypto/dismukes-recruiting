@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Shell Game DD — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#263238;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.87);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">SHELL GAME DD</h1>
+<p class="sub">Three cups, one golden bolt. Eyes on the bolt — it only gets faster.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="400"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudRound">ROUND 1</span><span id="hudLives">LIVES 3</span></div>
+<div class="overlay" id="menu"><h2>SHELL GAME DD</h2><p>The oldest hustle in the world, played fair. Watch the golden bolt drop under a cup, follow it with your eyes while the cups dance, then tap the cup you swear it&rsquo;s under. Every round shuffles faster and swaps more. Five rounds of clean eyes banks the bonus — three misses and the hustler keeps your pride.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=400,SLOTS=[95,255,415],CY=225;
+var cups,boltSlot,phase,score,round,lives,over,swaps,swapIdx,anim,msgLine;
+function reset(){score=0;round=1;lives=3;over=false;newRound();}
+function newRound(){
+ cups=[0,1,2]; // cup id at each slot; bolt under cup that starts at slot s
+ boltSlot=(Math.random()*3)|0;
+ phase="show";msgLine="Watch the bolt...";
+ draw();
+ setTimeout(function(){if(over)return;phase="shuffle";swaps=4+round;swapIdx=0;anim=null;loopShuffle();},1500);
+}
+function drawCup(x,lift,showBolt){
+ ctx.fillStyle="#1565c0";
+ ctx.beginPath();ctx.moveTo(x-52,CY+58);ctx.lineTo(x-36,CY-38-lift);ctx.quadraticCurveTo(x,CY-58-lift,x+36,CY-38-lift);ctx.lineTo(x+52,CY+58);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#42A5F5";ctx.fillRect(x-52,CY+48,104,10);
+ if(showBolt){ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(x,CY+52,13,0,7);ctx.fill();ctx.fillStyle="#a8860a";ctx.beginPath();ctx.arc(x,CY+52,5,0,7);ctx.fill();}
+}
+function draw(){
+ ctx.fillStyle="#263238";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#37474f";ctx.fillRect(0,CY+58,W,H-CY-58);
+ ctx.fillStyle="#fff";ctx.font="900 17px Arial";ctx.fillText(msgLine,14,36);
+ for(var s=0;s<3;s++){
+  var x=SLOTS[s];
+  if(anim&&anim.slotA!==undefined){
+   if(s===anim.slotA)x=anim.xA;else if(s===anim.slotB)x=anim.xB;
+  }
+  drawCup(x,phase==="reveal"&&s===boltSlot?44:0,(phase==="show"||phase==="reveal")&&s===boltSlot);
+ }
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudRound").textContent="ROUND "+round;
+ document.getElementById("hudLives").textContent="LIVES "+lives;
+}
+function loopShuffle(){
+ if(over)return;
+ if(swapIdx>=swaps){phase="pick";msgLine="Where's the bolt? Tap a cup.";anim=null;draw();return;}
+ var a=(Math.random()*3)|0,b;do{b=(Math.random()*3)|0;}while(b===a);
+ var speed=Math.max(180,430-round*32);
+ var t0=performance.now();
+ (function step(){
+  var t=(performance.now()-t0)/speed;
+  if(t>=1){var tmp=cups[a];cups[a]=cups[b];cups[b]=tmp;
+   if(boltSlot===a)boltSlot=b;else if(boltSlot===b)boltSlot=a;
+   anim=null;swapIdx++;draw();setTimeout(loopShuffle,60);return;}
+  var arc=Math.sin(t*Math.PI)*-30;
+  anim={slotA:a,slotB:b,xA:SLOTS[a]+(SLOTS[b]-SLOTS[a])*t,xB:SLOTS[b]+(SLOTS[a]-SLOTS[b])*t};
+  draw();
+  ctx.fillStyle="#FFD21F";
+  requestAnimationFrame(step);
+ })();
+}
+cv.addEventListener("pointerdown",function(e){
+ if(over||phase!=="pick")return;
+ var r=cv.getBoundingClientRect();var x=(e.clientX-r.left)*(W/r.width),y=(e.clientY-r.top)*(H/r.height);
+ if(y<CY-70||y>CY+70)return;
+ var bestS=-1,bd=1e9;
+ SLOTS.forEach(function(sx,s){var d=Math.abs(x-sx);if(d<bd){bd=d;bestS=s;}});
+ if(bd>70)return;
+ phase="reveal";
+ if(bestS===boltSlot){score+=100+round*20;msgLine="FOUND IT! +"+(100+round*20)+" — the bolt was yours all along.";}
+ else{lives--;msgLine="Wrong cup! The bolt was under cup "+(boltSlot+1)+".";}
+ draw();
+ setTimeout(function(){
+  if(over)return;
+  if(lives<=0)return end(false);
+  round++;
+  if(round>8)return end(true);
+  newRound();
+ },1800);
+});
+function end(wonGame){over=true;document.getElementById("endTitle").textContent=wonGame?"EYES LIKE A HAWK \u{1F3C6}":"THE HUSTLER PREVAILS";document.getElementById("endText").textContent="Final score "+score+" through round "+Math.min(round,8)+". "+(wonGame?"Eight rounds tracked clean. Nobody hustles you.":"The cups danced faster than the eyes. Slow hustlers fear a rematch.");document.getElementById("end").style.display="flex";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;round=1;lives=3;over=true;cups=[0,1,2];boltSlot=1;phase="show";msgLine="";draw();
+})();
+</script>
+<script type="module" data-dd-game="shell-game-dd" data-dd-title="Shell Game DD" src="../assets/dd-game-server.js?v=2026122926"></script>
+</body>
+</html>
