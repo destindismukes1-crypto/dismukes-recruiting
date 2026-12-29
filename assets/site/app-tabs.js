@@ -287,29 +287,146 @@
     if (!document.body) return null;
     var shell = document.createElement("div");
     shell.id = "ddTopShell";
-    /* Dec 27, 2026 ONE HEADER (Destin, pinned on the live call): the
-       shell header IS the network's #ddTopBar — same pieces, same
-       order, same clothes: bell slot (bell + WORLD seat themselves
-       in .dd-top-left), crest, the wordmark as <strong>/<small>
-       (DISMUKES RECRUITING over DD TRADE NETWORK), Friends, Messages,
-       Language, Menu. At phone width the wordmark takes its own row
-       under the icons, exactly like the network (app-shell.css,
-       Dec 27 canonical block). The old shell variant — wordmark
-       squeezed inline in a smaller stack, no Messages, no Language —
-       is gone. Messages/Language are doors into the network, where
-       those buttons live; every control here answers its tap. */
+    /* Dec 29, 2026 BANNER UNIFY (Destin): the shell header IS the
+       network's #ddTopBar, piece for piece — the exact same top
+       banner on every page the bottom row leads to. Same seats,
+       same order, same clothes: bell top-left, the people's
+       screwdriver beside it, the WORLD globe in the EXACT CENTER
+       (it seats in .dd-top-center and app-shell.css centers it on
+       the bar; the ball itself is untouched), crest, Friends (the
+       profile seat), Destin's gold MY TOOLS key — built ONLY for
+       the owner by mountShellOwnerKey, in nobody else's bar at
+       all — and the hamburger at the far right. The name banner
+       is the network's slim one-line row under the icons
+       (DISMUKES RECRUITING · DD TRADE NETWORK). The envelope
+       (Messages) and the blue wireframe globe (Language) are OFF
+       this row, exactly like the network since Dec 29: both live
+       in the network's hamburger menu. The screwdriver opens the
+       people's TOOLS panel (mountShellTools) — the same three
+       tiles as the network's panel: Hand Tools, Marketplace,
+       My Profile — Ready Light. Every control answers its tap. */
     shell.innerHTML =
       '<div class="dd-top-left"></div>' +
+      '<button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people\'s tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button>' +
       '<img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo">' +
+      '<div class="dd-top-center"></div>' +
+      '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
+      '<span class="dd-top-keyslot"></span>' +
+      '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>' +
       '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
       '<strong>DISMUKES <em>RECRUITING</em></strong>' +
-      '<small>DD TRADE NETWORK</small></a>' +
-      '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
-      '<a class="dd-top-messages" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a>' +
-      '<a class="dd-top-lang" href="/network/" aria-label="Language / Idioma"><span aria-hidden="true">🌐</span></a>' +
-      '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>';
+      '<small>DD TRADE NETWORK</small></a>';
     document.body.insertBefore(shell, document.body.firstChild);
     return shell;
+  }
+
+  /* Dec 29, 2026 BANNER UNIFY: the people's TOOLS panel for shell
+     pages — the same three tiles the network's own panel holds
+     (Hand Tools, Marketplace, My Profile — Ready Light), nothing
+     of Destin's in it. Built once, opened by the shell bar's
+     screwdriver. */
+  function mountShellTools() {
+    var btn = document.querySelector("#ddTopShell .dd-top-tools");
+    if (!btn || document.getElementById("ddShellToolsPanel")) return;
+    var panel = document.createElement("div");
+    panel.id = "ddShellToolsPanel";
+    panel.className = "dd-shell-panel";
+    panel.hidden = true;
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-label", "Tools — the people's tools");
+    panel.innerHTML =
+      '<button class="viewer-close" type="button">✕ CLOSE TOOLS</button>' +
+      '<h2 class="tools-h"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg> TOOLS</h2>' +
+      '<p class="small">Your tools — the ones for everybody in the network. One tap each — no hunting.</p>' +
+      '<div class="tools-grid">' +
+      '<a class="tool-tile" href="/network/?tab=feed"><span class="tt-ico" aria-hidden="true">🪛</span><span class="tt-name">HAND TOOLS</span></a>' +
+      '<a class="tool-tile" href="/marketplace/"><span class="tt-ico" aria-hidden="true">🏷️</span><span class="tt-name">MARKETPLACE</span></a>' +
+      '<a class="tool-tile" href="/network/?tab=me"><span class="tt-ico" aria-hidden="true">🤠</span><span class="tt-name">MY PROFILE — READY LIGHT</span></a>' +
+      '</div>';
+    document.body.appendChild(panel);
+    function open() { panel.hidden = false; btn.setAttribute("aria-expanded", "true"); }
+    function close() { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (panel.hidden) open(); else close();
+    });
+    panel.querySelector(".viewer-close").addEventListener("click", close);
+  }
+
+  /* Dec 29, 2026 BANNER UNIFY: Destin's gold MY TOOLS key for
+     shell pages — the same gate as the network's ddOwnerToolsGate.
+     The key and its panel are built ONLY after the saved session's
+     own network profile answers kind === "owner" (the same
+     network_profiles row the network reads). Guests and members
+     never get the elements at all — not hidden, not greyed out:
+     absent. No new login, no password: the saved phone-key
+     session is the only identity checked. */
+  function tableGet(session, path) {
+    return fetch(API + "/rest/v1/" + path, {
+      headers: { apikey: PUBLIC_KEY, Authorization: "Bearer " + session.access_token }
+    }).then(function (r) {
+      if (r.status === 401) { var e = new Error("auth"); e.auth = true; throw e; }
+      if (!r.ok) throw new Error("table");
+      return r.json();
+    });
+  }
+  function mountShellOwnerKey() {
+    var slot = document.querySelector("#ddTopShell .dd-top-keyslot");
+    if (!slot || document.getElementById("ddShellMyToolsBtn")) return;
+    liveSession(false).then(function (session) {
+      if (!session) return null;
+      var q = "network_profiles?select=kind&owner_id=eq." +
+        encodeURIComponent(session.user.id);
+      return tableGet(session, q).catch(function (e) {
+        if (!e || !e.auth) throw e;
+        return liveSession(true).then(function (fresh) {
+          if (!fresh) return null;
+          return tableGet(fresh, q);
+        });
+      });
+    }).then(function (rows) {
+      if (!rows || !rows.length || rows[0].kind !== "owner") return;
+      if (document.getElementById("ddShellMyToolsBtn")) return;
+      var btn = document.createElement("button");
+      btn.id = "ddShellMyToolsBtn";
+      btn.className = "dd-top-key";
+      btn.type = "button";
+      btn.setAttribute("aria-haspopup", "dialog");
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-label", "My tools — Destin's own boards, only on the owner's screen");
+      btn.innerHTML = '<span aria-hidden="true">🔑</span><small>My Tools</small>';
+      slot.appendChild(btn);
+      var panel = document.createElement("div");
+      panel.id = "ddShellMyToolsPanel";
+      panel.className = "dd-shell-panel";
+      panel.hidden = true;
+      panel.setAttribute("role", "dialog");
+      panel.setAttribute("aria-modal", "true");
+      panel.setAttribute("aria-label", "My tools — Destin's owner boards");
+      panel.innerHTML =
+        '<button class="viewer-close" type="button">✕ CLOSE MY TOOLS</button>' +
+        '<h2 class="tools-h">🔑 MY TOOLS</h2>' +
+        '<p class="small">Destin’s boards. This panel only exists on the owner’s screen — nobody else ever sees it.</p>' +
+        '<div class="tools-grid">' +
+        '<a class="tool-tile" href="/call-board/"><span class="tt-ico" aria-hidden="true">📞</span><span class="tt-name">CALL BOARD</span></a>' +
+        '<a class="tool-tile" href="/pipeline/"><span class="tt-ico" aria-hidden="true">🧭</span><span class="tt-name">PIPELINE</span></a>' +
+        '<a class="tool-tile" href="/deadlines/"><span class="tt-ico" aria-hidden="true">⏰</span><span class="tt-name">DEADLINES BOARD</span></a>' +
+        '<a class="tool-tile" href="/pitch-tracker/"><span class="tt-ico" aria-hidden="true">🎯</span><span class="tt-name">PITCH TRACKER</span></a>' +
+        '<a class="tool-tile" href="/toolkit/"><span class="tt-ico" aria-hidden="true">🧰</span><span class="tt-name">BUSINESS TOOLKIT</span></a>' +
+        '<a class="tool-tile" href="/bid-board/"><span class="tt-ico" aria-hidden="true">📋</span><span class="tt-name">BID BOARD</span></a>' +
+        '<a class="tool-tile" href="/boards/"><span class="tt-ico" aria-hidden="true">🚪</span><span class="tt-name">ALL BOARDS</span></a>' +
+        '<a class="tool-tile" href="/match-board/"><span class="tt-ico" aria-hidden="true">🎯</span><span class="tt-name">MATCH BOARD — OWNER</span></a>' +
+        '</div>';
+      document.body.appendChild(panel);
+      function open() { panel.hidden = false; btn.setAttribute("aria-expanded", "true"); }
+      function close() { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); }
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (panel.hidden) open(); else close();
+      });
+      panel.querySelector(".viewer-close").addEventListener("click", close);
+    }).catch(function () { /* no key: the bar stays the people's bar */ });
   }
 
   /* Dec 24, 2026 (Destin): a COMMAND CENTER seat on the bottom bar,
@@ -336,7 +453,12 @@
     var bell = document.getElementById("ddBell");
     var slot = document.querySelector("#ddTopShell .dd-top-left");
     var header = document.querySelector(".topbar-in");
-    if (bell && bell.parentNode) bell.parentNode.insertBefore(a, bell.nextSibling);
+    /* Dec 29, 2026 BANNER UNIFY (Destin): on shell pages the world
+       seats in the CENTER slot of the unified top bar — dead
+       center, like the network. The ball itself is untouched. */
+    var center = document.querySelector("#ddTopShell .dd-top-center");
+    if (center) center.appendChild(a);
+    else if (bell && bell.parentNode) bell.parentNode.insertBefore(a, bell.nextSibling);
     else if (slot) slot.appendChild(a);
     else if (header) header.insertBefore(a, header.firstChild);
     else { a.classList.add("worldTopFixed"); document.body.appendChild(a); }
@@ -489,6 +611,8 @@
     mountTopShell();
     mountBell();
     mountWorldTop();
+    mountShellTools();
+    mountShellOwnerKey();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
