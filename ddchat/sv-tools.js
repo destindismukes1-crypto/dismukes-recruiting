@@ -171,30 +171,65 @@
   /* ================= BLINK LINK — talk in light ================= */
   var MORSE = { A:".-", B:"-...", C:"-.-.", D:"-..", E:".", F:"..-.", G:"--.", H:"....", I:"..", J:".---", K:"-.-", L:".-..", M:"--", N:"-.", O:"---", P:".--.", Q:"--.-", R:".-.", S:"...", T:"-", U:"..-", V:"...-", W:".--", X:"-..-", Y:"-.--", Z:"--..", "1":".----", "2":"..---", "3":"...--", "4":"....-", "5":".....", "6":"-....", "7":"--...", "8":"---..", "9":"----.", "0":"-----", ".":".-.-.-", "?":"..--..", "/":"-..-." };
   function toolBlink(bodyEl){
+    /* Dec 29, 2026 (Destin's design): the person PICKS the light —
+       the back LED or the front screen — from two big picture
+       buttons. Nothing is picked for them and nothing swaps in
+       silence: if the LED is picked and this phone won't hand
+       over the back light, the face says so plain and the SCREEN
+       button is right there. Before this, the tool grabbed the
+       camera on open and quietly flashed the screen alone when
+       the torch didn't answer — his words: "the blink link don't
+       even work… it's just using the front screen." */
     bodyEl.innerHTML = '<div class="svs-lamp"></div>' +
-      '<div class="svs-lab svs-mode">LIGHT: SCREEN</div>' +
+      '<div class="svs-lab svs-mode">PICK YOUR LIGHT 👇</div>' +
+      '<div class="svs-row"><button class="svs-btn svs-led" style="min-height:84px;font-size:21px">🔦<br>LED LIGHT</button>' +
+      '<button class="svs-btn svs-scr" style="min-height:84px;font-size:21px">📱<br>SCREEN</button></div>' +
       '<input class="svs-in" maxlength="40" placeholder="WORDS TO FLASH">' +
       '<div class="svs-row"><button class="svs-btn green svs-send">💡 FLASH IT</button><button class="svs-btn red svs-sos">SOS</button></div>' +
       '<button class="svs-btn svs-stop">■ STOP</button>';
     var lamp = bodyEl.querySelector(".svs-lamp"), mode = bodyEl.querySelector(".svs-mode"),
-        input = bodyEl.querySelector(".svs-in"), timers = [], stream = null, track = null, torchOk = false, sending = false;
+        input = bodyEl.querySelector(".svs-in"), timers = [], stream = null, track = null,
+        pick = null, sending = false;
     function lampOn(on, ch){
       lamp.classList.toggle("lit", on);
       lamp.textContent = on && ch ? ch : "";
-      if (torchOk && track) torchSet(track, on).catch(function(){});
+      if (pick === "led" && track) torchSet(track, on).catch(function(){});
     }
-    openCamStream().then(function(s){
-      stream = s; track = s.getVideoTracks()[0];
-      if (track && torchCapable(track)) { torchOk = true; mode.textContent = "LIGHT: TORCH + SCREEN"; }
-      else { mode.textContent = "LIGHT: SCREEN — camera light not reached"; stopStream(s); stream = null; }
-    }).catch(function(){ mode.textContent = "LIGHT: SCREEN — camera not reached"; });
     function later(fn, ms){ timers.push(setTimeout(fn, ms)); }
     function stop(){
       timers.forEach(clearTimeout); timers = []; sending = false; lampOn(false);
     }
+    bodyEl.querySelector(".svs-led").addEventListener("click", function(){
+      bz();
+      if (pick === "led") return;
+      mode.textContent = "ASKING THE PHONE FOR THE BACK LIGHT…";
+      openCamStream().then(function(s){
+        var tr = s.getVideoTracks()[0];
+        if (tr && torchCapable(tr)) {
+          stream = s; track = tr; pick = "led";
+          mode.textContent = "LIGHT: 🔦 LED — THE BACK LIGHT";
+          say("Back light ready.");
+        } else {
+          stopStream(s);
+          mode.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT. 📱 SCREEN is the light this phone gives here — tap it.";
+          say("The back light could not be reached on this phone.");
+        }
+      }).catch(function(){
+        mode.textContent = "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. Allow the camera (lock by the address bar → Site settings → Camera → Allow), then tap 🔦 LED LIGHT again. Or tap 📱 SCREEN.";
+        say("The camera is not allowed on this page.");
+      });
+    });
+    bodyEl.querySelector(".svs-scr").addEventListener("click", function(){
+      bz();
+      if (track) { torchSet(track, false).catch(function(){}); }
+      stopStream(stream); stream = null; track = null;
+      pick = "screen";
+      mode.textContent = "LIGHT: 📱 SCREEN";
+    });
     function send(text){
       stop();
-      text = (text || "").toUpperCase().replace(/[^A-Z0-9 .?\//]/g, "");
+      if (!pick) { mode.textContent = "👆 PICK A LIGHT FIRST — 🔦 LED LIGHT or 📱 SCREEN"; return; }
+      text = (text || "").toUpperCase().replace(/[^A-Z0-9 .?\/]/g, "");
       if (!text) { input.focus(); return; }
       sending = true; say("Flashing " + text);
       var unit = 190, t = 60;
@@ -227,27 +262,64 @@
   /* ================= LIGHT COMPASS — dial + the light ================= */
   function toolLightCompass(bodyEl){
     bodyEl.innerHTML = "";
-    bodyEl.appendChild(compassFace('<button class="svs-btn green svs-light">🔦 LIGHT ON</button><div class="svs-lab svs-lmode">LIGHT: NOT TRIED YET</div>'));
-    var btn = bodyEl.querySelector(".svs-light"), lab = bodyEl.querySelector(".svs-lmode");
-    var stream = null, track = null, on = false, white = false;
+    bodyEl.appendChild(compassFace('<div class="svs-row"><button class="svs-btn svs-led" style="min-height:84px;font-size:21px">🔦<br>LED LIGHT</button>' +
+      '<button class="svs-btn svs-scr" style="min-height:84px;font-size:21px">📱<br>SCREEN LIGHT</button></div>' +
+      '<div class="svs-lab svs-lmode">LIGHT: OFF — PICK A LIGHT 👆</div>'));
+    var ledBtn = bodyEl.querySelector(".svs-led"), scrBtn = bodyEl.querySelector(".svs-scr"), lab = bodyEl.querySelector(".svs-lmode");
+    var stream = null, track = null, ledOn = false, white = false;
     function screenLight(onOff){
       white = onOff;
       document.body.style.background = onOff ? "#ffffff" : "";
-      btn.textContent = onOff ? "🔦 LIGHT OFF" : "🔦 LIGHT ON";
-      lab.textContent = "LIGHT: SCREEN (WHITE)";
+      scrBtn.innerHTML = onOff ? "📱<br>SCREEN OFF" : "📱<br>SCREEN LIGHT";
+      if (onOff) lab.textContent = "LIGHT: 📱 SCREEN (WHITE)";
     }
-    btn.addEventListener("click", function(){
+    function ledOff(sayIt){
+      if (track && ledOn) torchSet(track, false).catch(function(){});
+      ledOn = false;
+      ledBtn.innerHTML = "🔦<br>LED LIGHT";
+      if (sayIt) lab.textContent = "LIGHT: OFF";
+    }
+    /* Dec 29, 2026 (Destin's design): two lights, two buttons —
+       the back LED or the front screen, the person's pick. The
+       old single LIGHT button quietly swapped to the white
+       screen whenever the torch failed; now a failed LED says
+       so on its face and never swaps in silence. */
+    ledBtn.addEventListener("click", function(){
       bz();
-      if (white) { screenLight(false); return; }
-      if (on && track) { torchSet(track, false).catch(function(){}); on = false; btn.textContent = "🔦 LIGHT ON"; lab.textContent = "LIGHT: TORCH, OFF"; return; }
-      if (track) { torchSet(track, true).then(function(){ on = true; btn.textContent = "🔦 LIGHT OFF"; lab.textContent = "LIGHT: TORCH, ON"; }).catch(function(){ screenLight(true); }); return; }
+      if (ledOn) { ledOff(true); return; }
+      if (track) {
+        torchSet(track, true).then(function(){
+          if (white) screenLight(false);
+          ledOn = true; ledBtn.innerHTML = "🔦<br>LED OFF";
+          lab.textContent = "LIGHT: 🔦 LED — THE BACK LIGHT";
+        }).catch(function(){ lab.textContent = "THE BACK LIGHT DIDN'T ANSWER. 📱 SCREEN LIGHT is right there."; });
+        return;
+      }
+      lab.textContent = "ASKING THE PHONE FOR THE BACK LIGHT…";
       openCamStream().then(function(s){
-        stream = s; track = s.getVideoTracks()[0];
-        if (track && torchCapable(track)) torchSet(track, true).then(function(){ on = true; btn.textContent = "🔦 LIGHT OFF"; lab.textContent = "LIGHT: TORCH, ON"; }).catch(function(){ screenLight(true); });
-        else { stopStream(s); stream = null; track = null; screenLight(true); }
-      }).catch(function(){ screenLight(true); });
+        var tr = s.getVideoTracks()[0];
+        if (tr && torchCapable(tr)) {
+          stream = s; track = tr;
+          torchSet(track, true).then(function(){
+            if (white) screenLight(false);
+            ledOn = true; ledBtn.innerHTML = "🔦<br>LED OFF";
+            lab.textContent = "LIGHT: 🔦 LED — THE BACK LIGHT";
+          }).catch(function(){ lab.textContent = "THE BACK LIGHT DIDN'T ANSWER. 📱 SCREEN LIGHT is right there."; });
+        } else {
+          stopStream(s);
+          lab.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT. 📱 SCREEN is the light this phone gives here — tap it.";
+        }
+      }).catch(function(){
+        lab.textContent = "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. Allow the camera (lock by the address bar → Site settings → Camera → Allow), then tap 🔦 LED LIGHT again. Or tap 📱 SCREEN LIGHT.";
+      });
     });
-    onCleanup(function(){ if (white) screenLight(false); if (track && on) torchSet(track, false).catch(function(){}); stopStream(stream); });
+    scrBtn.addEventListener("click", function(){
+      bz();
+      if (white) { screenLight(false); lab.textContent = "LIGHT: OFF"; return; }
+      if (ledOn) ledOff(false);
+      screenLight(true);
+    });
+    onCleanup(function(){ if (white) screenLight(false); if (track && ledOn) torchSet(track, false).catch(function(){}); stopStream(stream); });
   }
 
   /* ================= HOME ARROW ================= */
@@ -679,6 +751,14 @@
       fn(body);
       setTimeout(function(){ stage.scrollIntoView({ block: "nearest" }); }, 60);
       return true;
+    },
+    /* Dec 29, 2026: the survival item page's BACK runs this —
+       the tool's own cleanups fire (camera off, timers dead)
+       and the stage leaves the page with its person. */
+    close: function(){
+      teardown();
+      stage.classList.remove("on");
+      if (stage.parentNode) stage.parentNode.removeChild(stage);
     }
   };
 })();

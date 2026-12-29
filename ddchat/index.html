@@ -982,7 +982,20 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
     <div class="wallhead">🦅 THE SENSES</div>
     <p class="sub">The live senses — the test, the games, the room that reads this phone — live in the SENSES door, one tap away. One room, one door.</p>
     <button class="btn green" id="svSensesDoor">🦅 OPEN THE SENSES DOOR</button>
+    <!-- (the survival item page, scr-item, sits after the profile screen below) -->
     <p class="sub" style="font-size:16.5px;color:var(--light)">The senses measure, the notes inform — neither promises rescue.</p>
+  </section>
+
+  <!-- ============ SURVIVAL ITEM PAGE (Dec 29, 2026, Destin) ============
+       One survival item per page: tap a tool or a note in the
+       Survival Kit and you land HERE, on its own page — no more
+       opening below the list and scroll-hunting for it. The big
+       BACK returns to the list at the same spot. -->
+  <section class="screen" id="scr-item">
+    <button class="backbtn" id="itemBack" style="font-size:20px;min-height:58px">← BACK</button>
+    <div style="text-align:center;font-size:64px;line-height:1.1" id="itemIc" aria-hidden="true"></div>
+    <h1 class="big center" id="itemName">Item</h1>
+    <div id="itemStage"></div>
   </section>
 
   <!-- ============ PROFILE ============ -->
@@ -1800,7 +1813,7 @@ function saveSeen(){
 }
 
 /* ================= screens ================= */
-var NAVMAP = { home: "scr-home", find: "scr-find", crew: "scr-crew", profile: "scr-profile", chat: "scr-chat", name: "scr-name", accounts: "scr-accounts", tables: "scr-tables", senses: "scr-senses", waves: "scr-waves", survival: "scr-survival" };
+var NAVMAP = { home: "scr-home", find: "scr-find", crew: "scr-crew", profile: "scr-profile", chat: "scr-chat", name: "scr-name", accounts: "scr-accounts", tables: "scr-tables", senses: "scr-senses", waves: "scr-waves", survival: "scr-survival", item: "scr-item" };
 /* v7.8.0 WEB TALK: the bar's six doors, and which bar door each
    screen belongs to — the chat thread, FIND and CREW CALL all live
    under TALK now (text and call combined, like the app). */
@@ -1816,7 +1829,7 @@ function show(name){
      here (boot's restorePlace). Only a browser holding
      its code saves a place; the name screen (the
      make-account / claim road) is never a place. */
-  if (name !== "name" && myName()) LS.set("place", name);
+  if (name !== "name" && name !== "item" && myName()) LS.set("place", name);
   Object.keys(NAVMAP).forEach(function(k){ $(NAVMAP[k]).classList.toggle("on", k === name); });
   document.querySelectorAll("nav.bottombar button").forEach(function(b){
     b.classList.toggle("on", b.getAttribute("data-nav") === (BARKEY[name] || ""));
@@ -4334,7 +4347,12 @@ function ddBridgeApplyPhoto(){
   });
   $("tablesReadBtn").addEventListener("click", function(){
     buzz();
-    if (speaking) { stopSpeak(); return; }
+    var rb = this;
+    if (speaking) { stopSpeak(); rb.textContent = "🔊 READ IT TO ME"; return; }
+    /* Dec 29, 2026 audit: a tap must DO something visible —
+       the button now shows it is reading until the voice ends. */
+    rb.textContent = "⏹ READING — TAP TO STOP";
+    var riv = setInterval(function(){ if (!speaking) { clearInterval(riv); rb.textContent = "🔊 READ IT TO ME"; } }, 400);
     speak("The Tables. Four doors. Every table rides inside this page — no signal needed. " +
       "Tap a table, then tap anything in it to read its card. " +
       "Periodic Table: every element in its true place — tap one to read what it is and where you meet it. " +
@@ -4711,23 +4729,53 @@ function ddBridgeApplyPhoto(){
     h += '</div><div class="wline" id="svNoteLine"></div>';
     $("svWalls").innerHTML = h;
 
+    /* Dec 29, 2026 (Destin): survival items that opened BELOW
+       the list — and made him scroll down to find what opened —
+       now get their OWN PAGE: tap one, you are on its page; the
+       big BACK on top returns to the list at the same spot.
+       Items that never expanded (the battery readout, the
+       Senses door button) stay where they sit. */
+    var svReturnY = 0;
+    function openItemPage(icon, name){
+      svReturnY = window.scrollY || window.pageYOffset || 0;
+      if (window.DDSvTool && window.DDSvTool.close) window.DDSvTool.close();
+      $("itemIc").textContent = icon || "";
+      $("itemName").textContent = name || "";
+      var st = $("itemStage"); st.innerHTML = "";
+      show("item");
+      window.scrollTo(0, 0);
+      return st;
+    }
+    $("itemBack").addEventListener("click", function(){
+      buzz();
+      if (window.DDSvTool && window.DDSvTool.close) window.DDSvTool.close();
+      show("survival");
+      setTimeout(function(){ window.scrollTo(0, svReturnY); }, 30);
+    });
     document.querySelectorAll("[data-sv]").forEach(function(b){
       b.addEventListener("click", function(){
         buzz();
         var parts = b.getAttribute("data-sv").split(":"), ci = +parts[0], ti = +parts[1];
-        var t = SV_CATS[ci].tiles[ti], box = $("svLine" + ci);
+        var t = SV_CATS[ci].tiles[ti];
+        var box = openItemPage(t.ic, t.name);
         /* Dec 27, 2026: inside the app, a gated tool OPENS (the
            visual tool in sv-tools.js) instead of answering with a
-           paragraph. The words-only road stays as the fallback if
-           the tool file ever fails to load, and for browsers. */
-        var svOpen = !!(t.app && IN_APP && window.DDSvTool);
+           paragraph. Dec 29, 2026: BLINK LINK and LIGHT COMPASS
+           open on the WEB too — they ride plain web roads
+           (camera + torch constraints), and their faces carry
+           the honest fallbacks. Other app tools keep the
+           words-only road on web, as before. */
+        var webTool = (t.name === "BLINK LINK" || t.name === "LIGHT COMPASS");
+        var svOpen = !!(t.app && window.DDSvTool && (IN_APP || webTool));
         var txt = t.line + (t.app && !svOpen
           ? (IN_APP
               ? "\nThis tool needs " + (t.needs || "the phone's own sensors") + " — this window can't reach it, even inside the app."
               : "\nThis tool lives in the DD Chat app — it works off the phone's own sensors.")
           : "");
-        box.textContent = txt;
-        box.classList.add("on");
+        var line = document.createElement("p");
+        line.className = "sub"; line.style.fontSize = "18px"; line.style.whiteSpace = "pre-line";
+        line.textContent = txt;
+        box.appendChild(line);
         speak(t.line);
         if (svOpen) window.DDSvTool.open(t.name, t.ic, box);
         if (t.act === "sos") {
@@ -4749,21 +4797,39 @@ function ddBridgeApplyPhoto(){
           };
           mk("🎵 ONE BLAST", 1); mk("🎵 THREE BLASTS — DISTRESS", 3);
         } else if (t.act === "geo") {
+          /* Dec 29, 2026: the old handler wrote its answer over
+             the card's own words (box.firstChild) in a box shared
+             by the whole category — answers overwrote text and
+             vanished when another tile was tapped: "glitching
+             out when I press that." Now: its own page, its own
+             answer line that stays put, one tap = one fix in
+             flight, plain reasons when the phone says no. */
           var gb = document.createElement("button");
           gb.className = "btn green"; gb.textContent = "📍 SHOW WHERE I STAND";
+          var ans = document.createElement("div");
+          ans.className = "sub"; ans.style.fontSize = "19px"; ans.style.marginTop = "12px"; ans.style.whiteSpace = "pre-line";
+          box.appendChild(gb); box.appendChild(ans);
+          var geoBusy = false;
           gb.addEventListener("click", function(){
             buzz();
-            if (!navigator.geolocation) { box.firstChild.textContent = t.line + (IN_APP ? "\nThis window has no location road — it can't say where you stand." : "\nThis browser has no location road — the app shows where you stand."); return; }
-            box.firstChild.textContent = t.line + "\nGetting a fix…";
+            if (geoBusy) return;
+            if (!navigator.geolocation) { ans.textContent = "CAN'T TELL — this window has no location road, so it can't say where you stand."; return; }
+            geoBusy = true; gb.disabled = true;
+            ans.textContent = "📍 Getting a fix…";
             navigator.geolocation.getCurrentPosition(function(pos){
-              box.firstChild.textContent = t.line + "\nYou stand at " + pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5) +
-                " — the phone is sure within about " + Math.round(pos.coords.accuracy) + " meters.";
+              geoBusy = false; gb.disabled = false;
+              ans.textContent = "📍 You stand at " + pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5) +
+                "\nThe phone is sure within about " + Math.round(pos.coords.accuracy) + " meters.";
             }, function(err){
-              box.firstChild.textContent = t.line + "\nCouldn't get a fix (" + (err.message || "no answer") + "). Check that location is on for this browser, then tap again.";
+              geoBusy = false; gb.disabled = false;
+              ans.textContent = err && err.code === 1
+                ? "CAN'T TELL — location is off for this page. Allow it (lock by the address bar → Site settings → Location → Allow), then tap again."
+                : err && err.code === 3
+                ? "CAN'T TELL — the phone took too long to find itself. Tap again."
+                : "CAN'T TELL — the phone couldn't find itself here. Tap again.";
             }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
           });
-          box.appendChild(gb);
-        } else if (t.app && !IN_APP) {
+        } else if (t.app && !IN_APP && !svOpen) {
           var ab = document.createElement("a");
           ab.className = "btn"; ab.style.textDecoration = "none"; ab.href = "ddchat.apk?v=20261226-slot99"; ab.setAttribute("download", "");
           ab.textContent = "⬇ GET THE APP — THIS TOOL IS IN IT";
@@ -4774,10 +4840,11 @@ function ddBridgeApplyPhoto(){
     document.querySelectorAll("[data-note]").forEach(function(b){
       b.addEventListener("click", function(){
         buzz();
-        var i = parseInt(b.getAttribute("data-note"), 10), box = $("svNoteLine");
-        box.textContent = D.survHeader + "\n\n" + D.survTitles[i] + "\n\n" + D.survPages[i];
-        box.classList.add("on");
-        box.scrollIntoView({ block: "nearest" });
+        var i = parseInt(b.getAttribute("data-note"), 10);
+        var box = openItemPage("📖", D.survTitles[i]);
+        box.style.whiteSpace = "pre-line";
+        box.style.fontSize = "18px";
+        box.textContent = D.survHeader + "\n\n" + D.survPages[i];
         speak(D.survTitles[i] + ". " + SV_NOTE_LINES[i]);
       });
     });
@@ -4786,8 +4853,8 @@ function ddBridgeApplyPhoto(){
 
 boot();
 </script>
-<script src="senses-web.js?v=20261228-pop2"></script>
-<script src="sv-tools.js?v=20261227-svtools"></script>
+<script src="senses-web.js?v=20261229-web2"></script>
+<script src="sv-tools.js?v=20261229-sv2"></script>
 <script>
 /* Dec 27, 2026: if the senses engine itself could not load, the
    room must say so in plain words — never sit on "has not run yet"
@@ -4959,6 +5026,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122903);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122904);</script>
 </body>
 </html>

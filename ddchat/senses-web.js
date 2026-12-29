@@ -164,15 +164,55 @@
     navigator.geolocation.watchPosition(function(p){
       S.loc = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy,
                 speed: p.coords.speed, alt: p.coords.altitude };
-    }, function(){ /* no permission yet — the test asks */ }, { enableHighAccuracy: false, maximumAge: 60000 });
+      S.locWhy = null;
+    }, function(err){
+      /* Dec 29, 2026: a refusal is a fact the room can say —
+         the place senses read this instead of a bare CAN'T TELL. */
+      S.locWhy = err && err.code === 1
+        ? "location is off for this page — allow it (lock by the address bar → Site settings → Location → Allow), then run the test again"
+        : "the phone hasn't placed you yet";
+    }, { enableHighAccuracy: false, maximumAge: 60000 });
+  }
+
+  /* Dec 29, 2026 (Destin): a refused permission must not
+     dead-end on the browser's raw "not allowed." One plain,
+     picture-led instruction for allowing it, in the room where
+     the person is standing, and the same START button is the
+     tap to try again. (Before this, mic and camera refusals
+     fired a bare alert() and the sense just stayed dead.) */
+  function permHelp(panel, kind){
+    var host = document.querySelector("#scr-senses .swpanel") || document.body;
+    var box = host.querySelector(".sw-permhelp");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "sw-permhelp card";
+      box.style.cssText = "text-align:left;border:3px solid var(--amber,#E8A33D);font-size:18px";
+      host.insertBefore(box, host.children[2] || null);
+    }
+    var isCam = kind === "camera";
+    box.innerHTML = "<div style=\"font-weight:900;font-size:20px\">" + (isCam ? "👁 THE CAMERA IS OFF FOR THIS PAGE" : "🎙 THE MIC IS OFF FOR THIS PAGE") + "</div>" +
+      "<p style=\"margin:8px 0\">To turn it on:</p>" +
+      "<p style=\"margin:4px 0\">1️⃣ Tap the 🔒 lock by the address bar up top</p>" +
+      "<p style=\"margin:4px 0\">2️⃣ Site settings → " + (isCam ? "Camera" : "Microphone") + " → Allow</p>" +
+      "<p style=\"margin:8px 0\">3️⃣ Come back and tap " + (isCam ? "👁 START THE EYE" : "🎙 START LISTENING") + " again</p>";
+    box.scrollIntoView({ block: "center" });
+  }
+  function permGone(){
+    var host = document.querySelector("#scr-senses .swpanel") || document.body;
+    var box = host.querySelector(".sw-permhelp");
+    if (box) box.remove();
+  }
+  function swStatus(msg){
+    setAll(".sw-status", function(el){ el.textContent = msg; });
   }
 
   /* mic — tap to start, like the app */
   var micCtx = null, micAn = null, micTimer = null;
   function micStart(){
     if (S.mic.on) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert("This browser gives no microphone road."); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { swStatus("CAN'T TELL — this browser gives the page no microphone road at all."); return; }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+      permGone();
       micCtx = new (window.AudioContext || window.webkitAudioContext)();
       var src = micCtx.createMediaStreamSource(stream);
       micAn = micCtx.createAnalyser(); micAn.fftSize = 2048;
@@ -199,7 +239,10 @@
           S.mic.band = ["BASS", "VOICE", "TOP", "AIR"][bi];
         }
       }, 250);
-    }).catch(function(){ alert("The microphone is not allowed on this page — the sense stays CAN'T TELL."); });
+    }).catch(function(err){
+      if (err && err.name === "NotAllowedError") permHelp(null, "mic");
+      else swStatus("The mic didn't start (" + ((err && err.name) || "no answer") + ") — tap 🎙 START LISTENING to try again.");
+    });
   }
 
   /* camera — tap to start, like the app. The preview opens
@@ -207,8 +250,9 @@
   var camTimer = null;
   function camStart(panel){
     if (S.cam.on) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert("This browser gives no camera road."); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { swStatus("CAN'T TELL — this browser gives the page no camera road at all."); return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then(function(stream){
+      permGone();
       var v = (panel && panel.querySelector(".sw-video")) || document.querySelector(".sw-video");
       v.srcObject = stream; v.style.display = "block"; v.play();
       S.cam.on = true; setAll(".sw-cam", function(b){ b.textContent = "👁 THE EYE IS OPEN — LIVE"; });
@@ -236,7 +280,10 @@
         S.cam.glow = bright / n * 100;
         S.cam.edges = edges / n * 100;
       }, 500);
-    }).catch(function(){ alert("The camera is not allowed on this page — the eye senses stay CAN'T TELL."); });
+    }).catch(function(err){
+      if (err && err.name === "NotAllowedError") permHelp(null, "camera");
+      else swStatus("The eye didn't open (" + ((err && err.name) || "no answer") + ") — tap 👁 START THE EYE to try again.");
+    });
   }
 
   /* feeds — the same public roads the app reads */
@@ -361,7 +408,7 @@
     ["LIGHT COMPASS", function(){ return S.heading != null ? [W, "heading " + fmt(S.heading, 0) + "° " + compass(S.heading) + " (compass + light roads together)"] : need("needs the compass first"); }],
     ["ENERGY", function(){ return S.batt != null ? [W, "battery " + S.batt + "%" + (S.battChg ? ", charging" : "")] : need("this browser doesn't share the battery"); }],
     ["POWER CLOCK", function(){ return need("a page can't read charge current — the app estimates it"); }],
-    ["WHERE I STAND", function(){ return S.loc ? [W, fmt(S.loc.lat, 4) + ", " + fmt(S.loc.lon, 4) + " (±" + fmt(S.loc.acc, 0) + " m)"] : need("allow location so the page can place you"); }],
+    ["WHERE I STAND", function(){ return S.loc ? [W, fmt(S.loc.lat, 4) + ", " + fmt(S.loc.lon, 4) + " (±" + fmt(S.loc.acc, 0) + " m)"] : need(S.locWhy || "allow location so the page can place you"); }],
     ["SPEED", function(){ return S.loc ? [W, S.loc.speed ? fmt(S.loc.speed * 2.237, 1) + " mph" : "standing still (no speed read)"] : need("needs your place first — allow location"); }],
     ["WALK-THE-LINE", function(){ return need("the line is walked with the phone in hand — in the app"); }],
     ["HOME ARROW", function(){ return need("no home corner is saved on this page — the app keeps it"); }],
