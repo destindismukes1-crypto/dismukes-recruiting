@@ -101,7 +101,7 @@
     bar.appendChild(a);
   }
 
-  /* item page: ADD TO CART under the price */
+  /* item page: ADD TO CART under the buy area (price, size picker, note) */
   var m = location.pathname.match(/\/merch\/item\/([a-z0-9-]+)\//);
   if (m) {
     var slug = m[1];
@@ -111,7 +111,8 @@
     if (priceEl && h1) {
       var btn = document.createElement('button');
       btn.className = 'dd-addcart'; btn.type = 'button'; btn.textContent = '🛒 ADD TO CART';
-      priceEl.parentNode.insertBefore(btn, priceEl.nextSibling);
+      var anchor = document.querySelector('.notebox') || priceEl;
+      anchor.parentNode.insertBefore(btn, anchor.nextSibling);
       btn.addEventListener('click', function () {
         var on = document.querySelector('#sizes button.on');
         var ss = sizeSet(slug);
