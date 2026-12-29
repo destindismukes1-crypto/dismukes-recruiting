@@ -188,6 +188,16 @@ video.post-media{aspect-ratio:16/10}
 .play-mark{position:absolute;inset:auto 7px 7px auto;background:rgba(0,0,0,.85);color:#fff;border-radius:50%;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:19px}
 #galleryViewer{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.96);overflow:auto;padding:16px}
 #galleryViewer[hidden]{display:none}.viewer-inner{max-width:760px;margin:0 auto;padding-bottom:40px}
+#mediaViewer{position:fixed;inset:0;z-index:100000;background:#000;color:#fff;display:flex;flex-direction:column;touch-action:none}
+#mediaViewer[hidden]{display:none}
+.mv-close{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:3;min-height:56px;padding:0 20px;border:2px solid #fff;border-radius:999px;background:rgba(20,20,20,.88);color:#fff;font:900 19px Arial,sans-serif;cursor:pointer}
+.mv-count{position:absolute;top:calc(24px + env(safe-area-inset-top));left:16px;z-index:3;margin:0;font:900 19px Arial,sans-serif;color:#fff}
+.mv-stage{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:0;width:100%}
+.mv-media{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#000}
+.mv-cap{margin:0;padding:10px 16px 2px;text-align:center;font-size:18px;font-weight:800}
+.mv-hint{margin:0;padding:2px 16px calc(12px + env(safe-area-inset-bottom));text-align:center;color:#9fdc8f;font-size:16px;font-weight:700}
+.mv-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:58px;height:76px;border:2px solid rgba(255,255,255,.7);border-radius:14px;background:rgba(20,20,20,.55);color:#fff;font-size:44px;line-height:1;cursor:pointer}
+.mv-prev{left:8px}.mv-next{right:8px}
 .viewer-close{width:100%;min-height:62px;border:2px solid #fff;border-radius:12px;background:#222;color:#fff;font:900 20px Arial,sans-serif;cursor:pointer}
 .viewer-img{display:block;width:100%;max-height:78vh;object-fit:contain;background:#000;border-radius:14px;margin-top:14px}
 .photo-preview img{display:block;width:100%;max-height:340px;object-fit:contain;border:2px solid #FF6A00;border-radius:14px;background:#000}
@@ -205,6 +215,12 @@ video.post-media{aspect-ratio:16/10}
 .post-small{font-size:14px;margin:12px 0 0}.post-small button{background:none;border:0;color:#39FF14;text-decoration:underline;font:700 14px Arial,sans-serif;min-height:48px;cursor:pointer;padding:4px}
 .post-highlight{outline:5px solid #FF6A00;outline-offset:3px}
 .ready-light{display:inline-block;background:#39FF14;color:#000;border-radius:999px;padding:5px 13px;font-size:16px;font-weight:900;margin:6px 0}
+.ready-counts{border:3px solid #39FF14}
+.ready-counts h3{margin-top:0}
+.ready-counts .rc-total{font-size:26px;font-weight:900;color:#39FF14;margin:4px 0 8px}
+.rc-row{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.rc-chip{background:#0d2407;border:2px solid #39FF14;color:#fff;border-radius:999px;padding:7px 13px;font-size:17px;font-weight:800}
+.rc-chip b{color:#39FF14}
 .crew-card{border-color:#FF6A00}.crew-head{font-size:clamp(24px,6.5vw,34px);font-weight:900;line-height:1.2;margin:2px 0 10px}
 .crew-facts{font-size:20px;line-height:1.45;margin:0 0 14px}.crew-facts strong{color:#39FF14}
 .imin-btn{width:100%;min-height:70px;margin-top:14px;border:0;border-radius:13px;background:#FF6A00;color:#000;font:900 22px Arial,sans-serif;cursor:pointer}
@@ -1269,6 +1285,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <p class="small">This form goes straight to Destin at Dismukes Recruiting — nobody else sees it, and no worker ever sees your contact. Destin makes every intro himself.</p>
 </form>
 </div>
+<div id="readyCountsCard"></div>
 <div class="card" id="passItOnCard">
 <h3 style="margin-top:0">📣 PASS IT ON</h3>
 <p style="margin-top:0">One tap sends the door to a hand who needs it. Nothing sends by itself — you pick who gets it.</p>
@@ -2008,6 +2025,15 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <div id="storyViewer" hidden role="dialog" aria-modal="true" aria-label="Story"><div class="viewer-inner">
 <button class="viewer-close" type="button" id="storyViewerClose">✕ CLOSE</button><div id="storyViewerBody"></div>
 </div></div>
+<div id="mediaViewer" hidden role="dialog" aria-modal="true" aria-label="Feed pictures and videos, full screen">
+<button class="mv-close" type="button" id="mvClose">✕ CLOSE</button>
+<p class="mv-count" id="mvCount"></p>
+<div class="mv-stage" id="mvStage"></div>
+<p class="mv-cap" id="mvCap"></p>
+<button class="mv-nav mv-prev" type="button" id="mvPrev" aria-label="Previous picture or video">‹</button>
+<button class="mv-nav mv-next" type="button" id="mvNext" aria-label="Next picture or video">›</button>
+<p class="mv-hint">👆 Swipe up or down — next one</p>
+</div>
 <div id="ddMenu" hidden role="dialog" aria-modal="true" aria-label="DD Trade Network menu">
 <button class="viewer-close" type="button" id="menuClose">✕ CLOSE MENU</button>
 <h2>☰ Everything</h2>
@@ -4082,6 +4108,7 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
   if(r.error){rb.disabled=false;el("readyStatus").className="status error";el("readyStatus").textContent=ddPlainError(r.error);return;}
   var turnedOn=!p.ready_to_work;
   await refreshMine();await loadDir();renderAllPosts();
+  ddReadyCounts=null;ddReadyCountsBad=false;paintReadyCounts();
   if(turnedOn)ddMaybeShareLoop();};
  if(p&&p.kind==="owner")loadCrewInbox();
  el("crewCard").hidden=!(p&&p.is_public&&(p.kind==="company"||p.kind==="owner"));
@@ -4316,6 +4343,100 @@ function reactTap(postId){
 if(!window.__ddPbDoc){window.__ddPbDoc=true;
  document.addEventListener("click",function(e){
   if(!e.target.closest||!e.target.closest(".pb-react"))closeReactPickers();});}
+
+/* ---- FEED MEDIA VIEWER (Dec 29, 2026, Destin's order) ----
+   Tap any picture or video in the Work Feed and it opens FULL
+   SCREEN. Swipe up or down — or tap the big arrows — to walk
+   through every picture and video standing in the feed, in
+   order, Facebook-style. Videos play in the viewer. ✕ CLOSE
+   puts you right back at the same spot: the page never moves
+   and nobody is signed out. Only media really in the feed is
+   collected — nothing is added that is not already there. */
+var mvItems=[],mvIdx=0,mvOpen=false,mvTx=0,mvTy=0,mvCtl=false;
+function mvCollect(){
+ var list=[];
+ [].forEach.call(document.querySelectorAll("#feedList .post-media"),function(m){
+  var card=m.closest?m.closest(".post-card"):null,who="",trade="";
+  if(card){
+   var h=card.querySelector(".post-person h3");if(h)who=h.textContent.trim();
+   var tp=card.querySelector(".post-person p strong");if(tp)trade=tp.textContent.trim();}
+  list.push({el:m,video:m.tagName==="VIDEO",who:who,trade:trade});});
+ return list;}
+async function mvUrl(item){
+ var m=item.el;
+ if(m.currentSrc)return m.currentSrc;
+ if(m.src)return m.src;
+ var path=m.getAttribute("data-media-path")||m.getAttribute("data-video-path")||m.getAttribute("data-img-path");
+ if(!path)return "";
+ var bucket=m.getAttribute("data-img-path")?"network-profile-images":"network-post-media";
+ try{var r=await db.storage.from(bucket).createSignedUrl(path,3600);
+  return (r&&r.data&&r.data.signedUrl)||"";}catch(e){return "";}}
+async function mvShow(){
+ var item=mvItems[mvIdx];if(!item)return;
+ var stage=el("mvStage");stage.innerHTML="";
+ el("mvCount").textContent=(mvIdx+1)+" / "+mvItems.length;
+ el("mvCap").textContent=item.who?(item.who+(item.trade?" · "+item.trade:"")):"";
+ var url=await mvUrl(item);if(!mvOpen)return;
+ if(item.video){
+  var v=document.createElement("video");
+  v.className="mv-media";v.src=url;v.controls=true;v.setAttribute("playsinline","");
+  stage.appendChild(v);
+  var pr=v.play();
+  if(pr&&pr.catch)pr.catch(function(){v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});});
+ }else{
+  var im=document.createElement("img");
+  im.className="mv-media";im.src=url;im.alt="Feed picture";stage.appendChild(im);}
+ var multi=mvItems.length>1;
+ el("mvPrev").style.display=multi?"":"none";
+ el("mvNext").style.display=multi?"":"none";}
+function mvGo(d){if(mvItems.length<2)return;
+ mvIdx=(mvIdx+d+mvItems.length)%mvItems.length;mvShow();}
+function mvOpenEl(m){
+ mvItems=mvCollect();mvIdx=0;
+ for(var i=0;i<mvItems.length;i++)if(mvItems[i].el===m){mvIdx=i;break;}
+ if(!mvItems.length)return;
+ el("mediaViewer").hidden=false;mvOpen=true;
+ document.body.style.overflow="hidden";mvShow();}
+function mvCloseFn(){
+ el("mediaViewer").hidden=true;mvOpen=false;
+ el("mvStage").innerHTML="";document.body.style.overflow="";}
+document.addEventListener("click",function(e){
+ if(!mvOpen)return;
+ if(e.target&&e.target.id==="mvClose"){mvCloseFn();return;}
+ if(e.target&&e.target.id==="mvPrev"){mvGo(-1);return;}
+ if(e.target&&e.target.id==="mvNext"){mvGo(1);return;}
+});
+document.addEventListener("click",function(e){
+ if(mvOpen)return;
+ if(!e.target||!e.target.closest)return;
+ var m=e.target.closest("#feedList .post-media");
+ if(!m)return;
+ if(m.tagName==="VIDEO"){
+  var r=m.getBoundingClientRect();
+  if(e.clientY>r.bottom-56)return; /* the video's own control strip keeps working in the feed */
+ }
+ e.preventDefault();
+ mvOpenEl(m);});
+(function(){
+ var box=el("mediaViewer");if(!box)return;
+ box.addEventListener("touchstart",function(e){
+  var t=e.changedTouches[0];mvTx=t.clientX;mvTy=t.clientY;mvCtl=false;
+  if(e.target&&e.target.tagName==="VIDEO"){
+   var r=e.target.getBoundingClientRect();
+   if(t.clientY>r.bottom-56)mvCtl=true; /* the touch began on the video's own controls */
+  }},{passive:true});
+ box.addEventListener("touchend",function(e){
+  if(mvCtl)return;
+  if(e.target&&(e.target.id==="mvClose"||e.target.id==="mvPrev"||e.target.id==="mvNext"))return;
+  var t=e.changedTouches[0],dx=t.clientX-mvTx,dy=t.clientY-mvTy;
+  if(Math.abs(dy)>52&&Math.abs(dy)>=Math.abs(dx))mvGo(dy<0?1:-1);
+  else if(Math.abs(dx)>72)mvGo(dx<0?1:-1);},{passive:true});
+ document.addEventListener("keydown",function(e){
+  if(!mvOpen)return;
+  if(e.key==="Escape")mvCloseFn();
+  else if(e.key==="ArrowDown"||e.key==="ArrowRight")mvGo(1);
+  else if(e.key==="ArrowUp"||e.key==="ArrowLeft")mvGo(-1);});
+})();
 
 function postCards(posts,empty){
  if(!posts.length)return "<p><strong>"+esc(empty)+"</strong></p>";
@@ -6548,7 +6669,7 @@ function renderJobDoors(){
    var r=await db.rpc("network_toggle_save",{p_surface:"crew",p_id:b.dataset.jobSave});
    if(r.error){b.disabled=false;return;}
    await loadSaves();renderJobDoors();};});
- ddLandingCounts();ddNewSince();
+ ddLandingCounts();ddNewSince();paintReadyCounts();
  [].forEach.call(box.querySelectorAll("[data-board-post]"),function(b){
   b.onclick=async function(){
    var key=b.dataset.boardPost,note=box.querySelector("[data-board-status]");
@@ -8008,6 +8129,51 @@ if(!navigator.onLine)ddOfflinePaint();
     openMessages(ddT("Destin, I want an intro to ","Destin, quiero una presentaci\u00f3n de ")
      +b.dataset.rbName+" \u2014 "+b.dataset.rbTradeName+". "+ddT("What I need: ","Lo que necesito: "));
     var t=el("msgChatText");if(t)t.focus();};});}
+
+ /* ---- READY LIGHT: PUBLIC COUNTS BOARD (Dec 29, 2026, Destin) ----
+    The front-door count of the green lights: how many workers have
+    their own READY light on, by trade and by town. COUNTS ONLY —
+    no names, no contact, no profiles here; intros still go through
+    Destin alone. Numbers come from the same two RPCs the company
+    Ready Board reads (directory + ready list). If they don't
+    answer, the card says so plainly and counts nothing. */
+ var ddReadyCounts=null,ddReadyCountsBad=false;
+ async function ddLoadReadyCounts(){
+  if(ddReadyCounts||ddReadyCountsBad)return;
+  var both=await Promise.all([db.rpc("network_directory"),db.rpc("network_ready_profiles")]);
+  if(both[0].error||both[1].error){ddReadyCountsBad=true;return;}
+  var ready={};(both[1].data||[]).forEach(function(x){ready[x.profile_id]=true;});
+  ddReadyCounts=(both[0].data||[]).filter(function(pp){
+   return pp.kind==="worker"&&ready[pp.profile_id];});}
+ async function paintReadyCounts(){var box=el("readyCountsCard");if(!box)return;
+  if(!ddReadyCounts&&!ddReadyCountsBad){
+   box.innerHTML='<div class="card ready-counts"><h3>\uD83D\uDFE2 '+ddT("READY NOW","LISTOS AHORA")+'</h3><p>'+ddT("Counting green lights\u2026","Contando luces verdes\u2026")+'</p></div>';
+   await ddLoadReadyCounts();paintReadyCounts();return;}
+  if(ddReadyCountsBad){
+   box.innerHTML='<div class="card ready-counts"><h3>\uD83D\uDFE2 '+ddT("READY NOW","LISTOS AHORA")+'</h3><p><strong>'
+    +ddT("Ready counts could not load.","Los conteos de listos no pudieron cargar.")+'</strong> '
+    +ddT("Nothing was counted or made up.","Nada se cont\u00f3 ni se invent\u00f3.")+'</p></div>';return;}
+  function tally(key,skip){var m={},order=[];
+   ddReadyCounts.forEach(function(pp){var v=String(pp[key]||"").trim();
+    if(!v||(skip&&skip(v)))return;
+    if(!(v in m)){m[v]=0;order.push(v);}m[v]++;});
+   return order.map(function(v){return [v,m[v]];})
+    .sort(function(a,b){return b[1]-a[1]||(a[0]<b[0]?-1:1);});}
+  function chips(rows){return rows.slice(0,8).map(function(r){
+   return '<span class="rc-chip">'+esc(r[0])+' <b>'+r[1]+"</b></span>";}).join("");}
+  var trades=tally("trade"),towns=tally("place",function(v){return v==="Not listed";});
+  var total=ddReadyCounts.length;
+  box.innerHTML='<div class="card ready-counts"><h3>\uD83D\uDFE2 '+ddT("READY NOW","LISTOS AHORA")+'</h3>'
+   +(total
+    ?'<p class="rc-total">'+total+" "+ddT(total===1?"worker has the green light on":"workers have the green light on",
+       total===1?"trabajador tiene la luz verde encendida":"trabajadores tienen la luz verde encendida")+'</p>'
+     +(trades.length?'<p style="margin-bottom:2px"><strong>'+ddT("BY TRADE","POR OFICIO")+'</strong></p><div class="rc-row">'+chips(trades)+'</div>':"")
+     +(towns.length?'<p style="margin-bottom:2px"><strong>'+ddT("BY TOWN","POR PUEBLO")+'</strong></p><div class="rc-row">'+chips(towns)+'</div>':"")
+    :'<p><strong>'+ddT("No green lights on right now.","Ninguna luz verde encendida ahora.")+'</strong> '
+     +ddT("Workers flip their own light on when they are ready \u2014 nobody is counted who did not flip it.",
+       "Cada trabajador enciende su propia luz cuando est\u00e1 listo \u2014 nadie cuenta que no la haya encendido.")+'</p>')
+   +'<p class="small">'+ddT("Counts only \u2014 no names, no numbers. Want one of these hands? Destin makes every intro.",
+     "Solo conteos \u2014 sin nombres, sin n\u00fameros. \u00bfQuieres una de estas manos? Destin hace cada presentaci\u00f3n.")+'</p></div>';}
 
  /* ---- 2+4+8+10. ME EXTRAS: brought, yard, sun-up data, DD Chat ---- */
  var ddBrought=null,ddBroughtBad=false,ddLeader=null,ddLeaderBad=false;
@@ -9774,7 +9940,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122815);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026122902);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
