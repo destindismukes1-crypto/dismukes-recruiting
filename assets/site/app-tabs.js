@@ -308,12 +308,14 @@
     shell.innerHTML =
       '<div class="dd-top-left"></div>' +
       '<button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people\'s tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button>' +
+      '<a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a>' +
       '<img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo">' +
       '<div class="dd-top-center"></div>' +
       '<a class="dd-top-friends" href="/network/?tab=people" aria-label="Friends — the people of the network"><span aria-hidden="true">👷</span><small>Friends</small></a>' +
       '<span class="dd-top-keyslot"></span>' +
       '<a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a>' +
       '<a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network">' +
+      '<img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true">' +
       '<strong>DISMUKES <em>RECRUITING</em></strong>' +
       '<small>DD TRADE NETWORK</small></a>';
     document.body.insertBefore(shell, document.body.firstChild);
@@ -417,6 +419,9 @@
         '<a class="tool-tile" href="/bid-board/"><span class="tt-ico" aria-hidden="true">📋</span><span class="tt-name">BID BOARD</span></a>' +
         '<a class="tool-tile" href="/boards/"><span class="tt-ico" aria-hidden="true">🚪</span><span class="tt-name">ALL BOARDS</span></a>' +
         '<a class="tool-tile" href="/match-board/"><span class="tt-ico" aria-hidden="true">🎯</span><span class="tt-name">MATCH BOARD — OWNER</span></a>' +
+        '<a class="tool-tile" href="/vendor-doors/"><span class="tt-ico" aria-hidden="true">🚪</span><span class="tt-name">VENDOR DOORS</span></a>' +
+        '<a class="tool-tile" href="/command-center/"><span class="tt-ico" aria-hidden="true">🎛️</span><span class="tt-name">COMMAND CENTER</span></a>' +
+        '<a class="tool-tile" href="/send-the-buzz/"><span class="tt-ico" aria-hidden="true">📣</span><span class="tt-name">SEND THE BUZZ</span></a>' +
         '</div>';
       document.body.appendChild(panel);
       function open() { panel.hidden = false; btn.setAttribute("aria-expanded", "true"); }
@@ -427,6 +432,99 @@
       });
       panel.querySelector(".viewer-close").addEventListener("click", close);
     }).catch(function () { /* no key: the bar stays the people's bar */ });
+  }
+
+  /* Dec 29, 2026 (Destin): the people's seat is the READY LIGHT —
+     "Yeah, the ready light." Where the owner's gold key sits
+     (between Friends and the hamburger), everybody who is NOT the
+     owner gets the Ready Light instead: the same round button,
+     showing THEIR OWN ready state — lit green when their Ready
+     Light is on, dim when it is off — and a tap flips it. It is
+     wired to the one ready state that already lives on their
+     profile (network_profiles.ready_to_work, flipped through the
+     same network_set_ready RPC the profile's own big toggle uses):
+     one state, two switches, never two flags. Default off; only
+     the person themselves flips it — this button only ever touches
+     the signed-in person's own row. Guests (no saved session) get
+     the same seat as a door: its tap goes to the sign-in / join
+     door (the Me door, where the Ready Light itself lives). The
+     owner never sees this button — he gets the gold key — and
+     nobody ever sees both: the owner check runs first and this
+     mount does nothing at all for the owner's row. Profiles with
+     no Ready Light on them (companies) get neither button. */
+  function rpcPost(session, fn, body) {
+    return fetch(API + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { apikey: PUBLIC_KEY, Authorization: "Bearer " + session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      if (r.status === 401) { var e = new Error("auth"); e.auth = true; throw e; }
+      if (!r.ok) throw new Error("rpc");
+      return r;
+    });
+  }
+  function mountShellReadyLight() {
+    var slot = document.querySelector("#ddTopShell .dd-top-keyslot");
+    if (!slot || slot.querySelector(".dd-top-ready")) return;
+    function paintReady(elm, on) {
+      elm.classList.toggle("dd-ready-on", !!on);
+      elm.setAttribute("aria-pressed", on ? "true" : "false");
+      elm.innerHTML = '<span aria-hidden="true">' + (on ? "🟢" : "⚪") + '</span><small>Ready</small>';
+      elm.setAttribute("aria-label", on ? "Ready Light — yours is ON. Tap to turn it off." : "Ready Light — yours is OFF. Tap to turn it on.");
+    }
+    liveSession(false).then(function (session) {
+      if (!session) {
+        var a = document.createElement("a");
+        a.className = "dd-top-ready";
+        a.href = "/network/?tab=me";
+        a.setAttribute("aria-label", "Ready Light — sign in or join to turn yours on");
+        a.innerHTML = '<span aria-hidden="true">⚪</span><small>Ready</small>';
+        slot.appendChild(a);
+        return null;
+      }
+      var q = "network_profiles?select=kind,ready_to_work&owner_id=eq." +
+        encodeURIComponent(session.user.id);
+      function getRows(s) { return tableGet(s, q); }
+      return getRows(session).catch(function (e) {
+        if (!e || !e.auth) throw e;
+        return liveSession(true).then(function (fresh) {
+          if (!fresh) return null;
+          return getRows(fresh);
+        });
+      }).then(function (rows) {
+        if (!rows || !rows.length) return;
+        var row = rows[0];
+        if (row.kind === "owner") return;
+        if (row.kind !== "worker") return;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dd-top-ready";
+        paintReady(btn, !!row.ready_to_work);
+        slot.appendChild(btn);
+        var busy = false;
+        btn.addEventListener("click", function () {
+          if (busy) return;
+          busy = true; btn.disabled = true;
+          var next = !btn.classList.contains("dd-ready-on");
+          liveSession(false).then(function (s) {
+            if (!s) throw new Error("auth");
+            return rpcPost(s, "network_set_ready", { p_ready: next }).catch(function (e) {
+              if (!e || !e.auth) throw e;
+              return liveSession(true).then(function (fresh) {
+                if (!fresh) throw new Error("auth");
+                return rpcPost(fresh, "network_set_ready", { p_ready: next });
+              });
+            }).then(function () {
+              return getRows(s).catch(function () { return null; });
+            }).then(function (freshRows) {
+              if (freshRows && freshRows.length) paintReady(btn, !!freshRows[0].ready_to_work);
+              else paintReady(btn, next);
+            });
+          }).catch(function () { /* the server state did not change; the light keeps its last true state */ })
+          .then(function () { busy = false; btn.disabled = false; });
+        });
+      });
+    }).catch(function () { /* no seat filler: the bar stays as it was */ });
   }
 
   /* Dec 24, 2026 (Destin): a COMMAND CENTER seat on the bottom bar,
@@ -613,6 +711,7 @@
     mountWorldTop();
     mountShellTools();
     mountShellOwnerKey();
+    mountShellReadyLight();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
