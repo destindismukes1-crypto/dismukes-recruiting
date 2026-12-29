@@ -486,8 +486,8 @@
     var now = new Date();
     var pct = Math.round(moonIllum(now) * 100);
     var age = moonAge(now);
-    el.textContent = "Tonight the moon is a " + moonPhaseName(age) + " — " + pct + "% lit, " +
-      fmt(age, 1) + " days into its 29½-day road. Figured right here from the cycle — the same math the MOON sense below uses. No feed, nothing faked.";
+    el.textContent = moonPhaseName(age) + " — " + pct + "% lit, day " +
+      fmt(age, 1) + " of 29½. Figured right here — no feed, nothing faked.";
   }
 
   /* ---------- THE TEST ---------- */
