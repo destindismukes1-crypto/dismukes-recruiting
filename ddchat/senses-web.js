@@ -453,11 +453,15 @@
       try { v = c[1](); } catch (e) { v = null; }
       var nm = c[0].replace(/^[^A-Z]+/, "");
       var kind = v == null ? startKind(nm, nm === "SOUND LEVEL" || nm === "LOUDEST PITCH" ? "START LISTENING" : (nm === "SIGHT" || nm === "COLOR OF THE DAY" ? "START THE EYE" : "")) : "";
-      html += '<div class="card sw-card sw-face" style="text-align:left;margin:6px 0;cursor:pointer"><span class="sw-pic">' + picFor(nm) + '</span>' +
-        '<span class="sw-tmain"><span class="sw-tname">' + c[0] + '</span>' +
-        (v != null ? '<span style="font-size:17px">' + v + '</span>' : '<span class="sw-tstate ct">? CAN\'T TELL</span>') +
-        (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') + '</span>' +
-        startBtn(kind) + '</div>';
+      /* Dec 28, 2026 (Destin: senses visible, big, popping):
+         pic + name + START on one row, the live VALUE huge
+         under it, the how-line small at the bottom. The value
+         used to be the smallest thing on the card, squeezed
+         into a narrow middle column. */
+      html += '<div class="card sw-card sw-face2" style="text-align:left;margin:6px 0;cursor:pointer">' +
+        '<div class="sw-top"><span class="sw-pic">' + picFor(nm) + '</span><span class="sw-tname">' + c[0] + '</span>' + startBtn(kind) + '</div>' +
+        (v != null ? '<div class="sw-bigval">' + v + '</div>' : '<div class="sw-bigval ct">? CAN\'T TELL</div>') +
+        (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') + '</div>';
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
   }
