@@ -146,6 +146,26 @@ body.videocall.incall .ptimer{top:calc(108px + env(safe-area-inset-top));font-si
 </style>
 </head>
 <body>
+<script>/* Dec 29, 2026 — 🎨 COLORS: the call screen wears the
+   same look picked on PROFILE in DD Chat (ddchat_theme, saved on
+   this phone only). Read-only here: it only paints the app's own
+   CSS variables, exactly like the main door does. */
+(function(){ try {
+  var t = JSON.parse(localStorage.getItem("ddchat_theme") || "null");
+  if (!t || !t.bg) return;
+  function hx(h){ h=h.replace("#",""); return [parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]; }
+  function mx(a,b,k){ var x=hx(a),y=hx(b),o="#"; for (var i=0;i<3;i++){ var v=Math.max(0,Math.min(255,Math.round(x[i]+(y[i]-x[i])*k))); o += ("0"+v.toString(16)).slice(-2); } return o; }
+  function lum(h){ var c=hx(h).map(function(v){ v/=255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; }
+  function ct(a,b){ var x=lum(a),y=lum(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+  var text = t.text;
+  if (ct(text, t.bg) < 4.5 || ct(text, t.card) < 4.5) text = ct("#FFFFFF", t.bg) >= ct("#10130F", t.bg) ? "#FFFFFF" : "#10130F";
+  var r = document.documentElement.style;
+  r.setProperty("--dark", t.bg); r.setProperty("--panel", t.panel); r.setProperty("--card", t.card);
+  r.setProperty("--card2", mx(t.card, "#FFFFFF", 0.09)); r.setProperty("--light", text);
+  r.setProperty("--muted", mx(text, t.bg, 0.38)); r.setProperty("--green", t.accent);
+  r.setProperty("--green-bright", mx(t.accent, "#FFFFFF", 0.20)); r.setProperty("--green-deep", mx(t.accent, "#000000", 0.30));
+} catch(e){} })();
+</script>
   <video id="remoteVideo" autoplay playsinline></video>
   <video id="localVideo" autoplay playsinline muted></video>
   <div id="hatTip" aria-hidden="true" style="position:fixed;right:26px;top:calc(2px + env(safe-area-inset-top));font-size:44px;z-index:30;pointer-events:none;opacity:0;transform:rotate(0deg);transition:transform .45s ease,opacity .3s ease;">🤠</div>
