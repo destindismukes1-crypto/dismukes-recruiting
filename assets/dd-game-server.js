@@ -7,9 +7,28 @@ let client=null,ch=null,game='',title='',score=0,scoreLabel='Score',state={},las
 const players=new Map(),blocked=new Set(),chatLog=[],stateHandlers=[];
 let name=clean(localStorage.getItem('dd-game-name'),18)||('Player '+id.slice(0,4).toUpperCase());
 const css=document.createElement('style');css.textContent=`
+/* Dec 29, 2026 — Destin's fix order: the ONLINE pill must never cover the
+   game or the top bar. Three seats, none of them floating over content:
+   1) default (standalone game pages): a compact 40px dot+count circle at
+      the top-right corner — every game's own HUD already clears that
+      corner (pause buttons sit 52px+ down); the wide pill is gone.
+   2) .dd-underbar (pages with the shared #ddTopShell): the dot drops
+      BELOW the bar — the bar's row is never touched, per Destin's
+      Feed-picture standard (no pill in or over the bar, ever).
+   3) .dd-docked-game (games.html rooms): the pill moves inside the open
+      game's section as its header row, full text, in flow. */
 #ddSrv{position:fixed;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:99990;font-family:system-ui,sans-serif}
-#ddSrvBtn{border:2px solid #39ff14;background:#071006e8;color:#fff;border-radius:99px;padding:8px 12px;font-weight:900;box-shadow:0 3px 14px #0009}
+#ddSrvBtn{border:2px solid #39ff14;background:#071006e8;color:#fff;border-radius:50%;width:40px;height:40px;padding:0;font-weight:900;box-shadow:0 3px 14px #0009;display:flex;align-items:center;justify-content:center;cursor:pointer}
 #ddSrvBtn:active{transform:scale(.94);background:#39ff14;color:#000}
+#ddSrvBtn .srvFull{display:none}
+#ddSrvBtn .srvDot{display:flex;align-items:center;gap:3px;line-height:1}
+#ddSrvBtn .srvDot i{width:9px;height:9px;border-radius:50%;background:#39ff14;box-shadow:0 0 7px #39ff14;flex:0 0 auto}
+#ddSrvBtn .srvDot b{font-size:13px}
+#ddSrv.dd-underbar{top:calc(80px + env(safe-area-inset-top))}
+#ddSrv.dd-docked-game{position:relative;right:auto;top:auto;z-index:1;display:flex;justify-content:flex-end;margin:0 0 10px}
+#ddSrv.dd-docked-game #ddSrvBtn{width:auto;height:auto;border-radius:99px;padding:8px 12px}
+#ddSrv.dd-docked-game #ddSrvBtn .srvFull{display:inline}
+#ddSrv.dd-docked-game #ddSrvBtn .srvDot{display:none}
 #ddSrvPanel{display:none;position:absolute;right:0;top:46px;width:min(330px,92vw);background:#0b1114f2;color:#f4f1e8;border:1px solid #39ff1477;border-radius:16px;padding:12px;box-shadow:0 12px 40px #000}
 #ddSrvPanel h2{margin:0 0 4px;font-size:17px}#ddSrvPanel .small{font-size:12px;color:#b9c4c7;line-height:1.4}
 #ddSrvBoard{background:#071006;border:1px solid #28402a;border-radius:10px;padding:8px;margin:8px 0;font-size:13px;max-height:110px;overflow:auto}
@@ -22,7 +41,7 @@ const css=document.createElement('style');css.textContent=`
 #ddSrvSend:active{transform:scale(.94)}`;
 document.head.append(css);
 const root=document.createElement('div');root.id='ddSrv';
-root.innerHTML=`<button id="ddSrvBtn" type="button">🟢 … · 💬</button>
+root.innerHTML=`<button id="ddSrvBtn" type="button" aria-label="Players online — open this game's live room"><span class="srvFull" id="ddSrvFull">🟢 … · 💬</span><span class="srvDot" aria-hidden="true"><i></i><b id="ddSrvN">…</b></span></button>
 <section id="ddSrvPanel" aria-label="Live game room"><h2 id="ddSrvTitle">Live room</h2>
 <div class="small" id="ddSrvStatus">Connecting to this game's own room…</div>
 <div id="ddSrvBoard"></div>
@@ -31,12 +50,25 @@ root.innerHTML=`<button id="ddSrvBtn" type="button">🟢 … · 💬</button>
 <div id="ddSrvRow"><input id="ddSrvText" maxlength="120" placeholder="Talk to real players…"><button id="ddSrvSend" type="button">SEND</button></div>
 <p class="small">Real players only. Live chat is not saved by this game. No human moderator is watching — block anybody you do not want to see. Never share private phone, address, passwords, or bank info.</p></section>`;
 document.body.append(root);
+/* On pages with the shared top bar (#ddTopShell), the pill drops BELOW
+   the bar and stays a compact dot — Destin's Dec 29 screenshots: the
+   wide pill sat in the bar's row, covered WORLD's right side and
+   swallowed the profile / key-seat / hamburger buttons; his Feed
+   picture is the standard and its row carries no pill at all.
+   games.html re-docks it into the open game's own header row instead
+   (dd-docked-game); dockBar never pulls it back out of a game. */
+function dockBar(){
+ if(root.classList.contains('dd-docked-game'))return;
+ var shell=document.getElementById('ddTopShell');
+ if(shell){root.classList.add('dd-underbar');}
+}
+dockBar();
 const $=x=>document.getElementById(x);$('ddSrvName').value=name;
 $('ddSrvBtn').onclick=()=>{const p=$('ddSrvPanel');p.style.display=p.style.display==='block'?'none':'block'};
 function me(){return{id,name,score,scoreLabel,state}}
 function render(){
  const all=[me(),...players.values()].filter(p=>!blocked.has(p.id));
- $('ddSrvBtn').textContent=`🟢 ${all.length} ONLINE · 💬`;
+ $('ddSrvFull').textContent=`🟢 ${all.length} ONLINE · 💬`;$('ddSrvN').textContent=all.length;
  $('ddSrvStatus').textContent=ch?`${title} · its own live room · ${all.length} real player${all.length===1?'':'s'} here`:'Connecting…';
  $('ddSrvBoard').replaceChildren(...all.sort((a,b)=>(+b.score||0)-(+a.score||0)).slice(0,10).map(p=>{
   const d=document.createElement('div');d.textContent=`${p.id===id?'⭐':'👤'} ${clean(p.name,18)} — ${clean(p.scoreLabel,20)||'Score'} ${Number.isFinite(+p.score)?Math.round(+p.score):0}`;return d}));
@@ -66,7 +98,7 @@ async function join(nextGame,nextTitle){
  if(ch&&game===nextGame)return;
  if(ch&&client){await client.removeChannel(ch);ch=null}
  game=nextGame;title=clean(nextTitle,60)||nextGame;players.clear();chatLog.length=0;$('ddSrvLog').replaceChildren();
- $('ddSrvTitle').textContent='🟢 '+title;$('ddSrvBtn').textContent='🟢 … · 💬';
+ $('ddSrvTitle').textContent='🟢 '+title;$('ddSrvFull').textContent='🟢 … · 💬';$('ddSrvN').textContent='…';dockBar();
  if(!client&&!window.supabase?.createClient)throw new Error('the live room library did not load');
  client=client||window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
  const channelName='dd-game-'+game+'-v1';
@@ -87,5 +119,5 @@ window.DDServer={id,players,chatLog,join,sendChat,channelName:'',
  sendState(obj,force=false){state={...state,...(obj||{})};broadcastState(force)},
  onState(f){stateHandlers.push(f)},me};
 const tag=document.querySelector('script[data-dd-game]');
-window.DDServer.ready=tag?join(tag.dataset.ddGame,tag.dataset.ddTitle).catch(e=>{$('ddSrvBtn').textContent='⚠️ ROOM OFFLINE · 💬';$('ddSrvStatus').textContent='Live room could not connect: '+e.message;throw e}):Promise.resolve();
+window.DDServer.ready=tag?join(tag.dataset.ddGame,tag.dataset.ddTitle).catch(e=>{$('ddSrvFull').textContent='⚠️ ROOM OFFLINE · 💬';$('ddSrvN').textContent='!';$('ddSrvStatus').textContent='Live room could not connect: '+e.message;throw e}):Promise.resolve();
 window.DDServer.ready.catch(()=>{});

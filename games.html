@@ -737,9 +737,24 @@ body:not(.dd-room-active) #ddSrv{display:none}
           if(!force&&wait>0){clearTimeout(timer);timer=setTimeout(function(){flush(true)},wait);return}
           sentAt=Date.now();window.DDServer.sendState(x.state||{});window.DDServer.sendScore(x.score,x.label);
         }
+        var IDS={};Object.keys(ROOMS).forEach(function(id){IDS[ROOMS[id][0]]=id});
+        /* Dec 29 fix (Destin): the ONLINE pill moves into the open game's
+           own header row (dd-docked-game) — it never floats over the top
+           bar or the game again. Retry briefly: the game-server module
+           builds #ddSrv after this inline script runs. */
+        function dockInto(slug){
+          var sec=document.getElementById(IDS[slug]);if(!sec)return;
+          var tries=0;
+          (function go(){
+            var srv=document.getElementById('ddSrv');
+            if(srv){srv.classList.remove('dd-underbar');srv.classList.add('dd-docked-game');sec.insertBefore(srv,sec.firstChild);}
+            else if(tries++<60)setTimeout(go,60);
+          })();
+        }
         function activate(slug){
           if(!TITLES[slug])return chain;
           document.body.classList.add('dd-room-active');
+          dockInto(slug);
           if(active===slug&&(ready===slug||window.DDServer&&window.DDServer.game===slug))return chain;
           active=slug;ready='';
           chain=chain.then(function(){return new Promise(function(res){
@@ -765,7 +780,7 @@ body:not(.dd-room-active) #ddSrv{display:none}
           flash:function(e){if(!e)return;e.classList.remove('dd-flash');void e.offsetWidth;e.classList.add('dd-flash')}};
       })();
       </script>
-      <script type="module" src="assets/dd-game-server.js"></script>
+      <script type="module" src="assets/dd-game-server.js?v=2026122921"></script>
 
       <script>
       (function () {
