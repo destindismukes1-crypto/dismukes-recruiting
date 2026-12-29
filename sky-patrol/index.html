@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sky Patrol — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#04070f;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:0;right:0;bottom:6px;display:none}
+ .cbtn{width:62px;height:58px;border-radius:14px;border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-size:16px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ #bFire{width:84px;background:rgba(80,20,20,.75);border-color:#FF5252}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">SKY PATROL</h1>
+<p class="sub">Rogue drones are marching on the yard. You are the only cannon on the wall.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="600"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudLives">&#10084; 3</span></div>
+<div class="ctl" id="controls">
+ <div style="display:flex;justify-content:space-between;padding:0 10px">
+  <div style="display:flex;gap:8px"><button class="cbtn" id="bLeft">&#9664;</button><button class="cbtn" id="bRight">&#9654;</button></div>
+  <button class="cbtn" id="bFire">FIRE</button>
+ </div>
+</div>
+<div class="overlay" id="menu"><h2>SKY PATROL</h2><p>Steer with the arrows inside the screen (or drag on the sky), and FIRE to blast the drone formation out of the air. Clear a whole formation to face the next &mdash; faster, lower, meaner. Don&rsquo;t let them land, and mind their return fire. 3 lives.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=600;
+var px,shot,eshots,drones,dir,score,lives,wave,over,moveT,stars;
+function makeWave(){drones=[];for(var r=0;r<4;r++)for(var c=0;c<7;c++)drones.push({x:60+c*58,y:70+r*46,r:r,alive:true});dir=1;moveT=0;eshots=[];}
+function reset(){score=0;lives=3;wave=1;px=W/2;shot=null;over=false;makeWave();stars=[];for(var i=0;i<60;i++)stars.push({x:Math.random()*W,y:Math.random()*H});}
+function draw(){
+ ctx.fillStyle="#04070f";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#ffffff55";stars.forEach(function(s){ctx.fillRect(s.x,s.y,2,2);});
+ drones.forEach(function(d){if(!d.alive)return;ctx.fillStyle=["#FF5252","#FF9800","#AB47BC","#42A5F5"][d.r];ctx.beginPath();ctx.arc(d.x,d.y,16,0,7);ctx.fill();ctx.fillStyle="#04070f";ctx.beginPath();ctx.arc(d.x-5,d.y-2,3.4,0,7);ctx.arc(d.x+5,d.y-2,3.4,0,7);ctx.fill();ctx.fillStyle="#FFD21F";ctx.fillRect(d.x-2,d.y+8,4,7);});
+ ctx.fillStyle="#37474f";ctx.fillRect(0,H-46,W,46);
+ ctx.fillStyle="#39FF14";ctx.beginPath();ctx.moveTo(px-20,H-8);ctx.lineTo(px+20,H-8);ctx.lineTo(px+8,H-30);ctx.lineTo(px-8,H-30);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#FFD21F";ctx.fillRect(px-3,H-44,6,16);
+ if(shot){ctx.fillStyle="#FFE082";ctx.fillRect(shot.x-2.5,shot.y-10,5,14);}
+ ctx.fillStyle="#FF5252";eshots.forEach(function(s){ctx.fillRect(s.x-2.5,s.y,5,12);});
+ document.getElementById("hudScore").textContent="SCORE "+score+" · WAVE "+wave;
+ document.getElementById("hudLives").textContent="\u2764 "+lives;
+}
+function tick(){
+ if(over)return;
+ moveT++;
+ var speed=Math.max(14,34-wave*3-(28-drones.filter(function(d){return d.alive;}).length));
+ if(moveT>=speed){moveT=0;var edge=false;drones.forEach(function(d){if(!d.alive)return;d.x+=dir*9;if(d.x>478||d.x<32)edge=true;});
+  if(edge){dir*=-1;drones.forEach(function(d){d.y+=16;if(d.alive&&d.y>H-90)end(false);});}
+  if(Math.random()<0.5){var alive=drones.filter(function(d){return d.alive;});if(alive.length){var s=alive[(Math.random()*alive.length)|0];eshots.push({x:s.x,y:s.y+16});}}
+ }
+ if(shot){shot.y-=11;if(shot.y<0)shot=null;else{for(var i=0;i<drones.length;i++){var d=drones[i];if(d.alive&&Math.abs(shot.x-d.x)<19&&Math.abs(shot.y-d.y)<19){d.alive=false;score+=(4-d.r)*25+25;shot=null;break;}}}}
+ for(var j=eshots.length-1;j>=0;j--){var s2=eshots[j];s2.y+=6;if(s2.y>H-46){eshots.splice(j,1);continue;}if(Math.abs(s2.x-px)<20&&s2.y>H-78&&s2.y<H-40){eshots.splice(j,1);lives--;if(lives<=0){end(false);return;}}}
+ if(drones.every(function(d){return !d.alive;})){wave++;makeWave();}
+ draw();
+}
+var keys={};
+function keysTick(){if(keys.l)px=Math.max(24,px-6);if(keys.r)px=Math.min(W-24,px+6);}
+setInterval(function(){if(!over&&(keys.l||keys.r)){keysTick();draw();}},24);
+function fire(){if(!shot&&!over)shot={x:px,y:H-52};}
+function hold(id,on,off){var el=document.getElementById(id);el.addEventListener("pointerdown",function(e){e.preventDefault();on();});["pointerup","pointerleave","pointercancel"].forEach(function(ev){el.addEventListener(ev,function(){off&&off();});});}
+hold("bLeft",function(){keys.l=1;},function(){keys.l=0;});
+hold("bRight",function(){keys.r=1;},function(){keys.r=0;});
+hold("bFire",function(){fire();});
+cv.addEventListener("pointermove",function(e){if(e.pointerType==="mouse"&&e.buttons===0)return;var rect=cv.getBoundingClientRect();px=Math.max(24,Math.min(W-24,(e.clientX-rect.left)*(W/rect.width)));draw();});
+document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")keys.l=1;if(e.key==="ArrowRight")keys.r=1;if(e.key===" ")fire();});
+document.addEventListener("keyup",function(e){if(e.key==="ArrowLeft")keys.l=0;if(e.key==="ArrowRight")keys.r=0;});
+var timer=null;
+function end(win){over=true;clearInterval(timer);document.getElementById("endTitle").textContent="THE SKY GOES QUIET";document.getElementById("endText").textContent="Final score "+score+" — you held through wave "+wave+". The yard sleeps safe tonight.";document.getElementById("end").style.display="flex";document.getElementById("controls").style.display="none";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("controls").style.display="block";clearInterval(timer);timer=setInterval(tick,33);draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;draw();
+})();
+</script>
+<script type="module" data-dd-game="sky-patrol" data-dd-title="Sky Patrol" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

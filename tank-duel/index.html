@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tank Duel — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:760px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0d1b2e;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:460px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 15px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:0;right:0;bottom:6px;display:none}
+ .cbtn{min-width:56px;height:54px;border-radius:12px;border:3px solid #39FF14;background:rgba(13,26,13,.72);color:#e8f5e9;font-size:15px;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;padding:0 10px}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ #bFire{background:rgba(90,16,16,.8);border-color:#FF5252}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+ #turnPhone{display:none}
+ @media (orientation:portrait) and (max-width:900px){
+  #turnPhone{display:flex;position:fixed;inset:0;z-index:99999;background:#071a12f2;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+  #turnPhone .tp-pic{font-size:92px;line-height:1;animation:tpTilt 1.6s ease-in-out infinite}
+  #turnPhone .tp-words{font-size:27px;font-weight:1000;letter-spacing:1px;color:#ffe28a;font-family:system-ui,sans-serif}
+  #turnPhone .tp-sub{font-size:14.5px;font-weight:700;color:#dfffd2;font-family:system-ui,sans-serif}
+  #turnPhone .tp-x{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:46px;height:46px;border-radius:14px;border:2px solid #ffd75e88;background:#071006d9;color:#fff;font-size:19px;font-weight:900;cursor:pointer}
+  @keyframes tpTilt{0%,100%{transform:rotate(0deg)}50%{transform:rotate(90deg)}}
+ }
+</style>
+</head>
+<body>
+<h1 class="logo">TANK DUEL</h1>
+<p class="sub">Two tanks, two hills, one windy yard. First to 3 hits takes the duel.</p>
+<div id="wrap">
+<canvas id="game" width="720" height="400"></canvas>
+<div class="hud"><span id="hudScore">YOU 0 · GRUMP 0</span><span id="hudWind">WIND ·</span><span id="hudTurn">YOUR SHOT</span></div>
+<div class="ctl" id="controls">
+ <div style="display:flex;justify-content:space-between;padding:0 8px;gap:6px;flex-wrap:wrap">
+  <div style="display:flex;gap:6px"><button class="cbtn" id="bAngD">&#9660; ANG</button><button class="cbtn" id="bAngU">&#9650; ANG</button></div>
+  <div style="display:flex;gap:6px"><button class="cbtn" id="bPowD">&minus; POW</button><button class="cbtn" id="bPowU">+ POW</button></div>
+  <button class="cbtn" id="bFire">&#128165; FIRE</button>
+ </div>
+</div>
+<div class="overlay" id="menu"><h2>TANK DUEL</h2><p>Set your barrel ANGLE and POWER with the buttons inside the screen, mind the WIND flag, then FIRE. Your shell flies in an arc &mdash; land it on the grump tank across the hills. He shoots back. First tank to 3 hits wins the yard.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<div id="turnPhone" role="dialog" aria-label="Turn your phone sideways">
+ <button class="tp-x" type="button" aria-label="Play upright anyway" onclick="document.getElementById('turnPhone').style.display='none'">&#10005;</button>
+ <div class="tp-pic" aria-hidden="true">&#128241;</div>
+ <div class="tp-words">TURN YOUR PHONE SIDEWAYS</div>
+ <div class="tp-sub">Tank Duel plays wide. Turn the phone and it fills the screen.</div>
+</div>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=720,H=400;
+var ground,tankL,tankR,angle,power,wind,shell,turn,scoreL,scoreR,over,busy,msg;
+function buildGround(){ground=[];var y=300;for(var x=0;x<=W;x+=20){y+= (Math.random()*36-18);y=Math.max(240,Math.min(348,y));ground.push({x:x,y:y});}ground.forEach(function(p,i){if(p.x<120)ground[i].y=330;if(p.x>W-120)ground[i].y=330;});}
+function gy(x){for(var i=0;i<ground.length-1;i++){var a=ground[i],b=ground[i+1];if(x>=a.x&&x<=b.x)return a.y+(b.y-a.y)*((x-a.x)/(b.x-a.x));}return 330;}
+function reset(){buildGround();tankL={x:70};tankR={x:W-70};tankL.y=gy(tankL.x);tankR.y=gy(tankR.x);angle=45;power=62;wind=0;shell=null;turn=0;scoreL=0;scoreR=0;over=false;busy=false;msg="";newWind();}
+function newWind(){wind=Math.round((Math.random()*10-5));document.getElementById("hudWind").textContent="WIND "+(wind===0?"CALM":(wind>0?"\u27A1 "+wind:"\u2B05 "+(-wind)));}
+function drawTank(t,flip,col){ctx.fillStyle=col;ctx.fillRect(t.x-24,t.y-14,48,14);ctx.beginPath();ctx.arc(t.x,t.y-14,11,0,Math.PI,true);ctx.fill();ctx.fillStyle="#222";ctx.beginPath();ctx.arc(t.x-15,t.y+2,7,0,7);ctx.arc(t.x+15,t.y+2,7,0,7);ctx.fill();
+ var a=(flip?180-angle:angle)*Math.PI/180;ctx.strokeStyle=col;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(t.x,t.y-18);ctx.lineTo(t.x+Math.cos(a)*30,t.y-18-Math.sin(a)*30);ctx.stroke();ctx.lineWidth=1;}
+function draw(){
+ ctx.fillStyle="#0d1b2e";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(664,44,22,0,7);ctx.fill();
+ ctx.fillStyle="#3e2723";ctx.beginPath();ctx.moveTo(0,H);ground.forEach(function(p){ctx.lineTo(p.x,p.y);});ctx.lineTo(W,H);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#4e7a3a";ctx.beginPath();ctx.moveTo(0,H);ground.forEach(function(p){ctx.lineTo(p.x,p.y);});ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();ctx.globalAlpha=.35;ctx.fill();ctx.globalAlpha=1;
+ drawTank(tankL,false,"#39FF14");drawTank(tankR,true,"#c62828");
+ if(turn===0&&!shell&&!over){var a=angle*Math.PI/180;ctx.strokeStyle="#ffffff77";ctx.setLineDash([4,7]);ctx.beginPath();ctx.moveTo(tankL.x,tankL.y-18);ctx.lineTo(tankL.x+Math.cos(a)*44,tankL.y-18-Math.sin(a)*44);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#fff";ctx.font="900 15px Arial";ctx.fillText("ANG "+angle+"°  POW "+power,tankL.x-14,tankL.y-64);}
+ if(shell){ctx.fillStyle="#ECEFF1";ctx.beginPath();ctx.arc(shell.x,shell.y,5,0,7);ctx.fill();}
+ if(msg){ctx.fillStyle="#FFD21F";ctx.font="900 24px Arial";ctx.textAlign="center";ctx.fillText(msg,W/2,70);ctx.textAlign="left";}
+ document.getElementById("hudScore").textContent="YOU "+scoreL+" · GRUMP "+scoreR;
+ document.getElementById("hudTurn").textContent=over?"":(turn===0?"YOUR SHOT":"GRUMP'S SHOT");
+}
+function fire(who){
+ var t=who===0?tankL:tankR;var ang=who===0?angle:(180-angle);var a=ang*Math.PI/180;var sp=power*0.145;
+ shell={x:t.x+Math.cos(a)*32,y:t.y-18-Math.sin(a)*32,vx:Math.cos(a)*sp,vy:-Math.sin(a)*sp,who:who};busy=true;
+}
+function shellStep(){
+ if(!shell)return;
+ shell.vx+=wind*0.006;shell.vy+=0.14;shell.x+=shell.vx;shell.y+=shell.vy;
+ var target=shell.who===0?tankR:tankL;
+ if(Math.abs(shell.x-target.x)<26&&Math.abs(shell.y-(target.y-8))<22){boom(target);return;}
+ if(shell.y>=gy(shell.x)||shell.x<-20||shell.x>W+20||shell.y>H+10){shell=null;busy=false;nextTurn();}
+}
+function boom(target){
+ shell=null;busy=false;
+ if(target===tankR){scoreL++;msg="DIRECT HIT!";}else{scoreR++;msg="YOU GOT HIT!";}
+ draw();setTimeout(function(){msg="";if(scoreL>=3||scoreR>=3){end();return;}nextTurn();},900);
+}
+var savedAng=45,savedPow=62;
+function nextTurn(){newWind();turn=turn===0?1:0;if(turn===1&&!over){savedAng=angle;savedPow=power;setTimeout(aiShot,800);}else{angle=savedAng;power=savedPow;}draw();}
+function aiShot(){
+ if(over)return;
+ var dx=tankL.x-tankR.x,dy=(tankL.y)-(tankR.y);
+ var ang=55+Math.random()*14-7;var a=ang*Math.PI/180;
+ var dist=Math.abs(dx);
+ var sp=Math.sqrt(Math.max(60,dist*0.14/Math.sin(2*a)));
+ power=Math.round(sp/0.145);power=Math.max(30,Math.min(100,power+(Math.random()*16-8)));
+ angle=Math.round(ang);
+ fire(1);
+}
+var timer=setInterval(function(){shellStep();draw();},24);
+function press(id,fn){var el=document.getElementById(id);el.addEventListener("click",function(){if(turn===0&&!busy&&!over)fn();});}
+press("bAngU",function(){angle=Math.min(85,angle+2);draw();});
+press("bAngD",function(){angle=Math.max(10,angle-2);draw();});
+press("bPowU",function(){power=Math.min(100,power+3);draw();});
+press("bPowD",function(){power=Math.max(25,power-3);draw();});
+press("bFire",function(){fire(0);});
+function end(){over=true;document.getElementById("endTitle").textContent=scoreL>=3?"DUEL WON! \u{1F3C6}":"DUEL LOST";document.getElementById("endText").textContent=scoreL>=3?"Three hits on the grump tank. The yard is yours, DD.":"The grump tank took the yard "+scoreR+" to "+scoreL+". Re-range and take it back.";document.getElementById("end").style.display="flex";document.getElementById("controls").style.display="none";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("controls").style.display="block";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();draw();
+})();
+</script>
+<script type="module" data-dd-game="tank-duel" data-dd-title="Tank Duel" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Defense — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 15px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;border-radius:12px}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ #waveBtn{left:50%;transform:translateX(-50%);bottom:10px;padding:12px 22px;font-size:16px;min-height:52px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD DEFENSE</h1>
+<p class="sub">Grump-blobs are marching the yard road. Set your blast towers and hold the gate.</p>
+<div id="wrap">
+<canvas id="game" width="450" height="600"></canvas>
+<div class="hud"><span id="hudBolts">&#128296; 60</span><span id="hudWave">WAVE 0/8</span><span id="hudHearts">&#10084; 10</span></div>
+<button class="cbtn ctl" id="waveBtn" style="display:none">&#9654; START WAVE</button>
+<div class="overlay" id="menu"><h2>YARD DEFENSE</h2><p>Tap any open grass square to set a blast tower &mdash; 25 bolts each. Towers blast grump-blobs on the road all on their own. Every blob stopped pays 4 bolts. If 10 blobs reach the gate, the yard falls. Hold all 8 waves!</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var COLS=9,ROWS=12,CELL=50,W=450,H=600,TOWER_COST=25;
+var PATH=[[0,1],[8,1],[8,4],[1,4],[1,7],[8,7],[8,10],[4,10],[4,12]];
+var pathSet={},towers,enemies,shots,bolts,hearts,wave,spawning,spawnLeft,spawnTimer,playing,won;
+PATH.forEach(function(p){pathSet[p[0]+","+p[1]]=1;});
+function isPath(x,y){for(var i=0;i<PATH.length-1;i++){var a=PATH[i],b=PATH[i+1];if(a[0]===b[0]&&x===a[0]&&y>=Math.min(a[1],b[1])&&y<=Math.max(a[1],b[1]))return true;if(a[1]===b[1]&&y===a[1]&&x>=Math.min(a[0],b[0])&&x<=Math.max(a[0],b[0]))return true;}return false;}
+function waypoints(){var pts=[];for(var i=0;i<PATH.length-1;i++){var a=PATH[i],b=PATH[i+1];var dx=Math.sign(b[0]-a[0]),dy=Math.sign(b[1]-a[1]);var x=a[0],y=a[1];while(x!==b[0]||y!==b[1]){x+=dx;y+=dy;pts.push({x:x*CELL+CELL/2,y:y*CELL+CELL/2});}}return pts;}
+var WP=waypoints();
+function reset(){towers={};enemies=[];shots=[];bolts=60;hearts=10;wave=0;spawning=false;spawnLeft=0;playing=true;won=false;}
+function draw(){
+ ctx.fillStyle="#12240f";ctx.fillRect(0,0,W,H);
+ for(var y=0;y<ROWS;y++)for(var x=0;x<COLS;x++){if(isPath(x,y)){ctx.fillStyle="#5b4a33";ctx.fillRect(x*CELL,y*CELL,CELL,CELL);ctx.fillStyle="#6d5a3f";ctx.fillRect(x*CELL+3,y*CELL+3,CELL-6,CELL-6);}else{ctx.fillStyle=(x+y)%2?"#16290f":"#182d11";ctx.fillRect(x*CELL,y*CELL,CELL,CELL);}}
+ ctx.fillStyle="#39FF14";ctx.fillRect(4*CELL,H-6,CELL,6);
+ ctx.fillStyle="#fff";ctx.font="900 13px Arial";ctx.fillText("GATE",4*CELL+6,H-10);
+ Object.keys(towers).forEach(function(k){var t=towers[k];ctx.fillStyle="#37474f";ctx.fillRect(t.x*CELL+6,t.y*CELL+6,CELL-12,CELL-12);ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(t.x*CELL+25,t.y*CELL+25,11,0,7);ctx.fill();ctx.fillStyle="#04150a";ctx.font="900 13px Arial";ctx.fillText("B",t.x*CELL+20,t.y*CELL+30);});
+ shots.forEach(function(s){ctx.strokeStyle="#FFE082";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();});
+ enemies.forEach(function(e){ctx.fillStyle=e.hp>6?"#8e24aa":"#c62828";ctx.beginPath();ctx.arc(e.x,e.y,15,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(e.x-5,e.y-3,3,0,7);ctx.arc(e.x+5,e.y-3,3,0,7);ctx.fill();ctx.fillStyle="#39FF14";ctx.fillRect(e.x-14,e.y-24,28*Math.max(0,e.hp/e.maxhp),4);ctx.fillStyle="#00000066";ctx.fillRect(e.x-14,e.y-24,28,1);});
+ document.getElementById("hudBolts").textContent="\u{1F529} "+bolts;
+ document.getElementById("hudWave").textContent="WAVE "+wave+"/8";
+ document.getElementById("hudHearts").textContent="\u2764 "+hearts;
+}
+var last=0;
+function loop(ts){requestAnimationFrame(loop);if(!playing)return;var dt=Math.min(50,ts-last);last=ts;if(dt>0)tick(dt/16.7);draw();}
+function tick(f){
+ if(spawning){spawnTimer-=f;if(spawnTimer<=0&&spawnLeft>0){spawnLeft--;spawnTimer=42;var hp=3+wave*2;enemies.push({x:-20,y:WP[0].y,wp:0,hp:hp,maxhp:hp,speed:1.1+wave*0.08});}if(spawnLeft<=0)spawning=false;}
+ enemies.forEach(function(e){var t=WP[e.wp];if(!t)return;var dx=t.x-e.x,dy=t.y-e.y,d=Math.hypot(dx,dy);if(d<e.speed*f){e.x=t.x;e.y=t.y;e.wp++;}else{e.x+=dx/d*e.speed*f;e.y+=dy/d*e.speed*f;}});
+ for(var i=enemies.length-1;i>=0;i--){if(enemies[i].wp>=WP.length){enemies.splice(i,1);hearts--;if(hearts<=0){end(false);return;}}}
+ Object.keys(towers).forEach(function(k){var t=towers[k];t.cd-=f;if(t.cd>0)return;var cx=t.x*CELL+25,cy=t.y*CELL+25,best=null,bd=95;
+  enemies.forEach(function(e){var d=Math.hypot(e.x-cx,e.y-cy);if(d<bd){bd=d;best=e;}});
+  if(best){t.cd=26;best.hp-=1;shots.push({x1:cx,y1:cy,x2:best.x,y2:best.y,life:5});if(best.hp<=0){enemies.splice(enemies.indexOf(best),1);bolts+=4;}}});
+ for(var j=shots.length-1;j>=0;j--){shots[j].life-=f;if(shots[j].life<=0)shots.splice(j,1);}
+ if(!spawning&&spawnLeft<=0&&enemies.length===0&&playing&&wave>0){if(wave>=8){end(true);return;}document.getElementById("waveBtn").style.display="block";}
+}
+function end(win){playing=false;won=win;document.getElementById("endTitle").textContent=win?"YARD HELD! \u{1F3C6}":"THE YARD FELL";document.getElementById("endText").textContent=win?"All 8 waves stopped at the gate. The yard is safe — crew chief certified.":"The grump-blobs broke through on wave "+wave+". Re-set the towers and run it back.";document.getElementById("end").style.display="flex";document.getElementById("waveBtn").style.display="none";}
+cv.addEventListener("pointerdown",function(e){if(!playing)return;var rect=cv.getBoundingClientRect();var gx=Math.floor((e.clientX-rect.left)*(W/rect.width)/CELL),gy=Math.floor((e.clientY-rect.top)*(H/rect.height)/CELL);if(gx<0||gy<0||gx>=COLS||gy>=ROWS)return;var k=gx+","+gy;if(isPath(gx,gy)||towers[k])return;if(bolts<TOWER_COST)return;towers[k]={x:gx,y:gy,cd:0};bolts-=TOWER_COST;draw();});
+document.getElementById("waveBtn").addEventListener("click",function(){if(!playing||spawning||enemies.length)return;wave++;spawnLeft=6+wave*3;spawning=true;spawnTimer=0;this.style.display="none";});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("waveBtn").style.display="block";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();playing=false;draw();requestAnimationFrame(loop);
+})();
+</script>
+<script type="module" data-dd-game="yard-defense" data-dd-title="Yard Defense" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

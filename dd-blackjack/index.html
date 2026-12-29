@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DD Blackjack — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#14532d;border:3px solid #39FF14;border-radius:10px;padding:14px;min-height:480px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:8px}
+ .who{font:900 14px Arial,sans-serif;color:#FFD21F;margin:10px 0 6px}
+ .hand{display:flex;gap:8px;min-height:104px;flex-wrap:wrap}
+ .card{width:66px;height:96px;background:#fff;border-radius:9px;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;font:900 21px Arial,sans-serif;box-shadow:0 3px 8px #0008}
+ .card.red{color:#c62828}.card.back{background:repeating-linear-gradient(45deg,#1a237e 0 8px,#283593 8px 16px);color:#fff}
+ .card small{font-size:19px}
+ #msg{text-align:center;font:900 18px Arial,sans-serif;color:#fff;min-height:26px;margin:12px 0 4px}
+ #btns{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 16px Arial,sans-serif;padding:13px 20px;border-radius:12px;min-height:54px;cursor:pointer;touch-action:manipulation}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .cbtn:disabled{opacity:.35;cursor:default}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">DD BLACKJACK</h1>
+<p class="sub">Beat the dealer to 21. Bolts on the table &mdash; game money only, always.</p>
+<div id="wrap">
+<div class="hud"><span id="hudBank">&#128296; 100 BOLTS</span><span id="hudHand">HAND 0</span></div>
+<div class="who">DEALER <span id="dScore"></span></div>
+<div class="hand" id="dHand"></div>
+<div class="who">YOU <span id="pScore"></span></div>
+<div class="hand" id="pHand"></div>
+<div id="msg">Press DEAL to start a hand. Every hand bets 10 bolts.</div>
+<div id="btns">
+ <button class="cbtn" id="bDeal">DEAL</button>
+ <button class="cbtn" id="bHit" disabled>HIT</button>
+ <button class="cbtn" id="bStand" disabled>STAND</button>
+</div>
+<div class="overlay" id="menu"><h2>DD BLACKJACK</h2><p>Classic 21. You start with 100 bolts; every hand bets 10. Blackjack pays 3-to-2, the dealer stands on 17, and an ace counts 11 till it would bust you. Run the bank to 300 bolts to beat the house &mdash; or go bust trying.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var SUITS=["\u2660","\u2665","\u2666","\u2663"],RANKS=["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+var bank,handNum,deck,player,dealer,phase;
+function buildDeck(){deck=[];for(var s=0;s<4;s++)for(var r=0;r<13;r++)deck.push({r:r,s:s});for(var i=deck.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=deck[i];deck[i]=deck[j];deck[j]=t;}}
+function val(cards){var tot=0,aces=0;cards.forEach(function(c){if(c.r===0){tot+=11;aces++;}else tot+=Math.min(10,c.r+1);});while(tot>21&&aces>0){tot-=10;aces--;}return tot;}
+function cardEl(c,faceDown){var d=document.createElement("div");d.className="card"+(faceDown?" back":(c.s===1||c.s===2?" red":""));if(!faceDown){d.innerHTML="<div>"+RANKS[c.r]+"</div><small>"+SUITS[c.s]+"</small>";}else d.innerHTML="<div>DD</div>";return d;}
+function render(hideDealer){
+ var dh=document.getElementById("dHand"),ph=document.getElementById("pHand");dh.innerHTML="";ph.innerHTML="";
+ dealer.forEach(function(c,i){dh.appendChild(cardEl(c,hideDealer&&i===1));});
+ player.forEach(function(c){ph.appendChild(cardEl(c,false));});
+ document.getElementById("dScore").textContent=hideDealer?"shows "+val([dealer[0]]):"= "+val(dealer);
+ document.getElementById("pScore").textContent="= "+val(player);
+ document.getElementById("hudBank").textContent="\u{1F529} "+bank+" BOLTS";
+ document.getElementById("hudHand").textContent="HAND "+handNum;
+ document.getElementById("bHit").disabled=phase!=="play";
+ document.getElementById("bStand").disabled=phase!=="play";
+ document.getElementById("bDeal").disabled=phase==="play";
+}
+function msg(t){document.getElementById("msg").textContent=t;}
+function settle(text,delta){bank+=delta;phase="done";render(false);msg(text);checkEnd();}
+function checkEnd(){if(bank>=300){end(true);}else if(bank<10){end(false);}}
+function deal(){
+ if(phase==="play")return;
+ buildDeck();player=[deck.pop(),deck.pop()];dealer=[deck.pop(),deck.pop()];handNum++;phase="play";render(true);
+ if(val(player)===21){if(val(dealer)===21){settle("Both blackjack — push. No bolts move.",0);}else settle("BLACKJACK! You win 15 bolts.",15);}
+ else msg("Your call — hit or stand?");
+}
+function hit(){if(phase!=="play")return;player.push(deck.pop());render(true);var v=val(player);if(v>21)settle("Bust with "+v+". Dealer takes 10 bolts.",-10);else if(v===21)stand();}
+function stand(){
+ if(phase!=="play")return;
+ while(val(dealer)<17)dealer.push(deck.pop());
+ var pv=val(player),dv=val(dealer);
+ if(dv>21)settle("Dealer busts with "+dv+"! You win 10 bolts.",10);
+ else if(pv>dv)settle("You "+pv+", dealer "+dv+". You win 10 bolts.",10);
+ else if(pv<dv)settle("Dealer "+dv+" beats your "+pv+". You lose 10 bolts.",-10);
+ else settle("Push at "+pv+". No bolts move.",0);
+}
+function end(wonGame){phase="over";document.getElementById("endTitle").textContent=wonGame?"YOU BEAT THE HOUSE! \u{1F3C6}":"BUSTED OUT";document.getElementById("endText").textContent=wonGame?"300 bolts from a 100-bolt start. The DD way — steady hands win.":"The bolts are gone after "+handNum+" hands. Fresh stack, fresh luck — run it back.";document.getElementById("end").style.display="flex";}
+function start(){bank=100;handNum=0;phase="idle";player=[];dealer=[];document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";render(false);msg("Press DEAL to start a hand. Every hand bets 10 bolts.");}
+document.getElementById("bDeal").addEventListener("click",deal);
+document.getElementById("bHit").addEventListener("click",hit);
+document.getElementById("bStand").addEventListener("click",stand);
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+bank=100;handNum=0;phase="idle";player=[];dealer=[];
+})();
+</script>
+<script type="module" data-dd-game="dd-blackjack" data-dd-title="DD Blackjack" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

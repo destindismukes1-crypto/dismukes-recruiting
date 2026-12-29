@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Paint Bubbles — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6}
+ .cbtn{border:3px solid #39FF14;background:rgba(13,26,13,.68);color:#e8f5e9;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ #fireBtn{right:10px;bottom:10px;width:84px;height:64px;border-radius:14px;font-size:17px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">PAINT BUBBLES</h1>
+<p class="sub">Aim the spray cannon. Match 3+ paint bubbles to pop them off the panel.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="640"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudRound">ROUND 1</span></div>
+<button class="cbtn ctl" id="fireBtn" style="display:none">FIRE &#127919;</button>
+<div class="overlay" id="menu"><h2>PAINT BUBBLES</h2><p>Move your finger on the panel to aim the cannon, tap FIRE (or tap the panel) to shoot. Stick 3 or more bubbles of one color together and they pop &mdash; anything hanging below them drops too. Every 6 shots the panel pushes a new row down. Don&rsquo;t let the bubbles cross the line!</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=cv.width,H=cv.height,R=24,COLS=10,ROWS=13;
+var COLORS=["#FF5252","#39FF14","#42A5F5","#FFD21F","#AB47BC","#FF9800"];
+var grid,score,round,ncolors,shots,flying,aim,cur,next,over;
+function cellXY(r,c){return{x:R+c*(2*R)+(r%2?R:0),y:R+6+r*(2*R-4)};}
+function newRow(){var row=[];for(var c=0;c<COLS;c++){row.push(1+((Math.random()*ncolors)|0));if(c===COLS-1&&(row.length>COLS))row.pop();}return row.slice(0,COLS);}
+function setup(){grid=[];for(var r=0;r<6;r++)grid.push(newRow());for(var r=6;r<ROWS;r++)grid.push(new Array(COLS).fill(0));}
+function reset(){score=0;round=1;ncolors=4;setup();shots=0;cur=1+((Math.random()*ncolors)|0);next=1+((Math.random()*ncolors)|0);flying=null;over=false;aim=-Math.PI/2;}
+function presentColors(){var s={};for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++)if(grid[r][c])s[grid[r][c]]=1;return Object.keys(s).map(Number);}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="#7a1f1f";ctx.setLineDash([8,6]);ctx.beginPath();ctx.moveTo(0,H-120);ctx.lineTo(W,H-120);ctx.stroke();ctx.setLineDash([]);
+ for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){if(!grid[r][c])continue;var p=cellXY(r,c);bubble(p.x,p.y,COLORS[grid[r][c]-1]);}
+ var bx=W/2,by=H-46;
+ if(!over){
+  ctx.strokeStyle="#ffffff88";ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+Math.cos(aim)*54,by+Math.sin(aim)*54);ctx.stroke();
+  bubble(bx,by,COLORS[cur-1]);
+  ctx.fillStyle="#9ccc9c";ctx.font="700 14px Arial";ctx.fillText("NEXT",bx+44,by-14);
+  bubble(bx+62,by+16,COLORS[next-1]);
+ }
+ if(flying)bubble(flying.x,flying.y,COLORS[flying.col-1]);
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudRound").textContent="ROUND "+round;
+}
+function bubble(x,y,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,R-2,0,7);ctx.fill();ctx.fillStyle="rgba(255,255,255,.45)";ctx.beginPath();ctx.arc(x-7,y-8,6,0,7);ctx.fill();}
+function neighbors(r,c){var off=(r%2)?[[0,0],[0,1],[-1,0],[-1,1],[1,0],[1,1]]:[[0,-1],[0,0],[-1,-1],[-1,0],[1,-1],[1,0]];var out=[];off.forEach(function(o){var nr=r+o[0],nc=c+o[1];if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS)out.push([nr,nc]);});return out;}
+function cluster(r,c,col,seen){var key=r+","+c;if(seen[key])return[];seen[key]=1;if(grid[r][c]!==col)return[];var out=[[r,c]];neighbors(r,c).forEach(function(n){out=out.concat(cluster(n[0],n[1],col,seen));});return out;}
+function resolve(r,c){
+ var cl=cluster(r,c,grid[r][c],{});
+ if(cl.length>=3){cl.forEach(function(p){grid[p[0]][p[1]]=0;});score+=cl.length*10;
+  var reach={},q=[];for(var cc=0;cc<COLS;cc++)if(grid[0][cc]){reach["0,"+cc]=1;q.push([0,cc]);}
+  while(q.length){var cur2=q.pop();neighbors(cur2[0],cur2[1]).forEach(function(n){var k=n[0]+","+n[1];if(grid[n[0]][n[1]]&&!reach[k]){reach[k]=1;q.push(n);}});}
+  var dropped=0;for(var rr=0;rr<ROWS;rr++)for(var cc2=0;cc2<COLS;cc2++)if(grid[rr][cc2]&&!reach[rr+","+cc2]){grid[rr][cc2]=0;dropped++;}
+  score+=dropped*15;
+ }
+ var pc=presentColors();
+ if(pc.length===0){score+=200;round++;ncolors=Math.min(6,3+round);setup();shots=0;document.getElementById("hudRound").textContent="ROUND "+round;}
+ for(var r2=0;r2<ROWS;r2++)for(var c2=0;c2<COLS;c2++)if(grid[r2][c2]&&cellXY(r2,c2).y>H-120){end(false);return;}
+}
+function stick(){
+ var best=null,bd=1e9;
+ for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){if(grid[r][c])continue;var p=cellXY(r,c);
+  var occ=neighbors(r,c).some(function(n){return grid[n[0]][n[1]];});if(r!==0&&!occ)continue;
+  var d=(p.x-flying.x)*(p.x-flying.x)+(p.y-flying.y)*(p.y-flying.y);if(d<bd){bd=d;best=[r,c];}}
+ if(!best){end(false);return;}
+ grid[best[0]][best[1]]=flying.col;flying=null;
+ resolve(best[0],best[1]);
+ cur=next;var pc=presentColors();next=pc.length?pc[(Math.random()*pc.length)|0]:1+((Math.random()*ncolors)|0);
+ shots++;if(shots>=6){shots=0;grid.pop();grid.unshift(newRow());for(var c3=0;c3<COLS;c3++)if(grid[ROWS-1][c3]){end(false);return;}}
+ draw();
+}
+function step(){
+ if(flying){flying.x+=flying.vx;flying.y+=flying.vy;
+  if(flying.x<R){flying.x=R;flying.vx*=-1;}if(flying.x>W-R){flying.x=W-R;flying.vx*=-1;}
+  var hit=flying.y<=R+4;
+  if(!hit)for(var r=0;r<ROWS&&!hit;r++)for(var c=0;c<COLS;c++){if(!grid[r][c])continue;var p=cellXY(r,c);var dx=p.x-flying.x,dy=p.y-flying.y;if(dx*dx+dy*dy<(2*R-4)*(2*R-4))hit=true;}
+  if(hit)stick();else draw();
+ }
+ requestAnimationFrame(step);
+}
+function fire(){if(flying||over)return;var bx=W/2,by=H-46;flying={x:bx,y:by,vx:Math.cos(aim)*9,vy:Math.sin(aim)*9,col:cur};draw();}
+function end(win){over=true;document.getElementById("endTitle").textContent=win?"PANEL CLEARED!":"BUBBLES CROSSED THE LINE";document.getElementById("endText").textContent="Final score "+score+" — you reached round "+round+". The panel crew tips their hard hats.";document.getElementById("end").style.display="flex";document.getElementById("fireBtn").style.display="none";}
+function point(e){var rect=cv.getBoundingClientRect();var x=(e.clientX-rect.left)*(W/rect.width),y=(e.clientY-rect.top)*(H/rect.height);return{x:x,y:y};}
+cv.addEventListener("pointermove",function(e){var p=point(e);var a=Math.atan2(p.y-(H-46),p.x-W/2);if(a<-Math.PI+0.15)a=-Math.PI+0.15;if(a>-0.15)a=-0.15;if(a<0)aim=a;draw();});
+cv.addEventListener("pointerdown",function(e){var p=point(e);var a=Math.atan2(p.y-(H-46),p.x-W/2);if(a<0&&a>-Math.PI)aim=Math.max(-Math.PI+0.15,Math.min(-0.15,a));fire();});
+document.getElementById("fireBtn").addEventListener("click",fire);
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("fireBtn").style.display="block";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();draw();requestAnimationFrame(step);
+})();
+</script>
+<script type="module" data-dd-game="paint-bubbles" data-dd-title="Paint Bubbles" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

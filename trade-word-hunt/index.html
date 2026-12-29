@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Trade Word Hunt — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:12px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #grid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;touch-action:none;user-select:none;-webkit-user-select:none}
+ .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#16290f;border-radius:6px;font:900 clamp(13px,4.4vw,21px) Arial,sans-serif;color:#eef3f6;cursor:pointer}
+ .cell.sel{background:#FFD21F;color:#04150a}
+ .cell.found{background:#39FF14;color:#04150a}
+ #words{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;justify-content:center}
+ .word{border:2px solid #39FF14;border-radius:99px;padding:5px 12px;font:900 13px Arial,sans-serif;color:#c8f7c0}
+ .word.got{background:#39FF14;color:#04150a;text-decoration:line-through}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">TRADE WORD HUNT</h1>
+<p class="sub">Six trade words are hiding in the letters. Drag across them to haul them in.</p>
+<div id="wrap">
+<div class="hud"><span id="hudFound">FOUND 0/6</span><span id="hudTime">0:00</span></div>
+<div id="grid"></div>
+<div id="words"></div>
+<div class="overlay" id="menu"><h2>TRADE WORD HUNT</h2><p>Words run across, down, or on a slant &mdash; some even read backwards. Press on the first letter and drag to the last, then let go. Find all six as fast as you can!</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=10,POOL=["BLASTER","PAINTER","WELDER","COATING","HARNESS","SCAFFOLD","TANKER","GRINDER","RIGGER","FOREMAN","BOILER","DIVING","CRANE","TORCH","STEEL","VALVE","PIPELINE","SHipyard".toUpperCase(),"ANCHOR","MASON"];
+var grid,placed,found,timer,t0,playing,selStart,selCells;
+var gridEl=document.getElementById("grid"),wordsEl=document.getElementById("words");
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0;var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function build(){
+ grid=[];for(var i=0;i<N*N;i++)grid.push("");
+ placed=[];found=0;
+ var words=shuffle(POOL.slice()).slice(0,6);
+ var dirs=[[0,1],[1,0],[1,1],[1,-1]];
+ words.forEach(function(w){
+  for(var tries=0;tries<300;tries++){
+   var d=dirs[(Math.random()*dirs.length)|0],rev=Math.random()<0.35,word=rev?w.split("").reverse().join(""):w;
+   var r=(Math.random()*N)|0,c=(Math.random()*N)|0;
+   var er=r+d[0]*(word.length-1),ec=c+d[1]*(word.length-1);
+   if(er<0||er>=N||ec<0||ec>=N)continue;
+   var ok=true,cells=[];
+   for(var k=0;k<word.length;k++){var idx=(r+d[0]*k)*N+(c+d[1]*k);cells.push(idx);if(grid[idx]&&grid[idx]!==word[k]){ok=false;break;}}
+   if(!ok)continue;
+   for(var k2=0;k2<word.length;k2++)grid[cells[k2]]=word[k2];
+   placed.push({word:w,cells:cells});
+   return;
+  }
+ });
+ var letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+ for(var i2=0;i2<N*N;i2++)if(!grid[i2])grid[i2]=letters[(Math.random()*26)|0];
+ gridEl.innerHTML="";wordsEl.innerHTML="";
+ grid.forEach(function(ch,i){var d=document.createElement("div");d.className="cell";d.textContent=ch;d.dataset.i=i;gridEl.appendChild(d);});
+ placed.forEach(function(p){var s=document.createElement("span");s.className="word";s.id="w-"+p.word;s.textContent=p.word;wordsEl.appendChild(s);});
+ document.getElementById("hudFound").textContent="FOUND 0/"+placed.length;
+}
+function cellFromEvent(e){var t=document.elementFromPoint(e.clientX,e.clientY);if(t&&t.classList.contains("cell"))return parseInt(t.dataset.i,10);return -1;}
+function lineCells(a,b){var ar=(a/N)|0,ac=a%N,br=(b/N)|0,bc=b%N;var dr=br-ar,dc=bc-ac;var len=Math.max(Math.abs(dr),Math.abs(dc));if(!(dr===0||dc===0||Math.abs(dr)===Math.abs(dc)))return[];var sr=Math.sign(dr),sc=Math.sign(dc);var out=[];for(var k=0;k<=len;k++)out.push((ar+sr*k)*N+(ac+sc*k));return out;}
+function paintSel(){var cells=gridEl.children;for(var i=0;i<cells.length;i++)cells[i].classList.remove("sel");selCells.forEach(function(i){cells[i].classList.add("sel");});}
+gridEl.addEventListener("pointerdown",function(e){if(!playing)return;var i=cellFromEvent(e);if(i<0)return;selStart=i;selCells=[i];paintSel();gridEl.setPointerCapture(e.pointerId);});
+gridEl.addEventListener("pointermove",function(e){if(!playing||selStart===undefined||selStart<0)return;var i=cellFromEvent(e);if(i<0)return;selCells=lineCells(selStart,i);paintSel();});
+gridEl.addEventListener("pointerup",function(e){if(!playing||selStart===undefined)return;var str=selCells.map(function(i){return grid[i];}).join("");var rts=str.split("").reverse().join("");
+ placed.forEach(function(p){if(p.word===str||p.word===rts){if(!p.done){p.done=true;found++;p.cells.forEach(function(i){gridEl.children[i].classList.add("found");});var w=document.getElementById("w-"+p.word);if(w)w.classList.add("got");document.getElementById("hudFound").textContent="FOUND "+found+"/"+placed.length;}}});
+ selStart=-1;selCells=[];paintSel();
+ if(found>=placed.length)end();
+});
+function fmt(s){return ((s/60)|0)+":"+("0"+(s%60)).slice(-2);}
+function end(){playing=false;clearInterval(timer);var s=((Date.now()-t0)/1000)|0;document.getElementById("endTitle").textContent="ALL SIX FOUND! \u{1F3C6}";document.getElementById("endText").textContent="You hauled in every trade word in "+fmt(s)+". Sharp eyes — the hawk approves.";document.getElementById("end").style.display="flex";}
+function start(){build();playing=true;selStart=-1;selCells=[];t0=Date.now();clearInterval(timer);timer=setInterval(function(){document.getElementById("hudTime").textContent=fmt(((Date.now()-t0)/1000)|0);},500);document.getElementById("hudTime").textContent="0:00";document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+build();
+})();
+</script>
+<script type="module" data-dd-game="trade-word-hunt" data-dd-title="Trade Word Hunt" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

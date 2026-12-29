@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Pipe Flow — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:12px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+ .tile{position:relative;aspect-ratio:1;background:#16290f;border-radius:8px;cursor:pointer}
+ .tile svg{position:absolute;inset:0;width:100%;height:100%}
+ .tile.fixed{outline:3px solid #FFD21F;outline-offset:-3px}
+ .src,.dst{display:flex;align-items:center;justify-content:center;font:900 clamp(10px,3vw,14px) Arial,sans-serif;text-align:center;border-radius:8px;aspect-ratio:1}
+ .src{background:#1565c0;color:#fff}.dst{background:#2e7d32;color:#fff}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">PIPE FLOW</h1>
+<p class="sub">Tap the pipes to turn them. Run the water from the pump to the tank.</p>
+<div id="wrap">
+<div class="hud"><span id="hudRound">ROUND 1/3</span><span id="hudTime">&#9201; 60</span><span id="hudScore">SCORE 0</span></div>
+<div style="display:grid;grid-template-columns:1fr 5fr 1fr;gap:4px;align-items:stretch">
+ <div class="src" style="align-self:center">PUMP &#128167;</div>
+ <div id="board"></div>
+ <div class="dst" style="align-self:center">TANK &#128738;</div>
+</div>
+<div class="overlay" id="menu"><h2>PIPE FLOW</h2><p>The pump sits on the left, the tank on the right, both lined up with the middle row. Tap a pipe tile to turn it a quarter turn. Connect one unbroken line from pump to tank before the clock runs out &mdash; 3 rounds, 60 seconds each!</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=5,MID=2,DIRS=[[-1,0],[0,1],[1,0],[0,-1]];
+var tiles,round,score,timeLeft,timer,playing;
+var board=document.getElementById("board");
+function openings(t){if(t.type==="S")return t.rot%2===0?[1,3]:[0,2];if(t.type==="L")return[t.rot%4,(t.rot+1)%4];return[0,1,2,3];}
+function svgFor(t,lit){
+ var col=lit?"#42A5F5":"#90A4AE",c="";
+ function arm(d){if(d===0)return'<rect x="42" y="0" width="16" height="52" fill="'+col+'"/>';if(d===1)return'<rect x="48" y="42" width="52" height="16" fill="'+col+'"/>';if(d===2)return'<rect x="42" y="48" width="16" height="52" fill="'+col+'"/>';return'<rect x="0" y="42" width="52" height="16" fill="'+col+'"/>';}
+ openings(t).forEach(function(d){c+=arm(d);});
+ c+='<circle cx="50" cy="50" r="11" fill="'+col+'"/>';
+ return '<svg viewBox="0 0 100 100">'+c+'</svg>';
+}
+function buildRound(){
+ tiles=[];
+ for(var i=0;i<N*N;i++)tiles.push(null);
+ var path=null,r=MID,c=0,seen={};
+ for(var attempt=0;attempt<200&&!path;attempt++){
+  var tp=[[MID,0]],tr=MID,tc=0,ts={};ts[MID+",0"]=1;
+  while(tc<N-1){var opts=[];if(tc+1<N&&!ts[tr+","+(tc+1)])opts.push([tr,tc+1]);if(tr>0&&!ts[(tr-1)+","+tc])opts.push([tr-1,tc]);if(tr<N-1&&!ts[(tr+1)+","+tc])opts.push([tr+1,tc]);if(!opts.length)break;var nx=opts[(Math.random()*opts.length)|0];tp.push(nx);ts[nx[0]+","+nx[1]]=1;tr=nx[0];tc=nx[1];}
+  if(tc===N-1){while(tr!==MID){tr+=Math.sign(MID-tr);if(!ts[tr+","+tc]){tp.push([tr,tc]);ts[tr+","+tc]=1;}}
+   if(tp[tp.length-1][0]===MID&&tp[tp.length-1][1]===N-1){path=tp;r=tr;c=tc;seen=ts;}}
+ }
+ if(!path){path=[[MID,0],[MID,1],[MID,2],[MID,3],[MID,4]];r=MID;c=N-1;seen={};path.forEach(function(p){seen[p[0]+","+p[1]]=1;});}
+ var pset={};path.forEach(function(p){pset[p[0]+","+p[1]]=1;});
+ for(var k=0;k<path.length-1;k++){
+  var a=path[k],b=path[k+1];var d1=DIRS.findIndex(function(d){return d[0]===b[0]-a[0]&&d[1]===b[1]-a[1];});
+  var prev=path[k-1];var type,rot;
+  if(k===0){type="S";rot=d1%2===0?1:0;}
+  else{var d0=DIRS.findIndex(function(d){return d[0]===a[0]-prev[0]&&d[1]===a[1]-prev[1];});var back=(d0+2)%4;
+   if(back===d1||(back+2)%4===d1){type="S";rot=d1%2===0?1:0;}
+   else{type="L";var pair=[back,d1].sort();rot=[0,1,2,3].find(function(rt){var o=[rt,(rt+1)%4].sort();return o[0]===pair[0]&&o[1]===pair[1];});}
+  }
+  tiles[a[0]*N+a[1]]={type:type,rot:(rot+((Math.random()*3)|0)+1)%4,fixed:false};
+ }
+ var last=path[path.length-1];var dLast=DIRS.findIndex(function(d){return d[0]===last[0]-path[path.length-2][0]&&d[1]===last[1]-path[path.length-2][1];});
+ var backL=(dLast+2)%4,outL=1,lType,lRot;
+ if((backL+2)%4===outL){lType="S";lRot=outL%2===0?1:0;}
+ else{lType="L";var pairL=[backL,outL].sort();lRot=[0,1,2,3].find(function(rt){var o=[rt,(rt+1)%4].sort();return o[0]===pairL[0]&&o[1]===pairL[1];});}
+ tiles[last[0]*N+last[1]]={type:lType,rot:(lRot+((Math.random()*3)|0)+1)%4,fixed:false};
+ for(var i2=0;i2<N*N;i2++)if(!tiles[i2])tiles[i2]={type:Math.random()<0.5?"S":"L",rot:(Math.random()*4)|0,fixed:false};
+ tiles[MID*N+0]={type:"X",rot:0,fixed:true};
+ render(new Set());
+}
+function flowSet(){
+ var lit=new Set(),q=[[MID,0,3]];
+ while(q.length){var cur=q.pop();var r=cur[0],c=cur[1],cameFrom=cur[2];var t=tiles[r*N+c];if(!t)continue;var ops=openings(t);if(cameFrom!==null&&ops.indexOf(cameFrom)<0)continue;var key=r+","+c;if(lit.has(key))continue;lit.add(key);
+  ops.forEach(function(d){var nr=r+DIRS[d][0],nc=c+DIRS[d][1];if(nr>=0&&nr<N&&nc>=0&&nc<N)q.push([nr,nc,(d+2)%4]);});}
+ return lit;
+}
+function connected(){var lit=flowSet();if(!lit.has(MID+","+(N-1)))return false;return openings(tiles[MID*N+(N-1)]).indexOf(1)>=0;}
+function render(lit){
+ board.innerHTML="";
+ tiles.forEach(function(t,i){var d=document.createElement("div");d.className="tile"+(t.fixed?" fixed":"");d.innerHTML=svgFor(t,lit.has(((i/N)|0)+","+(i%N)));d.addEventListener("click",function(){if(!playing||t.fixed)return;t.rot=(t.rot+1)%4;var l2=flowSet();render(l2);if(connected())roundDone();});board.appendChild(d);});
+ document.getElementById("hudRound").textContent="ROUND "+round+"/3";
+ document.getElementById("hudScore").textContent="SCORE "+score;
+}
+function roundDone(){score+=100+timeLeft*2;if(round>=3){end(true);return;}round++;timeLeft=60;buildRound();}
+function end(wonAll){playing=false;clearInterval(timer);document.getElementById("endTitle").textContent=wonAll?"FULL FLOW! \u{1F3C6}":"THE CLOCK DRAINED";document.getElementById("endText").textContent=wonAll?"All three lines run clean. Final score "+score+" — pipe crew certified.":"Time ran out on round "+round+". Score "+score+". Turn those pipes and run it back.";document.getElementById("end").style.display="flex";}
+function start(){round=1;score=0;timeLeft=60;playing=true;buildRound();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";clearInterval(timer);timer=setInterval(function(){timeLeft--;document.getElementById("hudTime").textContent="\u23F1 "+timeLeft;if(timeLeft<=0)end(false);},1000);document.getElementById("hudTime").textContent="\u23F1 60";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+buildRound();
+})();
+</script>
+<script type="module" data-dd-game="pipe-flow" data-dd-title="Pipe Flow" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>

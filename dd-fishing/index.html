@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DD Fishing — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0d2f4d;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:12px;display:none}
+ .cbtn{border:3px solid #FFD21F;background:rgba(13,26,13,.85);color:#fff;font:900 19px Arial,sans-serif;padding:14px 30px;border-radius:14px;min-height:60px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">DD FISHING</h1>
+<p class="sub">Cast the line, watch the bobber, and strike the second it dives.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="560"></canvas>
+<div class="hud"><span id="hudScore">FISH 0 · 0 PTS</span><span id="hudTime">&#9201; 90</span></div>
+<button class="cbtn ctl" id="actBtn" style="display:none">&#127907; CAST</button>
+<div class="overlay" id="menu"><h2>DD FISHING</h2><p>Tap CAST to throw your line. Then wait &mdash; and watch that bobber. The second it dives and the ring flashes, smash REEL! Too slow and the fish is gone; too jumpy and you scare it off. Big fish pay big points. 90 seconds on the dock clock.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=560,WATER=210;
+var state,score,fish,timeLeft,timer,bob,biteAt,biteWin,msg,msgT,caught,over;
+var FISH=[["Minnow",10],["Bluegill",25],["Bass",50],["Catfish",90],["King Salmon",160],["Golden Koi",300]];
+function reset(){score=0;fish=0;timeLeft=90;state="ready";bob=null;msg="";caught=null;over=false;}
+function draw(){
+ var g=ctx.createLinearGradient(0,0,0,WATER);g.addColorStop(0,"#87CEEB");g.addColorStop(1,"#cfeefb");ctx.fillStyle=g;ctx.fillRect(0,0,W,WATER);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(452,52,26,0,7);ctx.fill();
+ var g2=ctx.createLinearGradient(0,WATER,0,H);g2.addColorStop(0,"#1565c0");g2.addColorStop(1,"#0d2f4d");ctx.fillStyle=g2;ctx.fillRect(0,WATER,W,H-WATER);
+ ctx.strokeStyle="#ffffff33";for(var i=0;i<4;i++){ctx.beginPath();ctx.moveTo(0,WATER+40+i*70);ctx.bezierCurveTo(130,WATER+30+i*70,340,WATER+55+i*70,W,WATER+40+i*70);ctx.stroke();}
+ ctx.fillStyle="#6d4c2f";ctx.fillRect(0,WATER-14,190,16);
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(96,WATER-58,24,0,7);ctx.fill();
+ ctx.fillStyle="#04150a";ctx.font="900 14px Arial";ctx.fillText("DD",86,WATER-53);
+ ctx.strokeStyle="#5d4037";ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(112,WATER-52);ctx.lineTo(196,WATER-96);ctx.stroke();ctx.lineWidth=1;
+ if(bob){
+  ctx.strokeStyle="#ffffffaa";ctx.beginPath();ctx.moveTo(196,WATER-96);ctx.lineTo(bob.x,bob.y);ctx.stroke();
+  var dip=state==="bite"?10:Math.sin(Date.now()/300)*3;
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(bob.x,bob.y+dip,9,0,7);ctx.fill();
+  ctx.fillStyle="#e53935";ctx.beginPath();ctx.arc(bob.x,bob.y+dip,9,Math.PI,0);ctx.fill();
+  if(state==="bite"){ctx.strokeStyle="#FFD21F";ctx.lineWidth=4;ctx.beginPath();ctx.arc(bob.x,bob.y+dip,20+4*Math.sin(Date.now()/60),0,7);ctx.stroke();ctx.lineWidth=1;ctx.fillStyle="#FFD21F";ctx.font="900 30px Arial";ctx.fillText("!",bob.x-4,bob.y-30);}
+ }
+ if(caught){ctx.font="900 44px Arial";ctx.fillText("\u{1F41F}",caught.x,caught.y);ctx.fillStyle="#fff";ctx.font="900 17px Arial";ctx.fillText(caught.name+" +"+caught.pts,caught.x-40,caught.y+28);}
+ if(msg&&Date.now()<msgT){ctx.fillStyle="#fff";ctx.font="900 21px Arial";ctx.textAlign="center";ctx.fillText(msg,W/2,120);ctx.textAlign="left";}
+ document.getElementById("hudScore").textContent="FISH "+fish+" · "+score+" PTS";
+ document.getElementById("hudTime").textContent="\u23F1 "+timeLeft;
+}
+var raf;
+function loop(){draw();raf=requestAnimationFrame(loop);}
+function setBtn(label){var b=document.getElementById("actBtn");b.innerHTML=label;b.style.display="block";}
+function cast(){
+ state="wait";bob={x:250+Math.random()*220,y:WATER+36+Math.random()*40};
+ biteAt=Date.now()+1400+Math.random()*3200;biteWin=850;
+ setBtn("... WAIT FOR IT ...");
+}
+function strike(){
+ if(state==="ready"){cast();return;}
+ if(state==="wait"){state="ready";bob=null;msg="Too jumpy — scared it off!";msgT=Date.now()+1300;setBtn("\u{1F907} CAST");return;}
+ if(state==="bite"){var f=FISH[(Math.random()*Math.random()*FISH.length)|0];fish++;score+=f[1];caught={name:f[0],pts:f[1],x:bob.x,y:bob.y-6};setTimeout(function(){caught=null;},1400);msg="";state="ready";bob=null;setBtn("\u{1F907} CAST AGAIN");return;}
+}
+document.getElementById("actBtn").addEventListener("click",function(){if(!over)strike();});
+var biteTimer=setInterval(function(){
+ if(over||state!=="wait")return;
+ if(Date.now()>=biteAt){state="bite";setBtn("\u26A1 REEL! \u26A1");
+  setTimeout(function(){if(state==="bite"){state="ready";bob=null;msg="It got away...";msgT=Date.now()+1300;setBtn("\u{1F907} CAST");}},biteWin);}
+},100);
+function end(){over=true;clearInterval(timer);document.getElementById("endTitle").textContent="DOCK CLOSED";document.getElementById("endText").textContent="You landed "+fish+" fish for "+score+" points. "+(score>=600?"A king's haul — the golden koi bows to you.":score>=300?"A fine stringer. Supper's covered.":"The fish tell tales about the one who got away — you.");document.getElementById("end").style.display="flex";document.getElementById("actBtn").style.display="none";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";setBtn("\u{1F907} CAST");clearInterval(timer);timer=setInterval(function(){timeLeft--;if(timeLeft<=0)end();},1000);if(!raf)loop();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();draw();
+})();
+</script>
+<script type="module" data-dd-game="dd-fishing" data-dd-title="DD Fishing" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>
