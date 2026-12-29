@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#071a12">
+<title>Tidy Yard! — Dismukes Recruiting</title>
+<meta name="description" content="The yard's a mess. Drag every piece of gear into its right bin and tidy the yard before the shift whistle. A Dismukes sorting game — free, no ads.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#071a12;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff8e6;overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:active{transform:scale(.95)}
+a:focus-visible,button:focus-visible{outline:3px solid #39ff14;outline-offset:2px}
+#top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 4px}
+.back{display:grid;place-items:center;width:46px;height:46px;text-decoration:none;font-size:20px;font-weight:900;background:#071006d9;border:2px solid #ffd75e88;border-radius:15px;color:#fff8e6}
+h1{font-size:26px;margin:0;letter-spacing:.5px;color:#ffe28a}
+h1 small{display:block;font-size:12.5px;color:#dfffd2;font-weight:800;letter-spacing:.2px}
+#hud{display:flex;gap:8px;justify-content:center;padding:6px 10px;font-weight:900;font-size:15px}
+#hud span{background:#0d2b1a;border:1px solid #ffd75e55;border-radius:99px;padding:5px 12px}
+#msg{min-height:24px;text-align:center;font-weight:900;font-size:16px;padding:2px 12px;color:#ffe28a}
+#yard{position:relative;margin:6px 10px;border:2px dashed #ffd75e44;border-radius:20px;background:linear-gradient(180deg,#0b2417,#081a10);height:308px;touch-action:none;overflow:hidden}
+.item{position:absolute;width:62px;height:62px;display:grid;place-items:center;font-size:38px;background:#12301c;border:2px solid #ffd75e66;border-radius:16px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 4px 12px #0008;z-index:2}
+.item.drag{z-index:9;cursor:grabbing;box-shadow:0 10px 24px #000c;transform:scale(1.12)}
+.item.home{transition:left .18s,top .18s}
+#bins{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+.bin{border-radius:18px;border:2px solid #ffffff2e;background:#0d2b1a;padding:9px 6px 10px;text-align:center;min-height:104px;transition:background .15s,border-color .15s}
+.bin.over{border-color:#39ff14;background:#14532d}
+.bin .bp{font-size:36px;line-height:1}
+.bin .bn{font-weight:1000;font-size:16px;letter-spacing:.6px;margin-top:2px}
+.bin .bc{font-size:12.5px;font-weight:800;color:#dfffd2}
+.bin .slots{font-size:17px;letter-spacing:2px;margin-top:3px;min-height:20px}
+#win{display:none;margin:10px;border:2px solid #39ff14;background:#0d2b1a;border-radius:20px;padding:18px 14px;text-align:center}
+#win .wt{font-size:25px;font-weight:1000;color:#39ff14}
+#win .ws{font-weight:800;margin:7px 0 13px;color:#dfffd2}
+.big{border:0;border-radius:15px;padding:13px 20px;font-weight:1000;background:linear-gradient(180deg,#ffe28a,#e5a914);color:#241600;box-shadow:0 5px 0 #7a5200,0 9px 20px #0008;font-size:17px}
+.big:active{box-shadow:0 1px 0 #7a5200}
+.foot{text-align:center;font-size:12.5px;color:#ffffffb0;padding:0 14px calc(14px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<div id="top">
+  <a class="back" href="../network/" aria-label="Back to the Trade Network">←</a>
+  <h1>🧹 TIDY YARD!<small>The yard's a mess — sort the gear into its bins.</small></h1>
+</div>
+<div id="hud"><span id="hShift">SHIFT 1</span><span id="hLeft">12 TO GO</span><span id="hTime">0:00</span><span id="hScore">0 PTS</span></div>
+<div id="msg">Drag each piece of gear into the bin it belongs in.</div>
+<div id="yard" aria-label="The messy yard"></div>
+<div id="bins"></div>
+<div id="win">
+  <div class="wt">🏆 YARD'S TIDY — SHIFT DONE!</div>
+  <div class="ws" id="winStats"></div>
+  <button class="big" id="nextBtn">NEXT SHIFT →</button>
+</div>
+<p class="foot">A Dismukes Recruiting game. The sorting is the game — the gear, the bins and the yard are ours. Best shift time rides on this phone.</p>
+<script>
+(function(){
+  "use strict";
+  var BINS = [
+    { id:"paint",  pic:"🎨", name:"PAINT",  items:["🪣","🖌️","🎨","🧴"] },
+    { id:"tools",  pic:"🔧", name:"TOOLS",  items:["🔧","🔨","🪛","📏"] },
+    { id:"safety", pic:"⛑️", name:"SAFETY", items:["⛑️","🧤","🥽","😷"] },
+    { id:"gear",   pic:"🎒", name:"GEAR",   items:["🎒","🧰","🔦","🪢"] }
+  ];
+  var NAMES = {"🪣":"Paint bucket","🖌️":"Brush","🎨":"Paint tray","🧴":"Spray can","🔧":"Wrench","🔨":"Hammer","🪛":"Screwdriver","📏":"Tape","⛑️":"Hard hat","🧤":"Gloves","🥽":"Goggles","😷":"Mask","🎒":"Kit bag","🧰":"Toolbox","🔦":"Torch","🪢":"Rope"};
+  var yard = document.getElementById("yard"), binsEl = document.getElementById("bins");
+  var msg = document.getElementById("msg"), win = document.getElementById("win");
+  var shift = 1, left = 0, score = 0, t0 = 0, timer = null, dragEl = null, dragBin = null, offX = 0, offY = 0;
+  var binEls = {}, binCount = {};
+  function fmtT(ms){ var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  function hud(){
+    document.getElementById("hShift").textContent = "SHIFT " + shift;
+    document.getElementById("hLeft").textContent = left + " TO GO";
+    document.getElementById("hScore").textContent = score + " PTS";
+  }
+  function buildBins(){
+    binsEl.innerHTML = ""; binEls = {}; binCount = {};
+    BINS.forEach(function(b){
+      var d = document.createElement("div");
+      d.className = "bin"; d.dataset.bin = b.id;
+      d.innerHTML = '<div class="bp">' + b.pic + '</div><div class="bn">' + b.name + '</div><div class="slots"></div><div class="bc">0 in</div>';
+      binsEl.appendChild(d); binEls[b.id] = d;
+    });
+  }
+  function startShift(){
+    win.style.display = "none";
+    buildBins();
+    yard.innerHTML = "";
+    var per = 2 + shift; // shift 1: 3 per bin = 12 items; grows each shift
+    var pool = [];
+    BINS.forEach(function(b){ for (var i = 0; i < per; i++) pool.push({ pic: b.items[i % b.items.length], bin: b.id }); });
+    // shuffle
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    left = pool.length;
+    var W = yard.clientWidth, H = yard.clientHeight;
+    pool.forEach(function(p, idx){
+      var el = document.createElement("div");
+      el.className = "item"; el.textContent = p.pic; el.dataset.bin = p.bin; el.dataset.name = NAMES[p.pic] || "Gear";
+      el.style.left = (8 + (idx % 5) * ((W - 78) / 4) + Math.random() * 10) + "px";
+      el.style.top = (10 + Math.floor(idx / 5) * 76 + Math.random() * 8) + "px";
+      yard.appendChild(el);
+    });
+    t0 = Date.now();
+    clearInterval(timer);
+    timer = setInterval(function(){ document.getElementById("hTime").textContent = fmtT(Date.now() - t0); }, 250);
+    document.getElementById("hTime").textContent = "0:00";
+    msg.textContent = "Drag each piece of gear into the bin it belongs in.";
+    hud();
+  }
+  function binUnder(x, y){
+    var hit = null;
+    BINS.forEach(function(b){
+      var r = binEls[b.id].getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) hit = b.id;
+    });
+    return hit;
+  }
+  yard.addEventListener("pointerdown", function(ev){
+    var el = ev.target.closest ? ev.target.closest(".item") : null;
+    if (!el) return;
+    ev.preventDefault();
+    dragEl = el; dragEl.classList.add("drag"); dragEl.classList.remove("home");
+    var r = el.getBoundingClientRect();
+    offX = ev.clientX - r.left; offY = ev.clientY - r.top;
+    moveTo(ev.clientX, ev.clientY);
+  });
+  function moveTo(x, y){
+    if (!dragEl) return;
+    var yr = yard.getBoundingClientRect();
+    dragEl.style.left = Math.max(-8, Math.min(yr.width - 54, x - yr.left - offX)) + "px";
+    dragEl.style.top = Math.max(-8, Math.min(yr.height - 54, y - yr.top - offY)) + "px";
+    var b = binUnder(x, y);
+    if (b !== dragBin) {
+      dragBin = b;
+      BINS.forEach(function(bb){ binEls[bb.id].classList.toggle("over", bb.id === b); });
+    }
+  }
+  document.addEventListener("pointermove", function(ev){ if (dragEl) moveTo(ev.clientX, ev.clientY); });
+  document.addEventListener("pointerup", function(ev){
+    if (!dragEl) return;
+    var el = dragEl, want = el.dataset.bin;
+    dragEl = null;
+    BINS.forEach(function(bb){ binEls[bb.id].classList.remove("over"); });
+    var hit = binUnder(ev.clientX, ev.clientY);
+    el.classList.remove("drag");
+    if (hit && hit === want) {
+      var be = binEls[hit];
+      be.querySelector(".slots").textContent += el.textContent;
+      binCount[hit] = (binCount[hit] || 0) + 1;
+      be.querySelector(".bc").textContent = binCount[hit] + " in";
+      el.remove();
+      left--; score += 25;
+      msg.textContent = "✅ " + el.dataset.name + " — right bin! " + left + " to go.";
+      hud();
+      if (left === 0) finish();
+    } else if (hit) {
+      score = Math.max(0, score - 5);
+      msg.textContent = "❌ " + el.dataset.name + " doesn't live in that bin. Try again.";
+      el.classList.add("home");
+      el.style.left = (10 + Math.random() * (yard.clientWidth - 90)) + "px";
+      el.style.top = (10 + Math.random() * (yard.clientHeight - 90)) + "px";
+      hud();
+    }
+    dragBin = null;
+  });
+  function finish(){
+    clearInterval(timer);
+    var took = Date.now() - t0;
+    score += Math.max(0, 120 - Math.floor(took / 1000));
+    var best = 0;
+    try { best = parseInt(localStorage.getItem("tidyYardBest" + shift) || "0", 10); } catch (e) {}
+    var isBest = !best || took < best;
+    if (isBest) { try { localStorage.setItem("tidyYardBest" + shift, String(took)); } catch (e) {} }
+    document.getElementById("winStats").textContent = "Shift " + shift + " tidied in " + fmtT(took) + " · " + score + " points" + (isBest ? " · 🏅 best time on this phone!" : " · best " + fmtT(best));
+    win.style.display = "block";
+    msg.textContent = "Every piece of gear in its bin. That's a tidy yard.";
+    hud();
+    win.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  document.getElementById("nextBtn").addEventListener("click", function(){ shift++; startShift(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+  startShift();
+})();
+</script>
+</body>
+</html>
