@@ -755,18 +755,22 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
         <div class="cname" id="chatName">Chat</div>
         <div class="ccode" id="chatCode"></div>
       </div>
-      <button id="videoBtn">📹 VIDEO</button>
-      <button id="callBtn">📞 CALL</button>
-      <button class="backbtn" id="readAllBtn">🔊 READ IT ALL</button>
+      <!-- Dec 29, 2026 (Destin): "It don't need nothing but the
+           damn chat box to type and send." VIDEO / CALL / READ IT
+           ALL came off this screen. The call machinery stays in
+           the codebase (call.html / ddcall.js untouched) — the
+           buttons are just gone from the conversation screen. -->
     </div>
     <div id="msgs"></div>
     <div class="empty hidden" id="chatEmpty">
       <div class="eart">💬</div>
       <div class="etitle">No messages yet</div>
-      <p>Say the first word — type it, say it, or hold TALK.</p>
+      <p>Say the first word — type it below.</p>
     </div>
     <div class="composer">
-      <div class="phrases" id="phraseRow"></div>
+      <!-- Dec 29, 2026 (Destin): the quick-phrase chips came off
+           this screen — "no running late, headed home or none of
+           that." The words are typed, like any other message. -->
       <!-- Dec 27, 2026 (owner's screenshot): the typing row used to
            carry all five picture buttons PLUS the box and SEND in one
            flex row — 464px of row on a 360px phone, so the box was
@@ -784,11 +788,10 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
         <button class="iconbtn" id="knockBtn" title="Send a knock">🚪<span class="ilabel">KNOCK</span></button>
         <button class="iconbtn" id="hereBtn" title="Send where you are">📍<span class="ilabel">WHERE I AM</span></button>
       </div>
-      <div class="talkrow">
-        <button id="talkBtn">🎙️ HOLD TO TALK</button>
-        <button id="micBtn" data-label="🎤 VOICE" title="Say it and it types">🎤 VOICE</button>
-      </div>
-      <div class="talkhint" id="talkHint">Hold TALK, say it, let go — it flies like a voice text, anywhere the internet reaches.</div>
+      <!-- Dec 29, 2026 (Destin): HOLD TO TALK and the VOICE
+           dictation button came off this screen — "the keyboard
+           already does that." Their wiring below is guarded, so
+           nothing breaks; the crew screen keeps its own mic. -->
       <input type="file" id="photoInput" accept="image/*" class="hidden">
       <div class="msgline" id="chatMsg"></div>
     </div>
@@ -1304,6 +1307,10 @@ function saveSession(o){
   if (o.expires_in) LS.set("expires", String(Date.now() + o.expires_in * 1000));
 }
 function $(id){ return document.getElementById(id); }
+/* Wire a control only if it is on the page — a screen that
+   sheds a button (Dec 29, 2026 chat cleanup) must never take
+   the whole page down with it. */
+function onId(id, ev, fn){ var e = $(id); if (e) e.addEventListener(ev, fn); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function buzz(ms){ if (navigator.vibrate) { try { navigator.vibrate(ms || 12); } catch(e){} } }
@@ -2307,7 +2314,8 @@ function startPolling(){
 var PHRASES = ["On my way", "Call me", "Where you at?", "I'm good", "Need work?",
   "At the yard", "Running late", "Headed home", "Yes", "No"];
 function buildPhrases(){
-  var row = $("phraseRow"); row.innerHTML = "";
+  var row = $("phraseRow"); if (!row) return; /* phrase row left the chat screen Dec 29, 2026 */
+  row.innerHTML = "";
   PHRASES.forEach(function(ph){
     var b = document.createElement("button");
     b.textContent = ph;
@@ -2350,6 +2358,7 @@ function openChat(p){
 }
 function applyVoiceReady(){
   var b = $("talkBtn"), h = $("talkHint");
+  if (!b || !h) return; /* talk row left the chat screen Dec 29, 2026 */
   if (state.voiceReady === false) {
     b.textContent = "🎙️ VOICE NOTES ARE BEING SWITCHED ON";
     h.textContent = "Voice notes are being switched on. Text still works fine.";
@@ -2484,8 +2493,9 @@ $("chatInput").addEventListener("keydown", function(e){
 function autoGrow(){ var t = $("chatInput"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 110) + "px"; }
 $("chatInput").addEventListener("input", autoGrow);
 
-/* READ IT ALL */
-$("readAllBtn").addEventListener("click", function(){
+/* READ IT ALL — the button left the chat screen Dec 29, 2026
+   (Destin's order); the reader itself stays for other screens. */
+onId("readAllBtn", "click", function(){
   buzz();
   if (speaking) { stopSpeak(); this.textContent = "🔊 READ IT ALL"; return; }
   if (!state.chatMsgs.length) { speak("No messages yet."); return; }
@@ -2643,10 +2653,12 @@ function finishTalk(){
   } else proceed();
 }
 var talkBtn = $("talkBtn");
-talkBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); buzz(20); startTalk(); });
-talkBtn.addEventListener("pointerup", function(e){ e.preventDefault(); stopTalk(); });
-talkBtn.addEventListener("pointercancel", stopTalk);
-talkBtn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+if (talkBtn) { /* HOLD TO TALK left the chat screen Dec 29, 2026 */
+  talkBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); buzz(20); startTalk(); });
+  talkBtn.addEventListener("pointerup", function(e){ e.preventDefault(); stopTalk(); });
+  talkBtn.addEventListener("pointercancel", stopTalk);
+  talkBtn.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+}
 
 /* ================= say it, and it types ================= */
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -2679,10 +2691,10 @@ function dictateInto(textarea, btn){
   return true;
 }
 if (!SR) {
-  $("micBtn").style.display = "none";
+  var mbOff = $("micBtn"); if (mbOff) mbOff.style.display = "none"; /* chat mic left the screen Dec 29, 2026 */
   $("crewMicBtn").style.display = "none";
 } else {
-  $("micBtn").addEventListener("click", function(){ buzz(); dictateInto($("chatInput"), this); });
+  onId("micBtn", "click", function(){ buzz(); dictateInto($("chatInput"), this); });
   $("crewMicBtn").addEventListener("click", function(){ buzz(); dictateInto($("crewInput"), this); });
 }
 
@@ -3236,8 +3248,10 @@ function callJoinFromPreview(show){
       { showVideo: show, previewStream: ps, quality: callUi.quality });
   }
 }
-$("callBtn").addEventListener("click", function(){ startCall("voice"); });
-$("videoBtn").addEventListener("click", function(){ startCall("video"); });
+/* The CALL / VIDEO buttons left the chat screen Dec 29, 2026
+   (Destin's order). startCall and the call screens stay built. */
+onId("callBtn", "click", function(){ startCall("voice"); });
+onId("videoBtn", "click", function(){ startCall("video"); });
 $("callCam").addEventListener("click", function(){
   buzz();
   callUi.camOff = !callUi.camOff;
@@ -4945,6 +4959,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122902);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122903);</script>
 </body>
 </html>
