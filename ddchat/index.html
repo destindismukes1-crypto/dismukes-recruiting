@@ -259,6 +259,24 @@ body:not(.signedin) .ddhs-strip{display:none!important}
 .sw-top .sw-tname{flex:1;min-width:0}
 .sw-bigval{font-size:27px;font-weight:900;line-height:1.15;margin:9px 0 3px;color:#fff}
 .sw-bigval.ct{color:var(--amber);font-size:21px}
+/* Dec 29, 2026 (Destin): the senses door is TWO COLUMNS of
+   picture tiles — not one long single-file page of cards.
+   Picture on top, short label under it, the live value under
+   that. Thumb-sized, reads at a glance. */
+#scr-senses .sw-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#scr-senses .sw-card{margin:0!important;text-align:center!important;padding:12px 8px 10px}
+#scr-senses .sw-card .sw-top{flex-direction:column;align-items:center;gap:5px}
+#scr-senses .sw-card .sw-top .sw-tname{flex:none;text-align:center;font-size:14.5px}
+#scr-senses .sw-card .sw-pic{font-size:46px}
+#scr-senses .sw-card .sw-bigval{font-size:19px;text-align:center;margin:7px 0 2px;overflow-wrap:break-word}
+#scr-senses .sw-card .sw-bigval.ct{font-size:16px}
+#scr-senses .sw-card .sw-tline{display:block;text-align:center;font-size:11.5px}
+/* Dec 29, 2026 (Destin, final word): CALL and VIDEO live on
+   their own row under the name in a chat — big PICTURE-ONLY
+   buttons, no lettering, never squeezed off the screen. */
+.callrow{display:flex;gap:10px;margin:0 0 10px}
+.callrow button{flex:1 1 0;height:58px;font-size:31px;line-height:1;border-radius:16px;background:var(--card2);border:1px solid var(--line);cursor:pointer}
+.callrow button:active{transform:scale(.96)}
 
 /* ---------- v7.8.0 WEB TALK: doors, tiles, tables ---------- */
 .doorrow{display:flex;gap:10px;margin:0 0 14px;}
@@ -565,14 +583,13 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
 
 <header class="topbar">
   <div class="brand">
-    <!-- v3.5.2 (Destin's word): DD's own picture at the top left too,
-         beside the hat — the Cowboy DD art the whole house uses
-         (head-and-shoulders cut of assets/site/outfit-cowboy.webp) -->
-    <img class="ddface" src="dd-face.png" alt="DD">
-    <div class="mark" aria-hidden="true">
-      <svg viewBox="0 0 64 64"><path d="M15 41c0-11 4-21 10-23 2.6-.9 4.4 1 7 1s4.4-1.9 7-1c6 2 10 12 10 23l-4 2c-4-1.4-8-2-13-2s-9 .6-13 2z" fill="#168C3C"/><path d="M3 43c10 6.5 19 9 29 9s19-2.5 29-9c2.2-1.4 1.2-5.4-1.8-5.2C45 41 39 42 32 42S19 41 4.8 37.8C1.8 37.6.8 41.6 3 43z" fill="#0E5C27"/></svg>
-    </div>
-    <div><div class="bname">DD CHAT</div><div class="bsub">Destin's own road</div><div class="bsub" id="goodWord"></div></div>
+    <!-- Dec 29, 2026 (Destin): the top is ONE simple bar — your own
+         profile picture as an icon on the left, DD CHAT right
+         beside it, nothing else up there. The big banner (DD's
+         face, the hat, the taglines) is gone. Long-press still
+         shows your code big (the .brand hook below). -->
+    <div class="avatar" id="topMe" style="width:44px;height:44px"><span class="ainitial">?</span><img class="apic" alt=""></div>
+    <div class="bname">DD CHAT</div>
   </div>
 </header>
 
@@ -756,11 +773,19 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
         <div class="ccode" id="chatCode"></div>
       </div>
       <!-- Dec 29, 2026 (Destin): "It don't need nothing but the
-           damn chat box to type and send." VIDEO / CALL / READ IT
-           ALL came off this screen. The call machinery stays in
-           the codebase (call.html / ddcall.js untouched) — the
-           buttons are just gone from the conversation screen. -->
+           damn chat box to type and send." The phrase chips and
+           READ IT ALL came off this screen and stay off. -->
     </div>
+    <!-- Dec 29, 2026 (Destin, FINAL word, reconciling his two
+         orders): CALL and VIDEO are back — as big PICTURE-ONLY
+         buttons on their own row under the name, no lettering
+         on them, always fully visible at phone width. What he
+         killed was the lettering and the extras, not the
+         calling — he complained three times tonight that he
+         could not see the call button. The handlers never left
+         (onId callBtn/videoBtn → startCall); the call machinery
+         (call.html / ddcall.js) was never touched. -->
+    <div class="callrow"><button id="callBtn" aria-label="Voice call">📞</button><button id="videoBtn" aria-label="Video call">🎥</button></div>
     <div id="msgs"></div>
     <div class="empty hidden" id="chatEmpty">
       <div class="eart">💬</div>
@@ -1709,6 +1734,17 @@ function applyAvatar(wrap, id, name){
   if (!img || !id) return;
   fetchAvatar(id).then(function(u){
     if (u) { img.src = u; img.style.display = "block"; }
+    /* Dec 29, 2026: the top bar carries YOUR OWN picture — keep
+       it in step whenever your avatar paints anywhere. */
+    if (id && typeof uid === "function" && id === uid()) {
+      var tm = $("topMe");
+      if (tm && tm !== wrap) {
+        var ti = tm.querySelector(".ainitial");
+        if (ti) ti.textContent = (name || "?").charAt(0).toUpperCase();
+        var tp = tm.querySelector("img.apic");
+        if (tp && u) { tp.src = u; tp.style.display = "block"; }
+      }
+    }
   });
 }
 
@@ -2917,6 +2953,7 @@ function renderProfile(){
   $("profName").textContent = myName() || "My Profile";
   $("profCode").textContent = myCode() || "DD-______";
   applyAvatar($("profAvatar"), uid(), myName());
+  applyAvatar($("topMe"), uid(), myName());
   $("accountsBtn").style.display = isOwner() ? "" : "none";
 }
 
@@ -5084,6 +5121,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122905);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122906);</script>
 </body>
 </html>
