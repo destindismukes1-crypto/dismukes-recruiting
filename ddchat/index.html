@@ -947,6 +947,64 @@ body[data-layout="compact"] main{padding:10px 10px 88px;}
   <!-- ============ FREE WAVES (honest explainer — the mesh itself is app-native) ============ -->
   <section class="screen" id="scr-waves">
     <h1 class="big">📡 Free Waves — The Nearby Mesh</h1>
+    <!-- Dec 29, 2026 (Destin): "On signal — it should give you
+         the signal. I don't see even the signal bars in there."
+         The bars read the phone's real connection the honest
+         web way (navigator.connection, live on change) and say
+         CAN'T TELL instead of drawing still, fake bars when
+         the browser won't share a reading. -->
+    <div class="card" id="sigPanel" style="text-align:left">
+      <div style="font-weight:900;font-size:19px">📶 YOUR SIGNAL — RIGHT NOW</div>
+      <div id="sigBars" aria-hidden="true" style="display:flex;align-items:flex-end;gap:5px;height:64px;margin:10px 0 4px">
+        <span style="display:block;width:30px;height:14px;border-radius:6px;background:var(--card2)"></span>
+        <span style="display:block;width:30px;height:26px;border-radius:6px;background:var(--card2)"></span>
+        <span style="display:block;width:30px;height:38px;border-radius:6px;background:var(--card2)"></span>
+        <span style="display:block;width:30px;height:50px;border-radius:6px;background:var(--card2)"></span>
+        <span style="display:block;width:30px;height:62px;border-radius:6px;background:var(--card2)"></span>
+      </div>
+      <div style="font-weight:900;font-size:21px" id="sigWord">READING THE SIGNAL…</div>
+      <div class="sub" id="sigLine" style="text-align:left">One moment.</div>
+    </div>
+    <script>
+    (function(){
+      var bars = document.querySelectorAll("#sigBars span");
+      var word = document.getElementById("sigWord"), line = document.getElementById("sigLine");
+      if (!bars.length || !word || !line) return;
+      function paint(){
+        var c = navigator.connection || null;
+        var on = navigator.onLine;
+        var n = -1, kind = "", facts = [];
+        if (!on) { n = 0; kind = "NO SIGNAL"; facts.push("this phone is offline right now"); }
+        else if (c) {
+          var t = (c.type || "").toLowerCase();
+          kind = t === "wifi" ? "WI-FI" : t === "cellular" ? "PHONE DATA" : t === "ethernet" ? "WIRED" : "";
+          var et = c.effectiveType || "";
+          if (et === "slow-2g") n = 1; else if (et === "2g") n = 2; else if (et === "3g") n = 3;
+          else if (et === "4g") n = (typeof c.downlink === "number" && c.downlink >= 8) ? 5 : 4;
+          else if (typeof c.downlink === "number" && c.downlink > 0) n = c.downlink >= 10 ? 5 : c.downlink >= 5 ? 4 : c.downlink >= 1.5 ? 3 : c.downlink >= 0.4 ? 2 : 1;
+          if (!kind) kind = et ? et.toUpperCase() + " SPEED" : "ONLINE";
+          if (et) facts.push(et.toUpperCase() + " speed");
+          if (typeof c.downlink === "number" && c.downlink > 0) facts.push("about " + c.downlink + " Mb/s down");
+          if (typeof c.rtt === "number" && c.rtt > 0) facts.push("answers in ~" + c.rtt + " ms");
+        }
+        if (n < 0) {
+          bars.forEach(function(b){ b.style.background = "var(--card2)"; });
+          word.textContent = "CAN'T TELL";
+          line.textContent = "This browser won't share the signal, so no bars are drawn — a guess would be a lie. The mesh notes below still stand.";
+          return;
+        }
+        bars.forEach(function(b, i){ b.style.background = i < n ? (n <= 1 ? "#E8572A" : "#39FF14") : "var(--card2)"; });
+        var words = ["NO SIGNAL", "WEAK", "FAIR", "GOOD", "STRONG", "FULL"];
+        word.textContent = kind + " · " + words[n];
+        line.textContent = (facts.length ? facts.join(" · ") + ". " : "") + "The bars move when the signal moves.";
+      }
+      paint();
+      if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", paint);
+      window.addEventListener("online", paint);
+      window.addEventListener("offline", paint);
+      document.addEventListener("visibilitychange", function(){ if (!document.hidden) paint(); });
+    })();
+    </script>
     <div class="card"><div class="howtext">
       <!-- Dec 28, 2026: the mesh DRAWN first — a note hopping
            phone to phone, and the three true states under it.
@@ -5026,6 +5084,6 @@ setTimeout(function(){
 </script>
 <script src="/assets/homescreen.js" data-door="ddchat" data-name="DD Chat" data-url="https://dismukesrecruiting.com/ddchat/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122904);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026122905);</script>
 </body>
 </html>
