@@ -26,6 +26,10 @@
     mic: { on:false, level:null, pitch:null, band:null },
     cam: { on:false, lum:null, hex:null, colorName:null, glow:null, edges:null },
     g: null, tilt: null, steady: null, heading: null,
+    steps: 0, stepTimes: [], stepArm: false, lastStep: 0,
+    magLo: null, magHi: null, lightLo: null, camDark: null,
+    pressure: null, pressLo: null, pressHi: null, battT: null,
+    code: null, tag: null, line0: null, look: "PLAIN", pulse: null,
     batt: null, battChg: null,
     loc: null, conn: null,
     feeds: { uv:null, aqi:null, kp:null, airT:null, alerts:null, tides:null, tidesWhy:null },
@@ -112,7 +116,7 @@
   try {
     if ("AmbientLightSensor" in window) {
       var als = new AmbientLightSensor();
-      als.addEventListener("reading", function(){ S.light = als.illuminance; });
+      als.addEventListener("reading", function(){ S.light = als.illuminance; if (S.lightLo == null || als.illuminance < S.lightLo) S.lightLo = als.illuminance; });
       als.addEventListener("error", function(){ S.light = null; });
       als.start();
     }
@@ -120,11 +124,19 @@
   try {
     if ("Magnetometer" in window) {
       var mg = new Magnetometer({ frequency: 5 });
-      mg.addEventListener("reading", function(){ S.mag = Math.sqrt(mg.x * mg.x + mg.y * mg.y + mg.z * mg.z); });
+      mg.addEventListener("reading", function(){ S.mag = Math.sqrt(mg.x * mg.x + mg.y * mg.y + mg.z * mg.z); if (S.magLo == null || S.mag < S.magLo) S.magLo = S.mag; if (S.magHi == null || S.mag > S.magHi) S.magHi = S.mag; });
       mg.addEventListener("error", function(){ S.mag = null; });
       mg.start();
     }
   } catch (e) { /* no magnetometer road */ }
+  try {
+    if ("Barometer" in window) {
+      var br = new Barometer({ frequency: 1 });
+      br.addEventListener("reading", function(){ S.pressure = br.pressure; if (S.pressLo == null || br.pressure < S.pressLo) S.pressLo = br.pressure; if (S.pressHi == null || br.pressure > S.pressHi) S.pressHi = br.pressure; });
+      br.addEventListener("error", function(){ S.pressure = null; });
+      br.start();
+    }
+  } catch (e) { /* no pressure road on this browser */ }
 
   var gWin = [];
   window.addEventListener("devicemotion", function(ev){
@@ -136,6 +148,15 @@
     if (gWin.length >= 8) {
       var mn = Math.min.apply(null, gWin), mx = Math.max.apply(null, gWin);
       S.steady = (mx - mn) < 0.35;
+    }
+    /* Dec 29, 2026 (senses restore): a step is a real peak in
+       the pull — rises past the line, falls back under it, not
+       twice in the same third of a second. Counted only while
+       this page is open, and the face says exactly that. */
+    if (m > 12.6 && !S.stepArm && Date.now() - S.lastStep > 300) S.stepArm = true;
+    else if (m < 10.6 && S.stepArm) {
+      S.stepArm = false; S.steps++; S.lastStep = Date.now();
+      S.stepTimes.push(S.lastStep); if (S.stepTimes.length > 240) S.stepTimes.shift();
     }
     if (ev.rotationRate) { /* present on some browsers; tilt comes from orientation */ }
   });
@@ -153,7 +174,7 @@
   window.addEventListener("deviceorientation", onOrient, true);
 
   if (navigator.getBattery) navigator.getBattery().then(function(b){
-    function up(){ S.batt = Math.round(b.level * 100); S.battChg = b.charging; }
+    function up(){ S.batt = Math.round(b.level * 100); S.battChg = b.charging; S.battT = b.charging ? b.chargingTime : b.dischargingTime; }
     up(); b.addEventListener("levelchange", up); b.addEventListener("chargingchange", up);
   }).catch(function(){});
   if (navigator.connection) {
@@ -275,6 +296,36 @@
         }
         var ar = Math.round(sr / n), ag = Math.round(sg / n), ab = Math.round(sb / n);
         S.cam.lum = sl / n / 2.55;
+        S.cam.red = ar;
+        if (S.camDark == null || S.cam.lum < S.camDark) S.camDark = S.cam.lum;
+        S.redHist = S.redHist || [];
+        S.redHist.push([Date.now(), ar]);
+        while (S.redHist.length && Date.now() - S.redHist[0][0] > 16000) S.redHist.shift();
+        if (S.redHist.length > 24) {
+          var vs = S.redHist.map(function(p){ return p[1]; });
+          var mean = vs.reduce(function(a, b){ return a + b; }, 0) / vs.length;
+          var peaks = [];
+          for (var pi = 1; pi < vs.length - 1; pi++) {
+            if (vs[pi] > mean + 1.2 && vs[pi] >= vs[pi - 1] && vs[pi] > vs[pi + 1]) peaks.push(S.redHist[pi][0]);
+          }
+          var ivs = [];
+          for (var pj = 1; pj < peaks.length; pj++) { var iv = peaks[pj] - peaks[pj - 1]; if (iv > 330 && iv < 1500) ivs.push(iv); }
+          if (ivs.length >= 4) {
+            ivs.sort(function(a, b){ return a - b; });
+            S.pulse = Math.round(60000 / ivs[Math.floor(ivs.length / 2)]);
+            if (S.pulse < 40 || S.pulse > 180) S.pulse = null;
+          }
+        }
+        if (window.BarcodeDetector && !S.codeBusy) {
+          S.codeBusy = true;
+          try {
+            var bd = new BarcodeDetector();
+            bd.detect(v).then(function(cs){
+              if (cs && cs.length && cs[0].rawValue) S.code = String(cs[0].rawValue).slice(0, 60);
+              S.codeBusy = false;
+            }).catch(function(){ S.codeBusy = false; });
+          } catch (e) { S.codeBusy = false; }
+        }
         S.cam.hex = "#" + [ar, ag, ab].map(function(x){ return ("0" + x.toString(16)).slice(-2); }).join("");
         S.cam.colorName = colorName(ar, ag, ab);
         S.cam.glow = bright / n * 100;
@@ -361,14 +412,14 @@
     ["THE HORIZON", function(){ return S.tilt != null ? [W, "the phone's tilt is the horizon's tilt here: " + fmt(S.tilt, 0) + "°"] : need("needs the tilt first"); }],
     ["STILLNESS", function(){ return S.steady != null ? [W, S.steady ? "STILL" : "MOVING"] : need("needs a few seconds of motion readings"); }],
     ["STEADY HAND", function(){ return S.steady != null ? [W, S.steady ? "rock steady" : "the hand is moving"] : need("needs a few seconds of motion readings"); }],
-    ["AIR PRESSURE", function(){ return need("this browser gives the page no pressure sensor — the app reads it"); }],
-    ["RAIN GLASS", function(){ return need("a barometer glass needs pressure history — the app keeps it; a page can't"); }],
-    ["PROXIMITY", function(){ return need("this browser gives the page no proximity sensor — the app reads it"); }],
-    ["STEPS & PACE", function(){ return need("a web page has no step counter — the app counts them"); }],
-    ["PACE DRUM", function(){ return need("the drum reads a walking pace — it lives in the app"); }],
-    ["FIELD TRAIL", function(){ return need("the trail is the field read over a walk — it lives in the app"); }],
-    ["DARK HUNT", function(){ return need("a light-drop watch over time — it lives in the app"); }],
-    ["NIGHT WATCH", function(){ return need("a night watch over the camera — it lives in the app"); }],
+    ["AIR PRESSURE", function(){ return S.pressure != null ? [W, fmt(S.pressure, 1) + " hPa of air pressure at the phone"] : need("this browser gives the page no pressure sensor — nothing is faked"); }],
+    ["RAIN GLASS", function(){ return S.pressure != null ? [W, "the glass since you opened the page: low " + fmt(S.pressLo, 1) + ", high " + fmt(S.pressHi, 1) + ", now " + fmt(S.pressure, 1) + " hPa — a steady glass is settled weather"] : need("a weather glass needs pressure — this browser shares none, so no glass is drawn"); }],
+    ["PROXIMITY", function(){ return S.cam.on && S.cam.lum != null ? [W, "no proximity sensor reaches a page — the eye stands in: it reads " + fmt(S.cam.lum, 0) + "% bright, and a covered lens reads near 0"] : need("no proximity sensor reaches a page — the eye can stand in: tap START THE EYE and it reads covered from clear"); }],
+    ["STEPS & PACE", function(){ return S.steps > 0 ? [W, S.steps + " step" + (S.steps === 1 ? "" : "s") + " counted by the motion sensor while this page is open"] : need("walk a few steps with this page open — the motion sensor counts them right here"); }],
+    ["PACE DRUM", function(){ var n = S.stepTimes.filter(function(t){ return Date.now() - t < 60000; }).length; return n >= 4 ? [W, "your pace right now: about " + n + " steps in the last minute"] : need("the drum reads a walking pace — walk a little with this page open and it beats here"); }],
+    ["FIELD TRAIL", function(){ return S.mag != null ? [W, "the field trail since you opened the page: low " + fmt(S.magLo, 0) + " µT, high " + fmt(S.magHi, 0) + " µT, now " + fmt(S.mag, 0) + " µT"] : need("this browser gives the page no magnetometer — no trail is drawn"); }],
+    ["DARK HUNT", function(){ return S.light != null ? [W, "the hunt since you opened the page: darkest read " + fmt(S.lightLo, 0) + " lux, now " + fmt(S.light, 0) + " lux"] : need("this browser gives the page no light sensor — no hunt is faked"); }],
+    ["NIGHT WATCH", function(){ return S.cam.on && S.camDark != null ? [W, "the watch since the eye opened: darkest read " + fmt(S.camDark, 0) + "% bright, now " + fmt(S.cam.lum, 0) + "%"] : need("tap START THE EYE — the watch reads the eye while it runs, right here"); }],
     ["SUN MAP", function(){ var s = sun(); return s ? [W, "sun " + fmt(s.alt, 0) + "° up, bearing " + fmt(s.az, 0) + "° · rises " + utcToLocalClock(s.sunrise) + ", sets " + utcToLocalClock(s.sunset)] : need("needs your place first — allow location"); }],
     ["MOONLIGHT", function(){ return S.loc ? [W, "the moon is " + Math.round(moonIllum(new Date()) * 100) + "% lit, " + fmt(moonAge(new Date()), 1) + " days into its cycle"] : need("needs your place first — allow location"); }],
     ["OVERHEAD NOW", function(){ var s = sun(); return s ? [W, "overhead: the SUN, " + fmt(Math.abs(s.alt), 0) + "° " + (s.alt >= 0 ? "above" : "below") + " the horizon"] : need("needs your place first — allow location"); }],
@@ -382,38 +433,38 @@
     ["STORM DOOR", function(){ return S.feeds.alerts != null ? [W, S.feeds.alerts === 0 ? "no watches or warnings over you" : S.feeds.alerts + " watch/warning over you"] : need("the weather feed has not answered yet"); }],
     ["CLIMB", function(){ return S.loc && S.loc.alt != null ? [W, "standing " + fmt(S.loc.alt * 3.28084, 0) + " ft up (satellites)"] : need("the satellites gave no height here"); }],
     ["POLARIS FINDER", function(){ return S.loc ? [W, "Polaris stands due north, " + fmt(Math.abs(S.loc.lat), 0) + "° up from your latitude"] : need("needs your place first — allow location"); }],
-    ["FREQUENCY", function(){ return need("a web page can't read Wi-Fi or cell frequency — the app reads the radio"); }],
+    ["FREQUENCY", function(){ var c = navigator.connection; return need("a page can't read Wi-Fi or cell frequency — what it can read is your connection" + (c && c.effectiveType ? ": " + c.effectiveType.toUpperCase() + " speed" + (c.downlink ? ", about " + c.downlink + " Mb/s" : "") + " (the bars live in FREE WAVES)" : " — and this browser doesn't name it")); }],
     ["ONE WAVE", function(){ return S.conn ? [W, "this page rides a " + S.conn.toUpperCase() + " connection"] : need("this browser doesn't name its connection"); }],
-    ["NETWORK SKY", function(){ return need("a web page can't scan the airwaves — the app takes the census"); }],
-    ["SIGNAL SONG", function(){ return need("the song is sung off the live radio — it lives in the app"); }],
-    ["SIGNAL TOUCH", function(){ return need("the buzz pattern rides the live radio — it lives in the app"); }],
-    ["YARD RADAR", function(){ return need("the radar sweeps live radio — it lives in the app"); }],
-    ["LAND READER", function(){ return need("the land read rides the live radio census — it lives in the app"); }],
-    ["BONE & STONE", function(){ return need("the material read rides the radio + field together — in the app"); }],
+    ["NETWORK SKY", function(){ return need("a page can't scan the airwaves — no census is faked. Your own connection is read honestly in FREE WAVES"); }],
+    ["SIGNAL SONG", function(){ var c = navigator.connection; return c && c.effectiveType ? [W, "the song is tuned to your connection — " + c.effectiveType.toUpperCase() + (c.downlink ? ", about " + c.downlink + " Mb/s" : "") + ". Tap the card to hear it sung"] : need("this browser doesn't name its connection — no song is faked"); }],
+    ["SIGNAL TOUCH", function(){ var c = navigator.connection; return c && c.effectiveType ? (navigator.vibrate ? [W, "the buzz follows your connection (" + c.effectiveType.toUpperCase() + ") — tap the card to feel it"] : need("this browser can't buzz — your signal still shows as bars in FREE WAVES")) : need("this browser doesn't name its connection — no buzz is faked"); }],
+    ["YARD RADAR", function(){ return need("a page can't sweep the yard's radios — no sweep is faked. Yard Mode on this page shows your people instead — it's on the FREE WAVES door"); }],
+    ["LAND READER", function(){ return need("the land read needs a radio census a page can't take — the place senses read the land honestly here: WHERE I STAND, THE SUN, THE MOON"); }],
+    ["BONE & STONE", function(){ return need("no page read can tell bone from stone — nothing is faked"); }],
     ["SIGHT", function(){ return S.cam.on && S.cam.lum != null ? [W, "the eye sees " + fmt(S.cam.lum, 0) + "% bright"] : need("tap START THE EYE — the camera is the owner's tap, like the app"); }],
     ["COLOR OF THE DAY", function(){ return S.cam.on && S.cam.colorName ? [W, S.cam.colorName + " (" + S.cam.hex + ") fills the eye"] : need("tap START THE EYE first"); }],
     ["GLOW READER", function(){ return S.cam.on && S.cam.glow != null ? [W, fmt(S.cam.glow, 1) + "% of the picture is near-white glow"] : need("tap START THE EYE first"); }],
     ["BUILDER'S EYE", function(){ return S.cam.on && S.cam.edges != null ? [W, fmt(S.cam.edges, 1) + "% of the picture is edges and lines"] : need("tap START THE EYE first"); }],
-    ["CAMERA LOOKS", function(){ return need("the looks render in the app — this page shows the plain picture"); }],
-    ["IR LOOK", function(){ return need("a look, not a reading — and the looks live in the app"); }],
-    ["FINGERTIP PULSE", function(){ return need("it needs a fingertip held on the lens — a page never fakes a pulse"); }],
-    ["RED LIGHT", function(){ return need("it needs the flash lit by the owner's tap — never faked"); }],
-    ["PUMP'S ECHO", function(){ return need("it needs a running machine to listen to — in the app"); }],
-    ["CODE SIGHT", function(){ return need("hold a code to the camera in the app — the page doesn't read codes"); }],
-    ["SIGN READER", function(){ return need("reading signs off the camera lives in the app"); }],
+    ["CAMERA LOOKS", function(){ return S.cam.on ? [W, "the looks ride the live eye — tap the card to change the look (now: " + S.look + "). Looks are looks, never readings"] : need("tap START THE EYE — the looks ride the live picture right here"); }],
+    ["IR LOOK", function(){ return S.cam.on ? [W, "the IR-style look — a look, not a reading. Tap the card to put it on the eye"] : need("tap START THE EYE first — then the look rides the picture here"); }],
+    ["FINGERTIP PULSE", function(){ if (S.pulse) return [W, "the camera's best guess: about " + S.pulse + " beats a minute — a guess from the light in your fingertip, NOT a medical read"]; return S.cam.on ? need("no rhythm read yet — fingertip flat on the lens, hold still, give it ten seconds. A page never fakes a pulse") : need("tap START THE EYE, then hold your fingertip flat on the lens — a page never fakes a pulse"); }],
+    ["RED LIGHT", function(){ return [W, "tap the card — the whole screen goes red for night eyes. Tap the red to put it out"]; }],
+    ["PUMP'S ECHO", function(){ return S.mic.on ? (S.mic.pitch ? [W, "the hum the mic hears: about " + fmt(S.mic.pitch, 0) + " Hz — the loudest steady pitch in the room"] : [W, "the mic is live — no steady machine hum stands out right now"]) : need("tap START LISTENING — the echo reads a machine's hum off the mic, right here"); }],
+    ["CODE SIGHT", function(){ if (S.code) return [W, "the last code the eye read: " + S.code]; return ("BarcodeDetector" in window) ? need("hold a code up to the eye — this page reads codes while the eye runs") : need("this browser has no code reader a page can use — nothing is faked"); }],
+    ["SIGN READER", function(){ return need("a page has no sign reader — the eye shows the sign live above; your own eyes read it. Nothing is faked"); }],
     ["BODY PANEL", function(){ return need("NOT A MEDICAL TOOL — the panel reads nothing on a page"); }],
-    ["FIELD TONE", function(){ return need("the tone is sung off the live field — it lives in the app"); }],
-    ["TOUCH FIELD", function(){ return need("the field buzz lives in the app"); }],
-    ["SUN TONE", function(){ return need("the sun's tone is sung in the app"); }],
+    ["FIELD TONE", function(){ return S.mag != null ? [W, "the tone is pitched by the earth's field — " + fmt(S.mag, 0) + " µT. Tap the card to hear it"] : need("this browser gives the page no magnetometer — no tone is faked"); }],
+    ["TOUCH FIELD", function(){ return S.mag != null ? (navigator.vibrate ? [W, "tap the card — the buzz follows the field (" + fmt(S.mag, 0) + " µT)"] : need("this browser can't buzz — the field still reads above")) : need("this browser gives the page no magnetometer"); }],
+    ["SUN TONE", function(){ var sn = sun(); return sn ? [W, "the tone is pitched by the sun — " + fmt(sn.alt, 0) + "° up. Tap the card to hear it"] : need("the sun's tone needs your place first — allow location"); }],
     ["LIGHT COMPASS", function(){ return S.heading != null ? [W, "heading " + fmt(S.heading, 0) + "° " + compass(S.heading) + " (compass + light roads together)"] : need("needs the compass first"); }],
     ["ENERGY", function(){ return S.batt != null ? [W, "battery " + S.batt + "%" + (S.battChg ? ", charging" : "")] : need("this browser doesn't share the battery"); }],
-    ["POWER CLOCK", function(){ return need("a page can't read charge current — the app estimates it"); }],
+    ["POWER CLOCK", function(){ if (S.batt == null) return need("this browser doesn't share the battery"); if (S.battT != null && isFinite(S.battT)) { var h = Math.floor(S.battT / 3600), m = Math.round((S.battT % 3600) / 60); return [W, "battery " + S.batt + "% — the battery's own clock says about " + h + "h " + m + "m " + (S.battChg ? "to full" : "left")]; } return [W, "battery " + S.batt + "% — this browser shares the charge but no time left"]; }],
     ["WHERE I STAND", function(){ return S.loc ? [W, fmt(S.loc.lat, 4) + ", " + fmt(S.loc.lon, 4) + " (±" + fmt(S.loc.acc, 0) + " m)"] : need(S.locWhy || "allow location so the page can place you"); }],
     ["SPEED", function(){ return S.loc ? [W, S.loc.speed ? fmt(S.loc.speed * 2.237, 1) + " mph" : "standing still (no speed read)"] : need("needs your place first — allow location"); }],
-    ["WALK-THE-LINE", function(){ return need("the line is walked with the phone in hand — in the app"); }],
-    ["HOME ARROW", function(){ return need("no home corner is saved on this page — the app keeps it"); }],
-    ["TAG SENSE", function(){ return need("no tag held to the phone — and a page reads tags only by a tap"); }],
-    ["STORM WATCH", function(){ return need("a page can't watch all night — the watch lives in the app"); }]
+    ["WALK-THE-LINE", function(){ if (S.line0 != null && S.heading != null) { var d = ((S.heading - S.line0 + 540) % 360) - 180; return [W, "your line is " + fmt(S.line0, 0) + "° — you are " + fmt(Math.abs(d), 0) + "° off it " + (d > 2 ? "to the right" : d < -2 ? "to the left" : "— walking it true")]; } return need("tap the card to set your line where you stand — then walk and the drift reads here"); }],
+    ["HOME ARROW", function(){ var hm = null; try { hm = JSON.parse(localStorage.getItem("ddsv_home") || "null"); } catch (e) {} if (!hm) return need("no home corner saved yet — set it in SURVIVAL › HOME ARROW; this page keeps it too"); if (!S.loc) return need("home is saved on this page — allow location and the arrow reads"); var dy = (hm.lat - S.loc.lat) * 111320, dx = (hm.lon - S.loc.lon) * 111320 * Math.cos(S.loc.lat * Math.PI / 180); var dist = Math.sqrt(dx * dx + dy * dy), brg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360; return [W, "home is " + (dist >= 1000 ? fmt(dist / 1000, 1) + " km" : fmt(dist, 0) + " m") + " that way: " + fmt(brg, 0) + "° " + compass(brg)]; }],
+    ["TAG SENSE", function(){ if (S.tag) return [W, "the last tag this page read: " + S.tag]; return ("NDEFReader" in window) ? need("tap the card, then hold a tag to the phone's back — this page can read tags") : need("this browser can't read tags — nothing is faked"); }],
+    ["STORM WATCH", function(){ return need("the watch times flash to bang while a page is open — it stands ready in SURVIVAL › STORM WATCH, right here on the web"); }]
   ];
 
   /* ---------- slot 98: a picture for every sense ----------
@@ -464,6 +515,7 @@
     ["🌙 THE MOON", function(){ return S.loc ? Math.round(moonIllum(new Date()) * 100) + "% lit" : null; }],
     ["📍 WHERE I STAND", function(){ return S.loc ? fmt(S.loc.lat, 4) + ", " + fmt(S.loc.lon, 4) : null; }],
     ["🔋 BATTERY", function(){ return S.batt != null ? S.batt + "%" + (S.battChg ? " ⚡" : "") : null; }],
+    ["👣 STEPS", function(){ return S.steps > 0 ? S.steps + " steps" : null; }],
     ["👁 SIGHT", function(){ return S.cam.on && S.cam.lum != null ? fmt(S.cam.lum, 0) + "% bright" : null; }],
     ["🎨 COLOR OF THE DAY", function(){ return S.cam.on && S.cam.colorName ? S.cam.colorName + " " + S.cam.hex : null; }],
     ["🌐 UV + AIR", function(){ return S.feeds.uv != null ? "UV " + fmt(S.feeds.uv, 1) : null; }],
@@ -486,6 +538,7 @@
     "THE MOON": "How: figured from the moon's 29½-day cycle — math, no feed.",
     "WHERE I STAND": "How: the phone's location — satellites and towers together.",
     "BATTERY": "How: the phone reports its own charge.",
+    "STEPS": "How: the motion sensor feels each step's rise and fall — counted only while this page is open.",
     "SIGHT": "How: the camera looks and the page measures the picture's brightness. A look, not a heat reading.",
     "COLOR OF THE DAY": "How: the camera's picture is averaged to its strongest color. A look only.",
     "UV + AIR": "How: read off a live weather feed — needs the internet.",
@@ -586,10 +639,36 @@
      (name + its current line) through the page's speak(). One
      delegated listener on the document, so the 1.5s card repaint
      (innerHTML) never strips the wiring. */
+  var AC = null;
+  function tone(f, t0, dur){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = "sine"; var t = AC.currentTime + (t0 || 0); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur + 0.05); } catch (e) {} }
+  function barsOf(c){ if (!c) return 0; var et = c.effectiveType; if (et === "slow-2g") return 1; if (et === "2g") return 2; if (et === "3g") return 3; if (et === "4g") return (typeof c.downlink === "number" && c.downlink >= 8) ? 5 : 4; return 3; }
+  var LOOKS = [["PLAIN", ""], ["HEAT", "sepia(0.9) saturate(2.2) hue-rotate(-18deg) contrast(1.1)"], ["NIGHT", "brightness(1.25) hue-rotate(65deg) saturate(1.4)"], ["GHOST", "grayscale(1) contrast(1.25) brightness(1.1)"]];
+  function setLook(name){ var v = document.querySelector(".sw-video"); S.look = name; if (v) { var f = ""; LOOKS.forEach(function(L){ if (L[0] === name) f = L[1]; }); v.style.filter = f; } }
+  /* Dec 29, 2026 (senses restore): the tap DOES the sense where
+     the sense is a doing — songs sing, buzzes buzz, looks ride
+     the eye, the red light lights. Returns true when the tap
+     was the doing itself (no read-aloud over it). */
+  function senseTap(nm){
+    if (nm === "SIGNAL SONG") { var c = navigator.connection; if (!c) return false; var b = barsOf(c); for (var i = 0; i < b; i++) tone(300 + i * 120 + (c.downlink || 0) * 8, i * 0.22, 0.2); return true; }
+    if (nm === "SIGNAL TOUCH") { if (navigator.vibrate && navigator.connection) { var n = barsOf(navigator.connection), p = []; for (var j = 0; j < n; j++){ p.push(90, 70); } navigator.vibrate(p); return true; } return false; }
+    if (nm === "FIELD TONE") { if (S.mag != null) { tone(140 + S.mag * 4, 0, 0.7); return true; } return false; }
+    if (nm === "TOUCH FIELD") { if (S.mag != null && navigator.vibrate) { navigator.vibrate(Math.min(600, 80 + S.mag * 6)); return true; } return false; }
+    if (nm === "SUN TONE") { var sn = sun(); if (sn) { tone(220 + Math.max(0, sn.alt) * 6, 0, 0.7); return true; } return false; }
+    if (nm === "CAMERA LOOKS") { if (!S.cam.on) return false; var names = LOOKS.map(function(L){ return L[0]; }); setLook(names[(names.indexOf(S.look) + 1) % names.length]); if (tested) paintTest(); return true; }
+    if (nm === "IR LOOK") { if (!S.cam.on) return false; var v = document.querySelector(".sw-video"); S.look = "IR"; if (v) v.style.filter = "invert(0.92) hue-rotate(180deg) saturate(2.4) brightness(1.05)"; return true; }
+    if (nm === "RED LIGHT") { var rl = document.createElement("div"); rl.setAttribute("style", "position:fixed;inset:0;background:#c40000;z-index:99999;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:20px;text-align:center;padding:20px"); rl.textContent = "🔴 RED LIGHT — TAP TO PUT IT OUT"; rl.addEventListener("click", function(){ rl.remove(); }); document.body.appendChild(rl); return true; }
+    if (nm === "TAG SENSE") { if ("NDEFReader" in window) { try { var rd = new NDEFReader(); rd.scan().then(function(){ swStatus("Tag reader is live — hold a tag to the phone's back."); rd.onreading = function(ev){ S.tag = ev.serialNumber || "a tag"; if (tested) paintTest(); }; }).catch(function(){ swStatus("The tag reader didn't start — try the tap again."); }); } catch (e) {} return true; } return false; }
+    if (nm === "WALK-THE-LINE") { if (S.heading != null) { S.line0 = S.heading; if (tested) paintTest(); if (typeof speak === "function") speak("Your line is set. Walk, and the drift reads on the card."); return true; } return false; }
+    if (nm === "STEPS & PACE") { if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { DeviceMotionEvent.requestPermission(); } catch (e) {} } return false; }
+    return false;
+  }
   document.addEventListener("click", function(ev){
     if (ev.target && ev.target.closest && ev.target.closest("[data-start]")) return; // a START tap starts — the start wiring below owns it
     var el = ev.target && ev.target.closest ? (ev.target.closest(".sw-card") || ev.target.closest(".sw-trow")) : null;
     if (!el) return;
+    var nmEl = el.querySelector(".sw-tname");
+    var nm = nmEl ? nmEl.textContent.replace(/^[^A-Z]+/, "").trim() : "";
+    if (nm && senseTap(nm)) return;
     if (typeof buzz === "function") buzz();
     if (typeof speak === "function") {
       var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
