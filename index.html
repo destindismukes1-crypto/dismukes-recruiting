@@ -2075,6 +2075,11 @@
         z-index: 900; pointer-events: none;
         filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55));
       }
+      /* Job-fit pop (restored Dec 28, 2026): when a tap dresses the
+         standing DD — a job card most of all — he gives one quick pop
+         so the change is seen, not missed. */
+      .dd-standing-fixed.fit-pop { animation: ddFitPop .45s ease; }
+      @keyframes ddFitPop { 0% { transform: scale(1); } 35% { transform: scale(1.07); } 100% { transform: scale(1); } }
       /* Phone: the walkthrough video card goes COMPACT so DD shows in
          the first screenful under it — the card is capped at ~300px
          tall and the picture fills the card (object-fit: cover); the
@@ -5755,18 +5760,40 @@
         var mainImg = document.getElementById("ddMainImg");
         var mainCap = document.getElementById("ddMainCap");
         var dockImg = document.getElementById("ddDockImg");
+        // RESTORED Dec 28, 2026: the DD a visitor actually sees the
+        // whole time is the standing DD fixed at the bottom-left
+        // (.dd-standing-fixed). Hero round 5 (Dec 24) replaced the old
+        // corner dock with him but never wired him into setOutfit —
+        // the dock element he used to dress was gone, so job-card taps
+        // dressed only figures off-screen and the feature read as
+        // dead. He is a first-class fit target again.
+        var fixedImg = document.getElementById("ddFixedImg");
         var gearLabel = document.getElementById("ddGearLabel");
         var nextBars = Array.prototype.slice.call(document.querySelectorAll("[data-next-bar]"));
         var nextNames = Array.prototype.slice.call(document.querySelectorAll("[data-next-name]"));
         var nextBtns = Array.prototype.slice.call(document.querySelectorAll("[data-next-btn]"));
         var currentOutfit = "cowboy";
+        // A fit put on by a job-card tap is a job fit: it comes off
+        // again when the visitor leaves the jobs board (see the
+        // observer under the card wiring). Fits from the closet /
+        // NEXT bar / hawk stay on until the next tap, as before.
+        var jobFitPending = false;
+        var jobFitActive = false;
         function setOutfit(key, speakIt) {
           var o = OUTFITS[key];
           if (!o) return;
           currentOutfit = key;
+          jobFitActive = jobFitPending; jobFitPending = false;
           if (heroImg) { heroImg.src = o.src; heroImg.alt = o.alt; }
           if (mainImg) { mainImg.src = o.src; mainImg.alt = o.alt; }
           if (dockImg) { dockImg.src = o.src; dockImg.alt = o.alt; }
+          // The standing DD's img sits at the very end of the body,
+          // after this script — resolve him lazily on first use.
+          if (!fixedImg) fixedImg = document.getElementById("ddFixedImg");
+          if (fixedImg) {
+            fixedImg.src = o.src; fixedImg.alt = o.alt;
+            fixedImg.classList.remove("fit-pop"); void fixedImg.offsetWidth; fixedImg.classList.add("fit-pop");
+          }
           if (mainCap) mainCap.textContent = OUTFIT_NAMES[key] || o.label;
           if (gearLabel) gearLabel.textContent = OUTFIT_NAMES[key] || o.label;
           nextNames.forEach(function (n) { n.textContent = OUTFIT_NAMES[key] || o.label; });
@@ -5812,7 +5839,8 @@
           blaster: "blaster", painter: "painter", welder: "welder",
           electrician: "electrician", mechanic: "mechanic",
           pipefitter: "plumber", hvac: "mechanic",
-          laborer: "construction", operator: "construction"
+          laborer: "construction", operator: "construction",
+          insulator: "construction"
         };
         window.__ddTradeFits = TRADE_FITS;
         Array.prototype.forEach.call(document.querySelectorAll("#jobGrid .job, .hotjob-card"), function (card) {
@@ -5820,10 +5848,24 @@
             if (e && e.target && e.target.closest && e.target.closest("a, button")) return;
             var trades = (card.getAttribute("data-trades") || "").trim().split(/\s+/);
             for (var i = 0; i < trades.length; i++) {
-              if (TRADE_FITS[trades[i]]) { setOutfit(TRADE_FITS[trades[i]], true); break; }
+              if (TRADE_FITS[trades[i]]) { jobFitPending = true; setOutfit(TRADE_FITS[trades[i]], true); break; }
             }
           });
         });
+        // Back off the board, back to himself: when the jobs board
+        // scrolls out of sight, a job fit comes off and the standing
+        // DD is Cowboy DD again — silently, no voice, no pop show.
+        var jobGridEl = document.getElementById("jobGrid");
+        if (jobGridEl && "IntersectionObserver" in window) {
+          new IntersectionObserver(function (entries) {
+            if (entries[0] && !entries[0].isIntersecting && jobFitActive) {
+              jobFitActive = false;
+              if (fixedImg) fixedImg.classList.remove("fit-pop");
+              setOutfit("cowboy", false);
+              if (fixedImg) fixedImg.classList.remove("fit-pop");
+            }
+          }, { threshold: 0 }).observe(jobGridEl);
+        }
         // The corner docks used to step aside while the big DD section
         // and the crew section were on screen (body.dd-section-open /
         // body.crew-section-open hid them). Destin ordered that gone
@@ -6251,6 +6293,6 @@
   <!-- HERO ROUND 5 (Destin: "The whole time"): DD stands at the bottom
        left of the screen the whole time — fixed while the page scrolls,
        feet just above the bottom bar, taps pass straight through him. -->
-  <img class="dd-standing-fixed" src="assets/site/outfit-cowboy.webp?v=20261224-restore5" alt="" aria-hidden="true" />
+  <img class="dd-standing-fixed" id="ddFixedImg" src="assets/site/outfit-cowboy.webp?v=20261224-restore5" alt="" aria-hidden="true" />
 </body>
 </html>
