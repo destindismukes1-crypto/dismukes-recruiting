@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Bowling — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD BOWLING</h1>
+<p class="sub">Ten traffic-cone pins at the end of the lane. Two rolls a frame, six frames.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="640"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudFrame">FRAME 1 · ROLL 1</span></div>
+<div class="overlay" id="menu"><h2>YARD BOWLING</h2><p>Drag left or right down at the foul line to set your aim and hook, then swipe UP to roll. Faster swipe = faster ball. Knock down all ten cone-pins for a strike, clear them on the second roll for a spare. Six frames &mdash; strikes pay 30, spares 20, every pin 2.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=640,LANE_L=105,LANE_R=405,PIN_Y=120;
+var pins,ball,score,frame,roll,over,swipe,firstRoll;
+function rack(){pins=[];var rows=[[255],[231,279],[207,255,303],[183,231,279,327]];rows.forEach(function(row,r){row.forEach(function(x){pins.push({x:x,y:PIN_Y+r*34,up:true});});});}
+function reset(){score=0;frame=1;roll=1;over=false;firstRoll=0;rack();ball=null;}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#8d6e63";ctx.fillRect(LANE_L,40,LANE_R-LANE_L,H-40);
+ ctx.fillStyle="#a1887f";for(var i=0;i<6;i++)ctx.fillRect(LANE_L+8+i*50,40,3,H-40);
+ ctx.fillStyle="#263238";ctx.fillRect(LANE_L-24,40,24,H-40);ctx.fillRect(LANE_R,40,24,H-40);
+ ctx.fillStyle="#37474f";ctx.fillRect(LANE_L-24,40,LANE_R-LANE_L+48,54);
+ ctx.strokeStyle="#fff";ctx.beginPath();ctx.moveTo(LANE_L,H-110);ctx.lineTo(LANE_R,H-110);ctx.stroke();
+ pins.forEach(function(p){if(!p.up)return;ctx.fillStyle="#FF9800";ctx.beginPath();ctx.moveTo(p.x-11,p.y+13);ctx.lineTo(p.x,p.y-15);ctx.lineTo(p.x+11,p.y+13);ctx.closePath();ctx.fill();ctx.fillStyle="#fff";ctx.fillRect(p.x-6,p.y+1,12,4);});
+ if(ball){ctx.fillStyle="#37474f";ctx.beginPath();ctx.arc(ball.x,ball.y,16,0,7);ctx.fill();ctx.fillStyle="#ECEFF1";ctx.beginPath();ctx.arc(ball.x-5,ball.y-5,4,0,7);ctx.arc(ball.x+4,ball.y-2,3,0,7);ctx.arc(ball.x-1,ball.y+5,3,0,7);ctx.fill();}
+ else if(!over){ctx.fillStyle="#37474f";ctx.beginPath();ctx.arc(255,H-64,16,0,7);ctx.fill();ctx.fillStyle="#9ccc9c";ctx.font="900 14px Arial";ctx.textAlign="center";ctx.fillText("◀ SET AIM · SWIPE UP TO ROLL ▶",255,H-22);ctx.textAlign="left";}
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudFrame").textContent="FRAME "+Math.min(frame,6)+" · ROLL "+roll;
+}
+function tick(){
+ if(ball){
+  ball.y-=ball.vy;ball.x+=ball.vx+ball.hook;ball.hook*=1.01;
+  if(ball.x<LANE_L+14){ball.x=LANE_L+14;ball.vx=0;ball.hook=0;}
+  if(ball.x>LANE_R-14){ball.x=LANE_R-14;ball.vx=0;ball.hook=0;}
+  pins.forEach(function(p){if(!p.up)return;var dx=ball.x-p.x,dy=ball.y-p.y;if(dx*dx+dy*dy<29*29){p.up=false;
+   pins.forEach(function(q){if(q.up&&Math.abs(q.x-p.x)<52&&Math.abs(q.y-p.y)<40&&Math.random()<0.55)q.up=false;});}});
+  if(ball.y<PIN_Y-40){ball=null;settle();}
+ }
+ draw();requestAnimationFrame(tick);
+}
+function settle(){
+ var down=pins.filter(function(p){return !p.up;}).length;
+ if(roll===1){firstRoll=down;score+=down*2;
+  if(down>=10){score+=10;nextFrame("STRIKE!");}
+  else{roll=2;setTimeout(function(){draw();},300);}
+ }else{
+  var total2=down;score+=(total2-firstRoll)*2;
+  if(total2>=10&&firstRoll<10){nextFrame("SPARE!");}
+  else{nextFrame("Frame done.");}
+ }
+ draw();
+}
+function nextFrame(note){
+ if(frame>=6){score+=0;setTimeout(function(){end(note);},600);return;}
+ frame++;roll=1;firstRoll=0;rack();
+}
+function end(lastNote){over=true;document.getElementById("endTitle").textContent="LANES DARK";document.getElementById("endText").textContent="Six frames bowled for "+score+" points. "+(score>=120?"Pro shop material — the cones fear you.":score>=70?"A respectable series.":"The gutters ate well. Roll another series.");document.getElementById("end").style.display="flex";}
+function pt(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height),t:Date.now()};}
+cv.addEventListener("pointerdown",function(e){if(over||ball)return;swipe=pt(e);});
+cv.addEventListener("pointerup",function(e){
+ if(over||ball||!swipe)return;var p=pt(e);var dy=swipe.y-p.y;
+ if(dy<30){swipe=null;return;}
+ var startX=Math.max(LANE_L+18,Math.min(LANE_R-18,swipe.x));
+ var hook=Math.max(-1.6,Math.min(1.6,(p.x-swipe.x)*0.008));
+ var vy=Math.max(7,Math.min(15,dy*0.055));
+ ball={x:startX,y:H-64,vx:(p.x-swipe.x)*0.01,vy:vy,hook:hook*0.4};
+ swipe=null;
+});
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="yard-bowling" data-dd-title="Yard Bowling" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

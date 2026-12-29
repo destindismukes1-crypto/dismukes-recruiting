@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bolts &amp; Wrenches — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:340px;margin:0 auto}
+ .cell{aspect-ratio:1;background:#16290f;border:3px solid #39FF1455;border-radius:12px;font-size:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:0;width:100%}
+ .cell:active{background:#1f3a17}
+ #msg{text-align:center;font:900 17px Arial,sans-serif;color:#FFD21F;min-height:24px;margin-top:14px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">BOLTS &amp; WRENCHES</h1>
+<p class="sub">You lay the bolts, the grump lays the wrenches. Three in a row takes the board.</p>
+<div id="wrap">
+<div class="hud"><span id="hudWins">YOU 0 · GRUMP 0</span><span id="hudRound">BOARD 1</span></div>
+<div id="board"></div>
+<div id="msg">Tap a square to lay your bolt.</div>
+<div class="overlay" id="menu"><h2>BOLTS &amp; WRENCHES</h2><p>The oldest duel in the yard. You are the bolts &#128296;, the grump throws wrenches &#128295;. Tap an empty square to lay yours &mdash; three in a row across, down, or slanted takes the board. First to take 3 boards wins the match. He blocks... mostly.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+var board,wins,round,over,busy;
+var boardEl=document.getElementById("board");
+function render(){
+ boardEl.innerHTML="";
+ board.forEach(function(v,i){var b=document.createElement("button");b.className="cell";b.textContent=v===1?"\u{1F529}":v===2?"\u{1F527}":"";(function(idx){b.addEventListener("click",function(){play(idx);});})(i);boardEl.appendChild(b);});
+ document.getElementById("hudWins").textContent="YOU "+wins[0]+" · GRUMP "+wins[1];
+ document.getElementById("hudRound").textContent="BOARD "+round;
+}
+function winner(p){return LINES.some(function(l){return l.every(function(i){return board[i]===p;});});}
+function full(){return board.every(function(v){return v!==0;});}
+function play(i){
+ if(over||busy||board[i])return;board[i]=1;render();
+ if(winner(1))return boardEnd(1);
+ if(full())return boardEnd(0);
+ busy=true;setTimeout(function(){ai();busy=false;render();
+  if(winner(2))return boardEnd(2);
+  if(full())return boardEnd(0);
+ },420);
+}
+function aiPickFor(p){
+ for(var li=0;li<LINES.length;li++){var l=LINES[li];var mine=l.filter(function(i){return board[i]===p;}).length;var empty=l.filter(function(i){return board[i]===0;});
+  if(mine===2&&empty.length===1)return empty[0];}
+ return -1;
+}
+function ai(){
+ var m=aiPickFor(2);if(m>=0){board[m]=2;return;}
+ m=aiPickFor(1);if(m>=0&&Math.random()<0.9){board[m]=2;return;}
+ if(board[4]===0){board[4]=2;return;}
+ var open=[];board.forEach(function(v,i){if(!v)open.push(i);});
+ if(open.length)board[open[(Math.random()*open.length)|0]]=2;
+}
+function boardEnd(p){
+ if(p===1){wins[0]++;document.getElementById("msg").textContent="Three bolts in a row — board to you!";}
+ else if(p===2){wins[1]++;document.getElementById("msg").textContent="The grump lines up his wrenches. Board to him.";}
+ else document.getElementById("msg").textContent="Dead board — nobody takes it.";
+ render();
+ if(wins[0]>=3||wins[1]>=3){over=true;setTimeout(function(){document.getElementById("endTitle").textContent=wins[0]>=3?"MATCH WON! \u{1F3C6}":"MATCH LOST";document.getElementById("endText").textContent=wins[0]>=3?"Three boards of bolts. The wrench hand heads home early.":"The grump took three boards first. Fresh squares — run it back.";document.getElementById("end").style.display="flex";},650);return;}
+ busy=true;setTimeout(function(){board=[0,0,0,0,0,0,0,0,0];round++;busy=false;render();document.getElementById("msg").textContent="Fresh board — your move.";},1300);
+}
+function start(){wins=[0,0];round=1;over=false;busy=false;board=[0,0,0,0,0,0,0,0,0];document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";render();document.getElementById("msg").textContent="Tap a square to lay your bolt.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+wins=[0,0];round=1;over=true;board=[0,0,0,0,0,0,0,0,0];render();
+})();
+</script>
+<script type="module" data-dd-game="bolts-and-wrenches" data-dd-title="Bolts & Wrenches" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

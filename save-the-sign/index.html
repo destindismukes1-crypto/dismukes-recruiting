@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Save the Sign — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:6px}
+ #scaffold{font-size:44px;text-align:center;min-height:56px;letter-spacing:2px}
+ #word{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:14px 0 6px}
+ .slot{width:34px;height:46px;border-bottom:4px solid #39FF14;display:flex;align-items:center;justify-content:center;font:900 25px Arial,sans-serif;color:#fff}
+ #hint{text-align:center;color:#9ccc9c;font-size:14px;min-height:20px}
+ #keys{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:14px}
+ .key{height:48px;border-radius:9px;border:2px solid #39FF14;background:rgba(13,26,13,.85);color:#e8f5e9;font:900 16px Arial,sans-serif;cursor:pointer;touch-action:manipulation}
+ .key:active{background:#39FF14;color:#04150a}
+ .key.good{background:#39FF14;color:#04150a;opacity:.55}.key.bad{background:#5a1616;border-color:#c62828;color:#ef9a9a;opacity:.6}
+ .key:disabled{cursor:default}
+ #msg{text-align:center;font:900 17px Arial,sans-serif;color:#FFD21F;min-height:24px;margin-top:10px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">SAVE THE SIGN</h1>
+<p class="sub">The shop sign lost its letters. Guess them back before the scaffold runs out.</p>
+<div id="wrap">
+<div class="hud"><span id="hudRound">WORD 1</span><span id="hudScore">SCORE 0</span><span id="hudMiss">BOLTS LEFT 6</span></div>
+<div id="scaffold">&#128295;</div>
+<div id="word"></div>
+<div id="hint"></div>
+<div id="keys"></div>
+<div id="msg">Press START, then tap letters.</div>
+<div class="overlay" id="menu"><h2>SAVE THE SIGN</h2><p>A trade word is hiding behind the blanks. Tap a letter: right ones light up on the sign, wrong ones cost you a scaffold bolt. Six wrong and the sign comes down! Clear a word to move to the next &mdash; how many can you save in a row?</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var WORDS=[["BLASTER","He cleans steel with grit and air"],["PAINTER","He lays the coat on smooth"],["WELDER","He joins steel with fire"],["RIGGER","He flies loads on the crane hook"],["FOREMAN","He runs the whole crew"],["HARNESS","It catches you if you fall"],["COATING","The armor a tank wears"],["SCAFFOLD","The platform up high"],["GRINDER","It throws sparks at rust"],["TANKER","A ship that hauls the liquid"],["ANCHOR","It holds the ship in place"],["BOILER","It makes the steam"],["MASON","He lays brick and block"],["TORCH","The welder's flame"],["DIVING","Under the water, on the job"],["CRANE","It lifts the heavy things"],["PER DIEM","The daily money for the road"],["CREW","The hands that get it done"]];
+var word,hint,guessed,misses,score,round,over;
+var keysEl=document.getElementById("keys"),wordEl=document.getElementById("word");
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function(ch){var b=document.createElement("button");b.className="key";b.textContent=ch;b.id="key-"+ch;b.addEventListener("click",function(){guess(ch);});keysEl.appendChild(b);});
+var BOLTS=["&#128295;","&#128295;&#128295;","&#128295;&#128295;&#128295;","&#128295;&#128295;&#128295;&#128295;","&#128295;&#128295;&#128295;&#128295;&#128295;","&#128295;&#128295;&#128295;&#128295;&#128295;&#128295;",""];
+function newWord(){
+ var pick=WORDS[(Math.random()*WORDS.length)|0];word=pick[0];hint=pick[1];guessed={};misses=0;
+ wordEl.innerHTML="";
+ word.split("").forEach(function(ch,i){var d=document.createElement("div");d.className="slot";d.id="slot-"+i;d.textContent=ch===" "?"":"";wordEl.appendChild(d);});
+ document.getElementById("hint").textContent="Hint: "+hint;
+ "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function(ch){var b=document.getElementById("key-"+ch);b.disabled=false;b.className="key";});
+ document.getElementById("scaffold").innerHTML=BOLTS[6];
+ document.getElementById("hudRound").textContent="WORD "+round;
+ document.getElementById("hudMiss").textContent="BOLTS LEFT 6";
+ document.getElementById("msg").textContent="Tap a letter.";
+}
+function guess(ch){
+ if(over||guessed[ch])return;guessed[ch]=1;
+ var b=document.getElementById("key-"+ch);b.disabled=true;
+ var hit=word.indexOf(ch)>=0;
+ if(hit){b.classList.add("good");word.split("").forEach(function(c,i){if(c===ch)document.getElementById("slot-"+i).textContent=ch;});
+  if(word.split("").every(function(c){return c===" "||guessed[c];})){score+=60+misses*10;document.getElementById("hudScore").textContent="SCORE "+score;round++;document.getElementById("msg").textContent="SIGN SAVED! Next word...";setTimeout(function(){if(!over)newWord();},1100);}
+ }else{b.classList.add("bad");misses++;document.getElementById("hudMiss").textContent="BOLTS LEFT "+(6-misses);document.getElementById("scaffold").innerHTML=BOLTS[6-misses];
+  if(misses>=6){over=true;word.split("").forEach(function(c,i){document.getElementById("slot-"+i).textContent=c;});document.getElementById("endTitle").textContent="THE SIGN CAME DOWN";document.getElementById("endText").textContent="The word was "+word+". You saved "+(round-1)+" sign"+(round===2?"":"s")+" for "+score+" points.";document.getElementById("end").style.display="flex";}}
+}
+function start(){score=0;round=1;over=false;document.getElementById("hudScore").textContent="SCORE 0";document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";newWord();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;round=1;newWord();
+})();
+</script>
+<script type="module" data-dd-game="save-the-sign" data-dd-title="Save the Sign" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

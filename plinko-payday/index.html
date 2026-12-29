@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Plinko Payday — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">PLINKO PAYDAY</h1>
+<p class="sub">Ten golden pucks, a wall of pegs, and one fat payday slot in the middle.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="620"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudPucks">PUCK 1/10</span></div>
+<div class="overlay" id="menu"><h2>PLINKO PAYDAY</h2><p>Tap anywhere along the top to drop your puck from there. It bounces peg to peg all the way down &mdash; the slot it lands in is what it pays. The skinny middle slot pays 500, the edges pay pocket change. Ten pucks: ride your luck.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=620;
+var SLOTS=[10,50,100,250,500,250,100,50,10],SW=W/9;
+var pegs=[],puck,score,pucks,over,lastSlot;
+for(var r=0;r<9;r++){var y=120+r*46;var off=r%2?SW/2:0;for(var c=0;c<9;c++){var x=off+c*SW+ (r%2?0:SW/2);if(x>16&&x<W-16)pegs.push({x:x,y:y});}}
+function reset(){score=0;pucks=1;puck=null;over=false;lastSlot=-1;}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#FFD21F";ctx.font="900 14px Arial";ctx.textAlign="center";ctx.fillText("▼ TAP UP HERE TO DROP ▼",W/2,34);ctx.textAlign="left";
+ ctx.fillStyle="#90A4AE";pegs.forEach(function(p){ctx.beginPath();ctx.arc(p.x,p.y,5,0,7);ctx.fill();});
+ for(var i=0;i<9;i++){var x=i*SW;ctx.fillStyle=i===4?"#FFD21F":(i%2?"#1f3a17":"#16290f");ctx.fillRect(x+2,H-72,SW-4,60);ctx.strokeStyle="#39FF1455";ctx.strokeRect(x+2,H-72,SW-4,60);ctx.fillStyle=i===4?"#04150a":"#fff";ctx.font="900 15px Arial";ctx.textAlign="center";ctx.fillText(SLOTS[i],x+SW/2,H-36);ctx.textAlign="left";
+  if(i===lastSlot){ctx.strokeStyle="#FFD21F";ctx.lineWidth=3;ctx.strokeRect(x+2,H-72,SW-4,60);ctx.lineWidth=1;}}
+ if(puck){ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(puck.x,puck.y,11,0,7);ctx.fill();ctx.fillStyle="#7a5b00";ctx.beginPath();ctx.arc(puck.x,puck.y,5,0,7);ctx.fill();}
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudPucks").textContent="PUCK "+Math.min(pucks,10)+"/10";
+}
+function tick(){
+ if(puck){
+  puck.vy+=0.35;puck.x+=puck.vx;puck.y+=puck.vy;
+  if(puck.x<13){puck.x=13;puck.vx=Math.abs(puck.vx)*0.7;}if(puck.x>W-13){puck.x=W-13;puck.vx=-Math.abs(puck.vx)*0.7;}
+  pegs.forEach(function(p){var dx=puck.x-p.x,dy=puck.y-p.y,d=Math.hypot(dx,dy);if(d<16&&d>0){var nx=dx/d,ny=dy/d;puck.x=p.x+nx*16;puck.y=p.y+ny*16;var vn=puck.vx*nx+puck.vy*ny;if(vn<0){puck.vx-=1.7*vn*nx;puck.vy-=1.7*vn*ny;}puck.vx+=(Math.random()-0.5)*0.7;}});
+  if(puck.y>=H-84){var slot=Math.max(0,Math.min(8,(puck.x/SW)|0));lastSlot=slot;score+=SLOTS[slot];puck=null;pucks++;if(pucks>10)setTimeout(end,500);}
+ }
+ draw();requestAnimationFrame(tick);
+}
+cv.addEventListener("pointerdown",function(e){if(over||puck||pucks>10)return;var r=cv.getBoundingClientRect();var x=(e.clientX-r.left)*(W/r.width),y=(e.clientY-r.top)*(H/r.height);if(y>110)return;puck={x:Math.max(14,Math.min(W-14,x)),y:56,vx:0,vy:1};});
+function end(){over=true;document.getElementById("endTitle").textContent="PAYDAY COUNTED";document.getElementById("endText").textContent="Ten pucks paid "+score+" points. "+(score>=1500?"The middle slot loves you — payday indeed.":score>=800?"A solid haul off the pegs.":"The edges ate well today. Drop them again.");document.getElementById("end").style.display="flex";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="plinko-payday" data-dd-title="Plinko Payday" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

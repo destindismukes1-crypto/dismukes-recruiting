@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Putt — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#1b5e20;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD PUTT</h1>
+<p class="sub">Six holes mowed into the yard grass. Drag back, aim, and let it roll.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="620"></canvas>
+<div class="hud"><span id="hudHole">HOLE 1/6</span><span id="hudStrokes">STROKES 0</span></div>
+<div class="overlay" id="menu"><h2>YARD PUTT</h2><p>Press on the ball and drag back to aim &mdash; the line shows your line and power. Let go to putt. Banks off the boards are fair play, sand slows your roll, and the cup is hungry. Six holes: fewest total strokes wins the yard.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=620;
+var HOLES=[
+ {ball:[255,540],cup:[255,80],walls:[[60,300,180,18],[270,300,180,18]],sand:[[330,430,110,60]]},
+ {ball:[90,540],cup:[420,90],walls:[[150,360,220,18],[240,180,18,150]],sand:[[60,200,100,60]]},
+ {ball:[255,560],cup:[255,70],walls:[[105,310,300,18],[105,180,300,18]],sand:[[205,420,100,50]]},
+ {ball:[70,90],cup:[440,540],walls:[[240,120,18,200],[240,330,18,200]],sand:[[330,300,120,70]]},
+ {ball:[255,540],cup:[110,100],walls:[[60,390,180,18],[270,240,180,18],[60,120,120,18]],sand:[[330,470,120,60]]},
+ {ball:[110,540],cup:[400,110],walls:[[180,300,150,150]],sand:[[60,300,90,90],[380,420,90,60]]}
+];
+var hole,strokes,total,ball,cup,walls,sand,drag,over;
+function loadHole(i){var h=HOLES[i];ball={x:h.ball[0],y:h.ball[1],vx:0,vy:0};cup={x:h.cup[0],y:h.cup[1]};walls=h.walls;sand=h.sand;strokes=0;drag=null;document.getElementById("hudHole").textContent="HOLE "+(i+1)+"/6";}
+function reset(){hole=0;total=0;over=false;loadHole(0);}
+function inSand(x,y){return sand.some(function(s){return x>s[0]&&x<s[0]+s[2]&&y>s[1]&&y<s[1]+s[3];});}
+function tick(){
+ if(ball&&(ball.vx||ball.vy)){
+  var fr=inSand(ball.x,ball.y)?0.90:0.985;
+  ball.vx*=fr;ball.vy*=fr;ball.x+=ball.vx;ball.y+=ball.vy;
+  if(Math.hypot(ball.vx,ball.vy)<0.25){ball.vx=0;ball.vy=0;}
+  if(ball.x<14){ball.x=14;ball.vx=Math.abs(ball.vx)*0.8;}if(ball.x>W-14){ball.x=W-14;ball.vx=-Math.abs(ball.vx)*0.8;}
+  if(ball.y<14){ball.y=14;ball.vy=Math.abs(ball.vy)*0.8;}if(ball.y>H-14){ball.y=H-14;ball.vy=-Math.abs(ball.vy)*0.8;}
+  walls.forEach(function(w){var nx=Math.max(w[0],Math.min(ball.x,w[0]+w[2])),ny=Math.max(w[1],Math.min(ball.y,w[1]+w[3]));var dx=ball.x-nx,dy=ball.y-ny;if(dx*dx+dy*dy<144){if(Math.abs(dx)>Math.abs(dy)){ball.x=nx+(dx>0?12:-12);ball.vx*=-0.8;}else{ball.y=ny+(dy>0?12:-12);ball.vy*=-0.8;}}});
+  var dc=Math.hypot(ball.x-cup.x,ball.y-cup.y);
+  if(dc<15&&Math.hypot(ball.vx,ball.vy)<7){total+=strokes;ball.vx=0;ball.vy=0;if(hole>=5){end();}else{hole++;setTimeout(function(){loadHole(hole);},700);}ball.x=-99;}
+ }
+ draw();
+ requestAnimationFrame(tick);
+}
+function draw(){
+ ctx.fillStyle="#1b5e20";ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="#ffffff14";for(var i=0;i<8;i++){ctx.beginPath();ctx.moveTo(0,i*80+40);ctx.lineTo(W,i*80+40);ctx.stroke();}
+ sand.forEach(function(s){ctx.fillStyle="#d9b96a";ctx.fillRect(s[0],s[1],s[2],s[3]);});
+ walls.forEach(function(w){ctx.fillStyle="#6d4c2f";ctx.fillRect(w[0],w[1],w[2],w[3]);ctx.fillStyle="#8d6e63";ctx.fillRect(w[0],w[1],w[2],4);});
+ ctx.fillStyle="#0a0a0a";ctx.beginPath();ctx.arc(cup.x,cup.y,13,0,7);ctx.fill();
+ ctx.strokeStyle="#FFD21F";ctx.beginPath();ctx.moveTo(cup.x,cup.y);ctx.lineTo(cup.x,cup.y-34);ctx.stroke();
+ ctx.fillStyle="#e53935";ctx.beginPath();ctx.moveTo(cup.x,cup.y-34);ctx.lineTo(cup.x+18,cup.y-27);ctx.lineTo(cup.x,cup.y-20);ctx.closePath();ctx.fill();
+ if(ball&&ball.x>0){ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ball.x,ball.y,10,0,7);ctx.fill();ctx.fillStyle="#bbb";ctx.beginPath();ctx.arc(ball.x-3,ball.y-3,3.4,0,7);ctx.fill();}
+ if(drag&&ball){ctx.strokeStyle="#FFD21F";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(ball.x,ball.y);ctx.lineTo(ball.x+(ball.x-drag.x)*1.6,ball.y+(ball.y-drag.y)*1.6);ctx.stroke();ctx.lineWidth=1;}
+ document.getElementById("hudStrokes").textContent="STROKES "+strokes+" · TOTAL "+total;
+}
+function pt(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height)};}
+cv.addEventListener("pointerdown",function(e){if(over||!ball||ball.vx||ball.vy)return;var p=pt(e);if(Math.hypot(p.x-ball.x,p.y-ball.y)<46)drag=p;});
+cv.addEventListener("pointermove",function(e){if(drag)drag=pt(e);});
+cv.addEventListener("pointerup",function(e){if(!drag||!ball)return;var p=pt(e);var vx=(ball.x-p.x)*0.14,vy=(ball.y-p.y)*0.14;var sp=Math.hypot(vx,vy);if(sp>1.2){if(sp>15){vx*=15/sp;vy*=15/sp;}ball.vx=vx;ball.vy=vy;strokes++;}drag=null;});
+function end(){over=true;document.getElementById("endTitle").textContent="CARD SIGNED \u{1F3C6}";document.getElementById("endText").textContent="Six holes in "+total+" strokes. "+(total<=16?"Tour-level putting — the yard bows.":total<=24?"A clean card. The crew chief nods.":"The yard greens are tricky. Walk them again.");document.getElementById("end").style.display="flex";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="yard-putt" data-dd-title="Yard Putt" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

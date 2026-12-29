@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Lights — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-width:400px;margin:0 auto}
+ .cell{aspect-ratio:1;border-radius:12px;border:3px solid #39FF1455;font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer;width:100%}
+ .cell.on{background:#FFD21F;box-shadow:0 0 14px #FFD21F88}
+ .cell.off{background:#131a13}
+ #msg{text-align:center;font:900 17px Arial,sans-serif;color:#FFD21F;min-height:24px;margin-top:12px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD LIGHTS</h1>
+<p class="sub">Kill every light on the board. One tap flips its whole cross.</p>
+<div id="wrap">
+<div class="hud"><span id="hudBoard">BOARD 1/3</span><span id="hudTaps">TAPS 0</span><span id="hudScore">SCORE 0</span></div>
+<div id="board"></div>
+<div id="msg">Tap a light to flip it and its neighbors.</div>
+<div class="overlay" id="menu"><h2>YARD LIGHTS</h2><p>The yard lights are stuck ON and the power bill is climbing. Tap any light and it flips &mdash; but so do the lights above, below, left, and right of it. Turn the whole board dark in as few taps as you can. Three boards, each one trickier.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var N=5,grid,taps,score,boardNum,over;
+var boardEl=document.getElementById("board");
+function genBoard(presses){
+ grid=new Array(N*N).fill(0);
+ var used={};
+ for(var i=0;i<presses;i++){var idx=(Math.random()*N*N)|0;if(used[idx]){i--;continue;}used[idx]=1;flip(idx,true);}
+}
+function flip(idx,silent){
+ var r=(idx/N)|0,c=idx%N;
+ [[0,0],[-1,0],[1,0],[0,-1],[0,1]].forEach(function(d){var nr=r+d[0],nc=c+d[1];if(nr>=0&&nr<N&&nc>=0&&nc<N)grid[nr*N+nc]^=1;});
+ if(!silent){taps++;render();if(grid.every(function(v){return v===0;}))boardDone();}
+}
+function render(){
+ boardEl.innerHTML="";
+ grid.forEach(function(v,i){var b=document.createElement("button");b.className="cell "+(v?"on":"off");b.textContent=v?"\u{1F4A1}":"";(function(idx){b.addEventListener("click",function(){if(!over)flip(idx,false);});})(i);boardEl.appendChild(b);});
+ document.getElementById("hudBoard").textContent="BOARD "+boardNum+"/3";
+ document.getElementById("hudTaps").textContent="TAPS "+taps;
+ document.getElementById("hudScore").textContent="SCORE "+score;
+}
+function boardDone(){
+ var par=[0,8,12,16][boardNum]||12;
+ var pts=Math.max(40,220-taps*8);
+ score+=pts;
+ document.getElementById("msg").textContent="BOARD DARK! +"+pts+" points.";
+ if(boardNum>=3){over=true;setTimeout(function(){document.getElementById("endTitle").textContent="ALL DARK! \u{1F3C6}";document.getElementById("endText").textContent="Three boards dark for "+score+" points. The power company sends its thanks.";document.getElementById("end").style.display="flex";},700);render();return;}
+ boardNum++;taps=0;setTimeout(function(){genBoard(6+boardNum*3);render();document.getElementById("msg").textContent="Next board — tap a light.";},900);
+ render();
+}
+function start(){score=0;boardNum=1;taps=0;over=false;genBoard(7);document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";render();document.getElementById("msg").textContent="Tap a light to flip it and its neighbors.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+score=0;boardNum=1;taps=0;over=true;genBoard(7);render();
+})();
+</script>
+<script type="module" data-dd-game="yard-lights" data-dd-title="Yard Lights" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

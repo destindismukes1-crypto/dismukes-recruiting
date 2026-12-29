@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bolt Drop Four — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;padding:14px}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.9);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;margin-bottom:10px}
+ #board{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;background:#1a237e;padding:8px;border-radius:10px}
+ .cell{aspect-ratio:1;border-radius:50%;background:#0b0e14;display:flex;align-items:center;justify-content:center;font-size:clamp(15px,5vw,24px);cursor:pointer;border:0;width:100%}
+ .cell.you{background:#39FF14}.cell.ai{background:#e53935}
+ #msg{text-align:center;font:900 17px Arial,sans-serif;color:#FFD21F;min-height:24px;margin-top:12px}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">BOLT DROP FOUR</h1>
+<p class="sub">Drop your green bolts down the rack. First to line up four takes the rack.</p>
+<div id="wrap">
+<div class="hud"><span id="hudWins">YOU 0 · GRUMP 0</span><span id="hudTurn">YOUR DROP</span></div>
+<div id="board"></div>
+<div id="msg">Tap a column to drop your bolt.</div>
+<div class="overlay" id="menu"><h2>BOLT DROP FOUR</h2><p>Tap any column and your green bolt drops to the bottom of the rack. The grump drops red right back at you. Line up four of yours &mdash; across, down, or on a slant &mdash; before he lines up his. First to win 3 racks takes the match!</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var COLS=7,ROWS=6,board,wins,over,busy;
+var boardEl=document.getElementById("board");
+function newBoard(){board=[];for(var r=0;r<ROWS;r++)board.push(new Array(COLS).fill(0));render();}
+function render(){
+ boardEl.innerHTML="";
+ for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){
+  var b=document.createElement("button");b.className="cell"+(board[r][c]===1?" you":board[r][c]===2?" ai":"");
+  b.textContent=board[r][c]===1?"\u{1F529}":board[r][c]===2?"\u{1F534}":"";
+  (function(col){b.addEventListener("click",function(){drop(col,1);});})(c);
+  boardEl.appendChild(b);
+ }
+ document.getElementById("hudWins").textContent="YOU "+wins[0]+" · GRUMP "+wins[1];
+}
+function dropRow(c){for(var r=ROWS-1;r>=0;r--)if(board[r][c]===0)return r;return -1;}
+function winner(p){
+ var dirs=[[0,1],[1,0],[1,1],[1,-1]];
+ for(var r=0;r<ROWS;r++)for(var c=0;c<COLS;c++){if(board[r][c]!==p)continue;
+  for(var d=0;d<4;d++){var dr=dirs[d][0],dc=dirs[d][1],ok=true;
+   for(var k=1;k<4;k++){var nr=r+dr*k,nc=c+dc*k;if(nr<0||nr>=ROWS||nc<0||nc>=COLS||board[nr][nc]!==p){ok=false;break;}}
+   if(ok)return true;}}
+ return false;
+}
+function full(){return board[0].every(function(v){return v!==0;});}
+function drop(c,p){
+ if(over||busy)return;var r=dropRow(c);if(r<0)return;
+ board[r][c]=p;render();
+ if(winner(p)){rackEnd(p);return;}
+ if(full()){rackEnd(0);return;}
+ if(p===1){busy=true;document.getElementById("hudTurn").textContent="GRUMP THINKING...";setTimeout(aiDrop,480);}
+ else{busy=false;document.getElementById("hudTurn").textContent="YOUR DROP";}
+}
+function aiDrop(){
+ if(over)return;
+ var c=aiPick();drop(c,2);
+}
+function aiPick(){
+ var c,i,r;
+ for(c=0;c<COLS;c++){r=dropRow(c);if(r<0)continue;board[r][c]=2;if(winner(2)){board[r][c]=0;return c;}board[r][c]=0;}
+ for(c=0;c<COLS;c++){r=dropRow(c);if(r<0)continue;board[r][c]=1;if(winner(1)){board[r][c]=0;return c;}board[r][c]=0;}
+ var pref=[3,2,4,1,5,0,6];for(i=0;i<pref.length;i++)if(dropRow(pref[i])>=0&&Math.random()<0.8)return pref[i];
+ var open=[];for(c=0;c<COLS;c++)if(dropRow(c)>=0)open.push(c);
+ return open[(Math.random()*open.length)|0];
+}
+function rackEnd(p){
+ if(p===1){wins[0]++;document.getElementById("msg").textContent="FOUR IN A ROW — rack to you!";}
+ else if(p===2){wins[1]++;document.getElementById("msg").textContent="The grump lines up four. Rack to him.";}
+ else document.getElementById("msg").textContent="Rack is full — nobody takes it.";
+ render();
+ if(wins[0]>=3||wins[1]>=3){over=true;setTimeout(function(){document.getElementById("endTitle").textContent=wins[0]>=3?"MATCH WON! \u{1F3C6}":"MATCH LOST";document.getElementById("endText").textContent=wins[0]>=3?"Three racks to the green. The grump tips his hat and heads home.":"The grump took three racks first. Shake the rack out and run it back.";document.getElementById("end").style.display="flex";},700);return;}
+ busy=true;setTimeout(function(){newBoard();busy=false;document.getElementById("hudTurn").textContent="YOUR DROP";document.getElementById("msg").textContent="Fresh rack — your drop.";},1400);
+}
+function start(){wins=[0,0];over=false;busy=false;newBoard();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("hudTurn").textContent="YOUR DROP";document.getElementById("msg").textContent="Tap a column to drop your bolt.";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+wins=[0,0];over=true;newBoard();
+})();
+</script>
+<script type="module" data-dd-game="bolt-drop-four" data-dd-title="Bolt Drop Four" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yard Skee — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#101820;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.85);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">YARD SKEE</h1>
+<p class="sub">Swipe up to roll the ball up the ramp. Soft touch wins — the middle ring is gold.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="640"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudBalls">BALL 1/9</span></div>
+<div class="overlay" id="menu"><h2>YARD SKEE</h2><p>Flick or swipe UP on the lane to roll. A short soft swipe drops the ball in the low rings; a full-power rip launches it off the jump toward the high ones. Dead center is worth 100 &mdash; but overshoot and you get nothing. Nine balls: how high can you stack the score?</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=640;
+var RINGS=[{x:255,y:150,r:30,s:100},{x:255,y:150,r:64,s:50},{x:255,y:150,r:104,s:40},{x:255,y:150,r:150,s:30},{x:255,y:150,r:200,s:20},{x:255,y:150,r:252,s:10}];
+var ball,score,balls,over,swipe;
+function reset(){score=0;balls=1;over=false;ball={x:255,y:560,vy:0,rolling:false,drift:0};}
+function landY(power){return Math.max(88,560-power*470);}
+function draw(){
+ ctx.fillStyle="#101820";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#1d2f1d";ctx.fillRect(105,60,300,520);
+ ctx.strokeStyle="#39FF1455";ctx.strokeRect(105,60,300,520);
+ RINGS.forEach(function(r,i){ctx.fillStyle=["#FFD21F","#c0c0c0","#b87333","#4e7a3a","#33523a","#263238"][i];ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,7);ctx.fill();});
+ ctx.fillStyle="#04150a";ctx.font="900 19px Arial";ctx.textAlign="center";
+ ctx.fillText("100",255,157);ctx.font="900 15px Arial";ctx.fillText("50",255,103);ctx.fillText("40",255,64);ctx.fillText("20",255,352);ctx.fillText("10",255,398);ctx.textAlign="left";
+ ctx.fillStyle="#5d4037";ctx.fillRect(105,430,300,16);
+ ctx.fillStyle="#9ccc9c";ctx.font="700 13px Arial";ctx.fillText("THE JUMP",112,424);
+ if(ball){ctx.fillStyle="#e53935";ctx.beginPath();ctx.arc(ball.x,ball.y,15,0,7);ctx.fill();ctx.fillStyle="#ffcdd2";ctx.beginPath();ctx.arc(ball.x-5,ball.y-5,5,0,7);ctx.fill();}
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudBalls").textContent="BALL "+Math.min(balls,9)+"/9";
+}
+function settle(){
+ var d=Math.hypot(ball.x-255,ball.y-150),got=0;
+ for(var i=0;i<RINGS.length;i++){if(d<=RINGS[i].r){got=RINGS[i].s;break;}}
+ score+=got;
+ balls++;
+ setTimeout(function(){if(balls>9){end();}else{ball={x:255,y:560,vy:0,rolling:false,drift:0};draw();}},650);
+}
+
+function pt(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*(W/r.width),y:(e.clientY-r.top)*(H/r.height),t:Date.now()};}
+cv.addEventListener("pointerdown",function(e){if(over||!ball||ball.rolling)return;swipe=pt(e);});
+cv.addEventListener("pointerup",function(e){
+ if(over||!ball||ball.rolling||!swipe)return;
+ var p=pt(e);var dy=swipe.y-p.y;var dx=p.x-swipe.x;var dt=Math.max(60,p.t-swipe.t);
+ if(dy<24){swipe=null;return;}
+ var power=Math.min(1.15,(dy/300)*(160/dt+0.55));
+ ball.drift=Math.max(-2.2,Math.min(2.2,dx*0.012));
+ ball.vy=6+power*13;ball.rolling=true;ball.power=power;
+ // distance the roll carries: stronger swipes carry past the jump to the rings
+ ball.stopAt=landY(power);
+ swipe=null;
+});
+// roll model: the ball decelerates and settles at stopAt
+function tick(){
+ if(ball&&ball.rolling){
+  var target=ball.stopAt;
+  ball.x+=ball.drift;ball.drift*=0.98;
+  var remain=ball.y-target;
+  ball.y-=Math.max(1.1,remain*0.085);
+  if(Math.abs(ball.y-target)<2){ball.y=target;ball.rolling=false;settle();}
+ }
+ draw();
+ requestAnimationFrame(tick);
+}
+function end(){over=true;document.getElementById("endTitle").textContent="LANE CLOSED";document.getElementById("endText").textContent="Nine balls, "+score+" points. "+(score>=450?"Golden touch — dead center loves you.":score>=250?"A steady hand. The yard nods.":"The rings are stingy today. Roll them again.");document.getElementById("end").style.display="flex";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";draw();}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;draw();requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="yard-skee" data-dd-title="Yard Skee" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>

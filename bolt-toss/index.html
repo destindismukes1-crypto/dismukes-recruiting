@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bolt Toss — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:520px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#0b0e14;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,10,4,.82);border-radius:10px;padding:16px;z-index:8}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:420px;line-height:1.45}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px}
+ .hud{position:absolute;top:8px;left:10px;right:10px;display:flex;justify-content:space-between;font:900 16px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none}
+ .ctl{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:12px;display:none}
+ .cbtn{border:3px solid #FFD21F;background:rgba(13,26,13,.85);color:#fff;font:900 18px Arial,sans-serif;padding:14px 28px;border-radius:14px;min-height:58px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">BOLT TOSS</h1>
+<p class="sub">The wheel spins. Your bolts fly straight up. Don't hit your own steel.</p>
+<div id="wrap">
+<canvas id="game" width="510" height="600"></canvas>
+<div class="hud"><span id="hudScore">SCORE 0</span><span id="hudLevel">WHEEL 1</span><span id="hudBolts">&#128296; 5</span></div>
+<button class="cbtn ctl" id="throwBtn" style="display:none">&#128296; THROW</button>
+<div class="overlay" id="menu"><h2>BOLT TOSS</h2><p>Tap THROW to hurl a bolt straight up into the spinning wheel. Stick every bolt you&rsquo;ve got to clear the wheel &mdash; but if your bolt clangs into one already stuck, it&rsquo;s over. Each new wheel spins faster and starts with more steel in it.</p><button class="bigbtn" id="startBtn">&#9654; START</button></div>
+<div class="overlay" id="end" style="display:none"><h2 id="endTitle"></h2><p id="endText"></p><button class="bigbtn" id="againBtn">PLAY AGAIN</button></div>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var W=510,H=600,CX=255,CY=225,RAD=104;
+var score,level,stuck,boltsLeft,angle,speed,flying,over,busy;
+function reset(){score=0;level=1;over=false;setup();}
+function setup(){
+ angle=0;speed=0.011+level*0.0022;flying=null;busy=false;
+ boltsLeft=4+level;
+ stuck=[];var pre=Math.min(2+level,7);
+ for(var i=0;i<pre;i++)stuck.push((i/pre)*Math.PI*2+Math.random()*0.4);
+}
+function draw(){
+ ctx.fillStyle="#0b0e14";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#5d4037";ctx.fillRect(CX-14,CY+RAD,28,H-CY-RAD-90);
+ ctx.save();ctx.translate(CX,CY);ctx.rotate(angle);
+ ctx.fillStyle="#37474f";ctx.beginPath();ctx.arc(0,0,RAD,0,7);ctx.fill();
+ ctx.fillStyle="#FFD21F";ctx.beginPath();ctx.arc(0,0,26,0,7);ctx.fill();
+ ctx.fillStyle="#04150a";ctx.font="900 15px Arial";ctx.textAlign="center";ctx.fillText("DD",0,6);ctx.textAlign="left";
+ stuck.forEach(function(a){ctx.save();ctx.rotate(a);ctx.fillStyle="#ECEFF1";ctx.fillRect(-6,-RAD-26,12,30);ctx.fillStyle="#90A4AE";ctx.fillRect(-6,-RAD-26,12,8);ctx.restore();});
+ ctx.restore();
+ if(flying){ctx.fillStyle="#ECEFF1";ctx.fillRect(flying.x-6,flying.y-26,12,30);ctx.fillStyle="#90A4AE";ctx.fillRect(flying.x-6,flying.y-26,12,8);}
+ else if(!over){ctx.fillStyle="#ECEFF1";ctx.fillRect(CX-6,H-110,12,30);ctx.fillStyle="#90A4AE";ctx.fillRect(CX-6,H-110,12,8);}
+ ctx.fillStyle="#9ccc9c";ctx.font="900 15px Arial";ctx.fillText("BOLTS LEFT: "+"●".repeat(Math.max(0,boltsLeft)),16,H-16);
+ document.getElementById("hudScore").textContent="SCORE "+score;
+ document.getElementById("hudLevel").textContent="WHEEL "+level;
+ document.getElementById("hudBolts").textContent="\u{1F529} "+Math.max(0,boltsLeft);
+}
+function tick(){
+ if(!over){angle+=speed;
+  if(flying){flying.y-=13;
+   if(flying.y-26<=CY+RAD){
+    var hitAngle=Math.PI-angle;
+    var norm=((hitAngle%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+    var clash=stuck.some(function(a){var d=Math.abs(((a-norm+Math.PI*3)%(Math.PI*2))-Math.PI);return d<0.30;});
+    if(clash){end();return;}
+    stuck.push(norm);score+=25;boltsLeft--;flying=null;busy=false;
+    if(boltsLeft<=0){score+=100;level++;setTimeout(function(){if(!over)setup();},600);}
+   }
+  }
+ }
+ draw();requestAnimationFrame(tick);
+}
+function throwBolt(){if(over||busy||flying)return;busy=true;flying={x:CX,y:H-110};}
+document.getElementById("throwBtn").addEventListener("click",throwBolt);
+cv.addEventListener("pointerdown",function(){throwBolt();});
+function end(){over=true;document.getElementById("endTitle").textContent="CLANG! STEEL ON STEEL";document.getElementById("endText").textContent="You cleared "+(level-1)+" wheel"+(level===2?"":"s")+" for "+score+" points. The wheel keeps the rest.";document.getElementById("end").style.display="flex";document.getElementById("throwBtn").style.display="none";}
+function start(){reset();document.getElementById("menu").style.display="none";document.getElementById("end").style.display="none";document.getElementById("throwBtn").style.display="block";}
+document.getElementById("startBtn").addEventListener("click",start);
+document.getElementById("againBtn").addEventListener("click",start);
+reset();over=true;requestAnimationFrame(tick);
+})();
+</script>
+<script type="module" data-dd-game="bolt-toss" data-dd-title="Bolt Toss" src="../assets/dd-game-server.js?v=2026122923"></script>
+</body>
+</html>
