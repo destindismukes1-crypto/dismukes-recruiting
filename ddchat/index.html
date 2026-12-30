@@ -149,6 +149,10 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    on screen. This bar sticks under the top bar, thumb-sized,
    always there while the chat is open. */
 .chatbackbar{position:sticky;top:66px;z-index:25;background:var(--dark);padding:6px 0 8px;}
+/* Dec 30, 2026: the CALL/VIDEO row rides inside the back bar
+   (see the markup note in #scr-chat) — snug margins so the
+   pinned header stays two thumb rows, no more. */
+.chatbackbar .callrow{margin:8px 0 2px;}
 /* Dec 28, 2026: ONE back button per room (his no-doubles law).
    The thread head carried its own small BACK beside the big
    top BACK bar from 2706 — the head one is retired; the bar
@@ -163,10 +167,11 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    padding, a line-height with room in it, and flex centering,
    so the whole word always renders. */
 /* Dec 29, 2026 (Destin, final word): the call buttons are big
-   PICTURE-ONLY buttons on their own row under the name — half
-   the row each, no lettering. This rule used to size them as
-   small header chips (flex:0 0 auto); that squeeze is exactly
-   what hid them on his phone. */
+   PICTURE-ONLY buttons — half the row each, no lettering. This
+   rule used to size them as small header chips (flex:0 0 auto);
+   that squeeze is exactly what hid them on his phone.
+   Dec 30, 2026: the row itself moved into the sticky back bar
+   (the flow position scrolled off the top of real threads). */
 #callBtn,#videoBtn{flex:1 1 0;display:flex;align-items:center;justify-content:center;
   min-height:58px;padding:6px;font-size:31px;line-height:1;
   border-radius:16px;border:1px solid var(--line);cursor:pointer;}
@@ -302,9 +307,12 @@ body:not(.signedin) .ddhs-strip{display:none!important}
 .hookline{text-align:center;font-size:21px;font-weight:900;color:#fff;line-height:1.25;margin:0 0 4px}
 .hookdoors{margin:12px 0 6px}
 .hookdoors .btn{font-size:15px;padding:13px 2px}
-/* Dec 29, 2026 (Destin, final word): CALL and VIDEO live on
-   their own row under the name in a chat — big PICTURE-ONLY
-   buttons, no lettering, never squeezed off the screen. */
+/* Dec 29, 2026 (Destin, final word): CALL and VIDEO are big
+   PICTURE-ONLY buttons, no lettering, never squeezed off the
+   screen. Dec 30, 2026: their row rides inside the sticky back
+   bar — in the flow under the name, renderChat's scroll-to-
+   bottom buried them thousands of pixels up in any real talk
+   (measured, see the #scr-chat markup note). */
 .callrow{display:flex;gap:10px;margin:0 0 10px}
 .callrow button{flex:1 1 0;height:58px;font-size:31px;line-height:1;border-radius:16px;background:var(--card2);border:1px solid var(--line);cursor:pointer}
 .callrow button:active{transform:scale(.96)}
@@ -808,7 +816,23 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
 
   <!-- ============ CHAT ============ -->
   <section class="screen" id="scr-chat">
-    <div class="chatbackbar"><button class="backbtn" id="chatBackTop">← BACK TO MY PEOPLE</button></div>
+    <!-- Dec 30, 2026 (Destin, live call): "When you go to click
+         on somebody to call or text in DD Chat, it's fucked up.
+         You don't have the damn call button nor the video chat
+         button on top." He was right. The buttons sat in the
+         flow under the name head, and renderChat() scrolls every
+         opened thread to the bottom — measured in the rig with
+         a 40-message talk: the buttons landed 2,840px ABOVE the
+         screen. Invisible in any real conversation. The short/
+         empty threads the Dec 29 rig walked never scrolled, so
+         it passed them there. FIX: the call row now rides INSIDE
+         this sticky back bar — the one part of the chat screen
+         that never leaves the top — so CALL and VIDEO are pinned
+         on top of every conversation, at any scroll depth,
+         always visible without scrolling. -->
+    <div class="chatbackbar"><button class="backbtn" id="chatBackTop">← BACK TO MY PEOPLE</button>
+    <div class="callrow"><button id="callBtn" aria-label="Voice call">📞</button><button id="videoBtn" aria-label="Video call">🎥</button></div>
+    </div>
     <!-- Dec 27, 2026 geometry fix (stamp 2026122708): everything
          under the BACK bar rides in .chatbody. The composer's sticky
          containing block is its nearest block ancestor — as a direct
@@ -834,16 +858,12 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
            damn chat box to type and send." The phrase chips and
            READ IT ALL came off this screen and stay off. -->
     </div>
-    <!-- Dec 29, 2026 (Destin, FINAL word, reconciling his two
-         orders): CALL and VIDEO are back — as big PICTURE-ONLY
-         buttons on their own row under the name, no lettering
-         on them, always fully visible at phone width. What he
-         killed was the lettering and the extras, not the
-         calling — he complained three times tonight that he
-         could not see the call button. The handlers never left
-         (onId callBtn/videoBtn → startCall); the call machinery
-         (call.html / ddcall.js) was never touched. -->
-    <div class="callrow"><button id="callBtn" aria-label="Voice call">📞</button><button id="videoBtn" aria-label="Video call">🎥</button></div>
+    <!-- The CALL / VIDEO row moved up into the sticky back bar
+         Dec 30, 2026 (see the note there) — in the flow here it
+         scrolled thousands of pixels off the top of any real
+         thread. The handlers never left (onId callBtn/videoBtn
+         → startCall); the call machinery (call.html / ddcall.js)
+         was never touched. -->
     <div id="msgs"></div>
     <div class="empty hidden" id="chatEmpty">
       <div class="eart">💬</div>
@@ -3550,8 +3570,9 @@ function callJoinFromPreview(show){
       { showVideo: show, previewStream: ps, quality: callUi.quality });
   }
 }
-/* The CALL / VIDEO buttons left the chat screen Dec 29, 2026
-   (Destin's order). startCall and the call screens stay built. */
+/* The CALL / VIDEO buttons ride in the chat's sticky back bar
+   (Dec 30, 2026 — in the flow they scrolled off the top of any
+   real thread; Destin reported them missing from his phone). */
 onId("callBtn", "click", function(){ startCall("voice"); });
 onId("videoBtn", "click", function(){ startCall("video"); });
 $("callCam").addEventListener("click", function(){
@@ -5497,6 +5518,6 @@ setTimeout(function(){
 })();
 </script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026123001);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026123002);</script>
 </body>
 </html>
