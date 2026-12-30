@@ -29,11 +29,12 @@
    Flat pieces lying in perspective (rugs, doormats) get the same
    melted layer, warped onto the piece through a triangle-mesh
    homography — the same warp the builders put on them.
-   DOORMAT NOTE: the wide doormat base has landed (realism pass,
-   Dec 29, 2026) and the quad below is fit to it — the print sits
-   in the mat's center panel, warped with the mat's perspective.
-   The throw-blanket box was re-fit to its rebuilt base the same
-   day (the print panel in the room scene). */
+   DOORMAT NOTE: the doormat base was rebuilt twice on Dec 29,
+   2026 — first wide (realism pass), then reference-first with the
+   print as the mat's WHOLE face. The quad below is fit to that
+   final base: the photo covers the whole mat, warped with its
+   perspective. The throw-blanket box was re-fit to its rebuilt
+   base the same day (the print panel in the room scene). */
 (function () {
   'use strict';
 
@@ -70,7 +71,7 @@
     { id: 'throw-pillow', name: 'Throw Pillow',  price: 29.99, base: P + 'throw-pillow-alaska-off-grid.jpg', box: [0.150, 0.210, 0.810, 0.830], rad: 4, melt: 0.62 },
     { id: 'throw-blanket', name: 'Throw Blanket', price: 49.99, base: P + 'throw-blanket-alaska-off-grid.jpg', box: [0.198, 0.267, 0.873, 0.887], rad: 3, melt: 0.62 },
     { id: 'area-rug',     name: 'Area Rug',      price: 54.99, base: P + 'area-rug-alaska-off-grid.jpg',   quad: [[0.262, 0.296], [0.738, 0.296], [0.916, 0.890], [0.084, 0.890]], inset: 0.05, melt: 0.60 },
-    { id: 'doormat',      name: 'Doormat',       price: 29.99, base: P + 'doormat-alaska-off-grid.jpg',    quad: [[0.395, 0.298], [0.605, 0.298], [0.622, 0.748], [0.368, 0.748]], melt: 0.75 },
+    { id: 'doormat',      name: 'Doormat',       price: 29.99, base: P + 'doormat-alaska-off-grid.jpg',    quad: [[0.158, 0.428], [0.893, 0.428], [0.943, 0.902], [0.078, 0.902]], melt: 0.75 },
     { id: 'candle',       name: 'Candle',        price: 19.99, base: P + 'candle-alaska-off-grid.jpg',     box: [0.310, 0.420, 0.690, 0.750], melt: 0.80 },
     { id: 'shower-curtain', name: 'Shower Curtain', price: 59.99, base: P + 'shower-curtain-alaska-off-grid.jpg', box: [0.085, 0.148, 0.915, 0.820], melt: 0.62 },
     { id: 'tapestry',     name: 'Tapestry',      price: 39.99, base: P + 'tapestry-alaska-off-grid.jpg',   box: [0.150, 0.110, 0.850, 0.970], melt: 0.62 },
