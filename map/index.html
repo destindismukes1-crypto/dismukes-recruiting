@@ -20,7 +20,7 @@
 <style>
   * { box-sizing: border-box; }
   body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 130px; }
   h1 { text-align:center; font-size: 42px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
   .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
   h2 { color:#39FF14; font-size: 26px; margin: 32px 0 8px; }
@@ -67,6 +67,25 @@
   .placestrip .ps-detail { font-size:15.5px; margin:4px 0 8px; }
   .placestrip .ps-detail .popbtn { display:block; text-align:center; background:#14532d; color:#fff !important; font-weight:bold; padding:11px 10px; border-radius:10px; text-decoration:none; margin-top:7px; font-size:16px; }
   .placestrip .ps-detail .popbtn.green { background:#39FF14; color:#000 !important; }
+  /* Gap closure: clearance so the fixed bottom bar can never cover the globe or the map */
+  #globeCard { scroll-margin-bottom: 130px; }
+  #mapWrap { scroll-margin-bottom: 130px; }
+  /* Gap closure: search riding ON the globe (top-left, inside the globe box) */
+  #globeSearch { position:absolute; top:10px; left:10px; z-index:960; width:min(330px, 80%); }
+  #globeSearch input[type="text"] { width:100%; padding:12px 14px; border:2px solid #39FF14; border-radius:24px; background:rgba(5,10,5,.92); color:#fff; font-size:17px; font-family:inherit; box-shadow:0 3px 12px rgba(0,0,0,.55); }
+  #globeSearch input[type="text"]:focus { outline:3px solid #FF6A00; }
+  #gSug { margin-top:6px; background:rgba(8,14,8,.97); border:2px solid #39FF14; border-radius:12px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.6); }
+  #gSug .gsug-row { padding:11px 13px; font-size:16px; color:#fff; cursor:pointer; line-height:1.3; }
+  #gSug .gsug-row + .gsug-row { border-top:1px solid #1d331d; }
+  #gSug .gsug-row:hover, #gSug .gsug-row:active { background:#14532d; }
+  /* Gap closure: the honest imagery note — one slim line on the globe, never a panel */
+  #globeSlowNote { position:absolute; top:64px; left:10px; right:10px; z-index:955; background:rgba(40,26,4,.95); border:2px solid #FF6A00; color:#fff; border-radius:10px; padding:8px 12px; font-size:15.5px; line-height:1.35; box-shadow:0 4px 14px rgba(0,0,0,.55); }
+  #globeSlowNote button { background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:6px 10px; font-size:14.5px; cursor:pointer; font-family:inherit; margin-left:8px; white-space:nowrap; }
+  /* Gap closure: on-globe controls — right side, clear of the bottom strip */
+  #globeCtl { position:absolute; right:10px; top:50%; transform:translateY(-50%); z-index:960; display:flex; flex-direction:column; gap:8px; }
+  #globeCtl button { width:44px; height:44px; border-radius:50%; border:2px solid #39FF14; background:rgba(5,10,5,.88); color:#fff; font-size:20px; font-weight:bold; cursor:pointer; font-family:inherit; line-height:1; box-shadow:0 3px 10px rgba(0,0,0,.55); padding:0; }
+  #globeCtl button.on { background:#39FF14; color:#000; }
+  #globeCtl button:active { background:#14532d; }
   #dropStage { position:relative; }
   #dropImg { width:100%; display:block; border-radius:10px; background:#111; min-height:180px; }
   #dropDD { position:absolute; left:10px; bottom:10px; width:96px; text-align:center; pointer-events:none; }
@@ -116,10 +135,23 @@
 
   <div class="card" id="globeCard">
     <h2>🌍 Spin the Earth</h2>
-    <p>This is DD Earth from space — the real Earth, in satellite pictures. <strong>Drag to spin it. Pinch or scroll to zoom.</strong> The green pins are our job cities and the gold star is home. Tap a pin, or search a place below, and DD Earth flies you down to it. Ready for streets? Tap <strong>SEE THE MAP</strong>. Want to stand on the street itself? Tap <strong>DROP IN AS DD</strong>.</p>
+    <p>This is DD Earth from space — the real Earth, in satellite pictures. <strong>Drag to spin it. Pinch or scroll to zoom.</strong> The green pins are our job cities and the gold star is home. Tap a pin, or search a place right on the Earth, and DD Earth flies you down to it. Ready for streets? Tap <strong>SEE THE MAP</strong>. Want to stand on the street itself? Tap <strong>DROP IN AS DD</strong>.</p>
     <p><strong>One finger spins the Earth. Two fingers zoom.</strong> That's the rule here — a one-finger drag never zooms on you. And tapping a pin never throws a big panel over the Earth: a small card slides up at the bottom with the name and the next step, and the Earth stays right where you can see it. Tap the ✕ and it's gone.</p>
+    <p>Buttons ride on the Earth itself: <strong>+ / −</strong> zoom, <strong>🧭</strong> north up, <strong>3D</strong> tilt, <strong>🏠</strong> back to the whole Earth. Zoom has a floor and a ceiling, so one wild scroll can never fling you off the planet with no way back.</p>
     <div class="mapwrap" id="globeWrap">
       <div id="ddglobe" aria-label="DD Earth 3D globe"></div>
+      <div id="globeSearch">
+        <input type="text" id="gq" placeholder="🔎 Search a place on the Earth…" autocomplete="off" aria-label="Search a place on the Earth">
+        <div id="gSug" style="display:none;"></div>
+      </div>
+      <div id="globeSlowNote" style="display:none;">🛰️ <span id="globeSlowText">The Earth pictures are loading slow on this connection — the map below does everything.</span><button type="button" id="globeSlowBtn">SEE THE MAP ↓</button></div>
+      <div id="globeCtl" style="display:none;">
+        <button type="button" id="gcZoomIn" aria-label="Zoom in">+</button>
+        <button type="button" id="gcZoomOut" aria-label="Zoom out">−</button>
+        <button type="button" id="gcNorth" aria-label="North up">🧭</button>
+        <button type="button" id="gcTilt" aria-label="Tilt the view">3D</button>
+        <button type="button" id="gcHome" aria-label="Back to the whole Earth">🏠</button>
+      </div>
       <div class="placestrip" id="globeStrip" style="display:none;"></div>
     </div>
     <p class="note" id="globeFallback" style="display:none;">Your phone couldn't start the 3D Earth, so the regular map below is carrying the load — every bit of DD Earth still works there.</p>
@@ -132,10 +164,11 @@
   </div>
 
   <div class="card">
-    <h2>🔎 Find a place</h2>
+    <h2>🔎 Find a place on the map</h2>
     <label for="q">Address or town</label>
     <input type="text" id="q" placeholder="Try: Morristown, TN — or any address" autocomplete="off">
     <button type="button" class="bigbtn" id="searchBtn">FLY THERE</button>
+    <p class="note">This search flies the street map below. The Earth up top has its own search, right on the globe — one search for each view.</p>
     <p class="status" id="searchStatus" role="status" aria-live="polite"></p>
     <div id="nearBox" style="display:none;">
       <h2 style="margin-top:10px;">What's ours near there</h2>
@@ -244,6 +277,12 @@
       <p>The road service didn't answer just now, so here's the honest hand-off — the same start and destination, opened in your maps app:</p>
       <a class="bigbtn outline" id="mapsAppLink2" href="#" target="_blank" rel="noopener">OPEN IN YOUR MAPS APP</a>
     </div>
+  </div>
+
+  <div class="card b">
+    <h2>🦅 Hawk Hunt — our walking game</h2>
+    <p>DD's Hawks are hiding at real public places near you — parks, libraries, landmarks. Open the hunt, walk, and DD calls you in with his own voice. Reach a Hawk and it joins your Roost. Walking only, and your location never leaves your phone.</p>
+    <a class="bigbtn orange" href="/hawk-hunt/">🦅 PLAY HAWK HUNT</a>
   </div>
 
   <div class="card">
@@ -358,6 +397,7 @@ function buildStrip(el){
   row.appendChild(st.main); row.appendChild(st.more);
   el.appendChild(top); el.appendChild(st.kind); el.appendChild(st.detail); el.appendChild(row);
   st.x.addEventListener("click", function(ev){ if (ev && ev.stopPropagation) ev.stopPropagation(); el.style.display = "none"; });
+  document.addEventListener("keydown", function(e){ if (e && e.key === "Escape") el.style.display = "none"; });
   st.more.addEventListener("click", function(ev){
     if (ev && ev.stopPropagation) ev.stopPropagation();
     var open = st.detail.style.display !== "none";
@@ -415,33 +455,38 @@ function nearestCities(lat, lon){
   return CITIES.map(function(c){ return { c: c, mi: havMi(lat, lon, c.lat, c.lon) }; })
     .sort(function(a, b){ return a.mi - b.mi; }).slice(0, 3);
 }
+/* One "what's ours near there" fill, shared by both searches (the globe's
+   own search up top and the map search card) so the doors never disagree. */
+function showNear(p){
+  searchedPlace = p;
+  var near = nearestCities(p.lat, p.lon);
+  $("nearList").innerHTML = near.map(function(n){
+    var door = n.c.slug ? ("/jobs-in/" + n.c.slug + "/") : "/join/";
+    return "<p>📍 <b>" + esc(n.c.c) + ", " + esc(n.c.s) + "</b> — about " + (n.mi < 10 ? n.mi.toFixed(1) : Math.round(n.mi)) + " mi away · " + n.c.n + (n.c.n === 1 ? " posting" : " postings") + " on the board · <a href=\"" + door + "\">see the work</a></p>";
+  }).join("");
+  $("nearBox").style.display = "block";
+}
+window.__showNear = showNear;
 $("searchBtn").addEventListener("click", function(){
   var q = $("q").value.trim();
   if (!q) { $("searchStatus").textContent = "Type an address or a town first."; return; }
   $("searchStatus").textContent = "Looking…";
   geocode(q).then(function(p){
     if (!p) { $("searchStatus").textContent = "Couldn't find that place. Try a town and state, like “Morristown, TN.”"; return; }
-    searchedPlace = p;
+    /* This card is the MAP's search now — the globe has its own, on the globe.
+       One search door per view, no duplicates. */
     $("searchStatus").textContent = "Found: " + p.label;
-    var flewGlobe = !!(window.__ddGlobeFly && window.__ddGlobeFly(p.lat, p.lon, p.label));
-    if (!flewGlobe) {
-      if (searchMarker) map.removeLayer(searchMarker);
-      searchMarker = L.marker([p.lat, p.lon]).addTo(map).on("click", function(){
-        openMapPlace({
-          name: p.label, kind: "📍 The place you searched",
-          mainLabel: "🧭 DIRECTIONS TO THIS PLACE",
-          mainFn: function(){ setDest(p.lat, p.lon, p.label); },
-          detail: "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + p.lat + "," + p.lon + ",'" + esc(p.label) + "');return false;\">🤠 DROP IN AS DD</a>"
-        });
+    if (searchMarker) map.removeLayer(searchMarker);
+    searchMarker = L.marker([p.lat, p.lon]).addTo(map).on("click", function(){
+      openMapPlace({
+        name: p.label, kind: "📍 The place you searched",
+        mainLabel: "🧭 DIRECTIONS TO THIS PLACE",
+        mainFn: function(){ setDest(p.lat, p.lon, p.label); },
+        detail: "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + p.lat + "," + p.lon + ",'" + esc(p.label) + "');return false;\">🤠 DROP IN AS DD</a>"
       });
-      map.flyTo([p.lat, p.lon], 10, { duration: 1.4 });
-    }
-    var near = nearestCities(p.lat, p.lon);
-    $("nearList").innerHTML = near.map(function(n){
-      var door = n.c.slug ? ("/jobs-in/" + n.c.slug + "/") : "/join/";
-      return "<p>📍 <b>" + esc(n.c.c) + ", " + esc(n.c.s) + "</b> — about " + (n.mi < 10 ? n.mi.toFixed(1) : Math.round(n.mi)) + " mi away · " + n.c.n + (n.c.n === 1 ? " posting" : " postings") + " on the board · <a href=\"" + door + "\">see the work</a></p>";
-    }).join("");
-    $("nearBox").style.display = "block";
+    });
+    map.flyTo([p.lat, p.lon], 10, { duration: 1.4 });
+    showNear(p);
   }).catch(function(){ $("searchStatus").textContent = "The map lookup didn't answer. Try again in a moment."; });
 });
 $("q").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("searchBtn").click(); } });
@@ -510,6 +555,8 @@ function showRoute(route, a, b){
   if (routeLine) map.removeLayer(routeLine);
   routeLine = L.polyline(routeCoords, { color: "#39FF14", weight: 6, opacity: 0.9 }).addTo(map);
   map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+  /* The same road rides the Earth too, when the globe is running. */
+  if (window.__globeRoute) window.__globeRoute(routeCoords);
   $("routeSummary").innerHTML = "<b>" + fmtDist(route.distance) + "</b> · about <b>" + fmtDur(route.duration) + "</b> of driving<br><span style=\"font-size:16px;\">From " + esc(a.label) + " to " + esc(b.label) + ".</span>";
   $("turnList").innerHTML = routeSteps.filter(function(s){ return s.distance > 0 || s.maneuver.type === "depart" || s.maneuver.type === "arrive"; }).map(function(s){
     return "<li>" + esc(stepText(s)) + (s.distance > 0 ? " <span class=\"td\">" + fmtDist(s.distance) + "</span>" : "") + "</li>";
@@ -872,7 +919,7 @@ function maybeEntertain(d, pos){
    load; no street photos near a spot → DD says so plain. Nothing is faked. */
 (function(){
 "use strict";
-var G = { viewer: null, ready: false, place: null, satLayer: null, streetLayer: null, labelLayer: null, pin: null, spin: true, lastTick: 0 };
+var G = { viewer: null, ready: false, place: null, placeCfg: null, satLayer: null, streetLayer: null, labelLayer: null, pin: null, spin: true, lastTick: 0, routeEnt: null, tilted: false };
 function $(id){ return document.getElementById(id); }
 function stopSpin(){ G.spin = false; }
 function globeFallback(){
@@ -887,6 +934,7 @@ function webglOK(){
 }
 function setGlobePlace(place, cfg){
   G.place = place;
+  G.placeCfg = cfg || null;
   if (G.strip && cfg && window.__showStrip) window.__showStrip(G.strip, cfg);
 }
 function globeCityCfg(c){
@@ -903,12 +951,13 @@ function initGlobe(){
   if (!window.Cesium || !webglOK()) { globeFallback(); return; }
   var Cesium = window.Cesium;
   try {
+    var satProvider = new Cesium.UrlTemplateImageryProvider({
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      credit: new Cesium.Credit("Esri, Maxar, Earthstar Geographics"),
+      maximumLevel: 18
+    });
     var viewer = new Cesium.Viewer("ddglobe", {
-      imageryProvider: new Cesium.UrlTemplateImageryProvider({
-        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-        credit: new Cesium.Credit("Esri, Maxar, Earthstar Geographics"),
-        maximumLevel: 18
-      }),
+      imageryProvider: satProvider,
       terrainProvider: new Cesium.EllipsoidTerrainProvider(),
       baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
       navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
@@ -931,28 +980,80 @@ function initGlobe(){
     ctl.rotateEventTypes = [Cesium.CameraEventType.LEFT_DRAG];
     ctl.zoomEventTypes = [Cesium.CameraEventType.WHEEL, Cesium.CameraEventType.PINCH];
     if (viewer.canvas && viewer.canvas.style) viewer.canvas.style.touchAction = "none";
+    /* Zoom can never fling the camera to a sliver or out past the Earth:
+       a hard floor (street level) and ceiling (just past the opening view),
+       softened wheel/pinch steps, and a gentle glide when a spin lets go.
+       The 🏠 button is always the way home. */
+    ctl.minimumZoomDistance = 250;
+    ctl.maximumZoomDistance = 26000000;
+    ctl.inertiaSpin = 0.85;
+    ctl.inertiaZoom = 0.6;
+    if ("zoomFactor" in ctl) ctl.zoomFactor = 1.5;
     viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(-96, 38.5, 19000000) });
     G.satLayer = viewer.imageryLayers.get(0);
-    G.labelLayer = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+    var labelProvider = new Cesium.UrlTemplateImageryProvider({
       url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
       credit: new Cesium.Credit("Esri"),
       maximumLevel: 18
-    }));
-    G.streetLayer = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+    });
+    G.labelLayer = viewer.imageryLayers.addImageryProvider(labelProvider);
+    var streetProvider = new Cesium.UrlTemplateImageryProvider({
       url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       credit: new Cesium.Credit("© OpenStreetMap contributors"),
       maximumLevel: 19
-    }));
+    });
+    G.streetLayer = viewer.imageryLayers.addImageryProvider(streetProvider);
     G.streetLayer.show = false;
-    /* The same 59 real job cities + HQ that ride the 2D map */
+    /* The same 59 real job cities that ride the 2D map — but pinned for a
+       globe: big enough to tap where it counts (~27px at city range), and
+       CLUSTERED — from space they bunch into counted clusters, and as you
+       zoom in they spread into single pins. HQ rides outside the cluster
+       source (added below) so the gold star is always itself. If clustering
+       can't start on some browser, the pins fall back to plain entities —
+       the globe never breaks over a pin style. */
     var green = Cesium.Color.fromCssColorString("#39FF14");
     var dark = Cesium.Color.fromCssColorString("#062b06");
+    var cityEnts = viewer.entities;
+    try {
+      var cds = new Cesium.CustomDataSource("dd-job-cities");
+      viewer.dataSources.add(cds);
+      if (cds.clustering) {
+        cds.clustering.enabled = true;
+        cds.clustering.pixelRange = 60;
+        cds.clustering.minimumClusterSize = 3;
+        cds.clustering.clusterEvent.addEventListener(function(clustered, cluster){
+          try {
+            if (cluster.billboard) cluster.billboard.show = false;
+            if (cluster.point) {
+              cluster.point.show = true;
+              cluster.point.pixelSize = 26;
+              cluster.point.color = green;
+              cluster.point.outlineColor = dark;
+              cluster.point.outlineWidth = 2;
+            }
+            if (cluster.label) {
+              cluster.label.show = true;
+              cluster.label.text = String(clustered.length);
+              cluster.label.font = "bold 13px Georgia, serif";
+              cluster.label.fillColor = Cesium.Color.fromCssColorString("#062b06");
+              cluster.label.outlineColor = Cesium.Color.WHITE;
+              cluster.label.outlineWidth = 3;
+              cluster.label.style = Cesium.LabelStyle.FILL_AND_OUTLINE;
+              cluster.label.horizontalOrigin = Cesium.HorizontalOrigin.CENTER;
+              cluster.label.verticalOrigin = Cesium.VerticalOrigin.CENTER;
+              cluster.label.disableDepthTestDistance = Number.POSITIVE_INFINITY;
+            }
+          } catch (e) {}
+        });
+      }
+      cityEnts = cds.entities;
+    } catch (e) { cityEnts = viewer.entities; }
     CITIES.forEach(function(c, i){
-      viewer.entities.add({
+      cityEnts.add({
         name: c.c + ", " + c.s,
         position: Cesium.Cartesian3.fromDegrees(c.lon, c.lat),
-        point: { pixelSize: 11, color: green, outlineColor: dark, outlineWidth: 2,
-                 scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.5, 2.5e7, 0.65) },
+        point: { pixelSize: 13, color: green, outlineColor: dark, outlineWidth: 2,
+                 scaleByDistance: new Cesium.NearFarScalar(1.5e6, 2.1, 2.5e7, 0.95) },
         properties: { kind: "city", idx: i }
       });
     });
@@ -966,15 +1067,21 @@ function initGlobe(){
                scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.5e7, 0.0) },
       properties: { kind: "hq" }
     });
-    /* Tap a pin → the small bottom card slides up; the Earth stays visible */
+    /* Tap a pin → the small bottom card slides up; the Earth stays visible.
+       Tap a cluster → fly closer so the pins spread. Tap empty Earth →
+       the card goes away. A drag never lands here (Cesium only calls it a
+       click when the press barely moved), so the card stays put while the
+       Earth spins — exactly as ordered. */
     var handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     handler.setInputAction(function(m){
       stopSpin();
       var picked = viewer.scene.pick(m.position);
-      if (Cesium.defined(picked) && picked.id && picked.id.properties && picked.id.properties.kind) {
-        var kind = picked.id.properties.kind.getValue();
+      var ent = (Cesium.defined(picked) && picked.id) ? picked.id : null;
+      function propVal(p){ return (p && p.getValue) ? p.getValue() : p; }
+      if (ent && ent.properties && ent.properties.kind) {
+        var kind = propVal(ent.properties.kind);
         if (kind === "city") {
-          var c = CITIES[picked.id.properties.idx.getValue()];
+          var c = CITIES[propVal(ent.properties.idx)];
           setGlobePlace({ lat: c.lat, lon: c.lon, label: c.c + ", " + c.s }, globeCityCfg(c));
         } else if (kind === "hq") {
           setGlobePlace({ lat: HQ.lat, lon: HQ.lon, label: HQ.label }, {
@@ -986,8 +1093,28 @@ function initGlobe(){
               "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + HQ.lat + "," + HQ.lon + ",'Home Office — Morristown, TN');return false;\">🤠 DROP IN AS DD</a>" +
               "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + HQ.lat + "," + HQ.lon + ",'Home Office — Morristown, TN');return false;\">🧭 DIRECTIONS HERE</a>"
           });
+        } else if (kind === "pin") {
+          if (G.placeCfg && window.__showStrip && G.strip) window.__showStrip(G.strip, G.placeCfg);
         }
+        return;
       }
+      if (ent && ent.position) {
+        /* A cluster of pins: one tap flies closer so they spread apart. */
+        try {
+          var pos = ent.position.getValue ? ent.position.getValue(viewer.clock.currentTime) : ent.position;
+          var carto = Cesium.Cartographic.fromCartesian(pos);
+          var camC = Cesium.Cartographic.fromCartesian(viewer.camera.position);
+          var targetH = Math.max(700, Math.round((camC.height || 45000) / 3.5));
+          viewer.camera.flyTo({
+            destination: Cesium.Cartesian3.fromDegrees(Cesium.Math.toDegrees(carto.longitude), Cesium.Math.toDegrees(carto.latitude), targetH),
+            orientation: { heading: viewer.camera.heading, pitch: viewer.camera.pitch, roll: 0 },
+            duration: 1.1
+          });
+        } catch (e) {}
+        return;
+      }
+      /* Empty Earth: the small card goes away, the globe stays. */
+      if (G.strip) G.strip.el.style.display = "none";
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
     /* A slow spin until the first touch — the Google Earth hello */
     viewer.clock.onTick.addEventListener(function(){
@@ -1002,50 +1129,257 @@ function initGlobe(){
     ["pointerdown", "wheel", "touchstart"].forEach(function(ev){
       viewer.canvas.addEventListener(ev, stopSpin, { passive: true });
     });
+    /* ============ IMAGERY GATE ============
+       The Google Earth comparison caught a browser where this globe stood
+       SOLID BLUE with labels only — no satellite texture at any zoom — while
+       the 2D map rendered fine. From this seat the tiles themselves are
+       proven healthy: every level the globe requests (z0–z12 sampled)
+       answers HTTP 200 image/jpeg with Access-Control-Allow-Origin: * for
+       this origin, so the wiring and the tile service are right; the failure
+       lived in that browser's WebGL/texture path and could not be reproduced
+       here (no browser can start in this seat at all). Either way, the
+       visitor gets protected: probe the very tiles the globe is painted
+       from. If they don't come back, one slim line on the globe says the
+       pictures are loading slow and points at the map — a blue disc is
+       never dressed up as satellite Earth. */
+    var imgWatch = { satOK: null, streetOK: null, errors: 0, settled: false };
+    [satProvider, labelProvider, streetProvider].forEach(function(p){
+      if (p && p.errorEvent && p.errorEvent.addEventListener) p.errorEvent.addEventListener(function(){ imgWatch.errors++; });
+    });
+    function probeImg(url, cb){
+      var done = false, im = new Image();
+      var finish = function(ok){ if (!done) { done = true; cb(ok); } };
+      im.onload = function(){ finish(true); };
+      im.onerror = function(){ finish(false); };
+      setTimeout(function(){ finish(false); }, 7000);
+      try { im.crossOrigin = "anonymous"; } catch (e) {}
+      im.src = url;
+    }
+    function tileXY(lat, lon, z){
+      var n = Math.pow(2, z);
+      var x = Math.floor((lon + 180) / 360 * n);
+      var latR = lat * Math.PI / 180;
+      var y = Math.floor((1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2 * n);
+      return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
+    }
+    function showSlowNote(kind){
+      var t = $("globeSlowText");
+      if (t) t.textContent = kind === "street"
+        ? "The street pictures are loading slow on this connection — the map below does everything."
+        : "The Earth pictures are loading slow on this connection — the map below does everything.";
+      var n = $("globeSlowNote"); if (n) n.style.display = "block";
+    }
+    function hideSlowNote(){ var n = $("globeSlowNote"); if (n) n.style.display = "none"; }
+    function probeStreet(){
+      var xy = tileXY(HQ.lat, HQ.lon, 12);
+      probeImg("https://tile.openstreetmap.org/12/" + xy.x + "/" + xy.y + ".png", function(ok){
+        imgWatch.streetOK = ok;
+        if (!ok && G.streetLayer && G.streetLayer.show) showSlowNote("street");
+      });
+    }
+    function checkImagery(){
+      var xy = tileXY(HQ.lat, HQ.lon, 12);
+      probeImg("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/12/" + xy.y + "/" + xy.x, function(ok){
+        imgWatch.satOK = ok;
+        if (!ok) showSlowNote("sat");   /* fast-fail: the tile path itself is down */
+      });
+      probeStreet();
+      var polls = 0;
+      var iv = setInterval(function(){
+        polls++;
+        var tilesDone = false;
+        try { tilesDone = !!(viewer.scene.globe && viewer.scene.globe.tilesLoaded); } catch (e) {}
+        if (imgWatch.satOK && tilesDone) { imgWatch.settled = true; hideSlowNote(); clearInterval(iv); return; }
+        if (polls >= 8) {
+          clearInterval(iv);
+          if (imgWatch.satOK === false) showSlowNote("sat");
+          else if (imgWatch.satOK === null && imgWatch.errors > 0) showSlowNote("sat");
+          else if (imgWatch.satOK) imgWatch.settled = true; /* tiles answer; the globe is still settling */
+        }
+      }, 1000);
+    }
+    checkImagery();
+    var slowBtn = $("globeSlowBtn");
+    if (slowBtn) slowBtn.addEventListener("click", function(){ var mm = $("ddearth"); if (mm) mm.scrollIntoView({ behavior: "smooth" }); });
+
+    /* ============ ON-GLOBE CONTROLS ============
+       Google-sized buttons riding on the Earth itself: + / − zoom,
+       🧭 north up, 3D tilt, 🏠 the whole Earth again. Right side, clear
+       of the bottom strip and the search. */
+    var ctlEl = $("globeCtl"); if (ctlEl) ctlEl.style.display = "flex";
+    function camHeight(){ try { return Cesium.Cartographic.fromCartesian(viewer.camera.position).height || 45000; } catch (e) { return 45000; } }
+    function flyCam(height, heading, pitch, dur){
+      try {
+        var cc = Cesium.Cartographic.fromCartesian(viewer.camera.position);
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(Cesium.Math.toDegrees(cc.longitude), Cesium.Math.toDegrees(cc.latitude), height),
+          orientation: { heading: heading, pitch: pitch, roll: 0 },
+          duration: dur == null ? 0.7 : dur
+        });
+      } catch (e) {}
+    }
+    $("gcZoomIn").addEventListener("click", function(){ stopSpin(); flyCam(Math.max(250, Math.round(camHeight() * 0.55)), viewer.camera.heading, viewer.camera.pitch); });
+    $("gcZoomOut").addEventListener("click", function(){ stopSpin(); flyCam(Math.min(26000000, Math.round(camHeight() * 1.8)), viewer.camera.heading, viewer.camera.pitch); });
+    $("gcNorth").addEventListener("click", function(){ stopSpin(); flyCam(camHeight(), 0, viewer.camera.pitch); });
+    $("gcTilt").addEventListener("click", function(){
+      stopSpin();
+      G.tilted = !G.tilted;
+      this.className = G.tilted ? "on" : "";
+      flyCam(camHeight(), viewer.camera.heading, Cesium.Math.toRadians(G.tilted ? -45 : -90), 0.9);
+    });
+    $("gcHome").addEventListener("click", function(){
+      stopSpin();
+      G.tilted = false;
+      var tb = $("gcTilt"); if (tb) tb.className = "";
+      try {
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(-96, 38.5, 19000000),
+          orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
+          duration: 1.6
+        });
+      } catch (e) {}
+    });
+
+    /* ============ SEARCH ON THE GLOBE ============
+       Type on the Earth, suggestions land while you type, tap one and
+       watch the flight. Arrival opens the small bottom card — and its one
+       big button is DIRECTIONS, so a search result sets the destination
+       by itself now; no pin tap needed. SEE THE MAP rides in the card's
+       More, and the "what's ours near there" doors fill in below. */
+    var gq = $("gq"), gSug = $("gSug"), gToken = 0, gResults = [], gDeb = null;
+    function altFor(r){
+      if (r && r.boundingbox && r.boundingbox.length === 4) {
+        var s = parseFloat(r.boundingbox[0]), n = parseFloat(r.boundingbox[1]), w = parseFloat(r.boundingbox[2]), e = parseFloat(r.boundingbox[3]);
+        var midLat = (s + n) / 2 * Math.PI / 180;
+        var dy = (n - s) * 111320, dx = (e - w) * 111320 * Math.cos(midLat);
+        var diag = Math.sqrt(dx * dx + dy * dy);
+        return Math.max(300, Math.min(60000, Math.round(diag * 1.6)));
+      }
+      var t = (r && r.type) || "";
+      if (/house|address|building|residential|postcode/.test(t)) return 500;
+      if (/city|town|village|hamlet|suburb|county|administrative/.test(t)) return 40000;
+      return 20000;
+    }
+    function hideSug(){ if (gSug) { gSug.style.display = "none"; gSug.innerHTML = ""; } gResults = []; }
+    function pickResult(r){
+      var lat = parseFloat(r.lat), lon = parseFloat(r.lon);
+      var label = (r.display_name || "").split(",").slice(0, 3).join(",");
+      gq.value = label;
+      hideSug();
+      if (window.__showNear) window.__showNear({ lat: lat, lon: lon, label: label });
+      window.__ddGlobeFly(lat, lon, label, altFor(r));
+    }
+    function runGSug(q, autoPick){
+      var tk = ++gToken;
+      fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&q=" + encodeURIComponent(q))
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if (tk !== gToken) return;
+          gResults = (d || []).filter(function(r){ return r && r.lat && r.lon; });
+          if (!gResults.length) { hideSug(); return; }
+          if (autoPick) { pickResult(gResults[0]); return; }
+          gSug.innerHTML = gResults.map(function(r, i){
+            return "<div class=\"gsug-row\" data-gi=\"" + i + "\">" + esc((r.display_name || "").split(",").slice(0, 3).join(",")) + "</div>";
+          }).join("");
+          gSug.style.display = "block";
+        })
+        .catch(function(){ if (tk === gToken) hideSug(); });
+    }
+    if (gq) {
+      gq.addEventListener("input", function(){
+        var q = gq.value.trim();
+        if (gDeb) clearTimeout(gDeb);
+        if (q.length < 3) { hideSug(); return; }
+        gDeb = setTimeout(function(){ runGSug(q, false); }, 350);
+      });
+      gq.addEventListener("keydown", function(e){
+        if (e.key === "Enter") { e.preventDefault(); var q = gq.value.trim(); if (q.length >= 3) runGSug(q, true); }
+      });
+    }
+    if (gSug) gSug.addEventListener("click", function(e){
+      var row = (e && e.target && e.target.closest) ? e.target.closest("[data-gi]") : null;
+      if (!row) return;
+      var r = gResults[parseInt(row.getAttribute("data-gi"), 10)];
+      if (r) pickResult(r);
+    });
+
     /* Satellite / Streets skins */
     $("globeSatBtn").addEventListener("click", function(){
       if (!G.ready) return;
       G.satLayer.show = true; G.labelLayer.show = true; G.streetLayer.show = false;
       $("globeSatBtn").className = "bigbtn"; $("globeStreetBtn").className = "bigbtn outline";
       $("globeCap").textContent = "Satellite — the real Earth from above.";
+      if (imgWatch.satOK) hideSlowNote();
+      else if (imgWatch.satOK === false) showSlowNote("sat");
     });
     $("globeStreetBtn").addEventListener("click", function(){
       if (!G.ready) return;
       G.satLayer.show = false; G.labelLayer.show = false; G.streetLayer.show = true;
       $("globeStreetBtn").className = "bigbtn"; $("globeSatBtn").className = "bigbtn outline";
       $("globeCap").textContent = "Streets — the open street map skin.";
+      if (imgWatch.streetOK) hideSlowNote();
+      else if (imgWatch.streetOK === false) showSlowNote("street");
+      else probeStreet();
     });
   } catch (e) { globeFallback(); }
 }
-/* Search flies the globe: animated descent + pin. Returns false when the
-   globe isn't running, so the caller falls back to the 2D map exactly as before. */
-window.__ddGlobeFly = function(lat, lon, label){
+/* Search flies the globe: animated descent + pin, and on arrival the small
+   bottom card opens. Its ONE big button is DIRECTIONS — a search result
+   sets the destination by itself now, no pin tap needed; SEE THE MAP and
+   DROP IN ride in the card's More. Returns false when the globe isn't
+   running, so the caller falls back to the 2D map exactly as before. */
+window.__ddGlobeFly = function(lat, lon, label, alt){
   if (!G.ready || !window.Cesium) return false;
   var Cesium = window.Cesium;
   stopSpin();
+  var targetAlt = (typeof alt === "number" && alt > 0) ? alt : 45000;
   try {
     if (G.pin) { G.pin.position = Cesium.Cartesian3.fromDegrees(lon, lat); G.pin.show = true; }
     else {
       G.pin = G.viewer.entities.add({
         position: Cesium.Cartesian3.fromDegrees(lon, lat),
-        point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#FF6A00"), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
+        point: { pixelSize: 17, color: Cesium.Color.fromCssColorString("#FF6A00"), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 },
+        properties: { kind: "pin" }
       });
     }
+    var opened = false;
+    var openStrip = function(){
+      if (opened) return; opened = true;
+      setGlobePlace({ lat: lat, lon: lon, label: label }, {
+        name: label,
+        kind: "📍 The place you searched — from the sky",
+        mainLabel: "🧭 DIRECTIONS HERE",
+        mainFn: function(){ window.__setDest(lat, lon, label); },
+        detail: "<a class=\"popbtn green\" href=\"#\" onclick=\"window.__seeOnMap(" + lat + "," + lon + ",'" + esc(label) + "');return false;\">🗺️ SEE THE MAP</a>" +
+          "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + lat + "," + lon + ",'" + esc(label) + "');return false;\">🤠 DROP IN AS DD</a>"
+      });
+    };
     G.viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(lon, lat, 45000),
-      orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-55), roll: 0 },
-      duration: 2.6
+      destination: Cesium.Cartesian3.fromDegrees(lon, lat, targetAlt),
+      orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(targetAlt <= 1500 ? -60 : -55), roll: 0 },
+      duration: 2.4,
+      complete: openStrip
     });
+    setTimeout(openStrip, 3400); /* if a flight is interrupted, the card still lands */
+    return true;
   } catch (e) { return false; }
-  setGlobePlace({ lat: lat, lon: lon, label: label }, {
-    name: label,
-    kind: "📍 The place you searched — from the sky",
-    mainLabel: "🗺️ SEE THE MAP",
-    mainFn: function(){ window.__seeOnMap(lat, lon, label); },
-    detail: "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + lat + "," + lon + ",'" + esc(label) + "');return false;\">🤠 DROP IN AS DD</a>" +
-      "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + lat + "," + lon + ",'" + esc(label) + "');return false;\">🧭 DIRECTIONS HERE</a>"
-  });
-  return true;
+};
+/* The road, drawn on the Earth too: when directions land on the 2D map,
+   the same green line rides the globe. */
+window.__globeRoute = function(coords){
+  if (!G.ready || !window.Cesium || !coords || !coords.length) return false;
+  var Cesium = window.Cesium;
+  try {
+    var pts = [];
+    coords.forEach(function(p){ pts.push(Cesium.Cartesian3.fromDegrees(p[1], p[0])); });
+    if (G.routeEnt) { G.routeEnt.polyline.positions = pts; G.routeEnt.show = true; }
+    else {
+      G.routeEnt = G.viewer.entities.add({
+        polyline: { positions: pts, width: 5, material: Cesium.Color.fromCssColorString("#39FF14") }
+      });
+    }
+    return true;
+  } catch (e) { return false; }
 };
 /* One tap from the sky to the street map at the same spot — the map answers
    with the same small bottom card, never a big popup */
