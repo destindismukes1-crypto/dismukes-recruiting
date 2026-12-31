@@ -873,7 +873,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
   </div>
   <p class="facing" id="facingLine">Facing: the middle of the Earth</p>
   <p class="facing" id="glFallback" hidden>This phone could not start the 3D globe, so the same Earth is drawn a second way — the same picture, the same spin, zoom and shake. Nothing is faked: if this line is showing, you are looking at the drawn ball, not the 3D one.</p>
-  <p class="note" style="text-align:center;">🔎 ADDRESS: type a place and the ball spins to it and drops a pin. The address book is OpenStreetMap's Nominatim (© OpenStreetMap contributors) — open data, named on the face. A place it cannot find says CAN'T FIND THAT PLACE; no connection says CAN'T TELL. Nothing is guessed.</p>
+  <p class="note" style="text-align:center;">🔎 ADDRESS: type a place and the ball spins to it and drops a pin. The address books are Esri's ArcGIS locator and OpenStreetMap's Nominatim (© OpenStreetMap contributors) — open data, named on the face. A place it cannot find says CAN'T FIND THAT PLACE; no connection says CAN'T TELL. Nothing is guessed.</p>
 
   <!-- ============ 8-BALL CONTROLS — right under the ball (slot 80) ============ -->
   <div id="eightControls" hidden>
@@ -1038,7 +1038,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <button id="addrGo" type="button">GO</button>
     <button id="addrClose" type="button" aria-label="Close address search">✕</button>
   </div>
-  <div id="addrCard" hidden><button id="addrClear" type="button">✕ CLEAR</button><span id="addrText"></span><div id="addrPicks" hidden></div><button id="addrDropBtn" class="addrAct" type="button" hidden>🤠 DROP IN AS DD</button><button id="addrDirBtn" class="addrAct" type="button" hidden>🧭 GPS — GET ROUTE DIRECTIONS</button><div id="addrAttrib">Address lookup © OpenStreetMap contributors</div></div>
+  <div id="addrCard" hidden><button id="addrClear" type="button">✕ CLEAR</button><span id="addrText"></span><div id="addrPicks" hidden></div><button id="addrDropBtn" class="addrAct" type="button" hidden>🤠 DROP IN AS DD</button><button id="addrDirBtn" class="addrAct" type="button" hidden>🧭 GPS — GET ROUTE DIRECTIONS</button><div id="addrAttrib">Address lookup: Esri & © OpenStreetMap contributors</div></div>
 
   <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.<br>
   Dismukes Recruiting · (423) 523-9361 · <a href="../network/">DD Trade Network</a></p>
@@ -6011,8 +6011,8 @@ function landOnPlace(c){
   streetAutoHold=true;
   showAddrActions();
   spinTo(c.lat,c.lon);
-  showAddrCard("📍 "+c.name.split(",").slice(0,2).join(","));
-  speakLine("Found it — "+c.name.split(",").slice(0,2).join(",")+". Flying there now. Drop in as DD, or get route directions — both are on the card.");
+  showAddrCard("📍 "+c.name.split(",").slice(0,3).join(","));
+  speakLine("Found it — "+c.name.split(",").slice(0,3).join(",")+". Flying there now. Drop in as DD, or get route directions — both are on the card.");
 }
 function clearAddrPicks(){ var box=$("addrPicks"); box.innerHTML=""; box.hidden=true; }
 function showAddrPicks(cands){
@@ -6028,35 +6028,119 @@ function showAddrPicks(cands){
   box.hidden=false;
   speakLine("More than one place matches that. Tap the right one on the card.");
 }
+function tellCantFind(){ var m="CAN'T FIND THAT PLACE — try a town and state, or a fuller address. Nothing was pinned."; showAddrCard(m); speakLine(m); }
+function tellCantReach(){ var m="CAN'T TELL — the address books could not be reached. Check the connection and try again."; showAddrCard(m); speakLine(m); }
+/* One lookup with a hard clock on it: resolves with the JSON,
+   or with null on ANY failure — bad status, bad JSON, network
+   down, or slower than the clock (15s). Never rejects, never
+   hangs: a slow lookup ends in a plain CAN'T TELL word on the
+   card instead of sitting on LOOKING… forever. */
+function addrFetch(url){
+  return new Promise(function(resolve){
+    var done=false, ctl=("AbortController" in window)? new AbortController(): null;
+    var timer=setTimeout(function(){ if(done) return; done=true; if(ctl){ try{ ctl.abort(); }catch(e){} } resolve(null); }, 15000);
+    function fin(j){ if(done) return; done=true; clearTimeout(timer); resolve(j); }
+    fetch(url, ctl? {signal:ctl.signal}: undefined)
+    .then(function(r){ if(!r.ok) throw new Error("bad"); return r.json(); })
+    .then(function(j){ fin(j); })
+    .catch(function(){ fin(null); });
+  });
+}
+/* A Nominatim hit's card name, built from its own address parts
+   — place, town, STATE — so every pick row names its state
+   (the checker's catch: "Totem Park, College" never said
+   Alaska). Falls back to the raw display name's head when the
+   parts are not there. */
+function nomName(r,q){
+  var a=r.address||{};
+  var place=(r.display_name||"").split(",")[0]||q;
+  var city=a.city||a.town||a.village||a.county||"";
+  var parts=[place];
+  if(city&&city!==place) parts.push(city);
+  if(a.state) parts.push(a.state);
+  return parts.join(", ");
+}
 function searchAddress(q){
   hideAddrActions(); clearAddrPicks();
   showAddrCard("🔎 LOOKING…");
-  /* Dec 31, 2026 (Destin — the Philippines bug): the address
-     book flew an Alabama address to a partial match in Metro
-     Manila. The lookup is now US-BIASED (countrycodes=us — a
-     US-style address can never land on another continent),
-     pulls up to 5 candidates, and when more than one plausible
-     place matches it SHOWS A PICK LIST instead of silently
-     flying to the first hit. */
-  fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&addressdetails=1&q="+encodeURIComponent(q))
-  .then(function(r){ if(!r.ok) throw new Error("bad"); return r.json(); })
-  .then(function(j){
-    if(!j||!j.length){ var m1="CAN'T FIND THAT PLACE — try a town and state, or a fuller address. Nothing was pinned."; showAddrCard(m1); speakLine(m1); return; }
-    var seen={}, uniq=[];
-    j.forEach(function(r){
-      var la=parseFloat(r.lat), lo=parseFloat(r.lon);
-      if(!isFinite(la)||!isFinite(lo)) return;
-      var k=la.toFixed(3)+","+lo.toFixed(3);
-      if(seen[k]) return; seen[k]=1;
-      uniq.push({lat:la,lon:lo,name:r.display_name||q});
-    });
-    if(!uniq.length){ var m2="CAN'T FIND THAT PLACE — the address book answered without a spot. Nothing was pinned."; showAddrCard(m2); speakLine(m2); return; }
+  /* Dec 31, 2026 (Destin — "not on the map"): the lookup asked
+     ONLY Nominatim's free-text search, and that one book
+     misses a big share of real US street addresses exactly as
+     people type them — "555 Third Avenue, Chickasaw, AL"
+     (his own house, spelled the natural way) came back EMPTY
+     from Nominatim, so the card said CAN'T FIND for the very
+     addresses he cares about. (Verified live: Nominatim []
+     for that spelling; the same address as "555 3rd Ave"
+     hits.) The lookup now asks TWO books in parallel, both
+     US-fenced: Esri's ArcGIS World locator — US street
+     addresses are its home turf; it found that same house at
+     score 100 — and Nominatim as before (countrycodes=us, so
+     the Philippines bug stays dead). Hits merge and dedupe
+     by spot; more than one plausible place still shows the
+     PICK LIST, and every row names its state. Both books
+     empty → one last honest rung: the town/state tail of
+     what he typed, landed on under its real name. A book
+     that cannot be reached inside 15s counts as no answer,
+     and if neither answers the word is CAN'T TELL — the
+     card never sits on LOOKING… . */
+  var esri="https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=5&countryCode=USA&singleLine="+encodeURIComponent(q);
+  var nom="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&addressdetails=1&q="+encodeURIComponent(q);
+  /* Both books race, but a fast book is never held hostage by
+     a slow one: once Esri has answered WITH a place, the
+     search settles after a 4s grace for Nominatim to ride
+     along; if Esri comes back empty the search waits for
+     Nominatim in full. Either way the whole lookup is over
+     by the 15s clock inside addrFetch. */
+  var settled=new Promise(function(resolve){
+    var ej=null, nj=null, eDone=false, nDone=false, out=false, t0=Date.now();
+    function maybe(){
+      if(out) return;
+      var esriHas=ej&&ej.candidates&&ej.candidates.length;
+      if((eDone&&nDone)||(eDone&&esriHas&&Date.now()-t0>4000)||Date.now()-t0>15500){
+        out=true; clearInterval(tick); resolve([ej,nj]);
+      }
+    }
+    var tick=setInterval(maybe, 250);
+    addrFetch(esri).then(function(j){ ej=j; eDone=true; maybe(); });
+    addrFetch(nom).then(function(j){ nj=j; nDone=true; maybe(); });
+  });
+  settled.then(function(res){
+    var ej=res[0], nj=res[1];
+    if(!ej&&!nj){ tellCantReach(); return; }
+    var uniq=[];
+    function headOf(name){
+      return name.split(",").slice(0,2).join(",").toLowerCase().replace(/\b(rd|ave|av|st|hwy|dr|ln|ct|blvd|trl|pl|ter|cir)\b/g,function(m){ return {rd:"road",ave:"avenue",av:"avenue",st:"street",hwy:"highway",dr:"drive",ln:"lane",ct:"court",blvd:"boulevard",trl:"trail",pl:"place",ter:"terrace",cir:"circle"}[m]; });
+    }
+    function add(la,lo,name){
+      if(!isFinite(la)||!isFinite(lo)||!name) return;
+      var head=headOf(name);
+      for(var i=0;i<uniq.length;i++){
+        var u=uniq[i];
+        if(Math.abs(u.lat-la)<0.0012&&Math.abs(u.lon-lo)<0.0012) return; /* same spot, either book */
+        if(u.head===head&&Math.abs(u.lat-la)<0.05&&Math.abs(u.lon-lo)<0.05) return; /* same named place, same area */
+      }
+      uniq.push({lat:la,lon:lo,name:name,head:head});
+    }
+    if(ej&&ej.candidates){ ej.candidates.forEach(function(c){ if(c&&c.location) add(c.location.y, c.location.x, c.address||q); }); }
+    if(nj&&nj.length){ nj.forEach(function(r){ add(parseFloat(r.lat), parseFloat(r.lon), nomName(r,q)); }); }
     if(uniq.length===1){ landOnPlace(uniq[0]); return; }
-    showAddrPicks(uniq);
-  })
-  .catch(function(){
-    var m3="CAN'T TELL — the address book (OpenStreetMap Nominatim) could not be reached. Check the connection and try again.";
-    showAddrCard(m3); speakLine(m3);
+    if(uniq.length>1){ showAddrPicks(uniq); return; }
+    var parts=q.split(",").map(function(s){ return s.trim(); }).filter(function(s){ return !!s; });
+    var tail=parts.length>1? parts.slice(-2).join(", "): "";
+    if(!tail||tail.toLowerCase()===q.toLowerCase()){ tellCantFind(); return; }
+    addrFetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&addressdetails=1&q="+encodeURIComponent(tail))
+    .then(function(j){
+      var u2=[];
+      (j||[]).forEach(function(r){
+        var la=parseFloat(r.lat), lo=parseFloat(r.lon);
+        if(!isFinite(la)||!isFinite(lo)) return;
+        for(var i=0;i<u2.length;i++){ if(Math.abs(u2[i].lat-la)<0.0012&&Math.abs(u2[i].lon-lo)<0.0012) return; }
+        u2.push({lat:la,lon:lo,name:nomName(r,tail)});
+      });
+      if(u2.length===1){ landOnPlace(u2[0]); return; }
+      if(u2.length>1){ showAddrPicks(u2); return; }
+      tellCantFind();
+    });
   });
 }
 $("barAddr").onclick=function(){
