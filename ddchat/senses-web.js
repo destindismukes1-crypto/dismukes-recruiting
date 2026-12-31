@@ -175,6 +175,7 @@
     if (h != null) S.heading = h;
     if (ev.beta != null && ev.gamma != null) {
       S.tilt = Math.sqrt(ev.beta * ev.beta + ev.gamma * ev.gamma);
+      S.beta = ev.beta; S.gamma = ev.gamma; /* the stage's bubble rides the raw lean */
     }
   }
   window.addEventListener("deviceorientationabsolute", onOrient, true);
@@ -556,6 +557,54 @@
   function shareBtn(attr){
     return '<button class="sw-sharebtn" type="button" ' + attr + '>📤 SHARE</button>';
   }
+  /* ---------- Dec 30, 2026 (Destin): SHOW THE SENSE WORKING ----------
+     Every big card carries a live picture of its own sense at work —
+     a bar, a dial, a swatch, a phase — drawn from the SAME real
+     reading the number comes from, at the same repaint. No reading,
+     no picture: the card says CAN'T TELL and draws nothing fake. */
+  function vbar(pct){
+    pct = Math.max(0, Math.min(100, pct));
+    return '<div class="sw-vbar"><div class="sw-vfill" style="width:' + pct.toFixed(0) + '%"></div></div>';
+  }
+  function visFor(nm){
+    try {
+      if (nm === "LIGHT" && S.light != null) return vbar(Math.log10(S.light + 1) / 5 * 100);
+      if (nm === "SOUND LEVEL" && S.mic.on && S.mic.level != null) return vbar((S.mic.level + 90) / 90 * 100);
+      if (nm === "LOUDEST PITCH" && S.mic.on && S.mic.pitch) {
+        var pp = (Math.log10(S.mic.pitch) - Math.log10(50)) / (Math.log10(4000) - Math.log10(50)) * 100;
+        return '<div class="sw-vbar"><div class="sw-vmark" style="left:' + Math.max(0, Math.min(100, pp)).toFixed(0) + '%"></div></div>';
+      }
+      if (nm === "GRAVITY" && S.g != null) return vbar(S.g / 20 * 100);
+      if (nm === "HEADING" && S.heading != null) return '<div class="sw-dial"><div class="sw-dialring" style="transform:rotate(' + (-S.heading).toFixed(0) + 'deg)"><span class="sw-dn">N</span><span class="sw-de">E</span><span class="sw-ds">S</span><span class="sw-dwest">W</span></div><span class="sw-dpin">▲</span></div>';
+      if (nm === "EARTH'S FIELD" && S.mag != null) return vbar(S.mag);
+      if (nm === "THE SUN") {
+        var s = sun(); if (!s) return "";
+        var sx = Math.max(0, Math.min(100, s.az / 360 * 100)), sy = Math.max(0, Math.min(100, (s.alt + 10)));
+        return '<div class="sw-sky"><div class="sw-sundot" style="left:' + sx.toFixed(0) + '%;bottom:' + sy.toFixed(0) + '%"></div></div>';
+      }
+      if (nm === "THE MOON" && S.loc) {
+        var age = moonAge(new Date()), il = moonIllum(new Date()), wax = age < 14.77;
+        var off = ((1 - il) * 40 * (wax ? 1 : -1)).toFixed(0);
+        return '<div class="sw-moon" style="box-shadow: inset ' + off + 'px 0 0 0 rgba(10,14,12,0.88)"></div>';
+      }
+      if (nm === "WHERE I STAND" && S.loc) {
+        var d = Math.max(14, Math.min(46, 46 - Math.log10(Math.max(1, S.loc.acc)) * 9));
+        return '<div class="sw-here"><span class="sw-herering" style="width:' + d.toFixed(0) + 'px;height:' + d.toFixed(0) + 'px"></span><span class="sw-heredot"></span></div>';
+      }
+      if (nm === "BATTERY" && S.batt != null) return vbar(S.batt);
+      if (nm === "STEPS" && S.steps > 0) {
+        var dots = ""; for (var di = 0; di < Math.min(S.steps, 12); di++) dots += "●";
+        return '<div class="sw-stepdots">' + dots + (S.steps > 12 ? "+" : "") + "</div>";
+      }
+      if (nm === "SIGHT" && S.cam.on && S.cam.lum != null) return vbar(S.cam.lum);
+      if (nm === "COLOR OF THE DAY" && S.cam.on && S.cam.hex) return '<div class="sw-swatch" style="background:' + S.cam.hex + '"></div>';
+      if (nm === "UV + AIR" && S.feeds.uv != null) return '<div class="sw-vbar uv"><div class="sw-vmark" style="left:' + Math.min(100, S.feeds.uv / 11 * 100).toFixed(0) + '%"></div></div>';
+      if (nm === "TRUE TIDES" && S.feeds.tides) return '<div class="sw-tide">' + (/^HIGH/.test(S.feeds.tides) ? "▲ HIGH TIDE COMING" : "▼ LOW TIDE COMING") + "</div>";
+      if (nm === "TEMPERATURE" && S.feeds.airT != null) return vbar((S.feeds.airT + 10) / 120 * 100);
+      if (nm === "NORTHERN LIGHTS" && S.feeds.kp != null) return vbar(S.feeds.kp / 9 * 100);
+    } catch (e) {}
+    return "";
+  }
   function paintCards(){
     var html = "";
     CARDS.forEach(function(c, ci){
@@ -571,6 +620,7 @@
       html += '<div class="card sw-card sw-face2" style="text-align:left;margin:6px 0;cursor:pointer">' +
         '<div class="sw-top"><span class="sw-pic">' + picFor(nm) + '</span><span class="sw-tname">' + c[0] + '</span>' + startBtn(kind) + '</div>' +
         (v != null ? '<div class="sw-bigval">' + v + '</div>' : '<div class="sw-bigval ct">? CAN\'T TELL</div>') +
+        (v != null ? visFor(nm) : '') +
         (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') +
         shareBtn('data-share-card="' + ci + '"') + '</div>';
     });
@@ -785,7 +835,7 @@
       if (!r) return;
       var res; try { res = r[1](); } catch (e) { res = [CT, "the read failed on this page"]; }
       if (res[0] === W) shareMoment(picFor(r[0]), r[0], res[1], "", false);
-      else if (typeof speak === "function") speak(r[0] + " — can't tell. " + res[1]);
+      else if (typeof speakParts === "function") speakParts([r[0], "Can't tell.", res[1]]);
     }
   }, true);
 
@@ -825,9 +875,16 @@
     var nm = nmEl ? nmEl.textContent.replace(/^[^A-Z]+/, "").trim() : "";
     if (nm && senseTap(nm)) return;
     if (typeof buzz === "function") buzz();
-    if (typeof speak === "function") {
-      var t = String(el.textContent || "").replace(/\s+/g, " ").trim();
-      if (t) speak(t);
+    /* Dec 30, 2026: the tap speaks the sense's NAME and its own
+       registry line in DD's voice (speakParts) — never the card's
+       raw screen text, and never a robot voice. */
+    if (typeof speakParts === "function" && nm) {
+      var rn = CARDREG[nm] || nm;
+      var rr = regRes(rn);
+      if (rr) {
+        if (rr[0] === W) speakParts([rn, rr[1]]);
+        else speakParts([rn, "Can't tell.", rr[1]]);
+      }
     }
   });
   /* slot 98: the START faces — one delegated wiring for every
@@ -870,6 +927,57 @@
      sun math (one source of truth) — exported for sv-tools.js. */
   window.DDSunAltAz = sunAltAz;
   window.DDLocalClock = utcToLocalClock;
+
+  /* ---------- Dec 30, 2026: THE LIVE STAGE ----------
+     One stage under the cards where the senses can be SEEN working
+     in the hand: the eye's live picture with its brightness and
+     color, the ear's live waveform drawn from the mic's own
+     analyser, and a compass dial + bubble that ride the phone's
+     real heading and lean. Every stroke is drawn from the live
+     stream or sensor — a shut sense shows its shut face, plain. */
+  var stageWave = document.querySelector(".sw-wave");
+  var stageWx = stageWave ? stageWave.getContext("2d") : null;
+  var waveBuf = new Uint8Array(2048);
+  function paintStage(){
+    var ef = document.querySelector(".sw-eyefill"), el = document.querySelector(".sw-eyeline");
+    if (ef && el && S.cam.on && S.cam.lum != null) {
+      ef.style.width = S.cam.lum.toFixed(0) + "%";
+      el.innerHTML = "Brightness <b>" + fmt(S.cam.lum, 0) + "%</b> · the color right now " +
+        '<span class="sw-swatch-inline" style="background:' + (S.cam.hex || "#000") + '"></span> ' +
+        (S.cam.colorName || "") + " " + (S.cam.hex || "");
+    }
+    if (stageWx) {
+      var w = stageWave.width, h = stageWave.height;
+      stageWx.fillStyle = "#0d120e"; stageWx.fillRect(0, 0, w, h);
+      if (micAn && S.mic.on) {
+        try {
+          micAn.getByteTimeDomainData(waveBuf);
+          stageWx.strokeStyle = "#39FF14"; stageWx.lineWidth = 2; stageWx.beginPath();
+          var step = Math.floor(waveBuf.length / w);
+          for (var x = 0; x < w; x++) {
+            var y = (1 - waveBuf[x * step] / 255) * h;
+            if (x === 0) stageWx.moveTo(x, y); else stageWx.lineTo(x, y);
+          }
+          stageWx.stroke();
+        } catch (e) {}
+        var earl = document.querySelector(".sw-earline");
+        if (earl) earl.innerHTML = "Level <b>" + fmt(S.mic.level, 0) + " dB</b>" +
+          (S.mic.pitch ? " · loudest pitch <b>" + fmt(S.mic.pitch, 0) + " Hz</b>" : "") +
+          (S.mic.band ? " · the sound leans on <b>" + S.mic.band + "</b>" : "");
+      }
+    }
+    var ring = document.querySelector(".sw-ring2"), bub = document.querySelector(".sw-bubble"), cl = document.querySelector(".sw-compline");
+    if (ring && S.heading != null) ring.style.transform = "rotate(" + (-S.heading).toFixed(0) + "deg)";
+    if (bub && S.gamma != null && S.beta != null) {
+      var bx = Math.max(-27, Math.min(27, S.gamma * 0.8)), by = Math.max(-27, Math.min(27, S.beta * 0.8));
+      bub.style.transform = "translate(calc(-50% + " + bx.toFixed(0) + "px), calc(-50% + " + by.toFixed(0) + "px))";
+    }
+    if (cl && (S.heading != null || S.tilt != null)) {
+      cl.innerHTML = (S.heading != null ? "Pointing <b>" + fmt(S.heading, 0) + "° " + compass(S.heading) + "</b>" : "") +
+        (S.tilt != null ? (S.heading != null ? " · " : "") + "leaning <b>" + fmt(S.tilt, 0) + "°</b> off upright — lay the phone flat and the bubble comes home" : "");
+    }
+  }
+  setInterval(paintStage, 150);
 
   paintCards();
   paintMoon();

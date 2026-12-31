@@ -189,28 +189,15 @@
   Dismukes Recruiting · (423) 523-9361 · destindismukes1@gmail.com</p>
 </div>
 
+<script src="../voice-data.js?v=20261230-ddv1"></script>
 <script>
-/* Man's voice only — the same strict picker DD Chat and the network use.
-   A named man's voice, or no voice at all: never a woman's voice,
-   never the browser default. Words stay on screen either way. */
-function ddManVoice(){
-  if (!("speechSynthesis" in window)) return null;
-  var vs = speechSynthesis.getVoices() || [];
-  var male = /\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
-  var en = vs.filter(function(x){ return /^en/i.test(x.lang || ""); });
-  return en.filter(function(x){ return male.test(x.name || ""); })[0] || null;
-}
-function chunkText(t, n){
-  var out = [], s = String(t || "").replace(/\s+/g, " ").trim();
-  while (s.length > n){
-    var cut = s.lastIndexOf(". ", n); if (cut < 40) cut = s.lastIndexOf(" ", n);
-    if (cut < 40) cut = n;
-    out.push(s.slice(0, cut + 1).trim()); s = s.slice(cut + 1).trim();
-  }
-  if (s) out.push(s);
-  return out;
-}
-var speaking = false, speakGen = 0, activeBtn = null;
+/* Dec 30, 2026 (Destin's order): DD's own voice, on clips — the
+   same rule as DD Chat itself. This page used to read itself with
+   the browser's speech voice; that robot voice is gone. Every
+   line here was recorded in DD's voice (the clips live in
+   ../voice/, the list in ../voice-data.js). A line with no clip
+   stays on the screen — never a robot voice. */
+var speaking = false, speakGen = 0, activeBtn = null, ddvAudio = null;
 function clearMarks(){
   var b = document.querySelectorAll(".speaking");
   for (var i = 0; i < b.length; i++) b[i].classList.remove("speaking");
@@ -220,33 +207,41 @@ function clearMarks(){
 }
 function stopSpeak(){
   speakGen++;
-  if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch(e){} }
+  if (ddvAudio) { try { ddvAudio.onended = null; ddvAudio.onerror = null; ddvAudio.pause(); } catch(e){} ddvAudio = null; }
   speaking = false; clearMarks();
 }
-function speak(text, btn){
-  if (!("speechSynthesis" in window)) return;
-  if (speaking && btn && btn === activeBtn) { stopSpeak(); return; }
-  stopSpeak();
+function ddvFile(text){
+  var D = window.DDV_DATA;
+  if (!D) return null;
+  var k = String(text == null ? "" : text).toLowerCase().replace(/\s+/g, " ").trim();
+  return D.phrases[k] || null;
+}
+function playFiles(files, btn){
   var gen = ++speakGen;
-  var voice = ddManVoice();
-  if (!voice) return; /* man's voice only — no match, stay text-only */
-  var chunks = chunkText(text, 180);
-  if (!chunks.length) return;
+  if (ddvAudio) { try { ddvAudio.onended = null; ddvAudio.onerror = null; ddvAudio.pause(); } catch(e){} ddvAudio = null; }
   speaking = true; activeBtn = btn || null;
   if (btn) btn.classList.add("speaking");
   if (btn && btn.id === "readAllBtn") btn.textContent = "⏹ STOP";
-  var i = 0;
-  var stepFn = function(){
+  var idx = 0;
+  var next = function(){
     if (gen !== speakGen) return;
-    if (i >= chunks.length) { speaking = false; clearMarks(); return; }
-    var u = new SpeechSynthesisUtterance(chunks[i]); i++;
-    u.voice = voice; u.lang = voice.lang; u.rate = 1.0;
-    u.onend = stepFn; u.onerror = stepFn;
-    speechSynthesis.speak(u);
+    if (idx >= files.length) { speaking = false; clearMarks(); return; }
+    var a = new Audio("../voice/" + files[idx]); idx++;
+    ddvAudio = a;
+    var moved = false;
+    var go = function(){ if (moved) return; moved = true; next(); };
+    a.onended = go; a.onerror = go;
+    try { var p = a.play(); if (p && p.catch) p.catch(go); } catch(e){ go(); }
   };
-  try { stepFn(); } catch(e){ speaking = false; clearMarks(); }
+  next();
 }
-if ("speechSynthesis" in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function(){ speechSynthesis.getVoices(); }; } catch(e){} }
+function speak(text, btn){
+  if (speaking && btn && btn === activeBtn) { stopSpeak(); return; }
+  stopSpeak();
+  var f = ddvFile(text);
+  if (!f) return; /* no DD-voice clip for it — the words stay on screen */
+  playFiles([f], btn);
+}
 var sayBtns = document.querySelectorAll(".saybtn");
 for (var k = 0; k < sayBtns.length; k++){
   sayBtns[k].addEventListener("click", function(){ speak(this.getAttribute("data-say"), this); });
@@ -255,7 +250,9 @@ document.getElementById("readAllBtn").addEventListener("click", function(){
   if (speaking) { stopSpeak(); return; }
   var parts = ["How DD Chat works. I'm DD. This is the whole thing, one picture at a time, in plain words."];
   for (var j = 0; j < sayBtns.length; j++) parts.push(sayBtns[j].getAttribute("data-say"));
-  speak(parts.join(" "), this);
+  var files = [];
+  for (var q = 0; q < parts.length; q++){ var f = ddvFile(parts[q]); if (f) files.push(f); }
+  if (files.length) playFiles(files, this);
 });
 </script>
 </body>
