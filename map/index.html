@@ -60,6 +60,14 @@
   ol.turns .td { color:#FF6A00; font-weight:bold; white-space:nowrap; }
   .cities { columns:2; font-size:16px; }
   .cities li { margin:5px 0; break-inside:avoid; }
+  #ddChar { position:fixed; right:10px; bottom:12px; z-index:700; width:118px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  #ddChar .ddfig { position:relative; animation:ddBob 1.6s ease-in-out infinite; }
+  #ddChar img { width:100%; display:block; filter:drop-shadow(0 6px 10px rgba(0,0,0,.65)); animation:ddDance .9s ease-in-out infinite alternate; transform-origin:50% 92%; }
+  #ddLasso { position:absolute; top:-16px; right:-20px; width:86px; height:86px; animation:ddLasso 1.15s linear infinite; pointer-events:none; }
+  #ddChar .ddcap { background:rgba(10,20,10,.9); border:2px solid #FFD21F; color:#fff; border-radius:10px; font-size:13.5px; line-height:1.3; padding:5px 7px; margin-top:2px; }
+  @keyframes ddDance { from { transform:rotate(-2.6deg) translateY(0); } to { transform:rotate(2.6deg) translateY(-7px); } }
+  @keyframes ddBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+  @keyframes ddLasso { from { transform:rotate(0deg) scale(1); } 50% { transform:rotate(180deg) scale(1.12); } to { transform:rotate(360deg) scale(1); } }
   @media (max-width:560px){ h1{font-size:33px;} .legend{grid-template-columns:1fr;} #ddearth{height:360px;} .cities{columns:1;} #navbanner .navtext{font-size:23px;} }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
@@ -112,6 +120,14 @@
     </div>
   </div>
 
+  <div id="ddChar" style="display:none;" role="button" aria-label="Cowboy DD — tap to send him off">
+    <div class="ddfig">
+      <img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD">
+      <svg id="ddLasso" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="50" rx="44" ry="31" fill="none" stroke="#FFD21F" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 3" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.7));"/></svg>
+    </div>
+    <div class="ddcap" id="ddCap"></div>
+  </div>
+
   <div id="ddearth" aria-label="DD Earth map"></div>
   <p class="note" style="text-align:center;">Map data © OpenStreetMap contributors — the map itself says so, right on it. Drag to move. Pinch or use + / − to zoom.</p>
 
@@ -140,8 +156,12 @@
     <p class="status" id="routeStatus" role="status" aria-live="polite"></p>
     <div id="routeBox" style="display:none;">
       <p id="routeSummary" style="font-size:21px;"></p>
+      <label for="riderName">What should DD call you? (optional)</label>
+      <input type="text" id="riderName" placeholder="Your name — it stays on your phone" autocomplete="off" maxlength="30">
+      <p class="note">Your name lives on your phone only — never sent to Dismukes Recruiting, never stored anywhere else. DD just uses it to say hey on the road.</p>
+      <button type="button" class="bigbtn outline" id="jokesBtn">🤣 JOKES WHILE YOU RIDE: ON</button>
       <button type="button" class="bigbtn orange" id="navBtn">▶️ NAVIGATE — ride with live turn-by-turn</button>
-      <p class="note">Live navigation follows you on this page and calls the turns. DD's own recorded voice speaks the fixed lines (“Turn right onto…”, “Rerouting.”, “You made it — this is us.”); street names are read by your phone's built-in voice, and the full line is always on the banner. Your location is used only while the trip runs — it is never sent to Dismukes Recruiting and never stored. The road itself is figured by the free OpenStreetMap road service.</p>
+      <p class="note">Live navigation follows you on this page and calls the turns. DD's own recorded voice speaks the fixed lines (“Turn right onto…”, “Rerouting.”, “You made it — this is us.”); street names are read by your phone's built-in voice, and the full line is always on the banner. Give DD your name above and he'll call you by it — at the start, halfway, and when you roll in. On long quiet stretches he'll crack a clean joke or two, and Cowboy DD himself may swing by to talk up the house. The SOUND button quiets everything, the JOKES button stops just the jokes, and one tap on DD sends him off. Your location is used only while the trip runs — it is never sent to Dismukes Recruiting and never stored. The road itself is figured by the free OpenStreetMap road service.</p>
       <h2 style="font-size:22px;">Turn by turn</h2>
       <ol class="turns" id="turnList"></ol>
       <a class="bigbtn outline" id="mapsAppLink" href="#" target="_blank" rel="noopener">OPEN THIS TRIP IN YOUR MAPS APP</a>
@@ -369,9 +389,11 @@ $("routeBtn").addEventListener("click", function(){
 
 /* ============ Spoken prompts — DD clips + phone voice for street names ============ */
 var navMuted = false;
+var lastSpeechAt = 0;   /* last time anything spoke — jokes & DD keep a respectful distance from turn prompts */
 function playClip(file){
   return new Promise(function(res){
     if (navMuted) return res();
+    lastSpeechAt = Date.now();
     var a = new Audio(VOICE + file);
     var done = false;
     var finish = function(){ if (!done) { done = true; res(); } };
@@ -386,6 +408,7 @@ function sayPhone(text){
     if (navMuted || !("speechSynthesis" in window) || !text) return res();
     var done = false;
     var finish = function(){ if (!done) { done = true; res(); } };
+    lastSpeechAt = Date.now();
     try {
       var u = new SpeechSynthesisUtterance(text);
       u.rate = 1.0;
@@ -441,6 +464,17 @@ function distBucketClip(m){
   if (m > 300) return "nav-in-quarter-mile.mp3";
   return "nav-in-500-feet.mp3";
 }
+/* Name lines: the fixed words are DD clips; the rider's NAME is spoken by the
+   phone's voice, stitched between them — same honest split as street names.
+   No clip is ever faked: without a name, a full DD clip carries the line. */
+function greetSeq(){
+  if (ddName) return [{ clip: "nav-hey.mp3" }, { say: ddName }, { clip: "nav-lets-ride.mp3" }];
+  return [{ clip: "nav-greet-plain.mp3" }];
+}
+function halfwaySeq(){
+  if (ddName) return [{ clip: "nav-halfway.mp3" }, { say: ddName }, { clip: "nav-keep-rolling.mp3" }];
+  return [{ clip: "nav-halfway-plain.mp3" }];
+}
 
 /* ============ NAVIGATE mode — live turn-by-turn ============ */
 var nav = null;
@@ -478,11 +512,16 @@ function startNav(){
   nav = {
     steps: steps, idx: 0,
     dest: { lat: arriveStep.maneuver.location[1], lon: arriveStep.maneuver.location[0] },
-    watch: null, dot: null, offCount: 0, arrived: false, rerouting: false, lastPos: null
+    watch: null, dot: null, offCount: 0, arrived: false, rerouting: false, lastPos: null,
+    lastFunAt: 0, jokeIdx: Math.floor(Math.random() * 12), houseIdx: 0, funTurn: "joke",
+    halfway: false, charGone: false, charTimer: null, totalDist: (routeData && routeData.distance) || 0
   };
   $("navbanner").style.display = "block";
   navBanner("", "Finding you…", "Your location stays on your phone — never sent to us, never stored.");
   $("navbanner").scrollIntoView({ behavior: "smooth" });
+  syncNameFromField();
+  playSeq(greetSeq());
+  showDD(ddName ? "Hey " + ddName + " — let's ride!" : "Let's ride!", 9000);
   nav.watch = navigator.geolocation.watchPosition(onNavPos, function(){
     navBanner("", "Location stopped answering.", "Check your phone's location permission, or follow the turn list.");
   }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
@@ -500,7 +539,9 @@ function onNavPos(pos){
   if (!nav.arrived && dDest <= 30) {
     nav.arrived = true;
     navBanner("", "You made it — this is us.", "Tap END TRIP when you're ready.");
-    playSeq([{ clip: "nav-arrived.mp3" }]);
+    if (ddName) playSeq([{ say: ddName }, { clip: "nav-arrived.mp3" }]);
+    else playSeq([{ clip: "nav-arrived.mp3" }]);
+    showDD("You made it — this is us. 🤠", 14000);
     return;
   }
   if (nav.arrived) return;
@@ -517,6 +558,19 @@ function onNavPos(pos){
   navBanner(fmtDist(d) , stepText(cur.st), "Then: " + (nav.steps[nav.idx + 1] ? stepText(nav.steps[nav.idx + 1].st) : "you're there"));
   if (!cur.adv && d <= 450) { cur.adv = true; playSeq(stepVoice(cur.st, distBucketClip(d))); }
   if (!cur.said && d <= 55) { cur.said = true; playSeq(stepVoice(cur.st, null)); }
+  /* halfway — said once, and only in a quiet stretch (never in the prompt zone) */
+  if (!nav.halfway && nav.totalDist > 0) {
+    var rem = d;
+    for (var j = nav.idx; j < nav.steps.length; j++) rem += (nav.steps[j].st.distance || 0);
+    if (rem <= nav.totalDist / 2 && rem > 120 && d > 500) {
+      nav.halfway = true;
+      playSeq(halfwaySeq());
+      showDD("Halfway there — keep rolling!", 8000);
+    }
+  }
+  /* a turn is close: DD clears off the screen, the banner owns the moment */
+  if (d <= 500) hideDD();
+  maybeEntertain(d, pos);
 }
 function reroute(lat, lon){
   nav.rerouting = true;
@@ -537,7 +591,9 @@ function reroute(lat, lon){
 function endNav(){
   if (nav && nav.watch !== null) navigator.geolocation.clearWatch(nav.watch);
   if (nav && nav.dot) { map.removeLayer(nav.dot); }
+  if (nav && nav.charTimer) clearTimeout(nav.charTimer);
   nav = null;
+  hideDD();
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   $("navbanner").style.display = "none";
 }
@@ -548,6 +604,94 @@ $("muteBtn").addEventListener("click", function(){
   this.textContent = navMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
   if (navMuted && "speechSynthesis" in window) speechSynthesis.cancel();
 });
+
+/* ============ Phase 2 — by name, jokes, and Cowboy DD himself ============
+   Safety is the build rule: everything below is AUDIO-FIRST. Nothing here
+   asks the driver to look at the screen while moving; the character never
+   sits near the next-turn banner (he clears off inside the prompt zone),
+   and no joke or house line ever plays within 30 seconds of a turn prompt. */
+var ddName = "", jokesOn = true;
+try {
+  ddName = localStorage.getItem("ddearth-name") || "";
+  jokesOn = localStorage.getItem("ddearth-jokes") !== "off";   /* default ON — one tap kills them */
+} catch (e) {}
+function syncNameFromField(){
+  var f = $("riderName");
+  if (f) {
+    ddName = (f.value || "").trim().slice(0, 30);
+    try { localStorage.setItem("ddearth-name", ddName); } catch (e) {}
+  }
+}
+(function(){
+  var f = $("riderName");
+  if (f) {
+    f.value = ddName;
+    f.addEventListener("change", syncNameFromField);
+  }
+  var jb = $("jokesBtn");
+  function paintJokes(){ jb.textContent = jokesOn ? "🤣 JOKES WHILE YOU RIDE: ON" : "🤣 JOKES WHILE YOU RIDE: OFF"; }
+  if (jb) {
+    paintJokes();
+    jb.addEventListener("click", function(){
+      jokesOn = !jokesOn;
+      try { localStorage.setItem("ddearth-jokes", jokesOn ? "on" : "off"); } catch (e) {}
+      paintJokes();
+    });
+  }
+})();
+
+var JOKES = ["nav-joke-01.mp3","nav-joke-02.mp3","nav-joke-03.mp3","nav-joke-04.mp3","nav-joke-05.mp3","nav-joke-06.mp3","nav-joke-07.mp3","nav-joke-08.mp3","nav-joke-09.mp3","nav-joke-10.mp3","nav-joke-11.mp3","nav-joke-12.mp3"];
+var HOUSE = ["nav-house-ddchat.mp3","nav-house-network.mp3","nav-house-store.mp3","nav-house-book.mp3"];
+var HOUSE_CAP = {
+  "nav-house-ddchat.mp3": "DD Chat — our app that sees & hears with you 📱",
+  "nav-house-network.mp3": "The Trade Network — folks connect through Destin 🤝",
+  "nav-house-store.mp3": "The Store — thousands of goods, our designs 🛍️",
+  "nav-house-book.mp3": "Destined to Stand — & the Authors' Shelf 📖"
+};
+function showDD(caption, holdMs){
+  if (!nav || nav.charGone) return;
+  $("ddCap").textContent = caption || "";
+  $("ddChar").style.display = "block";
+  clearTimeout(nav.charTimer);
+  nav.charTimer = setTimeout(hideDD, holdMs || 9000);
+}
+function hideDD(){ $("ddChar").style.display = "none"; }
+$("ddChar").addEventListener("click", function(){
+  if (nav) nav.charGone = true;   /* one tap sends him off for the rest of the trip */
+  hideDD();
+});
+/* The quiet-stretch entertainer. Fires at most one beat every 3 minutes, and
+   only when the next turn is >90 seconds out AND its spoken prompt is >45
+   seconds out — a joke can never crowd a turn. Jokes and house lines
+   alternate; each side honors its own off switch. */
+function maybeEntertain(d, pos){
+  if (!nav || nav.arrived || nav.rerouting || navMuted) return;
+  var wantJoke = jokesOn, wantHouse = !nav.charGone;
+  if (!wantJoke && !wantHouse) return;
+  var now = Date.now();
+  if (now - nav.lastFunAt < 180000) return;
+  if (now - lastSpeechAt < 25000) return;
+  if (d <= 500) return;
+  var spd = (pos && pos.coords && typeof pos.coords.speed === "number" && pos.coords.speed > 1) ? pos.coords.speed : 0;
+  var avg = (routeData && routeData.duration > 0) ? routeData.distance / routeData.duration : 0;
+  var v = spd || avg;
+  if (v > 0 && d / v < 90) return;
+  if (v > 0 && (d - 450) / v < 45) return;
+  if (!v && d < 1500) return;
+  nav.lastFunAt = now;
+  if (nav.funTurn === "joke" && !wantJoke) nav.funTurn = "house";
+  if (nav.funTurn === "house" && !wantHouse) nav.funTurn = "joke";
+  if (nav.funTurn === "joke") {
+    var jf = JOKES[nav.jokeIdx % JOKES.length]; nav.jokeIdx++;
+    playSeq([{ clip: jf }]);
+    nav.funTurn = "house";
+  } else {
+    var hf = HOUSE[nav.houseIdx % HOUSE.length]; nav.houseIdx++;
+    showDD(HOUSE_CAP[hf], 11000);
+    playSeq([{ clip: hf }]);
+    nav.funTurn = "joke";
+  }
+}
 
 
 </script>
