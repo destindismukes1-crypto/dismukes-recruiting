@@ -201,7 +201,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
       <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door" aria-current="page"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
-<script src="/assets/site/back-bar.js?v=20261229-picks"></script><script src="/assets/site/app-tabs.js?v=20261229-picks"></script>
+<script src="/assets/site/back-bar.js?v=20261231-musicride2"></script><script src="/assets/site/app-tabs.js?v=20261231-musicride2"></script>
 <main class="wrap">
 <div class="dd-brand-head" style="text-align:center;margin:0 auto;padding:8px 16px 0;max-width:960px;box-sizing:border-box">
 <img src="/assets/site/dd-logo.webp" alt="Dismukes Recruiting logo — the gold emblem with the cowboy hat, wings, shield and boots" width="1920" height="1920" loading="lazy" decoding="async" style="display:block;margin:0 auto;width:min(110px,32vw);height:auto">
@@ -672,6 +672,7 @@ function startProg(){
    else { cur=audioEl.currentTime||0; dur=audioEl.duration||0; }
    if(dur>0)$("progBar").style.width=Math.min(100,(cur/dur)*100)+"%";
    $("tCur").textContent=fmt(cur); if(dur>0)$("tDur").textContent=fmt(dur);
+   if(current&&current.engine==="yt"&&typeof rideWrite==="function"){ var nw=Date.now(); if(nw-(window.__ddRideTick||0)>2000){ window.__ddRideTick=nw; rideWrite(); } }
  },500);}
 function stopProg(){ if(progTimer){clearInterval(progTimer); progTimer=null;} }
 $("progWrap").addEventListener("click",function(e){
@@ -688,8 +689,8 @@ function onYouTubeIframeAPIReady(){
    onReady:function(){ ytReady=true; if(ytPending){var t=ytPending; ytPending=null; ytPlayer.loadVideoById(t.id); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg(); armWatchdog(t);} },
    onStateChange:function(e){
      if(e.data===YT.PlayerState.ENDED){ next(); }
-     if(e.data===YT.PlayerState.PLAYING){ playing=true; $("btnPlay").textContent="⏸ PAUSE"; }
-     if(e.data===YT.PlayerState.PAUSED){ playing=false; $("btnPlay").textContent="▶ PLAY"; }},
+     if(e.data===YT.PlayerState.PLAYING){ playing=true; $("btnPlay").textContent="⏸ PAUSE"; if(typeof rideWrite==="function")rideWrite(); }
+     if(e.data===YT.PlayerState.PAUSED){ playing=false; $("btnPlay").textContent="▶ PLAY"; if(typeof rideWrite==="function")rideWrite(); }},
    onError:function(e){
      /* 101/150 = the owner won't let it play off YouTube. Say so, move on. */
      setStatus("That song's owner won't let it play away from YouTube — moving to the next one.",true);
@@ -1030,8 +1031,8 @@ function updatePlayMeta(t){
    try{
      navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist||"",
        album:srcLabel(t),artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]});
-     navigator.mediaSession.setActionHandler("play",function(){ $("btnPlay").click(); });
-     navigator.mediaSession.setActionHandler("pause",function(){ $("btnPlay").click(); });
+     navigator.mediaSession.setActionHandler("play",function(){ if(!playing)$("btnPlay").click(); });
+     navigator.mediaSession.setActionHandler("pause",function(){ if(playing)$("btnPlay").click(); });
      navigator.mediaSession.setActionHandler("nexttrack",function(){ next(); });
      navigator.mediaSession.setActionHandler("previoustrack",function(){ prev(); });
    }catch(e){}
@@ -1758,9 +1759,11 @@ $("npClose").addEventListener("click",function(){ document.body.classList.remove
    note (song + queue + seconds in, in sessionStorage). The shared
    shell's little top-left piece picks the song back up on every
    other page, and this door picks it back up when he returns.
-   YouTube-shelf songs do NOT ride: their player belongs to YouTube
-   and dies with the page, so starting one clears the note — the
-   piece never claims a song is playing when it isn't. A full page
+   YouTube-shelf songs ride too (Dec 31, later): the note carries
+   the video id and the shell picks the song up in its own hidden
+   YouTube streamer at the same seconds — the piece never claims a
+   song is playing when it isn't: its face follows the streamer's
+   real state. A full page
    load can leave a short gap, and a browser may hold the sound
    until one tap — then the piece shows its ▶ face, never a lie. */
 var RIDE_KEY="ddMusicRide", rideLastWrite=0;
@@ -1768,17 +1771,22 @@ function rideSnapOf(t){
  if(!t)return null;
  var url=t.url||"";
  if(!url&&t.engine==="audius")url=ENGINES.audiusHost+"/v1/tracks/"+t.id+"/stream?app_name="+ENGINES.audiusApp;
- if(!url)return null;
+ if(!url&&t.engine!=="yt")return null;
  return {engine:t.engine,id:t.id,title:t.title,artist:t.artist||"",art:t.art||"",url:url};}
 function rideWrite(){
- if(!current||current.engine==="yt")return;
- var src=audioEl.currentSrc||audioEl.src||""; if(!src)return;
+ if(!current)return;
+ var isYt=current.engine==="yt";
+ var src=isYt?"":(audioEl.currentSrc||audioEl.src||""); if(!isYt&&!src)return;
  var q=[],qi=-1;
  queue.forEach(function(t){ var s=rideSnapOf(t); if(s){ if(current&&t.engine===current.engine&&String(t.id)===String(current.id))qi=q.length; q.push(s); } });
  if(qi<0)return;
- var trk=rideSnapOf(current); if(!trk)return; trk.url=src;
+ var trk=rideSnapOf(current); if(!trk)return; if(!isYt)trk.url=src;
+ var pos=0,dur=0,isPlaying=false;
+ if(isYt){ try{ if(ytPlayer&&ytPlayer.getCurrentTime){ pos=ytPlayer.getCurrentTime()||0; dur=ytPlayer.getDuration()||0; } }catch(e){}
+   isPlaying=!!playing; }
+ else { pos=audioEl.currentTime||0; dur=audioEl.duration||0; isPlaying=!audioEl.paused; }
  var note={v:1,track:trk,queue:q,qi:qi,
-   pos:audioEl.currentTime||0,dur:audioEl.duration||0,playing:!audioEl.paused,at:Date.now()};
+   pos:pos,dur:dur,playing:isPlaying,at:Date.now()};
  try{ var old=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null");
    if(old&&old.openNP)note.openNP=1; /* a pagehide write must not erase the open-player flag */
    sessionStorage.setItem(RIDE_KEY,JSON.stringify(note)); }catch(e){} }
@@ -1789,20 +1797,20 @@ audioEl.addEventListener("loadedmetadata",rideWrite);
 audioEl.addEventListener("timeupdate",function(){ var n=Date.now(); if(n-rideLastWrite>2000){ rideLastWrite=n; rideWrite(); } });
 window.addEventListener("pagehide",rideWrite);
 var _pcRide=playCurrent;
-playCurrent=function(){ _pcRide(); if(current&&current.engine==="yt")rideClear(); else rideWrite(); };
+playCurrent=function(){ _pcRide(); rideWrite(); };
 var _saRide=stopAll;
 stopAll=function(){ _saRide(); rideWrite(); };
 /* Coming back to the door: pick the song up where it rode off. */
 (function rideRestore(){
  var s=null; try{ s=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null"); }catch(e){}
- if(!s||!s.track||!s.track.url)return;
+ if(!s||!s.track||(!s.track.url&&s.track.engine!=="yt"))return;
  /* No "already a current song" bail here: at load the door's own
     last-played memory may already have filled `current` — the ride
     note is fresher and wins. */
  var list=(s.queue&&s.queue.length)?s.queue:[s.track];
  var idx=Math.min(Math.max(0,s.qi||0),list.length-1);
  queue=list.slice(); qIndex=idx;
- var t=queue[qIndex]; if(!t||!t.url)return;
+ var t=queue[qIndex]; if(!t||(!t.url&&t.engine!=="yt"))return;
  current=t;
  $("npTitle").textContent=t.title;
  $("npArtist").textContent=t.artist||"";
@@ -1812,6 +1820,28 @@ stopAll=function(){ _saRide(); rideWrite(); };
  if(t.art){ img.src=t.art; img.style.display="inline-block"; em.style.display="none"; }
  else{ img.style.display="none"; em.style.display="block"; em.textContent=t.engine==="archive"?"🎙️":(t.engine==="audius"?"🎧":"🎵"); }
  markSaveBtn(); highlightRows(); updatePlayMeta(t);
+ if(t.engine==="yt"){
+   $("artStage").style.display="none"; $("ytStage").style.display="block";
+   var yTarget=s.pos||0; if(s.playing&&s.at)yTarget+=(Date.now()-s.at)/1000;
+   var yWant=!!s.playing;
+   var yGo=function(){
+     if(!ytReady||!ytPlayer)return false;
+     ytPlayer.loadVideoById(t.id);
+     var tries=0, iv=setInterval(function(){
+       tries++;
+       try{ if(ytPlayer.getDuration&&ytPlayer.getDuration()>0){ ytPlayer.seekTo(Math.max(0,yTarget),true); if(!yWant)ytPlayer.pauseVideo(); clearInterval(iv); } }
+       catch(e){ clearInterval(iv); }
+       if(tries>20)clearInterval(iv);
+     },300);
+     playing=yWant; $("btnPlay").textContent=yWant?"⏸ PAUSE":"▶ PLAY"; startProg();
+     return true;
+   };
+   if(!yGo()){ ytPending=t; var poll=setInterval(function(){ if(yGo())clearInterval(poll); },400); setTimeout(function(){clearInterval(poll);},15000); }
+   npFace(); renderQueue();
+   if(s.openNP){ document.body.classList.add("np-open");
+     try{ s.openNP=0; sessionStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
+   return;
+ }
  audioEl.src=t.url;
  audioEl.load(); /* the door's element is preload="none": without load() the metadata (and the seek below) never arrives */
  var target=s.pos||0; if(s.playing&&s.at)target+=(Date.now()-s.at)/1000;

@@ -761,23 +761,38 @@
   /* Dec 31, 2026 THE MUSIC RIDES (Destin, live call): "when you exit
      out of it the music don't keep playing." The music door leaves a
      session note (song + queue + seconds in, sessionStorage key
-     ddMusicRide) while a direct-stream song plays. Every shell page
-     picks it back up as a SMALL piece in the top-left corner, just
-     under the top bar: the album picture with a play/pause button
-     riding on it — play and pause happen right there; tapping the
-     picture goes to the music door and opens the full player. A
-     page load can leave a short gap, and the browser may hold the
-     sound until one tap: then the piece wears its orange HELD face
-     with a ▶ — never a silent dead player, never a lie about a song
-     that isn't sounding. YouTube-shelf songs never ride (their
-     player dies with the music page) and the door clears the note
-     when one starts. The piece never sits on the bottom bar and
-     never covers the top bar: its seat is measured off the real
-     top bar on every page. */
+     ddMusicRide) while a song plays. Every shell page picks it back
+     up as a SMALL piece in the top-left corner, just under the top
+     bar: the album picture with a play/pause button riding on it —
+     play and pause happen right there; tapping the picture goes to
+     the music door and opens the full player. A page load can leave
+     a short gap, and the browser may hold the sound until one tap:
+     then the piece wears its orange HELD face with a ▶ — never a
+     silent dead player, never a lie about a song that isn't
+     sounding. The piece never sits on the bottom bar and never
+     covers the top bar: its seat is measured off the real top bar
+     on every page.
+     Dec 31, 2026 (later) EVERY SONG RIDES (Destin, live phone):
+     "I played a song, clicked home, it stopped and the little thing
+     went away — every button stops it." Two holes closed here.
+     (1) YouTube-shelf songs used to be left out of the note on
+     purpose, so most songs he could tap died with the music page
+     and no piece ever appeared. They ride now: the shell carries a
+     hidden YouTube streamer (the same off-screen pattern as the
+     Doors song ride above) and picks the video up at the same
+     seconds. (2) A fresh page's play() can be held by the browser
+     until a tap — the first tap ANYWHERE on the new page now brings
+     a held song in, and the piece stays on screen the whole time.
+     The phone's pull-down / lock-screen controls (Media Session)
+     are wired to whichever engine is sounding — the audio element
+     or the YouTube streamer — so pause/play/next there move the
+     real song, not a picture of one. */
   var MR_KEY = "ddMusicRide";
   var mrAudio = null, mrCard = null, mrState = null, mrTick = null, mrPlaying = false;
+  var mrYt = null, mrYtReady = false, mrYtWant = null;
+  function mrIsYt(t) { return !!(t && t.engine === "yt" && t.id); }
   function mrRead() {
-    try { var s = JSON.parse(sessionStorage.getItem(MR_KEY) || "null"); return (s && s.track && s.track.url) ? s : null; } catch (e) { return null; }
+    try { var s = JSON.parse(sessionStorage.getItem(MR_KEY) || "null"); return (s && s.track && (s.track.url || mrIsYt(s.track))) ? s : null; } catch (e) { return null; }
   }
   function mrSave(patch) {
     if (!mrState) return;
@@ -804,8 +819,8 @@
     try {
       var t = mrState.track;
       navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: "DD Music", artwork: t.art ? [{ src: t.art, sizes: "512x512" }] : [] });
-      navigator.mediaSession.setActionHandler("play", function () { mrPlay(); });
-      navigator.mediaSession.setActionHandler("pause", function () { if (mrAudio) mrAudio.pause(); });
+      navigator.mediaSession.setActionHandler("play", function () { mrDoPlay(); });
+      navigator.mediaSession.setActionHandler("pause", function () { mrDoPause(); });
       navigator.mediaSession.setActionHandler("nexttrack", function () { mrStep(1); });
       navigator.mediaSession.setActionHandler("previoustrack", function () { mrStep(-1); });
     } catch (e) {}
@@ -819,9 +834,21 @@
     art.setAttribute("aria-label", "Open the music player — " + (t.title || "song"));
     mrMeta(); mrFace();
   }
+  function mrPos() {
+    if (!mrState) return 0;
+    if (mrIsYt(mrState.track)) {
+      if (mrYt && mrYtReady) { try { return mrYt.getCurrentTime() || 0; } catch (e) {} }
+      return mrState.pos || 0;
+    }
+    return mrAudio ? (mrAudio.currentTime || 0) : (mrState.pos || 0);
+  }
   function mrTickStart() {
     if (mrTick) clearInterval(mrTick);
-    mrTick = setInterval(function () { if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true }); }, 2000);
+    mrTick = setInterval(function () {
+      if (!mrState) return;
+      if (mrIsYt(mrState.track)) { if (mrPlaying) mrSave({ pos: mrPos(), playing: true }); }
+      else if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true });
+    }, 2000);
   }
   function mrEst() {
     if (!mrState) return 0;
@@ -829,53 +856,142 @@
     if (mrState.playing && mrState.at) t += (Date.now() - mrState.at) / 1000;
     return t;
   }
-  function mrStart() {
-    if (!mrState) return;
+  function mrAudioEl() {
     if (!mrAudio) {
       mrAudio = document.createElement("audio");
       mrAudio.id = "ddMusicRideAudio";
       mrAudio.preload = "auto";
       mrAudio.addEventListener("ended", function () { mrStep(1, true); });
-      mrAudio.addEventListener("error", function () { mrStep(1, true); });
+      mrAudio.addEventListener("error", function () { if (mrState && !mrIsYt(mrState.track)) mrStep(1, true); });
       mrAudio.addEventListener("pause", function () {
-        if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0, playing: false }); mrFace(); }
+        if (mrPlaying && mrState && !mrIsYt(mrState.track)) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0, playing: false }); mrFace(); }
       });
       document.body.appendChild(mrAudio);
     }
-    mrAudio.src = mrState.track.url;
+    return mrAudio;
+  }
+  function mrAudioStart() {
+    if (!mrState || mrIsYt(mrState.track)) return;
+    var a = mrAudioEl();
+    a.src = mrState.track.url;
     var seek = function () {
-      var d = mrAudio.duration || 0, est = mrEst();
+      var d = a.duration || 0, est = mrEst();
       if (d && est >= d - 0.5) { mrStep(1, true); return; }
-      try { mrAudio.currentTime = Math.max(0, est); } catch (e) {}
+      try { a.currentTime = Math.max(0, est); } catch (e) {}
       if (mrState.playing) {
-        var p = mrAudio.play();
+        var p = a.play();
         if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); }).catch(function () { mrPlaying = false; mrFace(); });
         else { mrPlaying = true; mrFace(); mrTickStart(); }
       }
     };
-    if (mrAudio.readyState >= 1) seek();
-    else mrAudio.addEventListener("loadedmetadata", function h() { mrAudio.removeEventListener("loadedmetadata", h); seek(); });
+    if (a.readyState >= 1) seek();
+    else {
+      a.addEventListener("loadedmetadata", function h() { a.removeEventListener("loadedmetadata", h); seek(); });
+      /* a slow file's metadata can hold the song hostage for seconds:
+         'canplay' is early enough to start honestly, so try there too */
+      a.addEventListener("canplay", function c() { a.removeEventListener("canplay", c); if (!mrPlaying && mrState && mrState.playing && !mrIsYt(mrState.track)) seek(); });
+    }
   }
-  function mrPlay() {
+  function mrYtApi(cb) {
+    if (window.YT && YT.Player) { cb(); return; }
+    if (!window.__ddMrYtLoading) {
+      window.__ddMrYtLoading = true;
+      var tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    }
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () { if (prev) prev(); cb(); };
+  }
+  function mrYtStart() {
+    if (!mrState || !mrIsYt(mrState.track)) return;
+    mrYtWant = { vid: String(mrState.track.id), est: mrEst(), play: !!mrState.playing };
+    if (mrYt && mrYtReady) {
+      try {
+        mrYt.loadVideoById({ videoId: mrYtWant.vid, startSeconds: Math.max(0, mrYtWant.est) });
+        if (!mrYtWant.play) { var t = setInterval(function () { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } clearInterval(t); }, 600); }
+      } catch (e) {}
+      return;
+    }
+    if (mrYt) return; /* still warming up; onReady honours mrYtWant */
+    var holder = document.getElementById("ddMusicRideYtHolder");
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.id = "ddMusicRideYtHolder";
+      holder.setAttribute("aria-hidden", "true");
+      holder.style.cssText = "position:fixed;left:-9999px;top:0;width:104px;height:58px;overflow:hidden;pointer-events:none";
+      holder.innerHTML = '<div id="ddMusicRideYt"></div>';
+      document.body.appendChild(holder);
+    }
+    mrYtApi(function () {
+      if (mrYt || !mrYtWant) return;
+      mrYt = new YT.Player("ddMusicRideYt", {
+        width: 104, height: 58, videoId: mrYtWant.vid,
+        playerVars: { rel: 0, playsinline: 1 },
+        events: {
+          onReady: function () {
+            mrYtReady = true;
+            try { var f = mrYt.getIframe(); if (f) f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture"); } catch (e) {}
+            if (!mrYtWant) return;
+            try {
+              if (mrYtWant.est > 2) mrYt.seekTo(mrYtWant.est, true);
+              if (mrYtWant.play) mrYt.playVideo(); else mrYt.pauseVideo();
+            } catch (e) {}
+          },
+          onStateChange: function (e) {
+            if (!mrState || !mrIsYt(mrState.track)) return;
+            if (e.data === 1) { mrPlaying = true; mrSave({ playing: true }); mrFace(); mrTickStart(); }
+            else if (e.data === 2) { if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); } }
+            else if (e.data === 0) { mrStep(1, true); }
+          },
+          onError: function () { if (mrState && mrIsYt(mrState.track)) mrStep(1, true); }
+        }
+      });
+    });
+  }
+  function mrStart() {
     if (!mrState) return;
-    if (!mrAudio) { mrSave({ playing: true }); mrStart(); return; }
-    if (mrAudio.paused) {
-      mrSave({ playing: true });
-      var p = mrAudio.play();
+    if (mrIsYt(mrState.track)) {
+      if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+      mrYtStart();
+    } else {
+      if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} }
+      mrAudioStart();
+    }
+  }
+  function mrDoPlay() {
+    if (!mrState) return;
+    mrSave({ playing: true });
+    if (mrIsYt(mrState.track)) {
+      if (mrYt && mrYtReady) { try { mrYt.playVideo(); } catch (e) {} }
+      else mrYtStart();
+      return;
+    }
+    var a = mrAudioEl();
+    if (a.paused) {
+      if (!a.src) { mrAudioStart(); return; }
+      var p = a.play();
       if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); }).catch(function () { mrFace(); });
       else { mrPlaying = true; mrFace(); mrTickStart(); }
     }
   }
+  function mrDoPause() {
+    if (!mrState) return;
+    if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); return; }
+    if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+  }
+  function mrPlay() { mrDoPlay(); }
   function mrStep(dir, fromEnd) {
     if (!mrState) return;
     var q = mrState.queue || [], qi = (mrState.qi || 0) + dir;
-    if (qi >= 0 && qi < q.length && q[qi] && q[qi].url) {
+    if (qi >= 0 && qi < q.length && q[qi] && (q[qi].url || mrIsYt(q[qi]))) {
       mrSave({ track: q[qi], qi: qi, pos: 0, playing: true });
       mrState = mrRead(); mrBuild(); mrStart();
     } else if (dir > 0) {
       /* the line is done: the piece goes away, the note is cleared */
       if (mrTick) { clearInterval(mrTick); mrTick = null; }
       if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+      if (mrYt && mrYtReady) { try { mrYt.stopVideo(); } catch (e) {} }
       mrPlaying = false;
       try { sessionStorage.removeItem(MR_KEY); } catch (e) {}
       mrState = null;
@@ -896,13 +1012,22 @@
     mrSeat();
     window.addEventListener("resize", mrSeat);
     mrCard.querySelector(".dd-mcard-art").addEventListener("click", function () {
-      mrSave({ pos: mrAudio ? (mrAudio.currentTime || 0) : (mrState.pos || 0), openNP: 1 });
+      mrSave({ pos: mrPos(), openNP: 1 });
       location.href = "/music/";
     });
     mrCard.querySelector(".dd-mcard-play").addEventListener("click", function () {
-      if (mrAudio && !mrAudio.paused) mrAudio.pause(); else mrPlay();
+      if (mrPlaying) mrDoPause(); else mrDoPlay();
     });
-    window.addEventListener("pagehide", function () { if (mrAudio) mrSave({ pos: mrAudio.currentTime || 0 }); });
+    window.addEventListener("pagehide", function () { if (mrState) mrSave({ pos: mrPos() }); });
+    /* Held by the browser until a tap? The first tap anywhere on the
+       page is that tap — bring a held song in instead of leaving him
+       to hunt for the little button. Only fires while the note says
+       the song should be sounding and it isn't. */
+    var rescue = function () {
+      if (mrState && mrState.playing && !mrPlaying) mrDoPlay();
+    };
+    window.addEventListener("pointerdown", rescue, true);
+    window.addEventListener("keydown", rescue, true);
     mrBuild();
     mrStart();
   }
