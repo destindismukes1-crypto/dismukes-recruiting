@@ -735,6 +735,18 @@ body.dd-sun .action-bar button{background:#fff;color:#000;border-color:#000}
 .comment{border-bottom:0;padding:8px 0}
 .comment-main{background:var(--dd-raise);border-radius:16px;padding:10px 14px}
 .comment-thread{border-top:0}
+/* Dec 31, 2026 (Destin): comments work like Facebook — replies thread
+   one level under their comment, and a comment carries its own 👍
+   like. Reply/like ride the v2 doors (migration 202612310109); until
+   that paste lands the taps answer with a plain note, never a fake. */
+.comment-replies{margin-left:40px}
+.comment-replies .comment .avatar-wrap,.comment-replies .comment .avatar-wrap .avatar,.comment-replies .comment .avatar-wrap .avatar-img{width:36px;height:36px;flex-basis:36px}
+.comment-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.comment-acts button{min-height:48px;border:1px solid var(--dd-line);background:transparent;color:#fff;border-radius:999px;padding:6px 14px;font:800 14px Arial,sans-serif;cursor:pointer}
+.comment-acts button[aria-pressed="true"]{background:#123d08;color:var(--dd-green);border-color:var(--dd-green)}
+.reply-box{margin:4px 0 10px 40px}
+.reply-box textarea{min-height:64px}
+.pb-main{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .profile-tap,.post-small button,.tag-remove{min-height:48px}
 .tag-one{border:1px solid var(--dd-orange)}
 .feed-extra h3{font-size:22px}
@@ -3022,6 +3034,17 @@ function followBtn(p,big){
  if(!f)return '<button class="follow-btn'+(big?" big":"")+'" type="button" disabled>👥 FOLLOW COULD NOT LOAD</button>';
  return '<button class="follow-btn'+(big?" big":"")+'" type="button" data-follow="'+esc(p.profile_id)+'" aria-pressed="'+!!f.mine+'">'
   +(f.mine?"✓ FOLLOWING — TAP TO UNFOLLOW":"➕ FOLLOW")+'</button>';}
+/* Dec 31, 2026 (Destin): "When you click follow, it should just say
+   Following." A follow tap acts IN PLACE: after the backend toggle and
+   a fresh counts read, every follow button for that person on screen
+   is repainted where it sits — no view switch, no feed re-render, no
+   navigation, and the button is never left disabled. */
+function paintFollowButtons(id){
+ var f=followOf(id);if(!f)return;
+ document.querySelectorAll('[data-follow="'+id+'"]').forEach(function(b){
+  b.disabled=false;
+  b.setAttribute("aria-pressed",f.mine?"true":"false");
+  b.textContent=f.mine?"✓ FOLLOWING — TAP TO UNFOLLOW":"➕ FOLLOW";});}
 function endorsementOf(id){return endorsementCounts?(endorsementCounts[id]||{count:0,mine:false}):null;}
 async function loadEndorsements(){var r=await db.rpc("network_endorsement_counts");
  endorsementCounts=r.error?null:{};
@@ -3262,7 +3285,9 @@ document.addEventListener("click",async function(e){
   fol.disabled=true;
   var fr=await db.rpc("network_toggle_follow",{p_profile:fol.dataset.follow});
   if(fr.error){fol.disabled=false;alert("That follow did not go through: "+ddPlainError(fr.error));return;}
-  await loadFollows();renderAllPosts();return;}
+  await loadFollows();paintFollowButtons(fol.dataset.follow);
+  if(document.body.dataset.tab==="profile"&&currentProfileId===fol.dataset.follow)renderCurrentProfile();
+  return;}
  var sv=e.target.closest?e.target.closest("[data-save]"):null;
  if(sv){e.preventDefault();
   if(!user){alert("Sign in first, then you can save posts and crew jobs.");return;}
@@ -4731,10 +4756,14 @@ function profileFeedItems(id){return feedPosts.filter(function(x){return feedHid
 function profileOriginals(id){return feedPosts.filter(function(x){return x.item_kind==="post"&&x.profile_id===id&&feedHidden.indexOf(x.post_id)<0;});}
 /* Dec 24, 2026 (Destin): the post action BAR. One reaction per person
    per post across 👍 respect / 🔥 super / ❤️ love / 🙏 pray. State
-   lives in postReactions (from migration 079's network_reaction_counts
-   once that paste lands); until then it is built honestly from the
-   doors that are live today (feed respect fields + super-like counts)
-   and ❤️/🙏 say so instead of faking a count. */
+   lives in postReactions (migration 079's network_reaction_counts —
+   verified LIVE Dec 31, 2026, counts and network_set_reaction both
+   answer; the old respect/super toggles stay as the fallback doors).
+   Dec 31, 2026 (Destin, correction): NO reaction picker anymore.
+   The like button is simple, Facebook-style: a quick TAP is a 👍
+   like; HOLDING the button is the 🔥 FIRE like — the "hot like."
+   Fire is the only hold reaction; love/pray keep their saved counts
+   in the total but no button sets them now. */
 var REACT_DEFS=[["respect","👍","Respect"],["super","🔥","Super"],["love","❤️","Love"],["pray","🙏","Pray"]];
 function reactDef(k){for(var i=0;i<REACT_DEFS.length;i++)if(REACT_DEFS[i][0]===k)return REACT_DEFS[i];return REACT_DEFS[0];}
 function reactState(x){
@@ -4746,11 +4775,8 @@ function reactTotal(r){return (r.respect||0)+(r.super||0)+(r.love||0)+(r.pray||0
 function postBarHtml(x){
  var r=reactState(x),mine=r.mine,def=mine?reactDef(mine):REACT_DEFS[0];
  return '<div class="post-bar" data-bar="'+esc(x.post_id)+'">'
- +'<div class="pb-react"><button type="button" class="pb-main'+(mine?" r-"+mine:"")+'" data-react-main="'+esc(x.post_id)+'" aria-pressed="'+!!mine+'" aria-label="'+(mine?def[2]:"Respect")+'">'
- +(mine?def[1]:"👍")+' <span data-react-total>'+reactTotal(r)+'</span></button>'
- +'<button type="button" class="pb-more" data-react-more="'+esc(x.post_id)+'" aria-label="Choose a reaction" aria-expanded="false">▾</button>'
- +'<div class="pb-picker" data-react-picker hidden>'+REACT_DEFS.map(function(d){
-   return '<button type="button" data-react-pick="'+d[0]+'" data-post="'+esc(x.post_id)+'" aria-pressed="'+(mine===d[0])+'" aria-label="'+d[2]+'"><span class="pb-emoji">'+d[1]+'</span> <span data-pick-count>'+(r[d[0]]||0)+'</span></button>';}).join("")+'</div></div>'
+ +'<div class="pb-react"><button type="button" class="pb-main'+(mine?" r-"+mine:"")+'" data-react-main="'+esc(x.post_id)+'" aria-pressed="'+!!mine+'" aria-label="'+(mine?def[2]:"Like — hold for fire")+'">'
+ +(mine?def[1]:"👍")+' <span data-react-total>'+reactTotal(r)+'</span></button></div>'
  +'<button type="button" data-comments="'+esc(x.post_id)+'" aria-expanded="false" aria-label="Comment">💬 <span class="pb-count">'+esc(commentCounts[x.post_id]||0)+'</span></button>'
  +'<button type="button" data-share-post="'+esc(x.post_id)+'" aria-pressed="'+!!x.i_shared+'" aria-label="Share">'+(x.i_shared?"✓":"🔁")+' <span class="pb-count">'+esc(x.share_count||0)+'</span></button>'
  +'</div>';}
@@ -4762,11 +4788,8 @@ function paintBar(bar){
  var mine=r.mine,def=mine?reactDef(mine):REACT_DEFS[0];
  main.className="pb-main"+(mine?" r-"+mine:"");
  main.setAttribute("aria-pressed",mine?"true":"false");
- main.setAttribute("aria-label",mine?def[2]:"Respect");
- main.innerHTML=(mine?def[1]:"👍")+' <span data-react-total>'+reactTotal(r)+'</span>';
- [].forEach.call(bar.querySelectorAll("[data-react-pick]"),function(b){
-  b.setAttribute("aria-pressed",mine===b.dataset.reactPick?"true":"false");
-  var c=b.querySelector("[data-pick-count]");if(c)c.textContent=r[b.dataset.reactPick]||0;});}
+ main.setAttribute("aria-label",mine?def[2]:"Like — hold for fire");
+ main.innerHTML=(mine?def[1]:"👍")+' <span data-react-total>'+reactTotal(r)+'</span>';}
 function paintAllBars(){[].forEach.call(document.querySelectorAll("[data-bar]"),paintBar);}
 function closeReactPickers(except){
  [].forEach.call(document.querySelectorAll("[data-react-picker]"),function(p){if(p!==except)p.hidden=true;});
@@ -4808,11 +4831,20 @@ async function reactSet(postId,kind){
   if(t2.error){postReactions[postId]=prev;paintAllBars();reactNote(postId,"That reaction did not go through. Nothing was counted.");return;}}
  loadFeed();}
 function reactTap(postId){
+ /* Quick tap = 👍 like toggle: tap with no reaction (or with 🔥)
+    sets 👍; tap while 👍 is mine takes it back off. */
  var bar=document.querySelector('[data-bar="'+postId+'"]');
  if(bar&&bar.dataset.lpFired){delete bar.dataset.lpFired;return;}
  var post=postById(postId);if(!post)return;
  var cur=reactState(post);
- reactSet(postId,cur.mine?null:"respect");}
+ reactSet(postId,cur.mine==="respect"?null:"respect");}
+function reactHold(postId){
+ /* HOLD = 🔥 fire, the hot like (Dec 31, 2026, Destin's correction:
+    no picker, fire is THE hold reaction). Hold with no reaction (or
+    with 👍) sets 🔥; hold while 🔥 is mine un-fires it to no-like. */
+ var post=postById(postId);if(!post)return;
+ var cur=reactState(post);
+ reactSet(postId,cur.mine==="super"?null:"super");}
 if(!window.__ddPbDoc){window.__ddPbDoc=true;
  document.addEventListener("click",function(e){
   if(!e.target.closest||!e.target.closest(".pb-react"))closeReactPickers();});}
@@ -5073,24 +5105,96 @@ async function loadCommentCounts(){var r=await db.rpc("network_comment_counts");
  [].forEach.call(document.querySelectorAll("[data-comments]"),function(b){
   b.innerHTML="💬 <span class=\"pb-count\">"+(commentCounts[b.dataset.comments]||0)+"</span>";});
  return true;}
+/* Dec 31, 2026 (Destin): comments work like Facebook. The thread
+   opens right under the post; replies thread one level under their
+   comment; every comment carries its own 👍 like with a real count.
+   Threading + comment likes ride the v2 doors in migration
+   202612310109 (network_comments_for_post_v2,
+   network_create_comment_threaded, network_toggle_comment_like).
+   threadedLive tracks whether those doors have answered: until the
+   paste lands, reading/posting fall back to the flat 012 doors and
+   Reply / comment-Like taps answer with a plain note — never a
+   local fake. */
+var threadedLive=null;
+async function loadThreadRows(postId){
+ if(threadedLive!==false){
+  var v2=await db.rpc("network_comments_for_post_v2",{p_post:postId});
+  if(!v2.error){threadedLive=true;return {rows:v2.data||[],error:null};}
+  threadedLive=false;}
+ var r=await db.rpc("network_comments_for_post",{p_post:postId});
+ if(r.error)return {rows:[],error:r.error};
+ return {rows:(r.data||[]).map(function(c){return {comment_id:c.comment_id,parent_id:null,profile_id:c.profile_id,display_name:c.display_name,trade:c.trade,kind:c.kind,avatar_path:c.avatar_path,body:c.body,created_at:c.created_at,mine:c.mine,like_count:0,i_liked:false};}),error:null};}
+var THREAD_PASTE_NOTE="Replies and comment likes turn on with one more Supabase paste (migration 202612310109) — DD has it written and ready. Nothing was posted or counted.";
 function commentHtml(c,tags){
  var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Trade Network comment report "+c.comment_id);
- return '<div class="comment">'+profileTap(c.profile_id,avatar(c.display_name,c.avatar_path),"Open "+c.display_name+" profile")
+ return '<div class="comment" data-comment-row="'+esc(c.comment_id)+'">'+profileTap(c.profile_id,avatar(c.display_name,c.avatar_path),"Open "+c.display_name+" profile")
  +'<div class="comment-main"><p><strong>'+profileTap(c.profile_id,esc(c.display_name))+'</strong> · '+esc(c.trade)+' · '+kindLabel(c.kind)+'</p>'
  +'<p class="comment-words">'+esc(c.body)+'</p>'+tagHtml(tags)
  +'<p class="post-date">'+esc(new Date(c.created_at).toLocaleDateString())+'</p>'
+ +'<div class="comment-acts"><button type="button" data-clike="'+esc(c.comment_id)+'" aria-pressed="'+!!c.i_liked+'" aria-label="Like this comment">👍'+(c.like_count?' <span data-clike-count>'+esc(c.like_count)+'</span>':"")+'</button>'
+ +'<button type="button" data-creply="'+esc(c.comment_id)+'" aria-label="Reply to this comment">↩️ Reply</button></div>'
  +'<p class="post-small">'+(c.mine?'<button type="button" data-delcomment="'+esc(c.comment_id)+'">Delete my comment</button> · ':"")
  +'<a href="'+report+'">Report</a> · <button type="button" data-hidecomment="'+esc(c.comment_id)+'">Hide on my phone</button></p>'
  +'</div></div>';}
+function threadHtml(rows,ctags){
+ var tops=[],byParent={};
+ rows.forEach(function(c){
+  if(c.parent_id&&rows.some(function(p){return p.comment_id===c.parent_id;})){
+   (byParent[c.parent_id]=byParent[c.parent_id]||[]).push(c);}
+  else tops.push(c);});
+ if(!tops.length)return "<p><strong>No comments yet.</strong></p>";
+ return tops.map(function(c){
+  var reps=byParent[c.comment_id]||[];
+  return commentHtml(c,ctags[c.comment_id])
+   +(reps.length?'<div class="comment-replies">'+reps.map(function(r){return commentHtml(r,ctags[r.comment_id]);}).join("")+"</div>":"")
+   +'<div class="reply-box" data-reply-box="'+esc(c.comment_id)+'" hidden><label>Reply to '+esc(c.display_name)+'<textarea data-reply-body maxlength="500" placeholder="Say it plain. No phone number, email, link, or social handle."></textarea></label>'
+   +'<button class="comment-send" type="button" data-send-reply="'+esc(c.comment_id)+'" aria-label="Post reply">💬</button></div>';}).join("");}
+function bindCommentActions(scope,postId,reload){
+ var note=scope.querySelector("[data-comment-status]");
+ function say(words){if(note)note.textContent=words;}
+ [].forEach.call(scope.querySelectorAll("[data-clike]"),function(b){b.onclick=async function(){
+  if(!user){say("Sign in first, then you can like a comment.");return;}
+  if(!threadedLive){say(THREAD_PASTE_NOTE);return;}
+  b.disabled=true;
+  var w=await db.rpc("network_toggle_comment_like",{p_comment:b.dataset.clike});
+  if(w.error){b.disabled=false;say("That like did not go through: "+ddPlainError(w.error));return;}
+  await reload();};});
+ [].forEach.call(scope.querySelectorAll("[data-creply]"),function(b){b.onclick=function(){
+  var card=b.closest("[data-comment-thread]")||scope;
+  var box=card.querySelector('[data-reply-box="'+b.dataset.creply+'"]')
+       ||scope.querySelector('[data-reply-box="'+b.dataset.creply+'"]');
+  if(!box){say(THREAD_PASTE_NOTE);return;}
+  box.hidden=!box.hidden;
+  if(!box.hidden){var ta=box.querySelector("[data-reply-body]");if(ta)ta.focus();}};});
+ [].forEach.call(scope.querySelectorAll("[data-send-reply]"),function(b){b.onclick=async function(){
+  var box=b.closest("[data-reply-box]");if(!box)return;
+  var ta=box.querySelector("[data-reply-body]");
+  var words=ta.value.trim();
+  if(words.length<2){say("Write a little first.");return;}
+  if(CONTACT_BAD.test(words)){say("Take the phone number, email, link, or social handle out of that reply. Contact is never public \u2014 messages go through Dismukes Recruiting.");return;}
+  if(!threadedLive){say(THREAD_PASTE_NOTE);return;}
+  b.disabled=true;say("Posting your reply\u2026");
+  var w=await db.rpc("network_create_comment_threaded",{p_post:postId,p_body:words,p_parent:b.dataset.sendReply});
+  if(w.error){b.disabled=false;say("That reply did not go through: "+ddPlainError(w.error));return;}
+  await loadCommentCounts();await reload();};});
+ [].forEach.call(scope.querySelectorAll("[data-delcomment]"),function(b){b.onclick=async function(){
+  if(!confirm("Delete your comment for good?"))return;
+  var w=await db.rpc("network_delete_comment",{p_comment:b.dataset.delcomment});
+  if(w.error){say("Could not delete it: "+ddPlainError(w.error));return;}
+  await loadCommentCounts();await reload();};});
+ [].forEach.call(scope.querySelectorAll("[data-hidecomment]"),function(b){b.onclick=function(){
+  commentHidden.push(b.dataset.hidecomment);
+  try{localStorage.setItem("dd-comment-hidden",JSON.stringify(commentHidden));}catch(e){}
+  reload();};});}
 async function openThread(card,postId){
  var box=card.querySelector("[data-comment-thread]");if(!box)return;
  box.hidden=false;box.innerHTML="<p>Loading comments\u2026</p>";
- var r=await db.rpc("network_comments_for_post",{p_post:postId});
- if(r.error){box.innerHTML="<p><strong>Comments could not load: "+esc(ddPlainError(r.error))+"</strong></p>";return;}
- var rows=(r.data||[]).filter(function(c){return commentHidden.indexOf(c.comment_id)<0;});
+ var got=await loadThreadRows(postId);
+ if(got.error){box.innerHTML="<p><strong>Comments could not load: "+esc(ddPlainError(got.error))+"</strong></p>";return;}
+ var rows=got.rows.filter(function(c){return commentHidden.indexOf(c.comment_id)<0;});
  var ctags=await loadTagsFor("comment",rows.map(function(c){return c.comment_id;}));
  var canWrite=user&&myProfile&&myProfile.is_public;
- box.innerHTML=(rows.length?rows.map(function(c){return commentHtml(c,ctags[c.comment_id]);}).join(""):"<p><strong>No comments yet.</strong></p>")
+ box.innerHTML=threadHtml(rows,ctags)
  +(canWrite?'<div class="comment-box"><label>Write a comment<textarea data-comment-body maxlength="500" placeholder="Say it plain. No phone number, email, link, or social handle."></textarea></label>'
     +tagPickerHtml()+'<button class="comment-send" type="button" data-send-comment aria-label="Post comment">💬</button></div>'
    :user?"<p><strong>Publish your public profile first, then you can comment.</strong></p>"
@@ -5104,21 +5208,15 @@ async function openThread(card,postId){
   if(words.length<2){note.textContent="Write a little first.";return;}
   if(CONTACT_BAD.test(words)){note.textContent="Take the phone number, email, link, or social handle out of that comment. Contact is never public \u2014 messages go through Dismukes Recruiting.";return;}
   send.disabled=true;note.textContent="Posting your comment\u2026";
-  var w=await db.rpc("network_create_comment",{p_post:postId,p_body:words});
+  var w=threadedLive
+   ?await db.rpc("network_create_comment_threaded",{p_post:postId,p_body:words,p_parent:null})
+   :await db.rpc("network_create_comment",{p_post:postId,p_body:words});
   if(w.error){send.disabled=false;note.textContent="That comment did not go through: "+ddPlainError(w.error);return;}
   var tagError=await saveTags("comment",w.data,box);
   await loadCommentCounts();await openThread(card,postId);
   if(tagError){var n2=box.querySelector("[data-comment-status]");
    if(n2)n2.textContent="Your comment is up, but the tags did not go on: "+tagError;}};
- [].forEach.call(box.querySelectorAll("[data-delcomment]"),function(b){b.onclick=async function(){
-  if(!confirm("Delete your comment for good?"))return;
-  var w=await db.rpc("network_delete_comment",{p_comment:b.dataset.delcomment});
-  if(w.error){note.textContent="Could not delete it: "+ddPlainError(w.error);return;}
-  await loadCommentCounts();await openThread(card,postId);};});
- [].forEach.call(box.querySelectorAll("[data-hidecomment]"),function(b){b.onclick=function(){
-  commentHidden.push(b.dataset.hidecomment);
-  localStorage.setItem("dd-comment-hidden",JSON.stringify(commentHidden));
-  openThread(card,postId);};});}
+ bindCommentActions(box,postId,function(){return openThread(card,postId);});}
 /* Dec 29, 2026 (Destin): ONE TAP ON COMMENT = YOU ARE IN THE
    COMMENTS, Facebook-style. The old way only stretched the thread
    open inside the feed card — the type-box landed wherever the
@@ -5146,19 +5244,21 @@ async function openCommentViewer(postId){
  var ta=el("commentFoot").querySelector("[data-comment-body]");
  if(ta){try{ta.focus({preventScroll:true});}catch(e){ta.focus();}}}
 async function loadViewerComments(){
+ /* The viewer now renders through the SAME threaded path as the
+    in-card thread (loadThreadRows/threadHtml/bindCommentActions),
+    so its Reply and comment-Like buttons are bound and honest too —
+    no dead taps anywhere comments show. */
  var postId=cvPost;if(!postId)return;
  var sc=el("commentScroll"),ft=el("commentFoot");
- var r=await db.rpc("network_comments_for_post",{p_post:postId});
- if(r.error){
+ var got=await loadThreadRows(postId);
+ if(got.error){
   sc.innerHTML="<p><strong>Comments could not load: "
-   +esc(ddPlainError(r.error))+"</strong></p>";ft.innerHTML="";return;}
- var rows=(r.data||[]).filter(function(c){
+   +esc(ddPlainError(got.error))+"</strong></p>";ft.innerHTML="";return;}
+ var rows=got.rows.filter(function(c){
   return commentHidden.indexOf(c.comment_id)<0;});
  var ctags=await loadTagsFor("comment",rows.map(function(c){return c.comment_id;}));
  var canWrite=user&&myProfile&&myProfile.is_public;
- sc.innerHTML=rows.length
-  ?rows.map(function(c){return commentHtml(c,ctags[c.comment_id]);}).join("")
-  :"<p><strong>No comments yet.</strong> First one in says it plain.</p>";
+ sc.innerHTML=threadHtml(rows,ctags);
  ft.innerHTML=(canWrite
   ?'<div class="comment-box"><label>Write a comment<textarea data-comment-body maxlength="500" placeholder="Say it plain. No phone number, email, link, or social handle."></textarea></label>'
    +tagPickerHtml()
@@ -5175,7 +5275,9 @@ async function loadViewerComments(){
   if(CONTACT_BAD.test(words)){
    note.textContent="Take the phone number, email, link, or social handle out of that comment. Contact is never public — messages go through Dismukes Recruiting.";return;}
   send.disabled=true;note.textContent="Posting your comment…";
-  var w=await db.rpc("network_create_comment",{p_post:postId,p_body:words});
+  var w=threadedLive
+   ?await db.rpc("network_create_comment_threaded",{p_post:postId,p_body:words,p_parent:null})
+   :await db.rpc("network_create_comment",{p_post:postId,p_body:words});
   if(w.error){send.disabled=false;
    note.textContent="That comment did not go through: "+ddPlainError(w.error);return;}
   var tagError=await saveTags("comment",w.data,ft);
@@ -5185,40 +5287,24 @@ async function loadViewerComments(){
   if(ta2){try{ta2.focus({preventScroll:true});}catch(e){ta2.focus();}}
   if(tagError){var n2=el("commentFoot").querySelector("[data-comment-status]");
    if(n2)n2.textContent="Your comment is up, but the tags did not go on: "+tagError;}};
- [].forEach.call(sc.querySelectorAll("[data-delcomment]"),function(b){
-  b.onclick=async function(){
-   if(!confirm("Delete your comment for good?"))return;
-   var w=await db.rpc("network_delete_comment",{p_comment:b.dataset.delcomment});
-   if(w.error){note.textContent="Could not delete it: "+ddPlainError(w.error);return;}
-   await loadCommentCounts();await loadViewerComments();};});
- [].forEach.call(sc.querySelectorAll("[data-hidecomment]"),function(b){
-  b.onclick=function(){
-   commentHidden.push(b.dataset.hidecomment);
-   try{localStorage.setItem("dd-comment-hidden",JSON.stringify(commentHidden));}catch(e){}
-   loadViewerComments();};});}
+ bindCommentActions(el("commentViewer"),postId,function(){return loadViewerComments();});}
 el("commentClose").onclick=function(){closeCommentViewer();};
 function bindPosts(root){
  if(!root)return;
- /* The action BAR (Dec 24, 2026): main button taps = my reaction
-    on/off; ▾ or a 550ms hold opens the reaction picker; a pick sets
-    or switches it. Optimistic paint happens inside reactSet. */
+ /* The action BAR (Dec 31, 2026, Destin's correction): the like
+    button is simple — a quick tap is a 👍 like; a 550ms HOLD is the
+    🔥 fire like. No picker, no row of other emojis. The hold sets
+    lpFired so the click that follows the hold does not also toggle
+    the 👍. A long-press must never pop the phone's own menu either. */
  [].forEach.call(root.querySelectorAll("[data-react-main]"),function(b){
   var lp=null;
   b.addEventListener("pointerdown",function(){lp=setTimeout(function(){lp=null;
    var bar=b.closest?b.closest("[data-bar]"):null;if(bar)bar.dataset.lpFired="1";
-   openReactPicker(b);},550);});
+   reactHold(b.dataset.reactMain);},550);});
   ["pointerup","pointerleave","pointercancel"].forEach(function(n){
    b.addEventListener(n,function(){if(lp){clearTimeout(lp);lp=null;}});});
+  b.addEventListener("contextmenu",function(e){e.preventDefault();});
   b.onclick=function(){reactTap(b.dataset.reactMain);};});
- [].forEach.call(root.querySelectorAll("[data-react-more]"),function(b){
-  b.onclick=function(){var bar=b.closest?b.closest("[data-bar]"):null;
-   var main=bar?bar.querySelector("[data-react-main]"):null;
-   if(main)openReactPicker(main);};});
- [].forEach.call(root.querySelectorAll("[data-react-pick]"),function(b){
-  b.onclick=function(){var postId=b.dataset.post,kind=b.dataset.reactPick;
-   var post=postById(postId);if(!post)return;
-   var cur=reactState(post);
-   reactSet(postId,cur.mine===kind?null:kind);};});
  [].forEach.call(root.querySelectorAll("[data-like]"),function(b){b.onclick=async function(){
    if(!user){el("feedStatus").textContent="Sign in first, then tap Like.";return;}
    b.disabled=true;
@@ -5261,10 +5347,18 @@ function bindPosts(root){
    else{if(post&&post.media_path)await db.storage.from("network-post-media").remove([post.media_path]);
     el("galleryViewer").hidden=true;loadFeed();}};});
  [].forEach.call(root.querySelectorAll("[data-comments]"),function(b){b.onclick=function(){
-   /* Dec 29, 2026: one tap = straight into the comments, type-box
-      pinned at the bottom and focused (openCommentViewer). The old
-      in-card stretch-and-hunt is gone. */
-   b.setAttribute("aria-expanded","true");openCommentViewer(b.dataset.comments);};});
+   /* Dec 31, 2026 (Destin): "comments work just like Facebook" —
+      one tap and the thread opens RIGHT HERE under the post, type
+      box in the card, no page jump and no full-screen takeover.
+      Tap again and it folds shut. (This retires the Dec 29
+      full-screen comment viewer from the feed path; the viewer
+      code stays only for any old deep link that still calls it.) */
+   var card=b.closest("[data-post-card]");
+   var box=card?card.querySelector("[data-comment-thread]"):null;
+   if(!box)return;
+   if(!box.hidden){box.hidden=true;b.setAttribute("aria-expanded","false");return;}
+   b.setAttribute("aria-expanded","true");
+   openThread(card,b.dataset.comments);};});
  [].forEach.call(root.querySelectorAll("[data-friday-pick]"),function(b){b.onclick=async function(){
    var card=b.closest("[data-post-card]"),note=card?card.querySelector("[data-share-status]"):null;
    b.disabled=true;
@@ -10607,7 +10701,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026123102);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
