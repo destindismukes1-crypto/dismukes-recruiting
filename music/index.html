@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DD Music — Songs Play Right Here | Dismukes Recruiting</title>
+<meta name="description" content="DD Music: songs that play right on this page — you never leave. Our own sounds first (the book read aloud, DD's voice, the verses), shelves of famous songs stocked and checked by hand, plus live search over Audius (independent artists) and the Internet Archive (live shows, gospel, blues, old country). Save your own library and playlists, make a beat, and get suggestions built from your own listening — all kept in your browser only.">
+<link rel="canonical" href="https://dismukesrecruiting.com/music/">
+<meta property="og:title" content="DD Music — Songs Play Right Here">
+<meta property="og:description" content="Music that plays on the page — our sounds, stocked shelves of famous songs, Audius and Internet Archive search, your own library, and a beat maker. Nothing sends you anywhere else.">
+<meta property="og:url" content="https://dismukesrecruiting.com/music/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="DD Music — Songs Play Right Here">
+<meta name="twitter:description" content="Songs play right on this page. Our sounds, stocked shelves, live search, your own library, a beat maker.">
+<meta name="twitter:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DD Music">
+<link rel="apple-touch-icon" href="/assets/site/cowboy-icon-192.png">
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#000;color:#fff;font-family:Arial,Helvetica,sans-serif;line-height:1.55}
+.wrap{max-width:800px;margin:0 auto;padding:20px 16px 48px}.brand{color:#39FF14;font-weight:800;letter-spacing:.08em}
+.hero{display:flex;gap:16px;align-items:center;margin-top:10px}.hero img{width:110px;height:auto;border-radius:16px;border:2px solid #39FF14;flex:none}
+.hero>div{min-width:0;flex:1 1 auto}.hero h1{overflow-wrap:anywhere}
+@media(max-width:560px){.hero h1{font-size:clamp(22px,6.6vw,56px)}}
+h1{font-size:clamp(34px,9vw,56px);line-height:1;margin:6px 0}h1 span{color:#FF6A00}h2{font-size:28px;border-bottom:3px solid #39FF14;padding-bottom:7px;margin-top:36px}
+p,li{font-size:18px;overflow-wrap:anywhere}
+.small{font-size:15px;color:#d9d9d9}.card{background:#070707;border:2px solid #39FF14;border-radius:16px;padding:19px;margin:16px 0}.card.orange{border-color:#FF6A00}
+.btn{display:inline-block;text-align:center;padding:13px 18px;border:2px solid #39FF14;border-radius:12px;color:#fff;background:#000;font-weight:800;text-decoration:none;margin:6px 4px 6px 0;font-size:18px;cursor:pointer;font-family:inherit}
+.btn.solid{background:#39FF14;color:#000}.btn.orange{border-color:#FF6A00}.btn:active{transform:translateY(2px)}
+/* ---- the player ---- */
+#player{border:2px solid #FF6A00;border-radius:16px;background:#070707;padding:16px;margin:18px 0}
+#ytStage{width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;display:none}
+#ytStage iframe{width:100%;height:100%;display:block;border:0}
+#artStage{display:none;text-align:center}
+#artStage img{width:min(240px,70vw);height:auto;border-radius:14px;border:2px solid #39FF14}
+#artStage .bigemoji{font-size:96px;line-height:1.2;display:block}
+#npTitle{font-size:24px;font-weight:800;margin:12px 0 2px;overflow-wrap:anywhere}
+#npArtist{font-size:17px;color:#d9d9d9;margin:0 0 6px;overflow-wrap:anywhere}
+.srcbadge{display:inline-block;padding:3px 10px;border-radius:999px;background:#FF6A00;color:#000;font-weight:800;font-size:13px;letter-spacing:.03em}
+.srcbadge.ours{background:#39FF14}
+#progWrap{height:12px;background:#222;border-radius:99px;margin:14px 0 4px;overflow:hidden;cursor:pointer}
+#progBar{height:100%;width:0%;background:#39FF14}
+#times{display:flex;justify-content:space-between;font-size:14px;color:#d9d9d9}
+.controls{display:flex;gap:10px;align-items:stretch;margin-top:12px}
+.controls button{flex:1;padding:16px 6px;font-size:22px;border-radius:13px;border:2px solid #39FF14;background:#000;color:#fff;cursor:pointer;font-family:inherit}
+.controls button.main{background:#39FF14;color:#000;font-weight:800}
+.controls button:active{transform:translateY(2px)}
+#btnSave{flex:0 0 64px;font-size:24px}
+#btnSave.saved{background:#39FF14;color:#000}
+#npStatus{min-height:26px;color:#39FF14;font-weight:700;margin-top:10px;font-size:16px}
+#npStatus.warn{color:#FF6A00}
+/* ---- search ---- */
+#searchForm{display:flex;gap:10px;margin:14px 0}
+#q{flex:1;min-width:0;padding:14px;border:2px solid #555;border-radius:10px;background:#050505;color:#fff;font-size:18px;font-family:inherit}
+#q:focus{outline:3px solid #39FF14}
+#searchForm button{padding:14px 20px;border:0;border-radius:11px;background:#39FF14;color:#000;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit}
+/* ---- shelves + rows ---- */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{padding:10px 14px;border-radius:999px;border:2px solid #39FF14;background:#000;color:#fff;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
+.chip.on{background:#39FF14;color:#000}
+.chip.orange{border-color:#FF6A00}.chip.orange.on{background:#FF6A00;color:#000}
+.trow{display:flex;gap:12px;align-items:center;background:#070707;border:2px solid #2c2c2c;border-radius:14px;padding:10px;margin:9px 0;cursor:pointer;text-align:left;width:100%;color:#fff;font-family:inherit}
+.trow:active{transform:translateY(1px)}
+.trow.playing{border-color:#39FF14}
+.trow img{width:56px;height:56px;border-radius:9px;object-fit:cover;flex:none;background:#111}
+.trow .temoji{width:56px;height:56px;border-radius:9px;background:#111;font-size:30px;display:flex;align-items:center;justify-content:center;flex:none}
+.trow .tmeta{min-width:0;flex:1}
+.trow .tt{font-size:17px;font-weight:800;overflow-wrap:anywhere}
+.trow .ta{font-size:14px;color:#d9d9d9;overflow-wrap:anywhere}
+.trow .heart{flex:none;font-size:22px;background:none;border:0;color:#fff;cursor:pointer;padding:8px;font-family:inherit}
+.trow .heart.saved{color:#39FF14}
+.trow .mini{flex:none;font-size:13px;font-weight:800;color:#000;background:#FF6A00;border-radius:999px;padding:3px 8px}
+.trow .mini.ours{background:#39FF14}
+h3.grp{font-size:21px;margin:22px 0 4px;color:#39FF14}
+/* ---- beat maker ---- */
+#beatGrid{display:grid;gap:4px;margin:14px 0}
+.brow{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}
+.brow .bname{font-size:14px;font-weight:800;color:#d9d9d9}
+.bcells{display:grid;grid-template-columns:repeat(16,1fr);gap:3px}
+.bcell{height:30px;border-radius:6px;border:1px solid #444;background:#111;cursor:pointer;padding:0}
+.bcell.q{border-color:#777}
+.bcell.on{background:#39FF14;border-color:#39FF14}
+.brow:nth-child(2) .bcell.on{background:#FF6A00;border-color:#FF6A00}
+.bcell.now{outline:2px solid #fff;outline-offset:-2px}
+input[type=range]{width:100%;accent-color:#39FF14}
+input.txt{width:100%;padding:13px;border:2px solid #555;border-radius:10px;background:#050505;color:#fff;font-size:17px;font-family:inherit;margin:8px 0}
+footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
+.plrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.plrow .plname{font-size:19px;font-weight:800}
+.hidden{display:none!important}
+</style>
+<link rel="stylesheet" href="../assets/site/easy-boards.css">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261231-fullwidth">
+</head>
+<body class="easy-board">
+<script src="/assets/site/back-bar.js?v=20261229-picks"></script><script src="/assets/site/app-tabs.js?v=20261229-picks"></script>
+<main class="wrap">
+<div class="dd-brand-head" style="text-align:center;margin:0 auto;padding:14px 16px 2px;max-width:960px;box-sizing:border-box">
+<img src="/assets/site/dd-logo.webp" alt="Dismukes Recruiting logo — the gold emblem with the cowboy hat, wings, shield and boots" width="1920" height="1920" loading="lazy" decoding="async" style="display:block;margin:0 auto;width:min(200px,55vw);height:auto">
+</div>
+<p class="brand">DISMUKES RECRUITING</p>
+<div class="hero">
+<img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD standing at the music door">
+<div>
+<h1>DD <span>MUSIC</span></h1>
+<p style="margin:4px 0">Songs play <strong>right here on this page</strong>. You never get shipped off to another site to hear one.</p>
+</div>
+</div>
+
+<section id="player" aria-label="Music player">
+<div id="ytStage"></div>
+<div id="artStage"><span class="bigemoji" id="artEmoji" aria-hidden="true">🎵</span><img id="artImg" alt="" style="display:none"></div>
+<p id="npTitle">Pick a song below</p>
+<p id="npArtist">Our sounds are up first — then the shelves.</p>
+<span class="srcbadge ours" id="npSource">OUR HOUSE</span>
+<p class="small" id="npBg" style="margin:8px 0 0"></p>
+<div id="dlRow" style="display:none;margin-top:10px"><a class="btn" id="btnDl" href="#" download>⬇ DOWNLOAD THIS ONE</a> <span class="small">The source itself allows downloads on this one.</span></div>
+<div id="progWrap" role="progressbar" aria-label="Song progress"><div id="progBar"></div></div>
+<div id="times"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+<div class="controls">
+<button type="button" id="btnPrev" aria-label="Back one song">⏮</button>
+<button type="button" id="btnPlay" class="main" aria-label="Play or pause">▶ PLAY</button>
+<button type="button" id="btnNext" aria-label="Next song">⏭</button>
+<button type="button" id="btnSave" aria-label="Save this song to your library">🤍</button>
+</div>
+<p id="npStatus" aria-live="polite"></p>
+</section>
+
+<h2>Find a song</h2>
+<form id="searchForm">
+<input id="q" type="search" placeholder="Song, singer, or band…" aria-label="Search for a song" autocomplete="off">
+<button type="submit">FIND IT</button>
+</form>
+<p class="small">One search looks in <strong>three places</strong>: <strong>our stocked shelves</strong> (famous songs we checked by hand — they play in full), <strong>Audius</strong> (independent artists — new music, remixes), and the <strong>Internet Archive</strong> (live shows, gospel, blues, jazz, old country — deep roots, not new hits). Every result says where it came from.</p>
+<p class="small">Straight talk: <strong>no site anywhere</strong> lets you search every famous song and play it free with no login — that's how the record companies get paid. Spotify and Pandora can't be used this way at all (their own rules: previews and logins). What we've stocked plays in full, right here — and the shelves keep growing.</p>
+<div id="searchResults"></div>
+
+<h2>The shelves</h2>
+<p class="small">First three shelves are <strong>ours</strong> — the book read aloud, DD's voice, and the verses. The rest are famous songs we stocked and checked one by one. Tap a shelf, tap a song.</p>
+<div class="chips" id="shelfChips"></div>
+<div id="trackList"></div>
+
+<h2>Your library</h2>
+<div class="card">
+<p style="margin-top:0"><strong>Your library is yours only.</strong> Songs you save, playlists you build, and beats you make live in <strong>this browser, on this phone</strong> — under your name when you're signed in. Nobody else can see them. Not us, not anybody. Nothing is sent anywhere.</p>
+<h3 class="grp" style="margin-top:10px">Saved songs</h3>
+<div id="savedList"><p class="small">Nothing saved yet. Tap the 🤍 on any song and it lands here.</p></div>
+<h3 class="grp">Your playlists</h3>
+<input class="txt" id="plName" type="text" placeholder="Name a new playlist…" aria-label="Name a new playlist">
+<button type="button" class="btn solid" id="btnMakePl">MAKE PLAYLIST</button>
+<div id="plList"></div>
+<h3 class="grp">Your beats</h3>
+<div id="beatList"><p class="small">No beats yet. Make one below and save it — it lands here.</p></div>
+</div>
+
+<h2>Make a beat</h2>
+<div class="card orange">
+<p style="margin-top:0">Tap the squares, press play. Kick, snare, hat, bass, keys — a beat maker <strong>for fun</strong>. Straight talk: it won't hand you a finished song. It hands you a beat <em>you</em> made.</p>
+<div id="beatGrid"></div>
+<label for="tempo" style="font-weight:800">Speed (tempo): <span id="tempoVal">96</span></label>
+<input type="range" id="tempo" min="70" max="140" value="96">
+<div>
+<button type="button" class="btn solid" id="btnBeatPlay">▶ PLAY THE BEAT</button>
+<button type="button" class="btn" id="btnBeatClear">CLEAR IT</button>
+</div>
+<input class="txt" id="beatName" type="text" placeholder="Name your beat to save it…" aria-label="Name your beat">
+<button type="button" class="btn orange" id="btnBeatSave" style="border-color:#FF6A00">SAVE MY BEAT</button>
+<p class="small" id="beatStatus"></p>
+</div>
+
+<h2>More like what you like</h2>
+<p class="small">Built from what <strong>you</strong> played and saved inside this door — kept in this browser only. No tracking, no profile sold or shared. That's the whole point.</p>
+<div id="suggBox"><p class="small">Play a few songs and this strip learns your taste.</p></div>
+
+<div class="card" id="installCard">
+<p style="margin-top:0"><strong>Put the music door on your phone.</strong> One tap and DD Music sits on your home screen like an app. <strong>It's optional</strong> — everything on this page works right here in the browser without it.</p>
+<button type="button" class="btn solid" id="btnInstall" style="display:none">📲 PUT IT ON MY PHONE</button>
+<p class="small" id="iosInstall" style="display:none">On an iPhone: tap the <strong>Share</strong> button in your browser, then <strong>Add to Home Screen</strong>. That's the whole install — no app store.</p>
+<p class="small" id="installDone" style="display:none">It's on your phone. 🎵</p>
+</div>
+
+<footer>
+<p>Songs here come from: our own files on this site · YouTube's own player (the songs' owners allow those to play on other pages — one that won't play says so and we move on) · <span translate="no">Audius</span> · the Internet Archive. Your library, playlists, beats and suggestions never leave this browser.</p>
+<p>Dismukes Recruiting · Business line <a href="tel:+14235239361">(423) 523-9361</a></p>
+<p>© 2026 Destin Alexander Dismukes. All rights reserved. · <a href="/ownership/">Ownership &amp; Terms</a></p>
+</footer>
+</main>
+<audio id="audioEl" preload="none"></audio>
+<script src="library.js?v=20261231-music1"></script>
+<script>
+/* ================= DD MUSIC =================
+   Engines: native (our files), yt (YouTube's own embedded player),
+   audius (public API, no key), archive (Internet Archive, no key),
+   jamendo (full-length independent catalog — lights up when a client_id
+   is supplied by the DD-side developer registration; no owner sign-in,
+   no key of the owner's, ever). Spotify/Pandora are out: previews and
+   login walls only — the owner's ruling and the services' own rules. */
+var ENGINES = {
+  audiusApp: "DismukesRecruiting",
+  audiusHost: "https://api.audius.co",
+  jamendoClientId: "",   /* supplied by the DD registration run when it lands */
+  lastfmKey: ""          /* if a Last.fm key lands, similar-artist suggestions use it */
+};
+var $ = function(id){return document.getElementById(id);};
+var audioEl = $("audioEl");
+
+/* ---------- your library: same per-person keying as the Hawk's Nest ----------
+   account id, else the sign-in card email, else a guest bucket. Browser only. */
+function musicIdentity(){
+ try{var s=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");
+  if(s&&s.user&&s.user.id)return "u:"+s.user.id;}catch(e){}
+ try{var em=(localStorage.getItem("dd-network-email")||"").trim().toLowerCase();
+  if(em)return "e:"+em;}catch(e){}
+ return "guest";}
+function storeKey(){return "dd-music-v1:"+musicIdentity();}
+function loadStore(){
+ try{var s=JSON.parse(localStorage.getItem(storeKey())||"null");
+  if(s&&typeof s==="object"){s.saved=s.saved||[];s.playlists=s.playlists||[];s.beats=s.beats||[];s.plays=s.plays||{};return s;}}catch(e){}
+ return {saved:[],playlists:[],beats:[],plays:{}};}
+var store = loadStore();
+function saveStore(){ try{localStorage.setItem(storeKey(),JSON.stringify(store));}catch(e){} }
+function trackKey(t){return t.engine+":"+t.id;}
+function snap(t){return {engine:t.engine,id:t.id,title:t.title,artist:t.artist,art:t.art||"",url:t.url||"",shelf:t.shelf||"",genre:t.genre||""};}
+function isSaved(t){var k=trackKey(t);return store.saved.some(function(x){return trackKey(x)===k;});}
+function toggleSave(t){
+ var k=trackKey(t);
+ if(isSaved(t)){store.saved=store.saved.filter(function(x){return trackKey(x)!==k;});}
+ else{store.saved.push(snap(t));}
+ saveStore(); renderLibrary(); refreshHearts(); markSaveBtn();}
+
+/* ================= the player ================= */
+var queue=[], qIndex=-1, current=null, playing=false;
+var ytPlayer=null, ytReady=false, ytPending=null, progTimer=null;
+
+function srcLabel(t){
+ if(!t)return "OUR HOUSE";
+ if(t.engine==="native")return t.shelf==="book"?"OURS — THE BOOK":(t.shelf==="verses"?"OURS — VERSES":"OURS — DD'S VOICE");
+ if(t.engine==="yt")return "OUR SHELVES";
+ if(t.engine==="audius")return "AUDIUS";
+ if(t.engine==="archive")return "INTERNET ARCHIVE";
+ if(t.engine==="jamendo")return "JAMENDO";
+ return "OUR HOUSE";}
+function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2);}
+function setStatus(msg,warn){var n=$("npStatus");n.textContent=msg||"";n.classList.toggle("warn",!!warn);}
+function stopBeatIfPlaying(){ if(beat.playing) beatStop(); }
+function stopAll(){
+ try{audioEl.pause();}catch(e){}
+ if(ytPlayer&&ytPlayer.pauseVideo){try{ytPlayer.pauseVideo();}catch(e){}}
+ playing=false; $("btnPlay").textContent="▶ PLAY"; stopProg();}
+
+function playQueue(list,index){
+ if(!list||!list.length)return;
+ queue=list.slice(); qIndex=index; playCurrent();}
+function playCurrent(){
+ var t=queue[qIndex]; if(!t)return;
+ current=t; stopBeatIfPlaying();
+ recordPlay(t);
+ /* reset faces */
+ try{audioEl.pause();}catch(e){}
+ if(ytPlayer&&ytPlayer.stopVideo){try{ytPlayer.stopVideo();}catch(e){}}
+ $("npTitle").textContent=t.title;
+ $("npArtist").textContent=t.artist||"";
+ var b=$("npSource"); b.textContent=srcLabel(t);
+ b.className="srcbadge"+((t.engine==="native"||t.engine==="yt")?" ours":"");
+ $("progBar").style.width="0%"; $("tCur").textContent="0:00"; $("tDur").textContent="0:00";
+ markSaveBtn(); highlightRows(); updatePlayMeta(t);
+ if(t.engine==="yt"){
+   $("artStage").style.display="none"; $("ytStage").style.display="block";
+   if(ytReady&&ytPlayer){ ytPlayer.loadVideoById(t.id); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg(); }
+   else{ ytPending=t; setStatus("Warming up the player…"); }
+ } else {
+   $("ytStage").style.display="none"; $("artStage").style.display="block";
+   var img=$("artImg"), em=$("artEmoji");
+   if(t.art){ img.src=t.art; img.style.display="inline-block"; em.style.display="none"; }
+   else{ img.style.display="none"; em.style.display="block"; em.textContent = t.engine==="archive"?"🎙️":(t.engine==="audius"?"🎧":"🎵"); }
+   var src = t.url || (t.engine==="audius" ? ENGINES.audiusHost+"/v1/tracks/"+t.id+"/stream?app_name="+ENGINES.audiusApp : "");
+   if(t.engine==="archive"&&!t.url){ expandArchive(t); return; }
+   audioEl.src=src;
+   var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();
+   if(p&&p.catch)p.catch(function(){ setStatus("That one wouldn't start — try the next one.",true); playing=false; $("btnPlay").textContent="▶ PLAY"; });
+ }
+ setStatus("");
+}
+function expandArchive(item){
+ setStatus("Opening that record up…");
+ fetch("https://archive.org/metadata/"+encodeURIComponent(item.id))
+ .then(function(r){return r.json();})
+ .then(function(d){
+   var files=(d.files||[]).filter(function(f){return /\.mp3$/i.test(f.name);});
+   files.sort(function(a,b){return (parseInt(a.track,10)||999)-(parseInt(b.track,10)||999) || (a.name<b.name?-1:1);});
+   if(!files.length){ setStatus("That record has no playable songs in it — try another.",true); return; }
+   var tracks=files.map(function(f,i){
+     var ttl=(f.title||f.name.replace(/\.mp3$/i,"").replace(/[_]+/g," ")).trim();
+     return {engine:"archive", id:item.id+"::"+f.name, title:ttl,
+       artist:(d.metadata&&(d.metadata.creator||d.metadata.title))||item.artist||"Internet Archive",
+       art:"https://archive.org/services/img/"+item.id,
+       url:"https://archive.org/download/"+item.id+"/"+encodeURIComponent(f.name), shelf:"", genre:""};});
+   queue.splice.apply(queue,[qIndex,1].concat(tracks));
+   playCurrent();
+ })
+ .catch(function(){ setStatus("The Archive didn't answer — try that one again.",true); });
+}
+function next(){ if(qIndex<queue.length-1){qIndex++; playCurrent();} else { stopAll(); setStatus("That's the end of this list."); } }
+function prev(){ if(qIndex>0){qIndex--; playCurrent();} }
+$("btnNext").addEventListener("click",next);
+$("btnPrev").addEventListener("click",prev);
+$("btnPlay").addEventListener("click",function(){
+ if(!current){ var first=$("trackList").querySelector(".trow"); if(first)first.click(); return; }
+ if(current.engine==="yt"){
+   if(!ytPlayer)return;
+   if(playing){ytPlayer.pauseVideo(); playing=false; $("btnPlay").textContent="▶ PLAY";}
+   else{ytPlayer.playVideo(); playing=true; $("btnPlay").textContent="⏸ PAUSE";}
+ } else {
+   if(playing){audioEl.pause(); playing=false; $("btnPlay").textContent="▶ PLAY";}
+   else{audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE";}
+ }});
+$("btnSave").addEventListener("click",function(){ if(current){ toggleSave(current); }});
+function markSaveBtn(){ var b=$("btnSave"); if(current&&isSaved(current)){b.textContent="💚"; b.classList.add("saved");} else {b.textContent="🤍"; b.classList.remove("saved");} }
+audioEl.addEventListener("ended",function(){ next(); });
+audioEl.addEventListener("error",function(){ if(current&&current.engine!=="yt"){ setStatus("That file wouldn't play — moving to the next one.",true); setTimeout(next,800); }});
+function startProg(){
+ stopProg();
+ progTimer=setInterval(function(){
+   var cur=0,dur=0;
+   if(current&&current.engine==="yt"){ if(ytPlayer&&ytPlayer.getCurrentTime){cur=ytPlayer.getCurrentTime()||0; dur=ytPlayer.getDuration()||0;} }
+   else { cur=audioEl.currentTime||0; dur=audioEl.duration||0; }
+   if(dur>0)$("progBar").style.width=Math.min(100,(cur/dur)*100)+"%";
+   $("tCur").textContent=fmt(cur); if(dur>0)$("tDur").textContent=fmt(dur);
+ },500);}
+function stopProg(){ if(progTimer){clearInterval(progTimer); progTimer=null;} }
+$("progWrap").addEventListener("click",function(e){
+ if(!current)return;
+ var r=this.getBoundingClientRect(), x=(e.clientX-r.left)/r.width;
+ if(current.engine==="yt"){ if(ytPlayer&&ytPlayer.getDuration)ytPlayer.seekTo(ytPlayer.getDuration()*x,true); }
+ else if(audioEl.duration)audioEl.currentTime=audioEl.duration*x;});
+
+/* YouTube IFrame API — YouTube's own sanctioned embed player. */
+function onYouTubeIframeAPIReady(){
+ ytPlayer=new YT.Player("ytStage",{width:"100%",height:"100%",
+  playerVars:{playsinline:1,rel:0,modestbranding:1},
+  events:{
+   onReady:function(){ ytReady=true; if(ytPending){var t=ytPending; ytPending=null; ytPlayer.loadVideoById(t.id); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();} },
+   onStateChange:function(e){
+     if(e.data===YT.PlayerState.ENDED){ next(); }
+     if(e.data===YT.PlayerState.PLAYING){ playing=true; $("btnPlay").textContent="⏸ PAUSE"; }
+     if(e.data===YT.PlayerState.PAUSED){ playing=false; $("btnPlay").textContent="▶ PLAY"; }},
+   onError:function(e){
+     /* 101/150 = the owner won't let it play off YouTube. Say so, move on. */
+     setStatus("That song's owner won't let it play away from YouTube — moving to the next one.",true);
+     setTimeout(next,1000);}
+  }});}
+var ytTag=document.createElement("script"); ytTag.src="https://www.youtube.com/iframe_api"; document.head.appendChild(ytTag);
+
+function recordPlay(t){
+ var k=trackKey(t), p=store.plays[k]||{title:t.title,artist:t.artist,engine:t.engine,shelf:t.shelf||"",genre:t.genre||"",count:0};
+ p.count++; p.last=Date.now(); store.plays[k]=p; saveStore();}
+</script>
+<script>
+/* ================= rows, shelves, search, library, beats, suggestions ================= */
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function emojiFor(t){
+ if(t.engine==="native")return t.shelf==="book"?"📖":(t.shelf==="verses"?"✝️":"🎙️");
+ if(t.engine==="archive")return "🎙️"; if(t.engine==="audius")return "🎧"; return "🎵";}
+function rowEl(t,list,idx){
+ var b=document.createElement("button"); b.type="button"; b.className="trow";
+ b.setAttribute("data-tkey",trackKey(t));
+ var art = t.art ? '<img src="'+esc(t.art)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">'
+                 : '<span class="temoji" aria-hidden="true">'+emojiFor(t)+'</span>';
+ b.innerHTML=art+'<span class="tmeta"><span class="tt">'+esc(t.title)+'</span><br><span class="ta">'+esc(t.artist||"")+'</span></span>'
+   +'<span class="mini'+((t.engine==="native"||t.engine==="yt")?" ours":"")+'">'+esc(srcLabel(t))+'</span>'
+   +'<span class="heart'+(isSaved(t)?" saved":"")+'" role="button" aria-label="Save to your library">'+(isSaved(t)?"💚":"🤍")+'</span>';
+ b.addEventListener("click",function(){ playQueue(list,idx); window.scrollTo({top:0,behavior:"smooth"}); });
+ b.querySelector(".heart").addEventListener("click",function(e){ e.stopPropagation(); toggleSave(t); });
+ return b;}
+function renderRows(box,list){ box.innerHTML=""; list.forEach(function(t,i){ box.appendChild(rowEl(t,list,i)); }); }
+function refreshHearts(){
+ document.querySelectorAll(".trow").forEach(function(r){
+   var k=r.getAttribute("data-tkey"), h=r.querySelector(".heart"); if(!h)return;
+   var on=store.saved.some(function(x){return trackKey(x)===k;});
+   h.textContent=on?"💚":"🤍"; h.classList.toggle("saved",on); });}
+function highlightRows(){
+ document.querySelectorAll(".trow").forEach(function(r){
+   r.classList.toggle("playing", !!current && r.getAttribute("data-tkey")===trackKey(current)); });}
+
+/* ---------- shelves ---------- */
+var curShelf="book";
+function renderChips(){
+ var box=$("shelfChips"); box.innerHTML="";
+ DD_LIBRARY.shelves.forEach(function(s){
+   var n=DD_LIBRARY.tracks.filter(function(t){return t.shelf===s.key;}).length;
+   var c=document.createElement("button"); c.type="button";
+   c.className="chip"+((s.key==="book"||s.key==="ddvoice"||s.key==="verses")?"":" orange")+(curShelf===s.key?" on":"");
+   c.textContent=s.icon+" "+s.name+" ("+n+")";
+   c.addEventListener("click",function(){ curShelf=s.key; renderChips(); renderShelf(); });
+   box.appendChild(c); });}
+function renderShelf(){
+ renderRows($("trackList"), DD_LIBRARY.tracks.filter(function(t){return t.shelf===curShelf;})); }
+
+/* ---------- search ----------
+   OWNER'S ORDER (Dec 31): results that keep playing in the background
+   (direct streams — ours, Audius, Archive, Jamendo) come FIRST.
+   YouTube-embed results (they stop when the phone sleeps) go LAST,
+   as the fallback, still tagged. Same song in both: the playable one
+   leads, the YouTube copy sits at the bottom. */
+function norm(s){return String(s||"").toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();}
+$("searchForm").addEventListener("submit",function(e){
+ e.preventDefault();
+ var q=$("q").value.trim(); if(!q)return;
+ var box=$("searchResults"); box.innerHTML='<p class="small">Looking in all three places…</p>';
+ var libHits=DD_LIBRARY.tracks.filter(function(t){
+   return norm(t.title+" "+t.artist).indexOf(norm(q))>=0;});
+ var nativeHits=libHits.filter(function(t){return t.engine==="native";});
+ var ytHits=libHits.filter(function(t){return t.engine==="yt";});
+ var jobs=[];
+ var res={audius:[],archive:[],jamendo:[],audiusErr:false,archiveErr:false};
+ jobs.push(fetch(ENGINES.audiusHost+"/v1/tracks/search?query="+encodeURIComponent(q)+"&app_name="+ENGINES.audiusApp+"&limit=12")
+   .then(function(r){return r.json();})
+   .then(function(d){ res.audius=(d.data||[]).map(function(t){return {engine:"audius",id:t.id,title:t.title,
+      artist:(t.user&&t.user.name)||"",genre:t.genre||"",art:(t.artwork&&(t.artwork["480x480"]||t.artwork["150x150"]))||""};}); })
+   .catch(function(){ res.audiusErr=true; }));
+ var aq="(title:("+q+") OR creator:("+q+") OR description:("+q+")) AND mediatype:audio";
+ jobs.push(fetch("https://archive.org/advancedsearch.php?q="+encodeURIComponent(aq)
+   +"&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=12&sort%5B%5D=downloads+desc&output=json")
+   .then(function(r){return r.json();})
+   .then(function(d){ var docs=(d.response&&d.response.docs)||[];
+     res.archive=docs.map(function(x){return {engine:"archive",id:x.identifier,title:x.title||x.identifier,
+       artist:x.creator||"Internet Archive",art:"https://archive.org/services/img/"+x.identifier};}); })
+   .catch(function(){ res.archiveErr=true; }));
+ if(ENGINES.jamendoClientId){
+   jobs.push(fetch("https://api.jamendo.com/v3.0/tracks/?client_id="+ENGINES.jamendoClientId
+     +"&format=json&limit=12&search="+encodeURIComponent(q))
+     .then(function(r){return r.json();})
+     .then(function(d){ res.jamendo=(d.results||[]).map(function(t){return {engine:"jamendo",id:String(t.id),title:t.name,
+        artist:t.artist_name,art:t.album_image||t.image||"",url:t.audio||""};}); })
+     .catch(function(){}));}
+ Promise.all(jobs).then(function(){
+   box.innerHTML="";
+   var any=false;
+   function group(name,list,note){
+     if(!list.length)return; any=true;
+     var h=document.createElement("h3"); h.className="grp"; h.textContent=name; box.appendChild(h);
+     if(note){var p=document.createElement("p"); p.className="small"; p.textContent=note; box.appendChild(p);}
+     var holder=document.createElement("div"); box.appendChild(holder); renderRows(holder,list);}
+   group("🎙️ Ours — plays in the background", nativeHits);
+   group("🎧 Audius — independent artists · plays in the background", res.audius);
+   if(res.audiusErr){var e1=document.createElement("p"); e1.className="small"; e1.textContent="Audius didn't answer just now — the other shelves still work."; box.appendChild(e1);}
+   group("📻 Internet Archive — live shows & roots · plays in the background", res.archive);
+   if(res.archiveErr){var e2=document.createElement("p"); e2.className="small"; e2.textContent="The Internet Archive didn't answer just now — try again in a moment."; box.appendChild(e2);}
+   group("🎵 Jamendo — independent · plays in the background", res.jamendo);
+   group("⭐ Our shelves — the famous songs", ytHits,
+     "These play through YouTube's own player, so they stop when the phone sleeps — that's why they sit at the bottom, as the fallback.");
+   if(!any){
+     if(box.children.length===0) box.innerHTML='<p class="small">Nothing turned up for that one — in any of the three places. Try a different spelling, or browse the shelves below.</p>';
+     else { var np=document.createElement("p"); np.className="small"; np.textContent="And nothing in the stocked shelves matched that one either."; box.appendChild(np); } }
+ });
+});
+
+/* ---------- your library ---------- */
+function renderLibrary(){
+ var sl=$("savedList");
+ if(!store.saved.length){ sl.innerHTML='<p class="small">Nothing saved yet. Tap the 🤍 on any song and it lands here.</p>'; }
+ else renderRows(sl, store.saved);
+ var pl=$("plList"); pl.innerHTML="";
+ if(!store.playlists.length){ pl.innerHTML='<p class="small">No playlists yet. Name one above and it lands here.</p>'; }
+ store.playlists.forEach(function(p,pi){
+   var card=document.createElement("div"); card.className="card"; card.style.margin="10px 0";
+   var head=document.createElement("div"); head.className="plrow";
+   head.innerHTML='<span class="plname">🎶 '+esc(p.name)+'</span><span class="small">'+p.items.length+' song'+(p.items.length===1?"":"s")+'</span>';
+   var play=document.createElement("button"); play.type="button"; play.className="btn solid"; play.textContent="▶ PLAY IT";
+   play.addEventListener("click",function(){ if(p.items.length)playQueue(p.items,0); });
+   var add=document.createElement("button"); add.type="button"; add.className="btn"; add.textContent="➕ ADD WHAT'S PLAYING";
+   add.addEventListener("click",function(){
+     if(!current){ setStatus("Play a song first, then add it.",true); return; }
+     var k=trackKey(current);
+     if(!p.items.some(function(x){return trackKey(x)===k;})){ p.items.push(snap(current)); saveStore(); renderLibrary(); }
+     setStatus("Added to "+p.name+"."); });
+   var del=document.createElement("button"); del.type="button"; del.className="btn orange"; del.textContent="✕ DELETE";
+   del.addEventListener("click",function(){ store.playlists.splice(pi,1); saveStore(); renderLibrary(); });
+   head.appendChild(play); head.appendChild(add); head.appendChild(del);
+   card.appendChild(head);
+   var holder=document.createElement("div"); card.appendChild(holder);
+   if(p.items.length){
+     p.items.forEach(function(t,i){
+       var row=rowEl(t,p.items,i);
+       var x=document.createElement("span"); x.className="heart"; x.textContent="✕"; x.setAttribute("aria-label","Remove from playlist");
+       x.addEventListener("click",function(e){ e.stopPropagation(); p.items.splice(i,1); saveStore(); renderLibrary(); });
+       row.appendChild(x); holder.appendChild(row); });
+   } else { holder.innerHTML='<p class="small">Empty. Play a song, then tap ADD WHAT\'S PLAYING.</p>'; }
+   pl.appendChild(card); });
+ var bl=$("beatList");
+ if(!store.beats.length){ bl.innerHTML='<p class="small">No beats yet. Make one below and save it — it lands here.</p>'; }
+ else{
+   bl.innerHTML="";
+   store.beats.forEach(function(b,bi){
+     var row=document.createElement("button"); row.type="button"; row.className="trow";
+     row.innerHTML='<span class="temoji" aria-hidden="true">🥁</span><span class="tmeta"><span class="tt">'+esc(b.name)+'</span><br><span class="ta">Your beat · '+b.tempo+' tempo</span></span><span class="mini ours">YOURS</span>';
+     row.addEventListener("click",function(){ loadBeat(b); window.scrollTo({top:$("beatGrid").getBoundingClientRect().top+window.scrollY-140,behavior:"smooth"}); });
+     var x=document.createElement("span"); x.className="heart"; x.textContent="✕";
+     x.addEventListener("click",function(e){ e.stopPropagation(); store.beats.splice(bi,1); saveStore(); renderLibrary(); });
+     row.appendChild(x); bl.appendChild(row); });
+ }
+ refreshHearts(); highlightRows();
+}
+$("btnMakePl").addEventListener("click",function(){
+ var name=$("plName").value.trim(); if(!name){ setStatus("Give the playlist a name first.",true); return; }
+ store.playlists.push({name:name,items:[]}); $("plName").value=""; saveStore(); renderLibrary(); });
+
+/* ---------- background honesty + lock-screen controls ---------- */
+function updatePlayMeta(t){
+ var bg=$("npBg"), dl=$("dlRow");
+ if(t.engine==="yt"){
+   bg.textContent="⏸ This one stops when the phone sleeps — it plays through YouTube's player, and background play is their paid feature. The direct-stream songs (ours, Audius, the Archive) keep playing.";
+ } else {
+   bg.textContent="▶ Plays in the background — lock the phone or switch apps, it keeps going. Controls are on your lock screen too.";
+ }
+ /* downloads only where the source itself allows it: our own files, and
+    Internet Archive files. Streamed-only everywhere else — no ripping. */
+ if(t.engine==="archive"&&t.url){ $("btnDl").href=t.url; dl.style.display="block"; }
+ else if(t.engine==="native"&&t.url){ $("btnDl").href=t.url; dl.style.display="block"; }
+ else dl.style.display="none";
+ if("mediaSession" in navigator){
+   try{
+     navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist||"",
+       album:srcLabel(t),artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]});
+     navigator.mediaSession.setActionHandler("play",function(){ $("btnPlay").click(); });
+     navigator.mediaSession.setActionHandler("pause",function(){ $("btnPlay").click(); });
+     navigator.mediaSession.setActionHandler("nexttrack",function(){ next(); });
+     navigator.mediaSession.setActionHandler("previoustrack",function(){ prev(); });
+   }catch(e){}
+ }
+}
+
+/* ---------- the beat maker (WebAudio, all in-page) ---------- */
+var beat={ctx:null,playing:false,step:0,nextTime:0,timer:null,
+ rows:["kick","snare","hat","bass","keys"],
+ grid:null,tempo:96,noiseBuf:null};
+function blankGrid(){ return beat.rows.map(function(){ return Array(16).fill(false); }); }
+beat.grid=blankGrid();
+/* a starter beat, so the first press of play sounds like something */
+[0,4,8,12].forEach(function(s){beat.grid[0][s]=true;});
+[4,12].forEach(function(s){beat.grid[1][s]=true;});
+[0,2,4,6,8,10,12,14].forEach(function(s){beat.grid[2][s]=true;});
+[0,3,8,11].forEach(function(s){beat.grid[3][s]=true;});
+[0,7,10].forEach(function(s){beat.grid[4][s]=true;});
+function buildBeatGrid(){
+ var g=$("beatGrid"); g.innerHTML="";
+ beat.rows.forEach(function(rn,ri){
+   var row=document.createElement("div"); row.className="brow";
+   var nm=document.createElement("span"); nm.className="bname"; nm.textContent=rn.toUpperCase(); row.appendChild(nm);
+   var cells=document.createElement("div"); cells.className="bcells";
+   for(var s=0;s<16;s++){
+     var c=document.createElement("button"); c.type="button"; c.className="bcell"+(s%4===0?" q":"")+(beat.grid[ri][s]?" on":"");
+     c.setAttribute("data-r",ri); c.setAttribute("data-s",s); c.setAttribute("aria-label",rn+" step "+(s+1));
+     (function(cell,ri2,s2){ cell.addEventListener("click",function(){
+        beat.grid[ri2][s2]=!beat.grid[ri2][s2]; cell.classList.toggle("on",beat.grid[ri2][s2]);
+        if(beat.grid[ri2][s2]){ beatEnsureCtx(); beatSound(ri2,s2,beat.ctx.currentTime+0.01); } }); })(c,ri,s);
+     cells.appendChild(c); }
+   row.appendChild(cells); g.appendChild(row); });}
+function beatEnsureCtx(){
+ if(!beat.ctx){ var AC=window.AudioContext||window.webkitAudioContext; beat.ctx=new AC();
+   var len=beat.ctx.sampleRate*0.5, buf=beat.ctx.createBuffer(1,len,beat.ctx.sampleRate), d=buf.getChannelData(0);
+   for(var i=0;i<len;i++)d[i]=Math.random()*2-1; beat.noiseBuf=buf; }
+ if(beat.ctx.state==="suspended")beat.ctx.resume();}
+function beatSound(ri,step,t){
+ var ctx=beat.ctx; if(!ctx)return;
+ var out=ctx.createGain(); out.connect(ctx.destination);
+ if(ri===0){ var o=ctx.createOscillator(),g=ctx.createGain(); o.type="sine";
+   o.frequency.setValueAtTime(160,t); o.frequency.exponentialRampToValueAtTime(42,t+0.12);
+   g.gain.setValueAtTime(0.9,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.24);
+   o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t+0.26); }
+ else if(ri===1){ var n=ctx.createBufferSource(); n.buffer=beat.noiseBuf;
+   var f=ctx.createBiquadFilter(); f.type="bandpass"; f.frequency.value=1800;
+   var g2=ctx.createGain(); g2.gain.setValueAtTime(0.5,t); g2.gain.exponentialRampToValueAtTime(0.001,t+0.12);
+   n.connect(f); f.connect(g2); g2.connect(ctx.destination); n.start(t); n.stop(t+0.14); }
+ else if(ri===2){ var n2=ctx.createBufferSource(); n2.buffer=beat.noiseBuf;
+   var f2=ctx.createBiquadFilter(); f2.type="highpass"; f2.frequency.value=7500;
+   var g3=ctx.createGain(); g3.gain.setValueAtTime(0.28,t); g3.gain.exponentialRampToValueAtTime(0.001,t+0.05);
+   n2.connect(f2); f2.connect(g3); g3.connect(ctx.destination); n2.start(t); n2.stop(t+0.06); }
+ else if(ri===3){ var semi=[0,0,0,3,0,0,5,3,0,0,0,3,0,5,3,2][step];
+   var o3=ctx.createOscillator(),g4=ctx.createGain(),f3=ctx.createBiquadFilter();
+   o3.type="sawtooth"; o3.frequency.value=55*Math.pow(2,semi/12); f3.type="lowpass"; f3.frequency.value=320;
+   g4.gain.setValueAtTime(0.32,t); g4.gain.exponentialRampToValueAtTime(0.001,t+0.2);
+   o3.connect(f3); f3.connect(g4); g4.connect(ctx.destination); o3.start(t); o3.stop(t+0.22); }
+ else { var scale=[220,261.63,293.66,329.63,392,440,523.25,587.33];
+   var o4=ctx.createOscillator(),g5=ctx.createGain(); o4.type="triangle";
+   o4.frequency.value=scale[step%8];
+   g5.gain.setValueAtTime(0.16,t); g5.gain.exponentialRampToValueAtTime(0.001,t+0.24);
+   o4.connect(g5); g5.connect(ctx.destination); o4.start(t); o4.stop(t+0.26); } }
+function beatScheduler(){
+ while(beat.nextTime<beat.ctx.currentTime+0.12){
+   var s=beat.step, t=beat.nextTime;
+   beat.rows.forEach(function(rn,ri){ if(beat.grid[ri][s])beatSound(ri,s,t); });
+   (function(step,t2){ setTimeout(function(){
+      document.querySelectorAll(".bcell.now").forEach(function(c){c.classList.remove("now");});
+      document.querySelectorAll('.bcell[data-s="'+step+'"]').forEach(function(c){c.classList.add("now");});
+    },Math.max(0,(t2-beat.ctx.currentTime)*1000)); })(s,t);
+   beat.nextTime+=60/beat.tempo/4; beat.step=(beat.step+1)%16; } }
+function beatPlay(){
+ beatEnsureCtx(); stopAll();
+ beat.playing=true; beat.step=0; beat.nextTime=beat.ctx.currentTime+0.06;
+ beat.timer=setInterval(beatScheduler,25);
+ $("btnBeatPlay").textContent="⏹ STOP THE BEAT"; }
+function beatStop(){
+ beat.playing=false; if(beat.timer)clearInterval(beat.timer); beat.timer=null;
+ document.querySelectorAll(".bcell.now").forEach(function(c){c.classList.remove("now");});
+ $("btnBeatPlay").textContent="▶ PLAY THE BEAT"; }
+$("btnBeatPlay").addEventListener("click",function(){ beat.playing?beatStop():beatPlay(); });
+$("btnBeatClear").addEventListener("click",function(){ beat.grid=blankGrid(); buildBeatGrid(); });
+$("tempo").addEventListener("input",function(){ beat.tempo=parseInt(this.value,10); $("tempoVal").textContent=this.value; });
+$("btnBeatSave").addEventListener("click",function(){
+ var name=$("beatName").value.trim()||("My Beat "+(store.beats.length+1));
+ store.beats.push({name:name,tempo:beat.tempo,grid:JSON.parse(JSON.stringify(beat.grid))});
+ $("beatName").value=""; saveStore(); renderLibrary();
+ $("beatStatus").textContent="Saved — it's in Your Library above, under Your Beats."; });
+function loadBeat(b){
+ beat.grid=JSON.parse(JSON.stringify(b.grid)); beat.tempo=b.tempo||96;
+ $("tempo").value=beat.tempo; $("tempoVal").textContent=beat.tempo;
+ buildBeatGrid(); beatPlay(); }
+
+/* ---------- suggestions: from YOUR listening, in this browser only ---------- */
+var suggTimer=null;
+var _recordPlay=recordPlay;
+recordPlay=function(t){ _recordPlay(t); if(suggTimer)clearTimeout(suggTimer); suggTimer=setTimeout(buildSuggestions,1500); };
+function topTaste(){
+ var arr=Object.keys(store.plays).map(function(k){var p=store.plays[k]; p.key=k; return p;});
+ arr.sort(function(a,b){return b.count-a.count;});
+ var artists={}, shelves={};
+ arr.forEach(function(p){ if(p.artist)artists[p.artist]=(artists[p.artist]||0)+p.count; if(p.shelf)shelves[p.shelf]=(shelves[p.shelf]||0)+p.count; });
+ store.saved.forEach(function(t){ if(t.artist)artists[t.artist]=(artists[t.artist]||0)+2; if(t.shelf)shelves[t.shelf]=(shelves[t.shelf]||0)+2; });
+ var topArtist=Object.keys(artists).sort(function(a,b){return artists[b]-artists[a];})[0]||"";
+ var topShelf=Object.keys(shelves).sort(function(a,b){return shelves[b]-shelves[a];})[0]||"";
+ return {topArtist:topArtist,topShelf:topShelf,playedKeys:Object.keys(store.plays)};}
+function buildSuggestions(){
+ var box=$("suggBox"); var taste=topTaste();
+ if(!taste.topArtist&&!taste.topShelf){ box.innerHTML='<p class="small">Play a few songs and this strip learns your taste.</p>'; return; }
+ var played={}; taste.playedKeys.forEach(function(k){played[k]=1;});
+ var picks=[];
+ if(taste.topArtist){
+   DD_LIBRARY.tracks.forEach(function(t){ if(t.artist===taste.topArtist&&!played[trackKey(t)])picks.push(t); }); }
+ if(taste.topShelf){
+   DD_LIBRARY.tracks.forEach(function(t){ if(t.shelf===taste.topShelf&&!played[trackKey(t)]&&picks.indexOf(t)<0)picks.push(t); }); }
+ picks=picks.slice(0,8);
+ var jobs=[];
+ if(taste.topArtist){
+   jobs.push(fetch(ENGINES.audiusHost+"/v1/tracks/search?query="+encodeURIComponent(taste.topArtist)+"&app_name="+ENGINES.audiusApp+"&limit=4")
+     .then(function(r){return r.json();})
+     .then(function(d){ (d.data||[]).forEach(function(t){ picks.push({engine:"audius",id:t.id,title:t.title,
+        artist:(t.user&&t.user.name)||"",genre:t.genre||"",art:(t.artwork&&(t.artwork["480x480"]||t.artwork["150x150"]))||""}); }); })
+     .catch(function(){}));
+   var aq="(creator:("+taste.topArtist+") OR title:("+taste.topArtist+")) AND mediatype:audio";
+   jobs.push(fetch("https://archive.org/advancedsearch.php?q="+encodeURIComponent(aq)
+     +"&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=4&sort%5B%5D=downloads+desc&output=json")
+     .then(function(r){return r.json();})
+     .then(function(d){ ((d.response&&d.response.docs)||[]).forEach(function(x){ picks.push({engine:"archive",id:x.identifier,
+        title:x.title||x.identifier,artist:x.creator||"Internet Archive",art:"https://archive.org/services/img/"+x.identifier}); }); })
+     .catch(function(){})); }
+ Promise.all(jobs).then(function(){
+   if(!picks.length){ box.innerHTML='<p class="small">Nothing new to suggest yet — the shelves below are full, though.</p>'; return; }
+   box.innerHTML=""; var h=document.createElement("p"); h.className="small";
+   h.textContent="Because you played "+(taste.topArtist||"what you played")+" — more where that came from:";
+   box.appendChild(h); renderRows(box,picks); });
+}
+
+/* ---------- put it on your phone (optional, never a gate) ---------- */
+if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("/sw.js"); }catch(e){} }
+var deferredInstall=null;
+window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); deferredInstall=e; $("btnInstall").style.display="inline-block"; });
+$("btnInstall").addEventListener("click",function(){
+ if(!deferredInstall)return;
+ deferredInstall.prompt();
+ deferredInstall.userChoice.then(function(){ deferredInstall=null; $("btnInstall").style.display="none"; $("installDone").style.display="block"; }); });
+window.addEventListener("appinstalled",function(){ $("btnInstall").style.display="none"; $("installDone").style.display="block"; });
+(function(){
+ var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone;
+ if(standalone){ $("installCard").style.display="none"; return; }
+ var ua=navigator.userAgent||"";
+ if(/iphone|ipad|ipod/i.test(ua)){ $("iosInstall").style.display="block"; }
+})();
+
+/* ---------- go ---------- */
+renderChips(); renderShelf(); renderLibrary(); buildSuggestions(); buildBeatGrid();
+</script>
+</body>
+</html>
