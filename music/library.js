@@ -854,15 +854,6 @@ window.DD_LIBRARY={
   },
   {
    "engine": "native",
-   "id": "hear-dd",
-   "title": "Hear DD — Destin's Own Voice",
-   "artist": "DD",
-   "shelf": "ddvoice",
-   "url": "/destin-dd-voice.mp3",
-   "art": "/assets/site/dd-logo.webp"
-  },
-  {
-   "engine": "native",
    "id": "joke-01",
    "title": "DD Joke #1",
    "artist": "DD",
