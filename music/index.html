@@ -207,7 +207,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
       <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door" aria-current="page"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
-<script src="/assets/site/back-bar.js?v=20261231-musicride2"></script><script src="/assets/site/app-tabs.js?v=20261231-musicride2"></script>
+<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-shadefix"></script>
 <main class="wrap">
 <div class="dd-brand-head" style="text-align:center;margin:0 auto;padding:8px 16px 0;max-width:960px;box-sizing:border-box">
 <img src="/assets/site/dd-logo.webp" alt="Dismukes Recruiting logo — the gold emblem with the cowboy hat, wings, shield and boots" width="1920" height="1920" loading="lazy" decoding="async" style="display:block;margin:0 auto;width:min(110px,32vw);height:auto">
@@ -561,7 +561,9 @@ function playCurrent(){
    if(t.art){ img.src=t.art; img.style.display="inline-block"; em.style.display="none"; }
    else{ img.style.display="none"; em.style.display="block"; em.textContent = t.engine==="archive"?"🎙️":(t.engine==="audius"?"🎧":"🎵"); }
    var src = t.url || (t.engine==="audius" ? ENGINES.audiusHost+"/v1/tracks/"+t.id+"/stream?app_name="+ENGINES.audiusApp : "");
-   if(t.engine==="archive"&&!t.url){ expandArchive(t); return; }
+   if(t.engine==="archive"&&!t.url){
+     if(t._tracks&&t._tracks.length){ var trc=t._tracks; queue.splice.apply(queue,[qIndex,1].concat(trc)); playCurrent(); return; }
+     expandArchive(t); return; }
    audioEl.src=src;
    var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();
    if(p&&p.catch)p.catch(function(){ if(current!==t||!audioEl.paused)return; setStatus("That one wouldn't start — try the next one.",true); playing=false; $("btnPlay").textContent="▶ PLAY"; });
@@ -617,24 +619,63 @@ function armWatchdog(t,extended){
    },3500);
  },3500);
 }
-function expandArchive(item){
- setStatus("Opening that record up…");
- fetch("https://archive.org/metadata/"+encodeURIComponent(item.id))
+/* Dec 31, 2026 SHADE-CARD PASS — the Archive tap used to throw the
+   tap away: an unexpanded record fetched its file list from
+   archive.org FIRST and only called play() when the answer came
+   back, outside the tap. When that round-trip outlived the
+   browser's few seconds of tap credit, play() was refused, the
+   song never sounded — and a song that never sounds gets NO card
+   in the phone's pull-down shade, which is exactly what the owner
+   hit on a Creedence record. Now every Archive row primes its file
+   list in the background the moment it renders (three at a time,
+   once per record), so by the time a finger lands, the tracks —
+   real URLs and all — are already on the item and play() fires
+   inside the tap itself. The fetch-first road stays as the
+   fallback for anything unprimed. */
+var archiveCache={}, archivePriming={}, archivePrimeQ=[], archivePrimeActive=0;
+function fetchArchiveTracks(item,done){
+ var base=String(item.id||"").split("::")[0];
+ if(archiveCache[base]){ done(archiveCache[base]); return; }
+ fetch("https://archive.org/metadata/"+encodeURIComponent(base))
  .then(function(r){return r.json();})
  .then(function(d){
    var files=(d.files||[]).filter(function(f){return /\.mp3$/i.test(f.name);});
    files.sort(function(a,b){return (parseInt(a.track,10)||999)-(parseInt(b.track,10)||999) || (a.name<b.name?-1:1);});
-   if(!files.length){ setStatus("That record has no playable songs in it — try another.",true); return; }
-   var tracks=files.map(function(f,i){
+   var tracks=files.map(function(f){
      var ttl=(f.title||f.name.replace(/\.mp3$/i,"").replace(/[_]+/g," ")).trim();
-     return {engine:"archive", id:item.id+"::"+f.name, title:ttl,
+     return {engine:"archive", id:base+"::"+f.name, title:ttl,
        artist:(d.metadata&&(d.metadata.creator||d.metadata.title))||item.artist||"Internet Archive",
-       art:"https://archive.org/services/img/"+item.id,
-       url:"https://archive.org/download/"+item.id+"/"+encodeURIComponent(f.name), shelf:"", genre:""};});
+       art:"https://archive.org/services/img/"+base,
+       url:"https://archive.org/download/"+base+"/"+encodeURIComponent(f.name), shelf:"", genre:""};});
+   archiveCache[base]=tracks; done(tracks);
+ })
+ .catch(function(){ done(null); });
+}
+function primeArchive(item){
+ if(!item||item.engine!=="archive"||item.url||item._tracks)return;
+ var base=String(item.id||"").split("::")[0];
+ if(!base||item.id!==base||archiveCache[base]||archivePriming[base])return;
+ archivePriming[base]=1; archivePrimeQ.push(item); pumpArchivePrimes();
+}
+function pumpArchivePrimes(){
+ while(archivePrimeActive<3&&archivePrimeQ.length){
+   var item=archivePrimeQ.shift(); archivePrimeActive++;
+   (function(it){ fetchArchiveTracks(it,function(tracks){
+     archivePrimeActive--;
+     if(tracks&&tracks.length)it._tracks=tracks;
+     pumpArchivePrimes();
+   }); })(item);
+ }
+}
+function expandArchive(item){
+ setStatus("Opening that record up…");
+ fetchArchiveTracks(item,function(tracks){
+   if(tracks===null){ setStatus("The Archive didn't answer — try that one again.",true); return; }
+   if(!tracks.length){ setStatus("That record has no playable songs in it — try another.",true); return; }
+   item._tracks=tracks;
    queue.splice.apply(queue,[qIndex,1].concat(tracks));
    playCurrent();
- })
- .catch(function(){ setStatus("The Archive didn't answer — try that one again.",true); });
+ });
 }
 function next(){ if(qIndex<queue.length-1){qIndex++; playCurrent();} else { stopAll(); setStatus("That's the end of this list."); } }
 function prev(){ if(qIndex>0){qIndex--; playCurrent();} }
@@ -771,6 +812,7 @@ function rowEl(t,list,idx){
  armHeartPress(b.querySelector(".heart"),t);
  b.querySelector(".share").addEventListener("click",function(e){ e.stopPropagation(); shareSong(t); });
  b.querySelector(".tartist").addEventListener("click",function(e){ e.stopPropagation(); openArtist(t.artist); });
+ primeArchive(t);
  return b;}
 /* ---- artwork cards: the shelf face of the door (Spotify-style rows) ---- */
 function cardEl(t,list,idx){
@@ -792,6 +834,7 @@ function cardEl(t,list,idx){
  armHeartPress(b.querySelector(".heart"),t);
  b.querySelector(".share").addEventListener("click",function(e){ e.stopPropagation(); shareSong(t); });
  b.querySelector(".cartist").addEventListener("click",function(e){ e.stopPropagation(); openArtist(t.artist); });
+ primeArchive(t);
  return b;}
 function renderCards(box,list){ box.innerHTML=""; list.forEach(function(t,i){ box.appendChild(cardEl(t,list,i)); }); }
 function renderRows(box,list){ box.innerHTML=""; list.forEach(function(t,i){ box.appendChild(rowEl(t,list,i)); }); }
@@ -1021,6 +1064,17 @@ $("btnMakePl").addEventListener("click",function(){
  store.playlists.push({name:name,items:[]}); $("plName").value=""; saveStore(); renderLibrary(); });
 
 /* ---------- background honesty + lock-screen controls ---------- */
+/* Dec 31, 2026 SHADE-CARD PASS: the session artwork never claims a
+   false 512 size for a thumbnail — the track's own art leads with no
+   size claim, then our verified 192/512 icons at their true sizes,
+   so the phone's pull-down card always has a real face to show. */
+function doorArtwork(t){
+ var list=[];
+ if(t.art)list.push({src:t.art});
+ list.push({src:location.origin+"/assets/site/cowboy-icon-192.png",sizes:"192x192",type:"image/png"});
+ list.push({src:location.origin+"/assets/site/cowboy-icon-512.png",sizes:"512x512",type:"image/png"});
+ return list;
+}
 function updatePlayMeta(t){
  var bg=$("npBg"), dl=$("dlRow");
  if(t.engine==="yt"){
@@ -1036,7 +1090,7 @@ function updatePlayMeta(t){
  if("mediaSession" in navigator){
    try{
      navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist||"",
-       album:srcLabel(t),artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]});
+       album:srcLabel(t),artwork:doorArtwork(t)});
      navigator.mediaSession.setActionHandler("play",function(){ if(!playing)$("btnPlay").click(); });
      navigator.mediaSession.setActionHandler("pause",function(){ if(playing)$("btnPlay").click(); });
      navigator.mediaSession.setActionHandler("nexttrack",function(){ next(); });
@@ -1779,6 +1833,26 @@ function rideSnapOf(t){
  if(!url&&t.engine==="audius")url=ENGINES.audiusHost+"/v1/tracks/"+t.id+"/stream?app_name="+ENGINES.audiusApp;
  if(!url&&t.engine!=="yt")return null;
  return {engine:t.engine,id:t.id,title:t.title,artist:t.artist||"",art:t.art||"",url:url};}
+/* Dec 31, 2026 SHADE-CARD PASS: keep the phone's pull-down session
+   telling the truth from the REAL player — playbackState follows
+   the element / the YouTube state (the door never set it at all),
+   and position state reports the real clock. rideWrite already
+   fires on playing / pause / metadata / the 2-second tick, so the
+   session sync rides the same heartbeat. */
+function doorSessionState(){
+ if(!("mediaSession" in navigator)||!current)return;
+ try{
+   var isYt=current.engine==="yt";
+   var sounding=isYt?!!playing:!audioEl.paused;
+   navigator.mediaSession.playbackState=sounding?"playing":"paused";
+   if(navigator.mediaSession.setPositionState){
+     var cur=0,dur=0;
+     if(isYt){ try{ if(ytPlayer&&ytPlayer.getCurrentTime){ cur=ytPlayer.getCurrentTime()||0; dur=ytPlayer.getDuration()||0; } }catch(e){} }
+     else { cur=audioEl.currentTime||0; dur=audioEl.duration||0; }
+     if(dur&&isFinite(dur)&&dur>0)navigator.mediaSession.setPositionState({duration:dur,position:Math.min(Math.max(0,cur),dur),playbackRate:1});
+   }
+ }catch(e){}
+}
 function rideWrite(){
  if(!current)return;
  var isYt=current.engine==="yt";
@@ -1795,7 +1869,8 @@ function rideWrite(){
    pos:pos,dur:dur,playing:isPlaying,at:Date.now()};
  try{ var old=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null");
    if(old&&old.openNP)note.openNP=1; /* a pagehide write must not erase the open-player flag */
-   sessionStorage.setItem(RIDE_KEY,JSON.stringify(note)); }catch(e){} }
+   sessionStorage.setItem(RIDE_KEY,JSON.stringify(note)); }catch(e){}
+ doorSessionState(); }
 function rideClear(){ try{ sessionStorage.removeItem(RIDE_KEY); }catch(e){} }
 audioEl.addEventListener("playing",rideWrite);
 audioEl.addEventListener("pause",rideWrite);

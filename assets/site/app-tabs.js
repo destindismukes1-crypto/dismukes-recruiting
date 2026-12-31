@@ -790,6 +790,37 @@
   var MR_KEY = "ddMusicRide";
   var mrAudio = null, mrCard = null, mrState = null, mrTick = null, mrPlaying = false;
   var mrYt = null, mrYtReady = false, mrYtWant = null;
+  /* Dec 31, 2026 SHADE-CARD PASS — THE ANCHOR. When a YouTube song
+     rides, the only sounding element lives in YouTube's cross-origin
+     iframe, and the media session Chrome promotes to the phone's
+     pull-down shade is the iframe's — our title, art and buttons are
+     not guaranteed to be its face. The anchor is a native <audio>
+     element in OUR document that plays a silent loop in lockstep
+     with the streamer: it starts only when the streamer reports it
+     is REALLY playing (state 1) and stops the moment it pauses or
+     ends, so it never fakes a session for a silent song. With a
+     native element playing, Chrome anchors OUR session — our
+     metadata, our next/previous — to the system card. */
+  var mrAnchor = null;
+  function mrAnchorEl() {
+    if (!mrAnchor) {
+      mrAnchor = document.createElement("audio");
+      mrAnchor.id = "ddMusicRideAnchor";
+      mrAnchor.src = "/assets/site/silence-2s.mp3";
+      mrAnchor.loop = true;
+      mrAnchor.preload = "auto";
+      mrAnchor.setAttribute("aria-hidden", "true");
+      document.body.appendChild(mrAnchor);
+    }
+    return mrAnchor;
+  }
+  function mrAnchorSync(on) {
+    try {
+      var a = mrAnchorEl();
+      if (on) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+      else a.pause();
+    } catch (e) {}
+  }
   function mrIsYt(t) { return !!(t && t.engine === "yt" && t.id); }
   function mrRead() {
     try { var s = JSON.parse(sessionStorage.getItem(MR_KEY) || "null"); return (s && s.track && (s.track.url || mrIsYt(s.track))) ? s : null; } catch (e) { return null; }
@@ -814,11 +845,38 @@
     mrCard.classList.toggle("held", !!(mrState.playing && !mrPlaying));
     try { navigator.mediaSession.playbackState = mrPlaying ? "playing" : "paused"; } catch (e) {}
   }
+  /* Dec 31, 2026 SHADE-CARD PASS (owner's real phone overruled the
+     sandbox checks: handlers registered + metadata set, yet NO card
+     in his pull-down shade). Two gaps closed here. (1) ARTWORK: the
+     session used to claim sizes:"512x512" for whatever art a track
+     carried — Archive art is a thumbnail and YouTube's is 120x90, so
+     Chrome could throw the picture away; the array now leads with
+     the track's own art (no size claim) and always carries our two
+     verified icons at their true sizes, so the card always has a
+     real 512 face. (2) POSITION: setPositionState now reports the
+     real duration/position on the tick, so the session reads as a
+     living player, not a bare registration. */
+  function mrArtwork(t) {
+    var list = [];
+    if (t.art) list.push({ src: t.art });
+    list.push({ src: location.origin + "/assets/site/cowboy-icon-192.png", sizes: "192x192", type: "image/png" });
+    list.push({ src: location.origin + "/assets/site/cowboy-icon-512.png", sizes: "512x512", type: "image/png" });
+    return list;
+  }
+  function mrPosState() {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState || !mrState) return;
+    try {
+      var d = 0;
+      if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { d = mrYt.getDuration() || 0; } catch (e) {} } if (!d) d = mrState.dur || 0; }
+      else if (mrAudio) d = mrAudio.duration || 0;
+      if (d && isFinite(d) && d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(Math.max(0, mrPos()), d), playbackRate: 1 });
+    } catch (e) {}
+  }
   function mrMeta() {
     if (!("mediaSession" in navigator) || !mrState) return;
     try {
       var t = mrState.track;
-      navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: "DD Music", artwork: t.art ? [{ src: t.art, sizes: "512x512" }] : [] });
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: "DD Music", artwork: mrArtwork(t) });
       navigator.mediaSession.setActionHandler("play", function () { mrDoPlay(); });
       navigator.mediaSession.setActionHandler("pause", function () { mrDoPause(); });
       navigator.mediaSession.setActionHandler("nexttrack", function () { mrStep(1); });
@@ -848,6 +906,7 @@
       if (!mrState) return;
       if (mrIsYt(mrState.track)) { if (mrPlaying) mrSave({ pos: mrPos(), playing: true }); }
       else if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true });
+      if (mrPlaying) mrPosState();
     }, 2000);
   }
   function mrEst() {
@@ -880,8 +939,8 @@
       try { a.currentTime = Math.max(0, est); } catch (e) {}
       if (mrState.playing) {
         var p = a.play();
-        if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); }).catch(function () { mrPlaying = false; mrFace(); });
-        else { mrPlaying = true; mrFace(); mrTickStart(); }
+        if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }).catch(function () { mrPlaying = false; mrFace(); });
+        else { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }
       }
     };
     if (a.readyState >= 1) seek();
@@ -940,9 +999,9 @@
           },
           onStateChange: function (e) {
             if (!mrState || !mrIsYt(mrState.track)) return;
-            if (e.data === 1) { mrPlaying = true; mrSave({ playing: true }); mrFace(); mrTickStart(); }
-            else if (e.data === 2) { if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); } }
-            else if (e.data === 0) { mrStep(1, true); }
+            if (e.data === 1) { mrPlaying = true; mrSave({ playing: true }); mrFace(); mrTickStart(); mrAnchorSync(true); }
+            else if (e.data === 2) { mrAnchorSync(false); if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); } }
+            else if (e.data === 0) { mrAnchorSync(false); mrStep(1, true); }
           },
           onError: function () { if (mrState && mrIsYt(mrState.track)) mrStep(1, true); }
         }
@@ -956,6 +1015,7 @@
       mrYtStart();
     } else {
       if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} }
+      if (mrAnchor) mrAnchorSync(false);
       mrAudioStart();
     }
   }
@@ -971,13 +1031,13 @@
     if (a.paused) {
       if (!a.src) { mrAudioStart(); return; }
       var p = a.play();
-      if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); }).catch(function () { mrFace(); });
-      else { mrPlaying = true; mrFace(); mrTickStart(); }
+      if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }).catch(function () { mrFace(); });
+      else { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }
     }
   }
   function mrDoPause() {
     if (!mrState) return;
-    if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); return; }
+    if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); return; }
     if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
   }
   function mrPlay() { mrDoPlay(); }
@@ -991,6 +1051,7 @@
       /* the line is done: the piece goes away, the note is cleared */
       if (mrTick) { clearInterval(mrTick); mrTick = null; }
       if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+      if (mrAnchor) mrAnchorSync(false);
       if (mrYt && mrYtReady) { try { mrYt.stopVideo(); } catch (e) {} }
       mrPlaying = false;
       try { sessionStorage.removeItem(MR_KEY); } catch (e) {}
@@ -1035,6 +1096,14 @@
     };
     window.addEventListener("pointerdown", rescue, true);
     window.addEventListener("keydown", rescue, true);
+    /* Dec 31, 2026 SHADE-CARD PASS: a held song also gets retried
+       when the page resurfaces (back/forward-cache restore, tab
+       switch back) — some browsers grant the start on the return
+       even when they held it on the arrival. Same guard as the tap
+       rescue: only while the note says the song should be sounding
+       and it isn't. */
+    window.addEventListener("pageshow", rescue);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) rescue(); });
     mrBuild();
     mrStart();
   }
