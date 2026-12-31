@@ -4,17 +4,24 @@
    a cart button in the store header on every merch page, and one cart
    page at /merch/cart/. The cart lives in the shopper's own browser
    (localStorage). Checkout = the store's real ways to pay: card through
-   the one Stripe payment link (buyer enters the exact cart total), or
-   Cash App / Chime with the order in the note. No card fields on this
-   site, ever — card entry happens on Stripe's own page. */
+   Stripe Checkout — our own little checkout maker builds a Stripe page
+   with the exact cart total already in (the buyer NEVER types an
+   amount) — or Cash App / Chime with the order in the note. No card
+   fields on this site, ever — card entry happens on Stripe's own
+   page. */
 (function () {
   'use strict';
 
-  /* THE ONE STRIPE PAYMENT LINK for the whole store (customer enters the
-     amount). Created Dec 30, 2026 in the Dismukes Recruiting Stripe
-     account — "Dismukes Recruiting — Store Order," buyer enters the
-     amount, redirects to /merch/thanks/ after payment. */
-  var STRIPE_LINK = 'https://buy.stripe.com/bJeaEY1vq2uW1T0aMugfu0a';
+  /* CARD CHECKOUT (Dec 30, 2026 — Destin's ruling: the buyer NEVER
+     types an amount). The cart sends the order to our checkout maker,
+     a tiny Vercel function, which builds a Stripe Checkout page with
+     the exact total already in and sends the buyer there; Stripe
+     returns them to /merch/thanks/ after payment. The card button only
+     appears when the maker answers "ready" (its Stripe key is set) —
+     until then the button stays away and Cash App / Chime carries the
+     store, same as before. There is NO payment link in this file and
+     no buyer is ever sent to a type-the-amount page. */
+  var CHECKOUT_API = 'https://dismukes-checkout.vercel.app/api/create-checkout';
 
   /* Flat shipping on every order — $4.99, set Dec 30, 2026 to match the
      Google Merchant Center shipping policy. Always added to the total. */
@@ -177,10 +184,7 @@
       (hasCustom ? '\nCUSTOM PHOTO: I will text my photo + my name to (423) 523-0228 so it matches this order.' : '');
     html += '<div class="dd-shiprow">SHIPPING <span>' + money(SHIPPING) + '</span></div>';
     html += '<div class="dd-totalrow">YOUR TOTAL: <span>' + money(grand) + '</span></div>';
-    if (STRIPE_LINK) {
-      html += '<a class="dd-bigbtn" href="' + STRIPE_LINK + '" target="_blank" rel="noopener">💳 PAY HERE ON MY SITE</a>' +
-        '<p class="dd-note">On the next page, type your total: <b>' + money(grand) + '</b></p>';
-    }
+    html += '<div id="ddCardSlot"></div>';
     html += '<button class="dd-bigbtn dd-copy" id="ddCopy">📋 COPY MY ORDER</button>' +
       '<div class="paysign">PAY HERE ON MY SITE</div>' +
       '<p class="step">No card machine, no middleman. You send the money straight to DD:</p>' +
@@ -204,6 +208,54 @@
     });
     var cl = document.getElementById('ddClear');
     if (cl) cl.addEventListener('click', function () { save([]); badge(); renderCart(root); });
+    wireCard(root, c, grand);
+  }
+
+  /* Card button: ask the checkout maker if it is ready (Stripe key
+     set). If it is, show PAY HERE ON MY SITE; tapping sends the exact
+     order and rides to the Stripe Checkout page the maker builds.
+     If the maker is not ready or cannot be reached, the button simply
+     never appears — Cash App / Chime below is the road, no dead ends. */
+  function wireCard(root, cart, grand) {
+    var slot = root.querySelector('#ddCardSlot');
+    if (!slot || !CHECKOUT_API) return;
+    fetch(CHECKOUT_API, { method: 'GET' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        if (!s || !s.ready) return;
+        slot.innerHTML = '<button class="dd-bigbtn" id="ddCardBtn" type="button" style="font-family:inherit">💳 PAY HERE ON MY SITE</button>' +
+          '<p class="dd-note">Pay by card — Stripe\'s secure page opens with your total already in: <b>' + money(grand) + '</b>. No typing the amount.</p>' +
+          '<p class="dd-note" id="ddCardErr" style="display:none;color:#FF6A00;font-weight:800"></p>';
+        var btn = slot.querySelector('#ddCardBtn');
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          btn.textContent = 'OPENING SECURE CHECKOUT…';
+          fetch(CHECKOUT_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              items: cart.map(function (it) {
+                return { name: it.name, size: it.size, qty: it.qty, price: it.price };
+              })
+            })
+          })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (x) {
+              if (x.ok && x.j && x.j.url) { location.href = x.j.url; return; }
+              throw new Error('no checkout url');
+            })
+            .catch(function () {
+              var e = slot.querySelector('#ddCardErr');
+              if (e) {
+                e.style.display = 'block';
+                e.textContent = 'Card pay hit a snag — Cash App or Chime below works right now.';
+              }
+              btn.disabled = false;
+              btn.textContent = '💳 PAY HERE ON MY SITE';
+            });
+        });
+      })
+      .catch(function () { /* maker unreachable — button stays away */ });
   }
 
   badge();
