@@ -512,7 +512,10 @@
      drops you INTO the street: a real street picture (KartaView)
      fills the screen, like standing there. Full-screen sheet over
      everything, its own way back up. */
-  #streetView { position:fixed; inset:0; z-index:9790; background:#000; }
+  /* z 9860: above the door bar (9800) — the bar used to paint over
+     the street view's top strip and cover its ✕ (checker Caveat B).
+     The shell's own open panels (9990) still sit above it. */
+  #streetView { position:fixed; inset:0; z-index:9860; background:#000; }
   #streetView[hidden] { display:none; }
   #streetImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   #streetTop { position:absolute; top:0; left:0; right:0; display:flex; align-items:flex-start; gap:8px;
@@ -2835,22 +2838,30 @@ function openStreetDrop(lat,lon,fromPin){
     });
 }
 /* Called at the end of setZoom: when a descent settles at street
-   depth on a fresh spot, the drop fires once for that spot. */
+   depth on a fresh spot, the drop fires once for that spot.
+   Dec 31, 2026 (checker Caveat A — a real defect): the spot key
+   used to be stamped BEFORE the countdown, so a search landing —
+   whose drop is held for his DROP IN tap — burned the spot's one
+   shot without dropping; zooming out and pinching back down to
+   the same spot then never dropped again. Now the key is stamped
+   only when the drop actually FIRES, and rising back above
+   street depth clears it — so re-zooming to street depth on the
+   same spot drops in again, every time. */
 function maybeStreetDrop(){
   if(streetOpen || streetBusy) return;
   if(worldMode || eightOn || layersOn || modelOn || !diveOn){ if(streetTimer){ clearTimeout(streetTimer); streetTimer=null; } return; }
   var c=effCenter();
-  if(ztForZoom(zoom,c.lat)<15.8){ if(streetTimer){ clearTimeout(streetTimer); streetTimer=null; } return; }
+  if(ztForZoom(zoom,c.lat)<15.8){ if(streetTimer){ clearTimeout(streetTimer); streetTimer=null; } streetSpotKey=""; return; }   /* back above street depth: the next descent re-arms */
   var key=c.lat.toFixed(3)+","+c.lon.toFixed(3);
   if(key===streetSpotKey) return;
-  streetSpotKey=key;
-  if(streetTimer) clearTimeout(streetTimer);
+  if(streetTimer) return;   /* a drop is already counting down for this descent; it re-reads the faced spot when it fires */
   streetTimer=setTimeout(function(){
     streetTimer=null;
-    if(streetAutoHold) return;   /* search landing: the drop waits for his DROP IN tap */
+    if(streetAutoHold) return;   /* search landing: the drop waits for his DROP IN tap — and the spot is NOT stamped, so his own pinch back down still drops */
     if(!diveOn || streetOpen || streetBusy) return;
     var cc=effCenter();
     if(ztForZoom(zoom,cc.lat)<15.8) return;
+    streetSpotKey=cc.lat.toFixed(3)+","+cc.lon.toFixed(3);   /* stamped only now — the drop is really firing */
     openStreetDrop(cc.lat,cc.lon);
   },700);
 }
