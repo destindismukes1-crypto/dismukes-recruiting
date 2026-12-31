@@ -11,9 +11,14 @@
   'use strict';
 
   /* THE ONE STRIPE PAYMENT LINK for the whole store (customer enters the
-     amount). Paste the link URL here and the PAY BY CARD button turns on
-     everywhere. Empty = button stays hidden, Cash App / Chime carries it. */
-  var STRIPE_LINK = '';
+     amount). Created Dec 30, 2026 in the Dismukes Recruiting Stripe
+     account — "Dismukes Recruiting — Store Order," buyer enters the
+     amount, redirects to /merch/thanks/ after payment. */
+  var STRIPE_LINK = 'https://buy.stripe.com/bJeaEY1vq2uW1T0aMugfu0a';
+
+  /* Flat shipping on every order — $4.99, set Dec 30, 2026 to match the
+     Google Merchant Center shipping policy. Always added to the total. */
+  var SHIPPING = 4.99;
 
   var KEY = 'ddMerchCartV1';
   var ADULT = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
@@ -64,6 +69,8 @@
     '.dd-cline{margin-left:auto;text-align:right}' +
     '.dd-cprice{font-size:18px;font-weight:800;color:#39FF14}' +
     '.dd-rm{display:block;margin-top:6px;background:none;border:0;color:#FF6A00;font-weight:800;font-size:14px;cursor:pointer;padding:2px}' +
+    '.dd-shiprow{text-align:center;font-size:18px;font-weight:800;margin:12px 0 0;color:#E4E4E4}' +
+    '.dd-shiprow span{color:#39FF14}' +
     '.dd-totalrow{text-align:center;font-size:24px;font-weight:900;margin:14px 0 4px}' +
     '.dd-totalrow span{color:#39FF14}' +
     '.dd-bigbtn{display:block;text-align:center;background:#FF6A00;color:#000;font-weight:900;font-size:20px;' +
@@ -162,21 +169,22 @@
         '<button class="dd-rm" data-rm="' + idx + '">✖ REMOVE</button></div></div>';
     });
     var t = total(c);
+    var grand = t + SHIPPING;
     var hasCustom = c.some(function (it) { return /^custom-/.test(it.slug); });
     var order = 'MY ORDER — DISMUKES RECRUITING MERCH\n' + c.map(function (it) {
       return '• ' + it.name + (it.size ? ' — Size ' + it.size : '') + ' ×' + it.qty + ' — ' + money(it.price * it.qty);
-    }).join('\n') + '\nTOTAL: ' + money(t) +
+    }).join('\n') + '\nSHIPPING: ' + money(SHIPPING) + '\nTOTAL: ' + money(grand) +
       (hasCustom ? '\nCUSTOM PHOTO: I will text my photo + my name to (423) 523-0228 so it matches this order.' : '');
-    html += '<div class="dd-totalrow">YOUR TOTAL: <span>' + money(t) + '</span></div>';
+    html += '<div class="dd-shiprow">SHIPPING <span>' + money(SHIPPING) + '</span></div>';
+    html += '<div class="dd-totalrow">YOUR TOTAL: <span>' + money(grand) + '</span></div>';
     if (STRIPE_LINK) {
-      html += '<a class="dd-bigbtn" href="' + STRIPE_LINK + '" target="_blank" rel="noopener">💳 PAY BY CARD (STRIPE)</a>' +
-        '<p class="dd-note">On the payment page, enter the exact total shown above — <b>' + money(t) + '</b> — ' +
-        'and paste your order (COPY MY ORDER below) into the order box so DD makes the right pieces in the right sizes.</p>';
+      html += '<a class="dd-bigbtn" href="' + STRIPE_LINK + '" target="_blank" rel="noopener">💳 PAY HERE ON MY SITE</a>' +
+        '<p class="dd-note">On the next page, type your total: <b>' + money(grand) + '</b></p>';
     }
     html += '<button class="dd-bigbtn dd-copy" id="ddCopy">📋 COPY MY ORDER</button>' +
       '<div class="paysign">PAY HERE ON MY SITE</div>' +
       '<p class="step">No card machine, no middleman. You send the money straight to DD:</p>' +
-      '<p class="step"><span class="n">1.</span> Send your total — <b>' + money(t) + '</b> — on <b>Cash App: $dismukes2</b> or <b>Chime: $DDBABY12</b>. Put your order in the payment note — tap COPY MY ORDER above and paste it in.</p>' +
+      '<p class="step"><span class="n">1.</span> Send your total — <b>' + money(grand) + '</b> — on <b>Cash App: $dismukes2</b> or <b>Chime: $DDBABY12</b>. Put your order in the payment note — tap COPY MY ORDER above and paste it in.</p>' +
       '<p class="step"><span class="n">2.</span> Text your name + mailing address to <b>(423) 523-0228</b> so DD knows where it goes.</p>' +
       (hasCustom ? '<p class="step">📷 <b>Got a CUSTOM piece in this order?</b> Text your photo + your name to <b>(423) 523-0228</b> too — that\'s how DD matches your photo to your order.</p>' : '') +
       '<p class="step"><span class="n">3.</span> DD confirms your order by text before anything is made.</p>' +
