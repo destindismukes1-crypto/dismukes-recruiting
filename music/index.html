@@ -207,7 +207,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
       <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door" aria-current="page"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
-<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-shadebtn"></script>
+<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-bgplay"></script>
 <main class="wrap">
 <div class="dd-brand-head" style="text-align:center;margin:0 auto;padding:8px 16px 0;max-width:960px;box-sizing:border-box">
 <img src="/assets/site/dd-logo.webp" alt="Dismukes Recruiting logo — the gold emblem with the cowboy hat, wings, shield and boots" width="1920" height="1920" loading="lazy" decoding="async" style="display:block;margin:0 auto;width:min(110px,32vw);height:auto">
@@ -531,6 +531,7 @@ function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+("0"+
 function setStatus(msg,warn){var n=$("npStatus");n.textContent=msg||"";n.classList.toggle("warn",!!warn);}
 function stopBeatIfPlaying(){ if(beat.playing) beatStop(); }
 function stopAll(){
+ doorWant=false;
  try{audioEl.pause();}catch(e){}
  if(ytPlayer&&ytPlayer.pauseVideo){try{ytPlayer.pauseVideo();}catch(e){}}
  playing=false; $("btnPlay").textContent="▶ PLAY"; stopProg();}
@@ -540,7 +541,7 @@ function playQueue(list,index){
  queue=list.slice(); qIndex=index; playCurrent();}
 function playCurrent(){
  var t=queue[qIndex]; if(!t)return;
- current=t; stopBeatIfPlaying();
+ current=t; doorWant=true; stopBeatIfPlaying();
  recordPlay(t);
  /* reset faces */
  try{audioEl.pause();}catch(e){}
@@ -569,56 +570,30 @@ function playCurrent(){
    if(p&&p.catch)p.catch(function(){ if(current!==t||!audioEl.paused)return; setStatus("That one wouldn't start — try the next one.",true); playing=false; $("btnPlay").textContent="▶ PLAY"; });
  }
  setStatus("");
- armWatchdog(t);
 }
-/* ---- the honesty watchdog (Destin, Dec 31: "Hello" by Adele showed
-   playing but no sound came out) ----
-   Starting a track used to set the playing face on FAITH: the
-   YouTube branch marked playing the moment it told the iframe to
-   load, and a stream that hung never proved otherwise. Now every
-   start arms a check a few seconds out: if the song was told to
-   play and its clock has not actually moved, the door SAYS SO on
-   the track — plain words, no fake playing face — and the queue
-   moves on, the same road the embed-blocked songs already took.
-   A song honestly buffering gets one extra window before the
-   verdict. The YouTube player itself never arriving (blocked or
-   no signal) gets the same plain answer instead of an endless
-   "warming up." */
-var playWatchdog=null;
-function armWatchdog(t,extended){
- if(playWatchdog)clearTimeout(playWatchdog);
- var token=t, sample1=null;
- function clockOf(){
-   if(token.engine==="yt")return (ytPlayer&&ytPlayer.getCurrentTime)?(ytPlayer.getCurrentTime()||0):0;
-   return audioEl.currentTime||0; }
- function bufferingNow(){
-   if(token.engine==="yt")return !!(ytPlayer&&ytPlayer.getPlayerState&&ytPlayer.getPlayerState()===3);
-   return (audioEl.networkState===2&&audioEl.readyState<3); }
- /* Two samples, ~3.5s apart: a song can start slow, so one look
-    at the clock is not proof — what convicts a fake-playing song
-    is a clock that does not move BETWEEN the looks. */
- playWatchdog=setTimeout(function(){
-   if(current!==token){ playWatchdog=null; return; }
-   if(token.engine==="yt"&&ytPending===token){
-     playWatchdog=null;
-     setStatus("The YouTube player couldn't load — check your signal, or try the next one. Moving to the next one.",true);
-     playing=false; $("btnPlay").textContent="▶ PLAY";
-     setTimeout(function(){ if(current===token)next(); },1800);
-     return;
-   }
-   if(!playing){ playWatchdog=null; return; }
-   sample1=clockOf();
-   playWatchdog=setTimeout(function(){
-     playWatchdog=null;
-     if(current!==token||!playing)return;
-     if(clockOf()-sample1>=0.5)return; /* the clock honestly moved — it is playing */
-     if(bufferingNow()&&!extended){ armWatchdog(t,true); return; }
-     setStatus("That one showed playing but no sound was coming out — it can't actually play here. Moving to the next one.",true);
-     playing=false; $("btnPlay").textContent="▶ PLAY";
-     setTimeout(function(){ if(current===token)next(); },1800);
-   },3500);
- },3500);
-}
+/* Dec 31, 2026 BACKGROUND-PLAY RESTORE (Destin: "Make the songs
+   play just like they was when we first built the music"). The
+   first-built door (commit f8ff32e13) had NO watchdog: a tap set
+   the src, called play(), and the element was left alone — a
+   song that can't start says so through play()'s own rejection
+   and the element's error event, and a playing song is never
+   second-guessed. The honesty watchdog added later (385fd9ca3)
+   convicted songs whose clock didn't move between two timer
+   samples — but a backgrounded or frozen page throttles timers
+   and can hold the element's clock still, so the watchdog could
+   skip a song that was only waiting out the phone. It fought
+   the first-built behaviour, so it is GONE. What a song is doing
+   is read off the element itself (playing / pause / error
+   events), exactly as first built. */
+/* Play INTENT on this door: true from any play (a row tap, the
+   play button, a restore that wants sound), false ONLY from an
+   explicit stop — the pause button, stopAll, the sleep timer,
+   the end of the queue. The ride note (below) records INTENT,
+   never the element's transient paused state: when the phone
+   itself pauses the element (app switch, freeze, an audio-focus
+   blip), the note must not be poisoned into "he paused it," or
+   no page — this one included — would ever bring the song back. */
+var doorWant=false;
 /* Dec 31, 2026 SHADE-CARD PASS — the Archive tap used to throw the
    tap away: an unexpanded record fetched its file list from
    archive.org FIRST and only called play() when the answer came
@@ -685,11 +660,11 @@ $("btnPlay").addEventListener("click",function(){
  if(!current){ var first=$("trackList").querySelector(".trow,.acard"); if(first)first.click(); return; }
  if(current.engine==="yt"){
    if(!ytPlayer)return;
-   if(playing){ytPlayer.pauseVideo(); playing=false; $("btnPlay").textContent="▶ PLAY";}
-   else{ytPlayer.playVideo(); playing=true; $("btnPlay").textContent="⏸ PAUSE";}
+   if(playing){ytPlayer.pauseVideo(); playing=false; doorWant=false; $("btnPlay").textContent="▶ PLAY";}
+   else{ytPlayer.playVideo(); playing=true; doorWant=true; $("btnPlay").textContent="⏸ PAUSE";}
  } else {
-   if(playing){audioEl.pause(); playing=false; $("btnPlay").textContent="▶ PLAY";}
-   else{audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE";}
+   if(playing){audioEl.pause(); playing=false; doorWant=false; $("btnPlay").textContent="▶ PLAY";}
+   else{audioEl.play(); playing=true; doorWant=true; $("btnPlay").textContent="⏸ PAUSE";}
  }});
 armHeartPress($("btnSave"),function(){ return current; });
 $("btnSave").addEventListener("click",function(){ if(current){ toggleSave(current); }});
@@ -733,7 +708,7 @@ function onYouTubeIframeAPIReady(){
  ytPlayer=new YT.Player("ytStage",{width:"100%",height:"100%",
   playerVars:{playsinline:1,rel:0,modestbranding:1},
   events:{
-   onReady:function(){ ytReady=true; if(ytPending){var t=ytPending; ytPending=null; ytPlayer.loadVideoById(t.id); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg(); armWatchdog(t);} },
+   onReady:function(){ ytReady=true; if(ytPending){var t=ytPending; ytPending=null; ytPlayer.loadVideoById(t.id); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();} },
    onStateChange:function(e){
      if(e.data===YT.PlayerState.ENDED){ next(); }
      if(e.data===YT.PlayerState.PLAYING){ playing=true; $("btnPlay").textContent="⏸ PAUSE"; if(typeof rideWrite==="function")rideWrite(); }
@@ -1862,9 +1837,12 @@ function rideWrite(){
  if(qi<0)return;
  var trk=rideSnapOf(current); if(!trk)return; if(!isYt)trk.url=src;
  var pos=0,dur=0,isPlaying=false;
- if(isYt){ try{ if(ytPlayer&&ytPlayer.getCurrentTime){ pos=ytPlayer.getCurrentTime()||0; dur=ytPlayer.getDuration()||0; } }catch(e){}
-   isPlaying=!!playing; }
- else { pos=audioEl.currentTime||0; dur=audioEl.duration||0; isPlaying=!audioEl.paused; }
+ if(isYt){ try{ if(ytPlayer&&ytPlayer.getCurrentTime){ pos=ytPlayer.getCurrentTime()||0; dur=ytPlayer.getDuration()||0; } }catch(e){} }
+ else { pos=audioEl.currentTime||0; dur=audioEl.duration||0; }
+ /* The note records play INTENT (doorWant), not the element's
+    momentary paused state — see the doorWant note above. A
+    system-imposed pause must never rewrite this to false. */
+ isPlaying=doorWant;
  var note={v:1,track:trk,queue:q,qi:qi,
    pos:pos,dur:dur,playing:isPlaying,at:Date.now()};
  try{ var old=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null");
@@ -1877,6 +1855,12 @@ audioEl.addEventListener("pause",rideWrite);
 audioEl.addEventListener("loadedmetadata",rideWrite);
 audioEl.addEventListener("timeupdate",function(){ var n=Date.now(); if(n-rideLastWrite>2000){ rideLastWrite=n; rideWrite(); } });
 window.addEventListener("pagehide",rideWrite);
+/* Freeze survival: a frozen page may never get pagehide, and a
+   discarded one gets neither — catch the song's place at the
+   freeze and at the moment the page goes hidden, while the
+   timers that normally write the note still can. */
+document.addEventListener("freeze",rideWrite);
+document.addEventListener("visibilitychange",function(){ if(document.hidden)rideWrite(); });
 var _pcRide=playCurrent;
 playCurrent=function(){ _pcRide(); rideWrite(); };
 var _saRide=stopAll;
@@ -1891,6 +1875,7 @@ stopAll=function(){ _saRide(); rideWrite(); };
  var list=(s.queue&&s.queue.length)?s.queue:[s.track];
  var idx=Math.min(Math.max(0,s.qi||0),list.length-1);
  queue=list.slice(); qIndex=idx;
+ doorWant=!!s.playing; /* the note's intent becomes the door's */
  var t=queue[qIndex]; if(!t||(!t.url&&t.engine!=="yt"))return;
  current=t;
  $("npTitle").textContent=t.title;

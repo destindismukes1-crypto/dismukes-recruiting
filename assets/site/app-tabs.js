@@ -923,7 +923,21 @@
       mrAudio.addEventListener("ended", function () { mrStep(1, true); });
       mrAudio.addEventListener("error", function () { if (mrState && !mrIsYt(mrState.track)) mrStep(1, true); });
       mrAudio.addEventListener("pause", function () {
-        if (mrPlaying && mrState && !mrIsYt(mrState.track)) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0, playing: false }); mrFace(); }
+        /* BACKGROUND-PLAY RESTORE (Dec 31, owner: "make the songs
+           play just like they was when we first built the music"):
+           a 'pause' EVENT is not a user pause. The phone itself
+           pauses this element when the app is switched away from,
+           frozen, or loses audio focus — this handler used to
+           save playing:false for ANY pause, which poisoned the
+           ride note: every page (and the return rescue) then read
+           "he paused it" and the song never came back. Now the
+           event only saves the place and tells the truth on the
+           face (HELD); the note's playing flag is INTENT, written
+           false ONLY by mrDoPause — the card button and the
+           shade's pause, the deliberate stops. On return, the
+           pageshow/visibility rescue sees the intent still true
+           and brings the song back at the saved seconds. */
+        if (mrPlaying && mrState && !mrIsYt(mrState.track)) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0 }); mrFace(); }
       });
       document.body.appendChild(mrAudio);
     }
@@ -1000,7 +1014,7 @@
           onStateChange: function (e) {
             if (!mrState || !mrIsYt(mrState.track)) return;
             if (e.data === 1) { mrPlaying = true; mrSave({ playing: true }); mrFace(); mrTickStart(); mrAnchorSync(true); }
-            else if (e.data === 2) { mrAnchorSync(false); if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); } }
+            else if (e.data === 2) { mrAnchorSync(false); if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrPos() }); mrFace(); } }
             else if (e.data === 0) { mrAnchorSync(false); mrStep(1, true); }
           },
           onError: function () { if (mrState && mrIsYt(mrState.track)) mrStep(1, true); }
@@ -1039,6 +1053,9 @@
     if (!mrState) return;
     if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); return; }
     if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+    /* a deliberate pause writes the intent itself — the element's
+       'pause' event no longer does (see mrAudioEl). */
+    mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace();
   }
   function mrPlay() { mrDoPlay(); }
   function mrStep(dir, fromEnd) {
@@ -1107,6 +1124,12 @@
     mrCard.querySelector(".dd-mcard-prev").addEventListener("click", function () { mrStep(-1); });
     mrCard.querySelector(".dd-mcard-next").addEventListener("click", function () { mrStep(1); });
     window.addEventListener("pagehide", function () { if (mrState) mrSave({ pos: mrPos() }); });
+    /* Freeze survival: a frozen page may never see pagehide —
+       save the song's place at the freeze and at the moment the
+       page goes hidden, so a thaw or a return resumes exactly
+       where the song was. */
+    document.addEventListener("freeze", function () { if (mrState) mrSave({ pos: mrPos() }); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden && mrState) mrSave({ pos: mrPos() }); });
     /* Held by the browser until a tap? The first tap anywhere on the
        page is that tap — bring a held song in instead of leaving him
        to hunt for the little button. Only fires while the note says

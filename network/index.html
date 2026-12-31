@@ -11207,7 +11207,13 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  function audioEl(){ if(!audio){ audio=document.createElement("audio"); audio.id="ddMusicRideAudio"; audio.preload="auto";
      audio.addEventListener("ended",function(){ step(1); });
      audio.addEventListener("error",function(){ if(state&&!isYt(state.track))step(1); });
-     audio.addEventListener("pause",function(){ if(playing&&state&&!isYt(state.track)){ playing=false; save({pos:audio.currentTime||0,playing:false}); face(); } });
+     /* BACKGROUND-PLAY RESTORE (mirrors the shell): a 'pause' EVENT
+        is not a user pause — the phone pauses this element on app
+        switch / freeze / audio-focus loss. Saving playing:false
+        here poisoned the ride note ("he paused it") and the song
+        never came back. The event now saves only the place and
+        shows HELD; playing:false is written ONLY by doPause. */
+     audio.addEventListener("pause",function(){ if(playing&&state&&!isYt(state.track)){ playing=false; save({pos:audio.currentTime||0}); face(); } });
      document.body.appendChild(audio); } return audio; }
  function audioStart(){ if(!state||isYt(state.track))return; var a=audioEl();
    a.src=state.track.url;
@@ -11243,7 +11249,7 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
            try{ if(ytWant.est>2)yt.seekTo(ytWant.est,true); if(ytWant.play)yt.playVideo(); else yt.pauseVideo(); }catch(e){} },
          onStateChange:function(e){ if(!state||!isYt(state.track))return;
            if(e.data===1){ playing=true; save({playing:true}); face(); tickStart(); anchorSync(true); }
-           else if(e.data===2){ anchorSync(false); if(playing){ playing=false; save({pos:pos(),playing:false}); face(); } }
+           else if(e.data===2){ anchorSync(false); if(playing){ playing=false; save({pos:pos()}); face(); } }
            else if(e.data===0){ anchorSync(false); step(1); } },
          onError:function(){ if(state&&isYt(state.track))step(1); }
        } }); }); }
@@ -11259,7 +11265,10 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
      else{ playing=true; face(); tickStart(); posState(); } } }
  function doPause(){ if(!state)return;
    if(isYt(state.track)){ if(yt&&ytReady){ try{ yt.pauseVideo(); }catch(e){} } if(anchor)anchorSync(false); playing=false; save({pos:pos(),playing:false}); face(); return; }
-   if(audio){ try{ audio.pause(); }catch(e){} } }
+   if(audio){ try{ audio.pause(); }catch(e){} }
+   /* a deliberate pause writes the intent itself — the element's
+      'pause' event no longer does (see audioEl). */
+   playing=false; save({pos:pos(),playing:false}); face(); }
  function playSong(){ doPlay(); }
  function step(dir){ if(!state)return; var q=state.queue||[], qi=(state.qi||0)+dir;
    if(qi>=0&&qi<q.length&&q[qi]&&(q[qi].url||isYt(q[qi]))){ save({track:q[qi],qi:qi,pos:0,playing:true}); state=read(); build(); start(); }
@@ -11292,6 +11301,10 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  card.querySelector(".dd-mcard-prev").addEventListener("click",function(){ step(-1); });
  card.querySelector(".dd-mcard-next").addEventListener("click",function(){ step(1); });
  window.addEventListener("pagehide",function(){ if(state)save({pos:pos()}); });
+ /* Freeze survival (mirrors the shell): save the song's place at
+    the freeze and at the moment the page goes hidden too. */
+ document.addEventListener("freeze",function(){ if(state)save({pos:pos()}); });
+ document.addEventListener("visibilitychange",function(){ if(document.hidden&&state)save({pos:pos()}); });
  var rescue=function(e){ var g=!!(e&&(e.type==="pointerdown"||e.type==="keydown"));
    if(g){ pdSeq++; if(state&&state.playing&&!playing){ heldPd=pdSeq; heldAt=e.timeStamp; } }
    if(state&&state.playing&&!playing)doPlay(); };
