@@ -750,9 +750,28 @@
     }
   }
 
+  /* Dec 31, 2026 BAR INVARIANT (Destin, live call): "The bottom bar
+     stays. To everywhere you go." Doors that reach this shell through
+     back-bar.js alone (the legacy game pages are the proven case)
+     never linked app-shell.css, so the bar mounted UNSTYLED —
+     position:static, sitting in the page flow on a 1008px-wide
+     layout — and scrolled away with the page. The shell now heals
+     itself: if the shell stylesheet is not in the document, the
+     shell loads it. One bar, pinned and complete, on every door
+     that carries this script. */
+  function ensureShellCss() {
+    if (document.querySelector('link[href*="app-shell.css"]')) return;
+    if (!document.head) return;
+    var l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "/assets/site/app-shell.css?v=20261231-fullwidth";
+    document.head.appendChild(l);
+  }
+
   function mount() {
     rideMount();
     if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
+    ensureShellCss();
     mountBar();
     mountTopShell();
     mountBell();
