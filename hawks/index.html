@@ -1,6 +1,51 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+/* Dec 31, 2026 PHONE-VERDICT FIX — THE RIDE STARTS IN THE HEAD.
+   The owner's phone overruled every rig pass: the song still
+   stopped and stuttered on page changes. Measured cause (rig,
+   phone-realistic throttling, real bar taps): the ride code lived
+   at the END of the pages — the network's copy sits at byte
+   ~872,000 of its 889,000 — so on every hop the audio element was
+   only created after the whole heavy page had downloaded and
+   parsed, and the song's file only started fetching after that:
+   door->network measured 9.7 s of silence, door->home 2.9 s.
+   This boot runs on the first bytes of <head>: if the ride note
+   says a song should be sounding, it creates the very element the
+   page's own piece will use (id ddMusicRideAudio), starts the file
+   loading at once, seeks to the song's place and tries to play —
+   while the page is still arriving. The page's piece then ADOPTS
+   this element instead of starting a second one. Rules kept:
+   intent only (the note's playing flag is the only word — a
+   deliberate pause is never resurrected), a live foreign tab's
+   ride is left alone, a note older than 30 minutes is dead,
+   YouTube-shelf songs are not this element's business (their
+   hidden streamer handles them, as before). It also registers
+   the service worker early, so the worker's fresh-page rule is
+   already standing on the next hop. */
+(function(){try{
+  if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("/sw.js"); }catch(e){} }
+  if(window.__ddRideBoot)return;
+  var s=JSON.parse(localStorage.getItem("ddMusicRide")||"null");
+  if(!s||!s.track||!s.playing||!s.track.url)return;
+  if(s.at&&(Date.now()-s.at)>30*60*1000)return;
+  var tab=null; try{ tab=sessionStorage.getItem("ddRideTab"); }catch(e){}
+  if(s.tab&&s.hb&&(Date.now()-s.hb)<10000&&(!tab||s.tab!==tab))return;
+  var a=document.createElement("audio");
+  a.id="ddMusicRideAudio"; a.preload="auto"; a.src=s.track.url;
+  var B=window.__ddRideBoot={audio:a,url:s.track.url,blocked:false,
+    kill:function(){ try{ a.pause(); a.removeAttribute("src"); a.load(); }catch(e){} if(window.__ddRideBoot===B)window.__ddRideBoot=null; }};
+  var est=s.pos||0; if(s.at)est+=(Date.now()-s.at)/1000;
+  var done=false;
+  var go=function(){ if(done)return; done=true;
+    try{ if(a.duration&&est<a.duration-0.5)a.currentTime=Math.max(0,est); }catch(e){}
+    var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); };
+  a.addEventListener("loadedmetadata",go);
+  setTimeout(go,1500);
+}catch(e){}})();
+</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>The Hawk Shelf — Tools for Lenders &amp; Working People — Dismukes Recruiting</title>
@@ -42,7 +87,7 @@
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
-<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-deepfix"></script>
+<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-phoneverdict"></script>
 <div class="wrap">
   <h1>🦅 THE HAWK SHELF</h1>
   <p class="byline">Every Hawk in one place — by Dismukes Recruiting</p>

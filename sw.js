@@ -1,4 +1,6 @@
 // Dismukes Recruiting — install helper only. Build 2026-12-27-versionwatch
+// (rolled 2026-12-31 phoneverdict: bytes changed so browsers pick up
+// this worker on the next visit; behavior is identical).
 // (bytes changed so browsers pick up this worker on the next visit;
 // behavior is identical). NO caching at all:
 // every page, sign-in, and API call goes to the network fresh, so

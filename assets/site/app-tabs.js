@@ -22,6 +22,36 @@
      re-bind the bars. */
   if (window.__ddAppShellLoaded) return;
   window.__ddAppShellLoaded = true;
+  /* Dec 31, 2026 PHONE-VERDICT FIX — STALE-CODE SELF-CHECK.
+     Pages are served with Cache-Control: max-age=600 and the
+     service worker only intercepts navigations, so a tab can sit
+     on an older copy of this file than the site now carries (the
+     owner's "still stops" verdict landed four minutes after the
+     deep fix shipped — an already-open tab never sees new code).
+     This copy asks the site, cache-free, what build it should be;
+     if the site has moved on, it reloads ONCE per build (guard in
+     sessionStorage) and the fresh page arrives with fresh code.
+     Checked on load and whenever the page comes back to view. */
+  var DD_SHELL_BUILD = "20261231-phoneverdict";
+  (function () {
+    try {
+      if (!("fetch" in window)) return;
+      var check = function () {
+        fetch("/assets/site/build-stamp.json", { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            if (!j || !j.build || j.build === DD_SHELL_BUILD) return;
+            try {
+              if (sessionStorage.getItem("ddShellReloadedFor") === j.build) return;
+              sessionStorage.setItem("ddShellReloadedFor", j.build);
+            } catch (e) { return; }
+            location.reload();
+          }).catch(function () {});
+      };
+      check();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+    } catch (e) {}
+  })();
   var path = location.pathname;
   if (/\/network\/?$/.test(path) || document.getElementById("appTabs")) return;
 
@@ -789,6 +819,7 @@
      real song, not a picture of one. */
   var MR_KEY = "ddMusicRide";
   var mrAudio = null, mrCard = null, mrState = null, mrTick = null, mrPlaying = false;
+  var mrBooted = false; /* this page's element came from the head boot */
   var mrYt = null, mrYtReady = false, mrYtWant = null;
   /* Dec 31, 2026 SHADE-CARD PASS — THE ANCHOR. When a YouTube song
      rides, the only sounding element lives in YouTube's cross-origin
@@ -967,9 +998,16 @@
   }
   function mrAudioEl() {
     if (!mrAudio) {
-      mrAudio = document.createElement("audio");
-      mrAudio.id = "ddMusicRideAudio";
-      mrAudio.preload = "auto";
+      /* PHONE-VERDICT FIX: adopt the head boot's element when it
+         is already carrying this song — never start a second one. */
+      var boot = window.__ddRideBoot;
+      if (boot && boot.audio && mrState && boot.url === mrState.track.url) {
+        mrAudio = boot.audio; mrBooted = true; window.__ddRideBoot = null;
+      } else {
+        mrAudio = document.createElement("audio");
+        mrAudio.id = "ddMusicRideAudio";
+        mrAudio.preload = "auto";
+      }
       mrAudio.addEventListener("ended", function () { mrStep(1, true); });
       mrAudio.addEventListener("error", function () { if (mrState && !mrIsYt(mrState.track)) mrStep(1, true); });
       mrAudio.addEventListener("pause", function () {
@@ -996,8 +1034,18 @@
   function mrAudioStart() {
     if (!mrState || mrIsYt(mrState.track)) return;
     var a = mrAudioEl();
-    a.src = mrState.track.url;
+    /* PHONE-VERDICT FIX: if the head boot already has this song
+       loading or sounding on this element, do NOT re-set src (that
+       restarts the fetch — the stutter) and do not re-seek a song
+       that is already sounding at the right place. */
+    var bootedSame = !!(mrBooted && a.getAttribute("src") === mrState.track.url);
+    if (!bootedSame) a.src = mrState.track.url;
     var seek = function () {
+      if (bootedSame && !a.paused) {
+        var bd = a.duration || 0, be = mrEst();
+        if (bd && be < bd - 0.5 && Math.abs((a.currentTime || 0) - be) > 4) { try { a.currentTime = Math.max(0, be); } catch (e) {} }
+        mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); return;
+      }
       var d = a.duration || 0, est = mrEst();
       if (d && est >= d - 0.5) { mrStep(1, true); return; }
       try { a.currentTime = Math.max(0, est); } catch (e) {}
@@ -1133,6 +1181,7 @@
     mrState = mrRead();
     if (!mrState) return;
     mrYielded = mrForeign(mrState); /* a live tab owns this ride: the card shows HELD and keeps hands off */
+    if (mrYielded && window.__ddRideBoot) { try { window.__ddRideBoot.kill(); } catch (e) {} } /* a yielded page never leaves the head boot sounding over the owner */
     mrCard = document.createElement("div");
     mrCard.id = "ddMusicCard";
     mrCard.className = "dd-mcard";
