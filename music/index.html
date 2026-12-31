@@ -515,7 +515,7 @@ function playCurrent(){
    if(t.engine==="archive"&&!t.url){ expandArchive(t); return; }
    audioEl.src=src;
    var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();
-   if(p&&p.catch)p.catch(function(){ setStatus("That one wouldn't start — try the next one.",true); playing=false; $("btnPlay").textContent="▶ PLAY"; });
+   if(p&&p.catch)p.catch(function(){ if(current!==t||!audioEl.paused)return; setStatus("That one wouldn't start — try the next one.",true); playing=false; $("btnPlay").textContent="▶ PLAY"; });
  }
  setStatus("");
  armWatchdog(t);
@@ -550,7 +550,9 @@ function armWatchdog(t,extended){
    if(current!==token){ playWatchdog=null; return; }
    if(token.engine==="yt"&&ytPending===token){
      playWatchdog=null;
-     setStatus("The YouTube player couldn't load — check your signal, or try the next one.",true);
+     setStatus("The YouTube player couldn't load — check your signal, or try the next one. Moving to the next one.",true);
+     playing=false; $("btnPlay").textContent="▶ PLAY";
+     setTimeout(function(){ if(current===token)next(); },1800);
      return;
    }
    if(!playing){ playWatchdog=null; return; }
@@ -609,6 +611,14 @@ audioEl.addEventListener("ended",function(){ next(); });
    not keep claiming playing — sync the state to the truth. */
 audioEl.addEventListener("pause",function(){
  if(current&&current.engine!=="yt"&&playing&&audioEl.paused){ playing=false; $("btnPlay").textContent="▶ PLAY"; }
+});
+/* Mirror of the pause sync above: when sound REALLY starts (the
+   element's own "playing" event, not the door's say-so), the face
+   and status must agree with it — after a watchdog advance the
+   previous track's failure note clears the moment the new track
+   truly plays, not seconds later. */
+audioEl.addEventListener("playing",function(){
+ if(current&&current.engine!=="yt"){ playing=true; $("btnPlay").textContent="⏸ PAUSE"; setStatus(""); }
 });
 audioEl.addEventListener("error",function(){ if(current&&current.engine!=="yt"){ setStatus("That file wouldn't play — moving to the next one.",true); setTimeout(next,800); }});
 function startProg(){
