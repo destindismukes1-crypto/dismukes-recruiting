@@ -1076,7 +1076,27 @@
       mrSave({ pos: mrPos(), openNP: 1 });
       location.href = "/music/";
     });
-    mrCard.querySelector(".dd-mcard-play").addEventListener("click", function () {
+    /* Dec 31, 2026 SHADE-BUTTON PASS (shade check 1's one real
+       defect): a tap on a HELD card's ▶ could undo itself. The
+       tap's pointerdown starts the song — through the rescue
+       below, or through the arrival's own still-pending start
+       attempt, which the tap's activation lets through — and by
+       the time the same tap's click reaches this button the
+       playing flag has flipped, so the click read "playing" and
+       toggled the song straight back off. Fix: every gesture
+       (pointerdown/keydown) is stamped with whether the card was
+       held at that instant; a click belonging to a held-card
+       gesture is a RESUME, never a toggle — it just makes sure
+       the song is sounding. A deliberate later tap carries its
+       own gesture (stamped not-held, because the song is
+       sounding by then), so pausing still works. */
+    var mrPdSeq = 0, mrHeldPd = -1, mrHeldAt = 0;
+    mrCard.querySelector(".dd-mcard-play").addEventListener("click", function (e) {
+      if (mrHeldPd === mrPdSeq && (e.timeStamp - mrHeldAt) < 1000) {
+        mrHeldPd = -1;
+        if (!mrPlaying) mrDoPlay();
+        return;
+      }
       if (mrPlaying) mrDoPause(); else mrDoPlay();
     });
     /* Dec 31, 2026 (Destin, live call): skip buttons ON the card —
@@ -1091,7 +1111,14 @@
        page is that tap — bring a held song in instead of leaving him
        to hunt for the little button. Only fires while the note says
        the song should be sounding and it isn't. */
-    var rescue = function () {
+    var rescue = function (e) {
+      var gestured = !!(e && (e.type === "pointerdown" || e.type === "keydown"));
+      if (gestured) {
+        mrPdSeq++;
+        /* stamp the gesture for the ▶ button (see above): was
+           the card held when this gesture landed? */
+        if (mrState && mrState.playing && !mrPlaying) { mrHeldPd = mrPdSeq; mrHeldAt = e.timeStamp; }
+      }
       if (mrState && mrState.playing && !mrPlaying) mrDoPlay();
     };
     window.addEventListener("pointerdown", rescue, true);

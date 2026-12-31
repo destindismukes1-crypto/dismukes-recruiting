@@ -11274,7 +11274,17 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  seat(); window.addEventListener("resize",seat);
  card.querySelector(".dd-mcard-art").addEventListener("click",function(){
    save({pos:pos(),openNP:1}); location.href="/music/"; });
- card.querySelector(".dd-mcard-play").addEventListener("click",function(){
+ /* Dec 31, 2026 SHADE-BUTTON PASS: same fix as the shell — a
+    tap on a HELD card's play button could undo itself (the tap
+    starts the song via the rescue or the arrival's pending
+    start, then its own click read "playing" and toggled it
+    off). Every gesture is stamped with whether the card was
+    held at that instant; a click belonging to a held-card
+    gesture is a resume, never a toggle. A deliberate later tap
+    is stamped not-held, so pausing still works. */
+ var pdSeq=0,heldPd=-1,heldAt=0;
+ card.querySelector(".dd-mcard-play").addEventListener("click",function(e){
+   if(heldPd===pdSeq&&(e.timeStamp-heldAt)<1000){ heldPd=-1; if(!playing)doPlay(); return; }
    if(playing)doPause(); else doPlay(); });
  /* Dec 31, 2026 (Destin, live call): skip buttons on the card, same
     as the shell's piece — step() here is the same function the
@@ -11282,7 +11292,9 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  card.querySelector(".dd-mcard-prev").addEventListener("click",function(){ step(-1); });
  card.querySelector(".dd-mcard-next").addEventListener("click",function(){ step(1); });
  window.addEventListener("pagehide",function(){ if(state)save({pos:pos()}); });
- var rescue=function(){ if(state&&state.playing&&!playing)doPlay(); };
+ var rescue=function(e){ var g=!!(e&&(e.type==="pointerdown"||e.type==="keydown"));
+   if(g){ pdSeq++; if(state&&state.playing&&!playing){ heldPd=pdSeq; heldAt=e.timeStamp; } }
+   if(state&&state.playing&&!playing)doPlay(); };
  window.addEventListener("pointerdown",rescue,true);
  window.addEventListener("keydown",rescue,true);
  window.addEventListener("pageshow",rescue);
