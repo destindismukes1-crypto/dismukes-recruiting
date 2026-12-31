@@ -125,7 +125,7 @@ details{border:2px solid #555;border-radius:14px;padding:6px 14px 14px;margin:18
 #noticeBadge[hidden]{display:none}
 .notice{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:#050505;color:#fff;border:2px solid #333;border-radius:14px;padding:13px;margin:10px 0;font:inherit;cursor:pointer;box-sizing:border-box}
 .notice.unread{border-color:#FF6A00;background:#190d02}.notice p{margin:2px 0}
-body[data-auth="in"]{padding-bottom:96px} body[data-auth="in"] h1{font-size:30px;margin:4px 0}
+body[data-auth="in"]{padding-bottom:104px} body[data-auth="in"] h1{font-size:30px;margin:4px 0}
 body[data-auth="in"] .easy-start,body[data-auth="in"] footer{display:none}
 body[data-auth="checking"] main>section,body[data-auth="out"] main>section{display:none}
 body[data-auth="out"] #make-my-profile{display:block}
@@ -1152,7 +1152,7 @@ body #bellBtn{display:flex!important;visibility:visible!important}
    a bar door — it lives in the home GET DD CHAT box + the small
    envelope door in the feed's Watch Hawk search row.
    Bar height 78px; body clearance 96px (glove mode keeps its own). */
-body{padding-bottom:96px}
+body{padding-bottom:104px}
 body #appTabs{display:flex;align-items:stretch;height:78px;padding:2px 2px 0;gap:0}
 #appTabs a,#appTabs button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:70px;font-size:9.5px;font-weight:800;letter-spacing:.01em;text-align:center;background:none;border:none;color:inherit;font-family:inherit;cursor:pointer;text-decoration:none}
 #appTabs a span,#appTabs button span{font-size:24px;line-height:1.15;transform:translateY(-3px);filter:drop-shadow(0 4px 4px rgba(0,0,0,.75)) drop-shadow(0 0 6px rgba(57,255,20,.25))}
@@ -11089,5 +11089,74 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  #ddTopBar .dd-wordmark small{font-size:11px;letter-spacing:.03em}
 }
 </style>
+<script>
+/* Dec 31, 2026 THE MUSIC RIDES — the network wears the same little
+   piece as every shell page (this page carries its own chrome, so
+   the piece's works are copied here, driven by the same session
+   note the music door leaves: sessionStorage ddMusicRide). A SMALL
+   piece in the top-left corner, just UNDER #ddTopBar — never over
+   the bell or the menu: the album picture with a play/pause button
+   riding on it. Tapping the picture goes to the music door and
+   opens the full player. If the browser holds the sound until a
+   tap, the piece wears its orange HELD face with a ▶. YouTube-shelf
+   songs never ride and never appear here. */
+(function(){
+ var KEY="ddMusicRide", audio=null, card=null, state=null, tick=null, playing=false;
+ function read(){ try{ var s=JSON.parse(sessionStorage.getItem(KEY)||"null"); return (s&&s.track&&s.track.url)?s:null; }catch(e){ return null; } }
+ function save(patch){ if(!state)return; state=Object.assign({},state,patch||{},{at:Date.now()}); try{ sessionStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+ function seat(){ var bar=document.getElementById("ddTopBar"); var h=bar?Math.round(bar.getBoundingClientRect().height):102; if(card&&h>40&&h<220)card.style.top=(h+6)+"px"; }
+ function face(){ if(!card||!state)return; var play=card.querySelector(".dd-mcard-play");
+   play.textContent=playing?"⏸":"▶";
+   play.setAttribute("aria-label",(playing?"Pause: ":"Play: ")+(state.track.title||"song"));
+   card.classList.toggle("held",!!(state.playing&&!playing)); }
+ function meta(){ if(!("mediaSession" in navigator)||!state)return; try{ var t=state.track;
+   navigator.mediaSession.metadata=new MediaMetadata({title:t.title,artist:t.artist||"",album:"DD Music",artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]});
+   navigator.mediaSession.setActionHandler("play",function(){ playSong(); });
+   navigator.mediaSession.setActionHandler("pause",function(){ if(audio)audio.pause(); });
+   navigator.mediaSession.setActionHandler("nexttrack",function(){ step(1); });
+   navigator.mediaSession.setActionHandler("previoustrack",function(){ step(-1); }); }catch(e){} }
+ function build(){ if(!card||!state)return; var t=state.track, art=card.querySelector(".dd-mcard-art"),
+   img=art.querySelector("img"), em=art.querySelector(".dd-mcard-emoji");
+   if(t.art){ img.src=t.art; img.style.display="block"; em.style.display="none"; }
+   else{ img.style.display="none"; em.style.display="flex"; em.textContent=t.engine==="archive"?"🎙️":(t.engine==="audius"?"🎧":"🎵"); }
+   art.setAttribute("aria-label","Open the music player — "+(t.title||"song")); meta(); face(); }
+ function tickStart(){ if(tick)clearInterval(tick); tick=setInterval(function(){ if(audio&&!audio.paused)save({pos:audio.currentTime||0,playing:true}); },2000); }
+ function est(){ if(!state)return 0; var t=state.pos||0; if(state.playing&&state.at)t+=(Date.now()-state.at)/1000; return t; }
+ function start(){ if(!state)return;
+   if(!audio){ audio=document.createElement("audio"); audio.id="ddMusicRideAudio"; audio.preload="auto";
+     audio.addEventListener("ended",function(){ step(1); });
+     audio.addEventListener("pause",function(){ if(playing){ playing=false; save({pos:audio.currentTime||0,playing:false}); face(); } });
+     document.body.appendChild(audio); }
+   audio.src=state.track.url;
+   var seek=function(){ var d=audio.duration||0, e=est();
+     if(d&&e>=d-0.5){ step(1); return; }
+     try{ audio.currentTime=Math.max(0,e); }catch(err){}
+     if(state.playing){ var p=audio.play();
+       if(p&&p.then)p.then(function(){ playing=true; face(); tickStart(); }).catch(function(){ playing=false; face(); });
+       else{ playing=true; face(); tickStart(); } } };
+   if(audio.readyState>=1)seek();
+   else audio.addEventListener("loadedmetadata",function h(){ audio.removeEventListener("loadedmetadata",h); seek(); }); }
+ function playSong(){ if(!state)return;
+   if(!audio){ save({playing:true}); start(); return; }
+   if(audio.paused){ save({playing:true}); var p=audio.play();
+     if(p&&p.then)p.then(function(){ playing=true; face(); tickStart(); }).catch(function(){ face(); });
+     else{ playing=true; face(); tickStart(); } } }
+ function step(dir){ if(!state)return; var q=state.queue||[], qi=(state.qi||0)+dir;
+   if(qi>=0&&qi<q.length&&q[qi]&&q[qi].url){ save({track:q[qi],qi:qi,pos:0,playing:true}); state=read(); build(); start(); }
+   else if(dir>0){ if(tick){ clearInterval(tick); tick=null; } if(audio){ try{ audio.pause(); }catch(e){} }
+     playing=false; try{ sessionStorage.removeItem(KEY); }catch(e){} state=null; if(card)card.hidden=true; } }
+ state=read(); if(!state)return;
+ card=document.createElement("div"); card.id="ddMusicCard"; card.className="dd-mcard"; card.setAttribute("aria-label","Music player");
+ card.innerHTML='<button type="button" class="dd-mcard-art" aria-label="Open the music player"><img alt="" style="display:none"><span class="dd-mcard-emoji" aria-hidden="true">🎵</span></button><button type="button" class="dd-mcard-play" aria-label="Play or pause">▶</button>';
+ document.body.appendChild(card);
+ seat(); window.addEventListener("resize",seat);
+ card.querySelector(".dd-mcard-art").addEventListener("click",function(){
+   save({pos:audio?(audio.currentTime||0):(state.pos||0),openNP:1}); location.href="/music/"; });
+ card.querySelector(".dd-mcard-play").addEventListener("click",function(){
+   if(audio&&!audio.paused)audio.pause(); else playSong(); });
+ window.addEventListener("pagehide",function(){ if(audio)save({pos:audio.currentTime||0}); });
+ build(); start();
+})();
+</script>
 </body>
 </html>

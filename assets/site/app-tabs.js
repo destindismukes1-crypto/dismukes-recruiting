@@ -758,6 +758,153 @@
     }
   }
 
+  /* Dec 31, 2026 THE MUSIC RIDES (Destin, live call): "when you exit
+     out of it the music don't keep playing." The music door leaves a
+     session note (song + queue + seconds in, sessionStorage key
+     ddMusicRide) while a direct-stream song plays. Every shell page
+     picks it back up as a SMALL piece in the top-left corner, just
+     under the top bar: the album picture with a play/pause button
+     riding on it — play and pause happen right there; tapping the
+     picture goes to the music door and opens the full player. A
+     page load can leave a short gap, and the browser may hold the
+     sound until one tap: then the piece wears its orange HELD face
+     with a ▶ — never a silent dead player, never a lie about a song
+     that isn't sounding. YouTube-shelf songs never ride (their
+     player dies with the music page) and the door clears the note
+     when one starts. The piece never sits on the bottom bar and
+     never covers the top bar: its seat is measured off the real
+     top bar on every page. */
+  var MR_KEY = "ddMusicRide";
+  var mrAudio = null, mrCard = null, mrState = null, mrTick = null, mrPlaying = false;
+  function mrRead() {
+    try { var s = JSON.parse(sessionStorage.getItem(MR_KEY) || "null"); return (s && s.track && s.track.url) ? s : null; } catch (e) { return null; }
+  }
+  function mrSave(patch) {
+    if (!mrState) return;
+    mrState = Object.assign({}, mrState, patch || {}, { at: Date.now() });
+    try { sessionStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
+  }
+  function mrSeat() {
+    var bar = document.getElementById("ddTopShell");
+    var h = bar ? Math.round(bar.getBoundingClientRect().height) : 96;
+    if (mrCard && h > 40 && h < 200) mrCard.style.top = (h + 6) + "px";
+  }
+  function mrFace() {
+    if (!mrCard || !mrState) return;
+    var play = mrCard.querySelector(".dd-mcard-play");
+    if (play) {
+      play.textContent = mrPlaying ? "⏸" : "▶";
+      play.setAttribute("aria-label", (mrPlaying ? "Pause: " : "Play: ") + (mrState.track.title || "song"));
+    }
+    mrCard.classList.toggle("held", !!(mrState.playing && !mrPlaying));
+  }
+  function mrMeta() {
+    if (!("mediaSession" in navigator) || !mrState) return;
+    try {
+      var t = mrState.track;
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: "DD Music", artwork: t.art ? [{ src: t.art, sizes: "512x512" }] : [] });
+      navigator.mediaSession.setActionHandler("play", function () { mrPlay(); });
+      navigator.mediaSession.setActionHandler("pause", function () { if (mrAudio) mrAudio.pause(); });
+      navigator.mediaSession.setActionHandler("nexttrack", function () { mrStep(1); });
+      navigator.mediaSession.setActionHandler("previoustrack", function () { mrStep(-1); });
+    } catch (e) {}
+  }
+  function mrBuild() {
+    if (!mrCard || !mrState) return;
+    var t = mrState.track, art = mrCard.querySelector(".dd-mcard-art"),
+        img = art.querySelector("img"), em = art.querySelector(".dd-mcard-emoji");
+    if (t.art) { img.src = t.art; img.style.display = "block"; em.style.display = "none"; }
+    else { img.style.display = "none"; em.style.display = "flex"; em.textContent = t.engine === "archive" ? "🎙️" : (t.engine === "audius" ? "🎧" : "🎵"); }
+    art.setAttribute("aria-label", "Open the music player — " + (t.title || "song"));
+    mrMeta(); mrFace();
+  }
+  function mrTickStart() {
+    if (mrTick) clearInterval(mrTick);
+    mrTick = setInterval(function () { if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true }); }, 2000);
+  }
+  function mrEst() {
+    if (!mrState) return 0;
+    var t = mrState.pos || 0;
+    if (mrState.playing && mrState.at) t += (Date.now() - mrState.at) / 1000;
+    return t;
+  }
+  function mrStart() {
+    if (!mrState) return;
+    if (!mrAudio) {
+      mrAudio = document.createElement("audio");
+      mrAudio.id = "ddMusicRideAudio";
+      mrAudio.preload = "auto";
+      mrAudio.addEventListener("ended", function () { mrStep(1, true); });
+      mrAudio.addEventListener("pause", function () {
+        if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0, playing: false }); mrFace(); }
+      });
+      document.body.appendChild(mrAudio);
+    }
+    mrAudio.src = mrState.track.url;
+    var seek = function () {
+      var d = mrAudio.duration || 0, est = mrEst();
+      if (d && est >= d - 0.5) { mrStep(1, true); return; }
+      try { mrAudio.currentTime = Math.max(0, est); } catch (e) {}
+      if (mrState.playing) {
+        var p = mrAudio.play();
+        if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); }).catch(function () { mrPlaying = false; mrFace(); });
+        else { mrPlaying = true; mrFace(); mrTickStart(); }
+      }
+    };
+    if (mrAudio.readyState >= 1) seek();
+    else mrAudio.addEventListener("loadedmetadata", function h() { mrAudio.removeEventListener("loadedmetadata", h); seek(); });
+  }
+  function mrPlay() {
+    if (!mrState) return;
+    if (!mrAudio) { mrSave({ playing: true }); mrStart(); return; }
+    if (mrAudio.paused) {
+      mrSave({ playing: true });
+      var p = mrAudio.play();
+      if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); }).catch(function () { mrFace(); });
+      else { mrPlaying = true; mrFace(); mrTickStart(); }
+    }
+  }
+  function mrStep(dir, fromEnd) {
+    if (!mrState) return;
+    var q = mrState.queue || [], qi = (mrState.qi || 0) + dir;
+    if (qi >= 0 && qi < q.length && q[qi] && q[qi].url) {
+      mrSave({ track: q[qi], qi: qi, pos: 0, playing: true });
+      mrState = mrRead(); mrBuild(); mrStart();
+    } else if (dir > 0) {
+      /* the line is done: the piece goes away, the note is cleared */
+      if (mrTick) { clearInterval(mrTick); mrTick = null; }
+      if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+      mrPlaying = false;
+      try { sessionStorage.removeItem(MR_KEY); } catch (e) {}
+      mrState = null;
+      if (mrCard) mrCard.hidden = true;
+    }
+  }
+  function musicRideMount() {
+    if (/^\/music(\/|$)/.test(location.pathname)) return; /* the door wears its own piece */
+    if (document.getElementById("ddMusicCard")) return;
+    mrState = mrRead();
+    if (!mrState) return;
+    mrCard = document.createElement("div");
+    mrCard.id = "ddMusicCard";
+    mrCard.className = "dd-mcard";
+    mrCard.setAttribute("aria-label", "Music player");
+    mrCard.innerHTML = '<button type="button" class="dd-mcard-art" aria-label="Open the music player"><img alt="" style="display:none"><span class="dd-mcard-emoji" aria-hidden="true">🎵</span></button><button type="button" class="dd-mcard-play" aria-label="Play or pause">▶</button>';
+    document.body.appendChild(mrCard);
+    mrSeat();
+    window.addEventListener("resize", mrSeat);
+    mrCard.querySelector(".dd-mcard-art").addEventListener("click", function () {
+      mrSave({ pos: mrAudio ? (mrAudio.currentTime || 0) : (mrState.pos || 0), openNP: 1 });
+      location.href = "/music/";
+    });
+    mrCard.querySelector(".dd-mcard-play").addEventListener("click", function () {
+      if (mrAudio && !mrAudio.paused) mrAudio.pause(); else mrPlay();
+    });
+    window.addEventListener("pagehide", function () { if (mrAudio) mrSave({ pos: mrAudio.currentTime || 0 }); });
+    mrBuild();
+    mrStart();
+  }
+
   /* Dec 31, 2026 BAR INVARIANT (Destin, live call): "The bottom bar
      stays. To everywhere you go." Doors that reach this shell through
      back-bar.js alone (the legacy game pages are the proven case)
@@ -788,6 +935,7 @@
     mountShellOwnerKey();
     mountShellReadyLight();
     mountShellHiringLight();
+    musicRideMount();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
