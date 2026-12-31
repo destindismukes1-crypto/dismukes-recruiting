@@ -72,16 +72,17 @@ def sharp_layer(art, w, h, rect=None, band_frac=0.03):
     art = _trim_border(art)
     """A w x h print layer: the WHOLE design sharp inside `rect`
     (default: the largest centred contain-fit rect), the remaining
-    room filled by sharply stretching the design's own outer scene
-    bands outward. No blur fill, no foreign colour, no cropped word.
+    room filled by the design's own scene stretched to the full
+    layer and blurred hard enough that no letterform survives.
 
-    BAND SIZE MATTERS (first test, Dec 30): a 20% band DUPLICATED
-    headline letters at the edges ('CA...EP', 'NOI...JN?') because
-    the designs' headlines span nearly the full art width. The
-    outer ~3% of the art IS text-free on every design in the set
-    (sky / water / snow / road tones) — a 3% sliver stretched across
-    the gap reads as the scene's own tones continuing, sharp, with
-    no legible content to duplicate."""
+    AUDIT FIX (Dec 30 night, full store audit): the old sliver-
+    stretch fill DUPLICATED headline fragments into white streak
+    bars (north-pole placemat/postcard/yard-sign: the designs'
+    headlines start within the outer 3% of the art, so the 'text-
+    free sliver' claim was false) and stretched the crew badge's
+    circle into blue wings past the item's edges. A tonal underlay
+    keeps the design's own background tones continuing to the
+    item's edges with nothing legible to duplicate."""
     if rect is None:
         fitted = fit_contain(art, w, h)
         fw, fh = fitted.size
@@ -90,42 +91,32 @@ def sharp_layer(art, w, h, rect=None, band_frac=0.03):
     fw, fh = rx1 - rx0, ry1 - ry0
     fitted = art.resize((fw, fh), Image.LANCZOS) if art.size != (fw, fh) \
         else art.copy()
-    layer = Image.new('RGB', (w, h))
-    band_x = max(3, int(fw * band_frac))
-    band_y = max(3, int(fh * band_frac))
-    # side gaps first (full fitted height)
-    if rx0 > 0:
-        left = fitted.crop((0, 0, band_x, fh)).resize((rx0, fh), Image.BICUBIC)
-        layer.paste(left, (0, ry0))
-    if rx1 < w:
-        right = fitted.crop((fw - band_x, 0, fw, fh)).resize(
-            (w - rx1, fh), Image.BICUBIC)
-        layer.paste(right, (rx1, ry0))
-    layer.paste(fitted, (rx0, ry0))
-    # top/bottom gaps: stretch bands of the ASSEMBLED middle strip so
-    # the corners continue the side stretches (one continuous scene).
-    # The strip is blurred HORIZONTALLY first (test 2, Dec 30): a raw
-    # strip stretched vertically turns the headline's letter tops
-    # into vertical bars (north-pole blankets / umbrella / seat
-    # cushion all striped). Horizontally smeared, the strip keeps
-    # its per-column scene tones (sky over water over snow) but no
-    # letter shape survives to stripe the gap.
-    hblur = max(10, w // 40)
-    if ry0 > 0:
-        top = layer.crop((0, ry0, w, ry0 + band_y)).filter(
-            ImageFilter.GaussianBlur(hblur)).resize((w, ry0),
-                                                    Image.BICUBIC)
-        layer.paste(top, (0, 0))
-    if ry1 < h:
-        # source the downward stretch from ABOVE the design's bottom
-        # edge rows: the last rows often carry a small credit/footer
-        # line, and stretching them smears text down the product
-        # (captain's credit line ghosted across the seat cushion).
-        off = min(4 * band_y, fh // 8)
-        bot = layer.crop((0, ry1 - off - band_y, w, ry1 - off)).filter(
-            ImageFilter.GaussianBlur(hblur)).resize((w, h - ry1),
-                                                    Image.BICUBIC)
-        layer.paste(bot, (0, ry1))
+    # AUDIT FIX v2 (Dec 30 night): gap fill = PER-ROW / PER-COLUMN
+    # EDGE-COLOUR extension of the fitted design (each gap row takes
+    # the design's own edge tone for that row), softened lightly.
+    # v1's full-scene blur underlay glowed (badge light smeared
+    # sideways); the older sliver-stretch duplicated letters. Edge
+    # tones carry no letterforms — the design's background simply
+    # continues to the item's edges, seam-matched by construction.
+    # AUDIT FIX v3 (Dec 30 night): v2's per-row edge extension
+    # reintroduced the streak bars — north-pole's headline letters
+    # reach the art's literal edge columns, so edge tones ARE white
+    # at headline rows. Fill = the design stretched full-layer and
+    # blurred past legibility (v1), pulled 45% toward the design's
+    # own corner tone so bright centres (the crew badge) cannot
+    # smear a glow across the gaps. Nothing legible survives; the
+    # gaps read as the design's background field continuing.
+    ca = np.asarray(art).astype(np.float32)
+    corner = np.median(np.concatenate([
+        ca[:14, :14].reshape(-1, 3), ca[:14, -14:].reshape(-1, 3),
+        ca[-14:, :14].reshape(-1, 3), ca[-14:, -14:].reshape(-1, 3)]),
+        axis=0)
+    under = np.asarray(art.resize((w, h), Image.BICUBIC).filter(
+        ImageFilter.GaussianBlur(max(16, w // 26)))).astype(np.float32)
+    under = under * 0.55 + corner * 0.45
+    layer = Image.fromarray(np.clip(under, 0, 255).astype(np.uint8))
+    mask = Image.new('L', (fw, fh), 255).filter(ImageFilter.GaussianBlur(2))
+    layer.paste(fitted, (rx0, ry0), mask)
     return layer
 
 def _fit_rect_in_poly(bw, bh, poly_mask_np, aspect, cx_frac=0.5):
@@ -224,7 +215,7 @@ def sunshade_angle(art):
     return wash_quad(base('car-sunshade-angle'), art,
                      [(215, 470), (560, 380), (600, 580), (230, 690)],
                      layer_size=(385, 310), lo=0.62, hi=1.05,
-                     grain=4, blur=3, full=True)
+                     grain=4, blur=3, full=False)
 
 # ---------------------------------------------------------------- desk mat (drawn scene, fix_newtypes3._mat geometry)
 def _desk_canvas(seed, color=(88, 66, 44)):
@@ -354,7 +345,11 @@ def seatcover_lead(art):
     fitted = fit_contain(art, 490, 560)
     fw, fh = fitted.size
     rx0 = 55 + (490 - fw) // 2
-    layer = sharp_layer(art, bw, bh, rect=(rx0, 20, rx0 + fw, 20 + fh))
+    # AUDIT FIX (Dec 30 night): the design now STRADDLES the fold
+    # (rect y 20 -> 170) so its lower half is the cushion's print —
+    # one print flowing over back + cushion, tonal fill only at the
+    # headrest top and cushion front edge.
+    layer = sharp_layer(art, bw, bh, rect=(rx0, 170, rx0 + fw, 170 + fh))
     shaded = _shade_layer(layer, b.crop((bx0, by0, bx1, by1)), 0.62, 1.05,
                           5, 2)
     mask = Image.new('L', (bw, bh), 0)
