@@ -39,12 +39,13 @@ p,li{font-size:17px;overflow-wrap:break-word}
 .quickdoors button{padding:13px 4px;border-radius:14px;border:1px solid #2e2e2e;background:#121212;color:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer}
 .quickdoors button:active{transform:translateY(2px)}
 /* ---- search: the bar itself pins to the top of the door, under the site bar ---- */
-#searchForm{display:flex;gap:9px;margin:0;position:sticky;top:72px;z-index:8000;background:rgba(0,0,0,.97);padding:10px 0 8px}
+#searchForm{display:flex;gap:9px;margin:0;position:sticky;top:var(--dd-top-h,96px);z-index:8000;background:rgba(0,0,0,.97);padding:10px 0 8px}
+body.mcard-on #searchForm{top:calc(var(--dd-top-h,96px) + 62px)}
 #q{flex:1;min-width:0;padding:14px 16px;border:2px solid #3a3a3a;border-radius:999px;background:#141414;color:#fff;font-size:18px;font-family:inherit}
 #q:focus{outline:3px solid #39FF14}
 #searchForm button{padding:14px 20px;border:0;border-radius:999px;background:#39FF14;color:#000;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;flex:none}
 /* ---- the player = the full now-playing view (slides up between the site bars) ---- */
-#player{position:fixed;left:0;right:0;top:72px;bottom:calc(var(--dd-bar-h,84px) + env(safe-area-inset-bottom));z-index:9500;background:linear-gradient(180deg,#101010,#050505);overflow-y:auto;padding:14px 16px 30px;margin:0;border:0;border-radius:0;transform:translateY(104%);visibility:hidden;transition:transform .26s ease,visibility 0s linear .26s}
+#player{position:fixed;left:0;right:0;top:var(--dd-top-h,96px);bottom:calc(var(--dd-bar-h,84px) + env(safe-area-inset-bottom));z-index:9500;background:linear-gradient(180deg,#101010,#050505);overflow-y:auto;overscroll-behavior-y:contain;padding:14px 16px 30px;margin:0;border:0;border-radius:0;transform:translateY(104%);visibility:hidden;transition:transform .26s ease,visibility 0s linear .26s}
 body.np-open #player{transform:none;visibility:visible;transition:transform .26s ease}
 body.np-open{overflow:hidden}
 #npTop{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
@@ -120,18 +121,20 @@ h3.grp{font-size:20px;margin:22px 0 6px;color:#39FF14}
 #btnResume{display:block;width:100%;text-align:center;padding:13px 10px;font-size:16.5px;border-radius:12px}
 /* ---- radio: big station cards ---- */
 #radioBtns .btn{display:flex;align-items:center;justify-content:center;min-height:76px;font-size:19px;border-radius:16px;background:#121212;margin:0}
-/* ---- the now-playing bar: rides just above the site's bottom bar ---- */
-#npBar{position:fixed;left:8px;right:8px;bottom:calc(var(--dd-bar-h,84px) + env(safe-area-inset-bottom) + 6px);z-index:9002;display:none;align-items:center;gap:11px;background:linear-gradient(180deg,#1b1b1b,#101010);border:1px solid #3a3a3a;border-radius:14px;padding:8px 10px;box-shadow:0 8px 24px rgba(0,0,0,.75);cursor:pointer}
-#npBar.on{display:flex}
-#npBarProg{position:absolute;left:12px;right:12px;top:-1px;height:3px;border-radius:99px;background:#39FF14;width:0%}
-#npBarArt{width:46px;height:46px;border-radius:9px;object-fit:cover;flex:none;background:#161616}
-#npBarEmoji{width:46px;height:46px;border-radius:9px;background:#161616;font-size:24px;display:none;align-items:center;justify-content:center;flex:none}
-#npBarMain{flex:1 1 auto;min-width:0;display:block}
-#npBarTitle{display:block;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#npBarArtist{display:block;font-size:13px;color:#bdbdbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#npBarPlay{flex:none;width:50px;height:50px;border-radius:50%;border:0;background:#39FF14;color:#000;font-size:20px;cursor:pointer;font-family:inherit}
-#npBarNext{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #39FF14;background:#000;color:#fff;font-size:17px;cursor:pointer;font-family:inherit}
-body.dd-has-app-tabs.np-on{padding-bottom:calc(var(--dd-bar-h,84px) + 18px + 70px + env(safe-area-inset-bottom))!important}
+/* ---- the now-playing card: pinned at the TOP, under the site's top
+   bar (Destin, Dec 31, live call — replaces the bottom mini bar, which
+   his phone's moving viewport sliced in half): album art + one
+   play/pause button, that's all on its face. Tapping the art opens
+   the full player. Its seat is --dd-top-h, measured off the real top
+   bar by script — never a guessed number, never the bottom edge, so
+   nothing about it can cover or push the bottom bar. ---- */
+#npTopCard{position:fixed;left:8px;right:8px;top:var(--dd-top-h,96px);z-index:9000;display:none;align-items:center;gap:10px;background:linear-gradient(180deg,#1b1b1b,#101010);border:1px solid #3a3a3a;border-radius:14px;padding:6px 8px;box-shadow:0 8px 24px rgba(0,0,0,.75)}
+#npTopCard.on{display:flex}
+#npCardArtBtn{flex:none;width:46px;height:46px;border:0;border-radius:9px;background:#161616;padding:0;cursor:pointer;overflow:hidden;display:flex;align-items:center;justify-content:center;font-family:inherit}
+#npCardArt{width:46px;height:46px;object-fit:cover;display:none}
+#npCardEmoji{font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center}
+#npCardPlay{flex:none;margin-left:auto;width:48px;height:48px;border-radius:50%;border:0;background:#39FF14;color:#000;font-size:20px;cursor:pointer;font-family:inherit;padding:0}
+body.mcard-on .wrap{padding-top:78px}
 /* ---- beat maker ---- */
 #beatGrid{display:grid;gap:4px;margin:14px 0}
 .brow{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}
@@ -336,13 +339,9 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <p>© 2026 Destin Alexander Dismukes. All rights reserved. · <a href="/ownership/">Ownership &amp; Terms</a></p>
 </footer>
 </main>
-<div id="npBar" aria-label="Now playing bar">
-<span id="npBarProg"></span>
-<img id="npBarArt" alt="" style="display:none">
-<span id="npBarEmoji" aria-hidden="true">🎵</span>
-<span id="npBarMain"><span id="npBarTitle">Pick a song</span><span id="npBarArtist">DD Music</span></span>
-<button type="button" id="npBarPlay" aria-label="Play or pause">▶</button>
-<button type="button" id="npBarNext" aria-label="Next song">⏭</button>
+<div id="npTopCard" aria-label="Now playing card">
+<button type="button" id="npCardArtBtn" aria-label="Open the full player"><img id="npCardArt" alt=""><span id="npCardEmoji" aria-hidden="true">🎵</span></button>
+<button type="button" id="npCardPlay" aria-label="Play or pause">▶</button>
 </div>
 <audio id="audioEl" preload="none"></audio>
 <script src="library.js?v=20261231-music1"></script>
@@ -362,6 +361,13 @@ var ENGINES = {
 };
 var $ = function(id){return document.getElementById(id);};
 var audioEl = $("audioEl");
+/* The top bar's real height, measured — the player view, the sticky
+   search and the top card all seat off it (the old guessed 72px left
+   them sliding under the 96px bar). */
+function ddMeasureTopH(){ var b=document.getElementById("ddTopShell"); if(!b)return;
+ var h=Math.round(b.getBoundingClientRect().height); if(h>40&&h<200)document.documentElement.style.setProperty("--dd-top-h",h+"px"); }
+ddMeasureTopH(); window.addEventListener("resize",ddMeasureTopH);
+window.addEventListener("load",ddMeasureTopH);
 
 /* ---------- your library: same per-person keying as the Hawk's Nest ----------
    account id, else the sign-in card email, else a guest bucket. Browser only. */
@@ -1387,20 +1393,16 @@ document.querySelectorAll(".quickdoors button").forEach(function(b){
  });
 });
 
-var npBar=$("npBar"), npSyncTimer=null;
+var npCard=$("npTopCard"), npSyncTimer=null;
 function npFace(){
- if(!current){ npBar.classList.remove("on"); document.body.classList.remove("np-on"); return; }
- npBar.classList.add("on"); document.body.classList.add("np-on");
- $("npBarTitle").textContent=current.title||"";
- $("npBarArtist").textContent=current.artist||"";
- var img=$("npBarArt"), em=$("npBarEmoji");
+ if(!current){ npCard.classList.remove("on"); document.body.classList.remove("mcard-on"); return; }
+ npCard.classList.add("on"); document.body.classList.add("mcard-on");
+ var img=$("npCardArt"), em=$("npCardEmoji");
  if(current.art){ img.src=current.art; img.style.display="block"; em.style.display="none"; }
  else { img.style.display="none"; em.style.display="flex"; em.textContent=emojiFor(current); }
- $("npBarPlay").textContent=playing?"⏸":"▶";
- var cur=0,dur=0;
- if(current.engine==="yt"){ if(ytPlayer&&ytPlayer.getCurrentTime){ cur=ytPlayer.getCurrentTime()||0; dur=ytPlayer.getDuration()||0; } }
- else { cur=audioEl.currentTime||0; dur=audioEl.duration||0; }
- $("npBarProg").style.width=(dur>0?Math.min(100,(cur/dur)*100):0)+"%";
+ $("npCardPlay").textContent=playing?"⏸":"▶";
+ $("npCardPlay").setAttribute("aria-label",(playing?"Pause: ":"Play: ")+(current.title||"song"));
+ $("npCardArtBtn").setAttribute("aria-label","Open the full player — "+(current.title||"song"));
 }
 function npTick(){ npFace(); }
 if(npSyncTimer)clearInterval(npSyncTimer);
@@ -1422,10 +1424,8 @@ playCurrent=function(){ _pcFace(); npFace(); renderQueue(); };
 var _saFace=stopAll;
 stopAll=function(){ _saFace(); npFace(); };
 
-$("npBarMain").addEventListener("click",function(){ document.body.classList.add("np-open"); renderQueue(); });
-$("npBarPlay").addEventListener("click",function(e){ e.stopPropagation(); $("btnPlay").click(); npFace(); });
-$("npBarNext").addEventListener("click",function(e){ e.stopPropagation(); next(); });
-npBar.addEventListener("click",function(e){ if(e.target===npBar){ document.body.classList.add("np-open"); renderQueue(); } });
+$("npCardArtBtn").addEventListener("click",function(){ document.body.classList.add("np-open"); renderQueue(); });
+$("npCardPlay").addEventListener("click",function(e){ e.stopPropagation(); $("btnPlay").click(); npFace(); });
 $("npClose").addEventListener("click",function(){ document.body.classList.remove("np-open"); });
 </script>
 </body>
