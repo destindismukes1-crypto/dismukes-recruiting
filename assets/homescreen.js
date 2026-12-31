@@ -142,11 +142,18 @@
   var css = ""
   + ".ddhs-strip{position:relative;z-index:60;display:flex;align-items:center;gap:10px;"
   + "background:linear-gradient(135deg,#0E5C27,#168C3C);color:#fff;padding:10px 12px;"
+  + "box-sizing:border-box;max-width:100%;"
   + "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
   + "box-shadow:0 2px 10px rgba(0,0,0,.35)}"
-  + ".ddhs-strip .t{flex:1;font-size:15.5px;line-height:1.3;font-weight:600}"
+  /* Dec 31, 2026 (Destin's bar run): the strip's ✕ was clipped off
+     the right edge of the phone — the .go button's nowrap text plus
+     the words plus the ✕ could not fit 360px, and flex pushed the
+     ✕ out of the screen. The words now shrink (min-width:0) and the
+     button wraps its label instead of shoving anything off-screen:
+     every piece of the strip stays on the phone, ✕ included. */
+  + ".ddhs-strip .t{flex:1;min-width:0;font-size:15.5px;line-height:1.3;font-weight:600}"
   + ".ddhs-strip button{border:none;border-radius:999px;font-family:inherit;cursor:pointer}"
-  + ".ddhs-strip .go{background:#fff;color:#0E5C27;font-weight:800;font-size:15px;padding:9px 14px;white-space:nowrap}"
+  + ".ddhs-strip .go{background:#fff;color:#0E5C27;font-weight:800;font-size:15px;padding:9px 14px;flex:0 1 auto;text-align:center;line-height:1.15}"
   + ".ddhs-strip .x{background:rgba(0,0,0,.25);color:#fff;font-size:16px;width:34px;height:34px;flex:0 0 auto}"
   + ".ddhs-ov{position:fixed;inset:0;z-index:200;background:rgba(6,10,7,.93);display:none;"
   + "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#F0F5F0;"
