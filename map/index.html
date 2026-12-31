@@ -95,7 +95,7 @@
   #globeSearch input[type="text"] { width:100%; padding:12px 14px; border:2px solid #39FF14; border-radius:24px; background:rgba(5,10,5,.92); color:#fff; font-size:17px; font-family:inherit; box-shadow:0 3px 12px rgba(0,0,0,.55); }
   #globeSearch input[type="text"]:focus { outline:3px solid #FF6A00; }
   #gSug { margin-top:6px; background:rgba(8,14,8,.97); border:2px solid #39FF14; border-radius:12px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.6); }
-  #gSug .gsug-row { padding:11px 13px; font-size:16px; color:#fff; cursor:pointer; line-height:1.3; }
+  #gSug .gsug-row { padding:11px 13px; font-size:16px; color:#fff; cursor:pointer; line-height:1.3; touch-action:manipulation; }
   #gSug .gsug-row + .gsug-row { border-top:1px solid #1d331d; }
   #gSug .gsug-row:hover, #gSug .gsug-row:active { background:#14532d; }
   /* Gap closure: the honest imagery note — one slim line on the globe, never a panel */
@@ -220,7 +220,7 @@
   </div>
 
   <div class="card b" id="dropinCard" style="display:none;">
-    <h2>🤠 Dropped in as DD</h2>
+    <h2>🤠 Dropped in as DD <button type="button" class="ps-x" id="dropCardX" aria-label="Close the street view" style="float:right;">✕</button></h2>
     <p id="dropPlace" style="font-weight:bold;font-size:20px;"></p>
     <div id="dropStage">
       <img id="dropImg" alt="Real street-level photo from KartaView" style="display:none;">
@@ -595,7 +595,9 @@ function landMapSearch(p){
   map.flyTo([p.lat, p.lon], 10, { duration: 1.4 });
   showNear(p);
 }
+var qToken = 0, qDeb = null;
 $("searchBtn").addEventListener("click", function(){
+  qToken++;
   var q = $("q").value.trim();
   if (!q) { $("searchStatus").textContent = "Type an address or a town first."; return; }
   $("searchStatus").textContent = "Looking…";
@@ -609,6 +611,24 @@ $("searchBtn").addEventListener("click", function(){
   });
 });
 $("q").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("searchBtn").click(); } });
+/* Type-ahead picks (Dec 31, 2026): the pick list used to appear only
+   after FLY THERE. Same two-book lookupPlace + showPicks as the button,
+   debounced like the globe's search box, with a token guard so a stale
+   answer can never overwrite a newer one. Typing never lands the map by
+   itself — the user still taps the row they mean. */
+$("q").addEventListener("input", function(){
+  var q = $("q").value.trim();
+  if (qDeb) clearTimeout(qDeb);
+  if (q.length < 3) { qToken++; hidePicks($("qPicks")); return; }
+  var tk = ++qToken;
+  qDeb = setTimeout(function(){
+    lookupPlace(q).then(function(res){
+      if (tk !== qToken) return;
+      if (!res.reached || !res.list.length) { hidePicks($("qPicks")); return; }
+      showPicks($("qPicks"), res.list, landMapSearch);
+    });
+  }, 350);
+});
 $("nearDirBtn").addEventListener("click", function(){
   if (searchedPlace) setDest(searchedPlace.lat, searchedPlace.lon, searchedPlace.label);
 });
@@ -1123,12 +1143,27 @@ function initGlobe(){
         if (e.key === "Enter") { e.preventDefault(); var q = gq.value.trim(); if (q.length >= 3) runGSug(q, true); }
       });
     }
-    if (gSug) gSug.addEventListener("click", function(e){
+    /* Pick on pointerdown, not click: on a phone the tap first dismisses
+       the keyboard, the page shifts to settle the input, and by the time
+       click fires the row has moved — the click lands on the globe canvas
+       and the pick is lost (verified by reproduction, Dec 31, 2026).
+       pointerdown fires before any of that, while the finger is still on
+       the row the user aimed at. The click handler stays as a backstop
+       for mice/trackpads, guarded so one tap can never pick twice. */
+    var gPickedAt = 0;
+    function gPickFromEvent(e){
       var row = (e && e.target && e.target.closest) ? e.target.closest("[data-gi]") : null;
-      if (!row) return;
+      if (!row) return false;
       var r = gResults[parseInt(row.getAttribute("data-gi"), 10)];
-      if (r) pickResult(r);
-    });
+      if (!r) return false;
+      gPickedAt = Date.now();
+      pickResult(r);
+      return true;
+    }
+    if (gSug) {
+      gSug.addEventListener("pointerdown", function(e){ if (gPickFromEvent(e)) e.preventDefault(); });
+      gSug.addEventListener("click", function(e){ if (Date.now() - gPickedAt < 700) return; gPickFromEvent(e); });
+    }
 
     /* Satellite / Streets skins */
     $("globeSatBtn").addEventListener("click", function(){
@@ -1322,7 +1357,21 @@ document.addEventListener("keydown", function(e){
 $("dropDirBtn").addEventListener("click", function(){
   if (drop) setDest(drop.place.lat, drop.place.lon, drop.place.label);
 });
+/* Closing means closing: this card used to have NO way to put it away —
+   the only ✕ hid the small strip over the photo, and BACK TO THE SKY
+   VIEW only scrolled, leaving the whole section on the page (verified by
+   reproduction, Dec 31, 2026). Both the card's own ✕ and BACK TO THE
+   SKY VIEW now hide the card and clear the drop state; a fresh
+   __dropIn re-arms it clean. Every drop callback already guards on
+   !drop, so clearing the state mid-flight is safe. */
+function closeDropIn(){
+  drop = null;
+  $("dropinCard").style.display = "none";
+  $("dropStrip").style.display = "none";
+}
+$("dropCardX").addEventListener("click", closeDropIn);
 $("dropOutBtn").addEventListener("click", function(){
+  closeDropIn();
   $("globeCard").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGlobe);
