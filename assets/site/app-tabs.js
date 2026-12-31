@@ -1007,7 +1007,7 @@
     mrCard.id = "ddMusicCard";
     mrCard.className = "dd-mcard";
     mrCard.setAttribute("aria-label", "Music player");
-    mrCard.innerHTML = '<button type="button" class="dd-mcard-art" aria-label="Open the music player"><img alt="" style="display:none"><span class="dd-mcard-emoji" aria-hidden="true">🎵</span></button><button type="button" class="dd-mcard-play" aria-label="Play or pause">▶</button>';
+    mrCard.innerHTML = '<button type="button" class="dd-mcard-skip dd-mcard-prev" aria-label="Previous song">⏮</button><span class="dd-mcard-core"><button type="button" class="dd-mcard-art" aria-label="Open the music player"><img alt="" style="display:none"><span class="dd-mcard-emoji" aria-hidden="true">🎵</span></button><button type="button" class="dd-mcard-play" aria-label="Play or pause">▶</button></span><button type="button" class="dd-mcard-skip dd-mcard-next" aria-label="Next song">⏭</button>';
     document.body.appendChild(mrCard);
     mrSeat();
     window.addEventListener("resize", mrSeat);
@@ -1018,6 +1018,13 @@
     mrCard.querySelector(".dd-mcard-play").addEventListener("click", function () {
       if (mrPlaying) mrDoPause(); else mrDoPlay();
     });
+    /* Dec 31, 2026 (Destin, live call): skip buttons ON the card —
+       previous on one side of the little album picture, next on the
+       other, up by the play button. They call the very same mrStep
+       the pull-down shade's next/previous handlers call, so the card
+       and the shade can never disagree about the queue. */
+    mrCard.querySelector(".dd-mcard-prev").addEventListener("click", function () { mrStep(-1); });
+    mrCard.querySelector(".dd-mcard-next").addEventListener("click", function () { mrStep(1); });
     window.addEventListener("pagehide", function () { if (mrState) mrSave({ pos: mrPos() }); });
     /* Held by the browser until a tap? The first tap anywhere on the
        page is that tap — bring a held song in instead of leaving him
@@ -1046,7 +1053,7 @@
     if (!document.head) return;
     var l = document.createElement("link");
     l.rel = "stylesheet";
-    l.href = "/assets/site/app-shell.css?v=20261231-roomsstack";
+    l.href = "/assets/site/app-shell.css?v=20261231-skip1";
     document.head.appendChild(l);
   }
 
