@@ -175,6 +175,19 @@
   #addrCard[hidden] { display:none !important; }
   #addrCard button { float:right; margin-left:10px; font-family:inherit; font-weight:800; font-size:13px;
     border-radius:8px; border:2px solid #FFD21F; background:#111; color:#FFD21F; padding:5px 10px; cursor:pointer; }
+  /* Dec 31, 2026 (Destin): the landed place card carries BOTH
+     next steps right on it — DROP IN (street view) and GET
+     DIRECTIONS (the GPS page) — one tap, no hunting a door. */
+  #addrCard .addrAct { float:none; display:block; width:100%; margin:9px 0 0; min-height:48px;
+    border-radius:12px; border:2px solid #39FF14; background:#0a1408; color:#eaffea;
+    font-family:Arial,Helvetica,sans-serif; font-weight:900; font-size:14.5px; padding:10px; cursor:pointer; }
+  #addrCard .addrAct[hidden] { display:none !important; }
+  #addrCard #addrDirBtn { border-color:#FFD21F; color:#FFD21F; }
+  /* the pick list (more than one match) + the tiny license line */
+  #addrCard .addrPick { float:none; display:block; width:100%; margin:7px 0 0; min-height:44px;
+    border-radius:10px; border:2px solid #39FF14; background:#0a1408; color:#eaffea;
+    font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:14px; padding:9px 10px; cursor:pointer; text-align:left; }
+  #addrAttrib { margin-top:8px; color:#9fb8a4; font-family:Arial,Helvetica,sans-serif; font-size:11px; }
   /* DOOR MODE — the app WORLD door (slot 82, Destin's orders):
      one slim bar up top (BACK · DD CHAT · THE WORLD · the little
      compass), the ball filling everything under it, tiny pills
@@ -494,6 +507,28 @@
   html.door #journeyLine { grid-column:1 / -1; }
   #passportPanel { position:fixed; inset:0; z-index:9780; background:rgba(2,8,4,.82); display:flex; align-items:center; justify-content:center; padding:14px; }
   #passportPanel[hidden] { display:none; }
+  /* Dec 31, 2026 (Destin): STREET VIEW — zooming all the way down
+     must NOT dead-end at a top-down map. At street depth the dive
+     drops you INTO the street: a real street picture (KartaView)
+     fills the screen, like standing there. Full-screen sheet over
+     everything, its own way back up. */
+  #streetView { position:fixed; inset:0; z-index:9790; background:#000; }
+  #streetView[hidden] { display:none; }
+  #streetImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  #streetTop { position:absolute; top:0; left:0; right:0; display:flex; align-items:flex-start; gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) 10px 10px; background:linear-gradient(rgba(0,0,0,.78),transparent); }
+  #streetPlace { flex:1 1 auto; color:#fff; font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:15px;
+    text-shadow:0 1px 4px #000; padding-top:8px; }
+  #streetClose { flex:0 0 auto; width:44px; height:44px; border-radius:12px; border:2px solid #39FF14;
+    background:rgba(2,8,4,.9); color:#fff; font-size:18px; cursor:pointer; }
+  #streetCard { position:absolute; left:0; right:0; bottom:0; background:rgba(2,8,4,.96);
+    border-top:2px solid #39FF14; padding:10px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #streetMeta { margin:0 0 8px; color:#eaffea; font-family:Georgia,serif; font-size:14px; line-height:1.45; }
+  #streetBtns { display:flex; gap:8px; }
+  #streetBtns button { flex:1 1 0; min-height:50px; border-radius:12px; border:2px solid #39FF14;
+    background:#0a1408; color:#eaffea; font-family:Arial,Helvetica,sans-serif; font-weight:900; font-size:13px; cursor:pointer; }
+  #streetBtns button:disabled { opacity:.35; }
+  #streetBack { border-color:#FFD21F !important; color:#FFD21F !important; }
   #passportPanel .pp-card { position:relative; width:min(94vw,430px); max-height:86vh; overflow:auto; background:#08130c; border:2px solid #39FF14; border-radius:16px; padding:16px; color:#eaffea; font-family:Arial,Helvetica,sans-serif; }
   #passportPanel h3 { margin:0 0 10px; font-size:19px; }
   #passportPanel h4 { margin:14px 0 6px; font-size:14px; color:#FFD21F; }
@@ -790,6 +825,18 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
       <div id="ppBadges"></div>
     </div>
   </div>
+  <div id="streetView" hidden>
+    <img id="streetImg" alt="Real street-level photo from KartaView">
+    <div id="streetTop"><span id="streetPlace"></span><button id="streetClose" type="button" aria-label="Close street view">✕</button></div>
+    <div id="streetCard">
+      <p id="streetMeta"></p>
+      <div id="streetBtns">
+        <button id="streetPrev" type="button">◀ PREV</button>
+        <button id="streetNext" type="button">NEXT ▶</button>
+        <button id="streetBack" type="button">↑ BACK TO THE SKY</button>
+      </div>
+    </div>
+  </div>
   <div id="layersPanel">
   <div id="lookStepper">
     <p id="panelTitle">LOOKS</p>
@@ -991,7 +1038,7 @@ if(/[?&]door=1/.test(location.search)||(location.hash||"").indexOf("ball")>=0){d
     <button id="addrGo" type="button">GO</button>
     <button id="addrClose" type="button" aria-label="Close address search">✕</button>
   </div>
-  <div id="addrCard" hidden><button id="addrClear" type="button">✕ CLEAR</button><span id="addrText"></span></div>
+  <div id="addrCard" hidden><button id="addrClear" type="button">✕ CLEAR</button><span id="addrText"></span><div id="addrPicks" hidden></div><button id="addrDropBtn" class="addrAct" type="button" hidden>🤠 DROP IN AS DD</button><button id="addrDirBtn" class="addrAct" type="button" hidden>🧭 GPS — GET ROUTE DIRECTIONS</button><div id="addrAttrib">Address lookup © OpenStreetMap contributors</div></div>
 
   <p class="foot">© 2026 Destin Alexander Dismukes. All rights reserved.<br>
   Dismukes Recruiting · (423) 523-9361 · <a href="../network/">DD Trade Network</a></p>
@@ -2569,6 +2616,7 @@ function setZoom(z){
   if(nowDive && !wasDive){ diveReturnZoom=Math.min(prevZoom,ZMAX); enterDiveSurface(); }
   if(!nowDive && wasDive) exitDiveSurface();
   $("zoomMaxBtn").hidden=!(zoom>=ZMAX-0.001 && !diveOn);
+  maybeStreetDrop();   /* Dec 31, 2026: the bottom of the dive drops you into the street */
 }
 /* ================= THE DIVE \u2014 A CAMERA DESCENT, ON THE BALL =================
    Dec 24, 2026 (Destin, after four rounds, on a REFRESHED
@@ -2614,6 +2662,7 @@ function diveCapZoom(){
   return zoomForZt(DIVE_ZT_MAX+0.35, effCenter().lat);
 }
 function userZoomIn(f){
+  streetAutoHold=false;   /* a manual zoom-in is his own dive — the street drop is armed again */
   if(worldMode || eightOn || layersOn){ setZoom(Math.min(ZMAX,zoom*f)); return; }
   setZoom(zoom*f);
 }
@@ -2694,6 +2743,116 @@ function exitDiveSurface(){
   diveCanvases();
   diveTell(null);
   var a=$("diveAttrib"); if(a) a.hidden=true;
+  streetSpotKey="";   /* leaving the dive re-arms the street drop for the next descent */
+  streetAutoHold=false;
+  if(streetTimer){ clearTimeout(streetTimer); streetTimer=null; }
+}
+
+/* ================= STREET VIEW — THE BOTTOM OF THE DIVE =================
+   Dec 31, 2026 (Destin): "When you zoom in on the earth it just
+   takes you like a damn satellite view map — I want it to take
+   you like street view like Google Earth does, like you're in
+   that bitch." So the dive's last step is a DROP: at street
+   depth (tile zoom ~16+) the ball hands you to a real street
+   picture of the spot you're facing — KartaView (OpenStreetCam)
+   photos, keyless, the same shelf /map/'s DROP IN AS DD uses.
+   HONEST LIMIT, said plain on screen: street pictures only
+   exist where a driver shared one. No picture near the spot →
+   "No street picture here yet" in the dive card and the dive
+   (the closest view the open libraries give) stays. A street
+   view is never faked. */
+var streetOpen=false, streetBusy=false, streetTimer=null, streetSpotKey="";
+var streetAutoHold=false;   /* a search landing holds the auto-drop: DROP IN is his tap on the place card; any manual zoom-in releases the hold */
+var streetPhotos=[], streetIdx=0, streetPlaceLabel="";
+var SV_DIRS=["north","northeast","east","southeast","south","southwest","west","northwest"];
+var SV_MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function svCompass(deg){
+  var d=parseFloat(deg); if(isNaN(d)) return "";
+  return SV_DIRS[Math.round(((d%360)+360)%360/45)%8];
+}
+function svWhen(s){
+  if(!s) return "";
+  var m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s); if(!m) return "";
+  return SV_MONTHS[parseInt(m[2],10)-1]+" "+parseInt(m[3],10)+", "+m[1];
+}
+function showStreetPhoto(){
+  if(!streetPhotos.length) return;
+  var r=streetPhotos[streetIdx], img=$("streetImg");
+  img.onerror=function(){ if(img.getAttribute("src")!==r.imageProcUrl) img.src=r.imageProcUrl; };
+  img.src=r.imageLthUrl||r.imageProcUrl;
+  var when=svWhen(r.shotDate), face=svCompass(r.heading);
+  $("streetMeta").textContent="You are standing on the street — picture "+(streetIdx+1)+" of "+streetPhotos.length+" near this spot"+
+    (when?" · shot "+when:"")+(face?" · looking "+face:"")+
+    " · Photo: KartaView (OpenStreetCam) contributor, CC BY-SA";
+  $("streetPrev").disabled=streetIdx<=0;
+  $("streetNext").disabled=streetIdx>=streetPhotos.length-1;
+}
+function openStreetView(lat,lon){
+  streetPlaceLabel=fmtCoord(lat,lon);
+  $("streetPlace").textContent="📍 "+streetPlaceLabel;
+  $("streetView").hidden=false;
+  streetOpen=true;
+  showStreetPhoto();
+  speakLine("You're in the street now — standing at "+streetPlaceLabel+". Real street pictures, shared by drivers on KartaView.");
+}
+function closeStreetView(backToSky){
+  $("streetView").hidden=true;
+  streetOpen=false;
+  if(backToSky) setZoom(ZMAX);   /* hand the camera back up to the whole ball */
+}
+$("streetClose").onclick=function(){ closeStreetView(false); };
+$("streetBack").onclick=function(){ closeStreetView(true); speakLine("Back to the sky — the whole ball again."); };
+$("streetPrev").onclick=function(){ if(streetIdx>0){ streetIdx--; showStreetPhoto(); } };
+$("streetNext").onclick=function(){ if(streetIdx<streetPhotos.length-1){ streetIdx++; showStreetPhoto(); } };
+function openStreetDrop(lat,lon,fromPin){
+  streetBusy=true;
+  diveTell("🤠 Dropping you to the street — looking for a street picture at this spot…","street");
+  fetch("https://api.kartaview.org/2.0/photo/?lat="+encodeURIComponent(lat)+"&lng="+encodeURIComponent(lon)+"&radius=500")
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      streetBusy=false;
+      if(streetOpen) return;
+      if(!diveOn && !fromPin) return;   /* a pin tap (the place card's DROP IN) may land before the dive settles */
+      var recs=(d && d.result && d.result.data)||[];
+      var seen={}, photos=[];
+      recs.forEach(function(r){
+        if(r && r.id && !seen[r.id] && (r.imageLthUrl || r.imageProcUrl)){ seen[r.id]=1; photos.push(r); }
+      });
+      photos.sort(function(a,b){ return (parseFloat(a.distance)||0)-(parseFloat(b.distance)||0); });
+      streetPhotos=photos.slice(0,20); streetIdx=0;
+      if(!streetPhotos.length){
+        diveTell("🚫 No street picture here yet — nobody has shared one near this spot. That's the honest limit of open street pictures: thick in the cities, thin in the country. You're at the closest view the open map libraries give.","street");
+        speakLine("No street picture here yet — nobody has shared one near this spot. You're at the closest view there is.");
+        return;
+      }
+      openStreetView(lat,lon);
+    })
+    .catch(function(){
+      streetBusy=false;
+      if(streetOpen) return;
+      if(!diveOn && !fromPin) return;
+      diveTell("🤠 The street-picture shelf didn't answer just now — that's on the shelf, not on you. You're at the closest view the open map libraries give.","street");
+    });
+}
+/* Called at the end of setZoom: when a descent settles at street
+   depth on a fresh spot, the drop fires once for that spot. */
+function maybeStreetDrop(){
+  if(streetOpen || streetBusy) return;
+  if(worldMode || eightOn || layersOn || modelOn || !diveOn){ if(streetTimer){ clearTimeout(streetTimer); streetTimer=null; } return; }
+  var c=effCenter();
+  if(ztForZoom(zoom,c.lat)<15.8){ if(streetTimer){ clearTimeout(streetTimer); streetTimer=null; } return; }
+  var key=c.lat.toFixed(3)+","+c.lon.toFixed(3);
+  if(key===streetSpotKey) return;
+  streetSpotKey=key;
+  if(streetTimer) clearTimeout(streetTimer);
+  streetTimer=setTimeout(function(){
+    streetTimer=null;
+    if(streetAutoHold) return;   /* search landing: the drop waits for his DROP IN tap */
+    if(!diveOn || streetOpen || streetBusy) return;
+    var cc=effCenter();
+    if(ztForZoom(zoom,cc.lat)<15.8) return;
+    openStreetDrop(cc.lat,cc.lon);
+  },700);
 }
 var diveTellKind="";
 function diveTell(msg,kind){
@@ -3031,15 +3190,23 @@ function drawDiveBall(m){
 /* drag + pinch */
 var pointers={}, lastPinch=0, lastX=0, lastY=0, downX=0, downY=0;
 var spinVX=0, spinVY=0, autoSpinV=0;   /* Dec 24, 2026 WORLD UPGRADE: drag momentum + eased idle turn */
-wrap.addEventListener("pointerdown",function(e){ pathHintOff(); try{ wrap.setPointerCapture(e.pointerId); }catch(err){} pointers[e.pointerId]={x:e.clientX,y:e.clientY}; lastX=e.clientX; lastY=e.clientY; downX=e.clientX; downY=e.clientY; if(diveOn && diveTellKind==="ocean") diveTell(null); interacting=true; spinVX=0; spinVY=0; autoSpinV=0; });
+wrap.addEventListener("pointerdown",function(e){ pathHintOff(); try{ wrap.setPointerCapture(e.pointerId); }catch(err){} /* sweep ghosts: a touch whose lift was never heard (capture failed, finger slid off) must not sit in the table turning the NEXT one-finger drag into a pinch */ for(var gid in pointers){ if(Date.now()-pointers[gid].t>6000) delete pointers[gid]; } pointers[e.pointerId]={x:e.clientX,y:e.clientY,moved:false,t:Date.now()}; lastX=e.clientX; lastY=e.clientY; downX=e.clientX; downY=e.clientY; if(diveOn && diveTellKind==="ocean") diveTell(null); interacting=true; spinVX=0; spinVY=0; autoSpinV=0; });
 wrap.addEventListener("pointermove",function(e){
   if(!pointers[e.pointerId])return;
-  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  pointers[e.pointerId]={x:e.clientX,y:e.clientY,moved:true,t:Date.now()};
   var ids=Object.keys(pointers);
   if(ids.length===2){
     var p=pointers[ids[0]],q=pointers[ids[1]];
     var dist=Math.hypot(p.x-q.x,p.y-q.y);
-    if(lastPinch) userZoomIn(dist/lastPinch);
+    /* Dec 31, 2026 (Destin's standing rule): ONE finger spins,
+       TWO fingers zoom — and a pinch only counts when BOTH
+       fingers are really moving. A resting second contact (a
+       palm heel on the ball's edge, a touch whose lift the page
+       never heard) used to sit in this table and turn a plain
+       one-finger drag into a zoom. Now: no zoom until both
+       pointers have moved since they landed, and the baseline
+       keeps tracking so the zoom starts clean when they do. */
+    if(lastPinch && p.moved && q.moved) userZoomIn(dist/lastPinch);
     lastPinch=dist;
   } else {
     var dx=e.clientX-lastX, dy=e.clientY-lastY; lastX=e.clientX; lastY=e.clientY;
@@ -3199,7 +3366,11 @@ function endPointer(e){
     var er=wrap.getBoundingClientRect();
     hdTapElevation(e.clientX-er.left, e.clientY-er.top);
   }
-  delete pointers[e.pointerId]; if(!Object.keys(pointers).length){ interacting=false; lastTouchEnd=Date.now(); } lastPinch=0;
+  delete pointers[e.pointerId];
+  var remain=Object.keys(pointers);
+  if(!remain.length){ interacting=false; lastTouchEnd=Date.now(); }
+  else if(remain.length===1){ var rp=pointers[remain[0]]; lastX=rp.x; lastY=rp.y; }   /* the surviving finger drags from ITS OWN spot — no jump */
+  lastPinch=0;
 }
 wrap.addEventListener("pointerup",endPointer);
 wrap.addEventListener("pointercancel",endPointer);
@@ -5814,21 +5985,77 @@ function showAddrCard(text){
   $("addrText").textContent=text;
   $("addrCard").hidden=false;
 }
+/* Dec 31, 2026 (Destin): a landed place offers BOTH roads on its
+   own card — DROP IN to the street, GET DIRECTIONS to the GPS —
+   nobody has to know a separate door exists. The buttons show
+   only on a real landing (a pin), never on LOOKING / not-found. */
+function hideAddrActions(){ $("addrDropBtn").hidden=true; $("addrDirBtn").hidden=true; }
+function showAddrActions(){ $("addrDropBtn").hidden=false; $("addrDirBtn").hidden=false; }
+$("addrDropBtn").onclick=function(){
+  if(!searchPin) return;
+  openStreetDrop(searchPin.lat, searchPin.lon, true);
+};
+$("addrDirBtn").onclick=function(){
+  if(!searchPin) return;
+  var label=searchPin.name.split(",").slice(0,2).join(",");
+  location.href="../gps/?to="+searchPin.lat+","+searchPin.lon+"&label="+encodeURIComponent(label);
+};
+/* A real landing: pin it, fly, and let the card offer the two
+   doors for THIS place — no raw-address text card, no copyright
+   paragraph (the license rides as one tiny line in the card's
+   foot). The automatic street drop holds off on a search
+   landing: DROP IN is his tap here (manual dives still drop
+   on their own at the bottom). */
+function landOnPlace(c){
+  searchPin={lat:c.lat,lon:c.lon,name:c.name};
+  streetAutoHold=true;
+  showAddrActions();
+  spinTo(c.lat,c.lon);
+  showAddrCard("📍 "+c.name.split(",").slice(0,2).join(","));
+  speakLine("Found it — "+c.name.split(",").slice(0,2).join(",")+". Flying there now. Drop in as DD, or get route directions — both are on the card.");
+}
+function clearAddrPicks(){ var box=$("addrPicks"); box.innerHTML=""; box.hidden=true; }
+function showAddrPicks(cands){
+  showAddrCard("🔎 More than one place matches — tap the right one:");
+  var box=$("addrPicks"); box.innerHTML="";
+  cands.forEach(function(c){
+    var b=document.createElement("button");
+    b.type="button"; b.className="addrPick";
+    b.textContent="📍 "+c.name.split(",").slice(0,3).join(",");
+    b.onclick=function(){ clearAddrPicks(); landOnPlace(c); };
+    box.appendChild(b);
+  });
+  box.hidden=false;
+  speakLine("More than one place matches that. Tap the right one on the card.");
+}
 function searchAddress(q){
+  hideAddrActions(); clearAddrPicks();
   showAddrCard("🔎 LOOKING…");
-  fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(q))
+  /* Dec 31, 2026 (Destin — the Philippines bug): the address
+     book flew an Alabama address to a partial match in Metro
+     Manila. The lookup is now US-BIASED (countrycodes=us — a
+     US-style address can never land on another continent),
+     pulls up to 5 candidates, and when more than one plausible
+     place matches it SHOWS A PICK LIST instead of silently
+     flying to the first hit. */
+  fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=us&addressdetails=1&q="+encodeURIComponent(q))
   .then(function(r){ if(!r.ok) throw new Error("bad"); return r.json(); })
   .then(function(j){
-    if(!j||!j.length){ var m1="CAN'T FIND THAT PLACE \u2014 try a town and state, or a fuller address. Nothing was pinned."; showAddrCard(m1); speakLine(m1); return; }
-    var la=parseFloat(j[0].lat), lo=parseFloat(j[0].lon);
-    if(!isFinite(la)||!isFinite(lo)){ var m2="CAN'T FIND THAT PLACE \u2014 the address book answered without a spot. Nothing was pinned."; showAddrCard(m2); speakLine(m2); return; }
-    searchPin={lat:la,lon:lo,name:j[0].display_name||q};
-    spinTo(la,lo);
-    showAddrCard("📍 "+searchPin.name+" — "+fmtCoord(la,lo)+". Address book: OpenStreetMap Nominatim, © OpenStreetMap contributors.");
-    speakLine("Found it \u2014 "+searchPin.name.split(",").slice(0,2).join(",")+". Flying there now.");
+    if(!j||!j.length){ var m1="CAN'T FIND THAT PLACE — try a town and state, or a fuller address. Nothing was pinned."; showAddrCard(m1); speakLine(m1); return; }
+    var seen={}, uniq=[];
+    j.forEach(function(r){
+      var la=parseFloat(r.lat), lo=parseFloat(r.lon);
+      if(!isFinite(la)||!isFinite(lo)) return;
+      var k=la.toFixed(3)+","+lo.toFixed(3);
+      if(seen[k]) return; seen[k]=1;
+      uniq.push({lat:la,lon:lo,name:r.display_name||q});
+    });
+    if(!uniq.length){ var m2="CAN'T FIND THAT PLACE — the address book answered without a spot. Nothing was pinned."; showAddrCard(m2); speakLine(m2); return; }
+    if(uniq.length===1){ landOnPlace(uniq[0]); return; }
+    showAddrPicks(uniq);
   })
   .catch(function(){
-    var m3="CAN'T TELL \u2014 the address book (OpenStreetMap Nominatim) could not be reached. Check the connection and try again.";
+    var m3="CAN'T TELL — the address book (OpenStreetMap Nominatim) could not be reached. Check the connection and try again.";
     showAddrCard(m3); speakLine(m3);
   });
 }
@@ -5847,7 +6074,7 @@ $("addrGo").onclick=function(){
 };
 $("addrInput").addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); $("addrGo").click(); } });
 $("addrClear").onclick=function(){
-  searchPin=null; $("addrCard").hidden=true;
+  searchPin=null; $("addrCard").hidden=true; hideAddrActions(); clearAddrPicks();
 };
 /* The stage itself drags too: in the door the stage IS the screen,
    so a thumb landing in the black above or below the ball still
