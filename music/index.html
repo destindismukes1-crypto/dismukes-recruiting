@@ -92,6 +92,7 @@ body.np-open{overflow:hidden}
 .acard .cbadge{display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;background:#FF6A00;color:#000;font-weight:800;font-size:11px;letter-spacing:.02em}
 .acard .cbadge.ours{background:#39FF14}
 .acard .heart{position:absolute;top:6px;right:6px;z-index:2;font-size:21px;background:rgba(0,0,0,.55);border:0;border-radius:50%;width:40px;height:40px;color:#fff;cursor:pointer;padding:0;font-family:inherit}
+.acard .share{position:absolute;top:6px;left:6px;z-index:2;font-size:19px;background:rgba(0,0,0,.55);border:0;border-radius:50%;width:40px;height:40px;color:#fff;cursor:pointer;padding:0;font-family:inherit;display:flex;align-items:center;justify-content:center}
 .acard .cartwrap{position:relative;display:block}
 .acard .heart.saved{color:#39FF14}
 /* ---- list rows (search, library, recents, queue) ----
@@ -110,6 +111,7 @@ body.np-open{overflow:hidden}
 .trow .mini{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;color:#000;background:#FF6A00;border-radius:999px;padding:2px 8px}
 .trow .mini.ours{background:#39FF14}
 .trow .heart{flex:none;font-size:22px;background:none;border:0;color:#fff;cursor:pointer;padding:8px;font-family:inherit}
+.trow .share{flex:none;font-size:20px;background:none;border:0;color:#fff;cursor:pointer;padding:8px;font-family:inherit}
 .trow .heart.saved{color:#39FF14}
 .trow>.tt{flex:1 1 auto;min-width:0}
 .trow .tt>strong{display:block;font-size:16px}
@@ -202,6 +204,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <button type="button" id="btnSave" aria-label="Save this song to your library">🤍</button>
 <button type="button" id="btnShare" aria-label="Share this song" style="flex:0 0 64px">🔗</button>
 </div>
+<div style="margin-top:10px"><button type="button" class="btn" id="btnShareFeed" style="width:100%;padding:13px">📣 SHARE TO THE FEED</button></div>
 <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
 <span class="small" style="font-weight:800">😴 SLEEP TIMER</span>
 <button type="button" class="btn sleepBtn" data-min="15" style="flex:0 0 auto;padding:10px 14px">15 MIN</button>
@@ -529,6 +532,45 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function emojiFor(t){
  if(t.engine==="native")return t.shelf==="book"?"📖":(t.shelf==="verses"?"✝️":"🎙️");
  if(t.engine==="archive")return "🎙️"; if(t.engine==="audius")return "🎧"; return "🎵";}
+/* ---- Share to Feed (Destin, Dec 31): post a song to the Trade
+   Network Feed as a song card. The post rides the network's own
+   posting path (the network_create_post RPC, signed-in members
+   only — same session the network itself uses) and carries a deep
+   link back here; tapping the card on the Feed lands on this door
+   with the song playing (see the ?play= reader at the foot of the
+   page). The link carries the engine's own identity for the song:
+   library id for ours, video id for the YouTube shelf, track id
+   for Audius, the Archive id plus its stream URL when the song
+   has already been resolved by playing it. ---- */
+function songRef(t){
+ var ref={e:t.engine,i:String(t.id),t:t.title,a:t.artist||"",art:t.art||""};
+ if(t.engine==="native")ref.u=t.url||"";
+ if(t.engine==="archive")ref.u=t.url||"";
+ return ref;}
+function songDeepLink(t){
+ var enc=window.btoa(unescape(encodeURIComponent(JSON.stringify(songRef(t))))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+ return "https://dismukesrecruiting.com/music/?play="+enc;}
+function sayShare(msg){
+ setStatus(msg);
+ var t=$("shareToast");
+ if(!t){ t=document.createElement("div"); t.id="shareToast"; t.setAttribute("role","status");
+  t.style.cssText="position:fixed;left:12px;right:12px;top:calc(var(--dd-top-h,96px) + 74px);z-index:9600;background:#101010;border:1px solid #39FF14;color:#fff;border-radius:12px;padding:11px 13px;font-size:15px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.8);display:none";
+  document.body.appendChild(t); }
+ t.textContent=msg; t.style.display="block";
+ clearTimeout(sayShare._h); sayShare._h=setTimeout(function(){ t.style.display="none"; },3600);}
+function shareSong(t){
+ if(!t)return;
+ if(typeof vnDb==="undefined"||!vnDb||!vnDb.auth){ sayShare("Sharing needs the network connection — try again in a bit."); return; }
+ sayShare("Sharing “"+t.title+"” to the Feed…");
+ vnDb.auth.getSession().then(function(res){
+  var session=res&&res.data?res.data.session:null;
+  if(!session){ sayShare("Sign in on the Trade Network first — then this button posts your song straight to the Feed."); return null; }
+  var body="🎵 "+t.title+(t.artist?" — "+t.artist:"")+"\n"+srcLabel(t)+"\n"+songDeepLink(t);
+  return vnDb.rpc("network_create_post",{p_body:body}).then(function(r){
+   if(r&&r.error){ sayShare("The Feed wouldn't take that post just now — try again in a bit."); return; }
+   sayShare("Shared to the Feed — your song is on the Trade Network. 🎵");
+  });
+ }).catch(function(){ sayShare("Sharing needs signal — try again in a bit."); });}
 function rowEl(t,list,idx){
  /* a DIV, never a <button>: the badge rides INSIDE the meta column on its
     own line, so the title gets the full leftover width (the width law). */
@@ -539,10 +581,12 @@ function rowEl(t,list,idx){
                  : '<span class="temoji" aria-hidden="true">'+emojiFor(t)+'</span>';
  b.innerHTML=art+'<span class="tmeta"><span class="tt">'+esc(t.title)+'</span><span class="ta">'+esc(t.artist||"")+'</span>'
    +'<span class="mini'+((t.engine==="native"||t.engine==="yt")?" ours":"")+'">'+esc(srcLabel(t))+'</span></span>'
-   +'<span class="heart'+(isSaved(t)?" saved":"")+'" role="button" aria-label="Save to your library">'+(isSaved(t)?"💚":"🤍")+'</span>';
+   +'<span class="heart'+(isSaved(t)?" saved":"")+'" role="button" aria-label="Save to your library">'+(isSaved(t)?"💚":"🤍")+'</span>'
+   +'<span class="share" role="button" aria-label="Share this song to the Trade Network Feed">📣</span>';
  b.addEventListener("click",function(){ playQueue(list,idx); });
  b.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); b.click(); } });
  b.querySelector(".heart").addEventListener("click",function(e){ e.stopPropagation(); toggleSave(t); });
+ b.querySelector(".share").addEventListener("click",function(e){ e.stopPropagation(); shareSong(t); });
  return b;}
 /* ---- artwork cards: the shelf face of the door (Spotify-style rows) ---- */
 function cardEl(t,list,idx){
@@ -553,6 +597,7 @@ function cardEl(t,list,idx){
                  : '<span class="cemoji" aria-hidden="true">'+emojiFor(t)+'</span>';
  b.innerHTML='<span class="cart">'+art
    +'<span class="heart'+(isSaved(t)?" saved":"")+'" role="button" aria-label="Save to your library">'+(isSaved(t)?"💚":"🤍")+'</span>'
+   +'<span class="share" role="button" aria-label="Share this song to the Trade Network Feed">📣</span>'
    +'<span class="cplay" aria-hidden="true">▶</span></span>'
    +'<span class="ct">'+esc(t.title)+'</span>'
    +'<span class="ca">'+esc(t.artist||"")+'</span>'
@@ -560,6 +605,7 @@ function cardEl(t,list,idx){
  b.addEventListener("click",function(){ playQueue(list,idx); });
  b.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); b.click(); } });
  b.querySelector(".heart").addEventListener("click",function(e){ e.stopPropagation(); toggleSave(t); });
+ b.querySelector(".share").addEventListener("click",function(e){ e.stopPropagation(); shareSong(t); });
  return b;}
 function renderCards(box,list){ box.innerHTML=""; list.forEach(function(t,i){ box.appendChild(cardEl(t,list,i)); }); }
 function renderRows(box,list){ box.innerHTML=""; list.forEach(function(t,i){ box.appendChild(rowEl(t,list,i)); }); }
@@ -1510,6 +1556,36 @@ stopAll=function(){ _saRide(); rideWrite(); };
  });
  if(s.openNP){ document.body.classList.add("np-open");
    try{ s.openNP=0; sessionStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
+})();
+
+/* Share to Feed, from the full player. */
+$("btnShareFeed").addEventListener("click",function(){ if(current)shareSong(current); });
+
+/* Arriving from a Feed song card: /music/?play=<ref> — decode the
+   ref and play the song. A ref that won't decode, or a song the
+   door can't line up, simply leaves the door as it is — the card
+   still brought him here, and nothing pretends to play. Archive
+   songs line up through the same resolver the shelves use, so a
+   card shared before the song was ever played still plays. */
+(function playParam(){
+ var m=/[?&]play=([A-Za-z0-9\-_]+)/.exec(location.search||"");
+ if(!m)return;
+ var ref=null;
+ try{ var b64=m[1].replace(/-/g,"+").replace(/_/g,"/"); while(b64.length%4)b64+="=";
+   ref=JSON.parse(decodeURIComponent(escape(window.atob(b64)))); }catch(e){}
+ if(!ref||!ref.t||!ref.e)return;
+ var t=null;
+ if(ref.e==="yt"){ t={engine:"yt",id:ref.i,title:ref.t,artist:ref.a||"",art:ref.art||""}; }
+ else if(ref.e==="native"){
+   t=null;
+   for(var i=0;i<DD_LIBRARY.tracks.length;i++){ if(String(DD_LIBRARY.tracks[i].id)===String(ref.i)){ t=DD_LIBRARY.tracks[i]; break; } }
+   if(!t)t={engine:"native",id:ref.i,title:ref.t,artist:ref.a||"",art:ref.art||"",url:ref.u||""};
+ }
+ else if(ref.e==="audius"){ t={engine:"audius",id:ref.i,title:ref.t,artist:ref.a||"",art:ref.art||"",url:""}; }
+ else if(ref.e==="archive"){ t={engine:"archive",id:ref.i,title:ref.t,artist:ref.a||"",art:ref.art||"",url:ref.u||""}; }
+ else return;
+ playQueue([t],0);
+ setStatus("Playing the song from the Feed — "+ref.t);
 })();
 </script>
 </body>

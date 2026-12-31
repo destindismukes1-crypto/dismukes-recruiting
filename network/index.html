@@ -218,6 +218,13 @@ video.post-media{aspect-ratio:16/10}
 .photo-preview img{display:block;width:100%;max-height:340px;object-fit:contain;border:2px solid #FF6A00;border-radius:14px;background:#000}
 .post-card{margin:16px 0}
 .post-body{font-size:clamp(24px,6.5vw,34px);font-weight:800;line-height:1.25;white-space:pre-wrap;margin:2px 0 20px}
+.song-card{display:flex;gap:12px;align-items:center;background:#101010;border:1px solid #3a3a3a;border-radius:14px;padding:10px;margin:4px 0 12px;text-decoration:none;color:#fff}
+.song-card-art{width:58px;height:58px;border-radius:10px;object-fit:cover;flex:none;background:#161616}
+.song-card-emoji{display:flex;align-items:center;justify-content:center;font-size:27px}
+.song-card-main{flex:1 1 auto;min-width:0;display:block}
+.song-card-title{display:block;font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-card-artist{display:block;font-size:15px;color:#bdbdbd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song-card-src{display:block;font-size:12.5px;font-weight:800;color:#39FF14;letter-spacing:.04em;margin-top:3px}
 .post-person{border-top:2px solid #333;padding-top:14px}
 .post-person h3{margin:0;font-size:20px}.post-person p{margin:2px 0;font-size:16px}
 .post-date{font-size:14px!important;color:#bbb}
@@ -5037,16 +5044,40 @@ function actionBarHtml(x){
   +'<button type="button" data-share-sms="'+esc(x.post_id)+'" aria-label="Send in a text">\u{1F4AC}</button>'
   +'<button type="button" data-send-post="'+esc(x.profile_id)+'" data-send-name="'+esc(x.display_name)+'" aria-label="Send">\u{1F4E4}</button>'
   +'</div>';}
+/* A song shared from the music door posts as plain text carrying a
+   deep link; when a post body carries one, it also wears a song
+   card (art, title, artist, source) that rides to the music door
+   with the song playing. The raw link line is lifted out of the
+   body text so the post reads clean. A body whose link won't
+   decode renders as a plain post — never a fake card. */
+function songCardOf(body){
+ if(!body)return null;
+ var m=/https:\/\/dismukesrecruiting\.com\/music\/\?play=([A-Za-z0-9\-_]+)/.exec(body);
+ if(!m)return null;
+ var ref=null;
+ try{ var b64=m[1].replace(/-/g,"+").replace(/_/g,"/"); while(b64.length%4)b64+="=";
+  ref=JSON.parse(decodeURIComponent(escape(window.atob(b64)))); }catch(e){}
+ if(!ref||!ref.t)return null;
+ var src=ref.e==="yt"?"🎬 YOUTUBE SHELF":(ref.e==="audius"?"🎧 AUDIUS":(ref.e==="archive"?"🎙️ INTERNET ARCHIVE":"🎙️ OURS"));
+ var text=body.split("\n").filter(function(l){ return l.indexOf("dismukesrecruiting.com/music/?play=")<0; }).join("\n").trim();
+ var card='<a class="song-card" href="/music/?play='+m[1]+'">'
+  +(ref.art?'<img class="song-card-art" src="'+esc(ref.art)+'" alt="">':'<span class="song-card-art song-card-emoji" aria-hidden="true">🎵</span>')
+  +'<span class="song-card-main"><span class="song-card-title">'+esc(ref.t)+'</span>'
+  +(ref.a?'<span class="song-card-artist">'+esc(ref.a)+'</span>':"")
+  +'<span class="song-card-src">'+src+' · TAP TO PLAY</span></span></a>';
+ return {card:card,text:text};}
 function postCards(posts,empty){
  if(!posts.length)return "<p><strong>"+esc(empty)+"</strong></p>";
  return posts.map(function(x){
   var report="mailto:destindismukes1@gmail.com,destindismukes2@gmail.com?subject="+encodeURIComponent("DD Work Feed report "+x.post_id);
+  var song=songCardOf(x.body);
   return '<article class="card post-card" data-post-card="'+esc(x.post_id)+'" data-feed-item="'+esc(x.item_kind+":"+x.item_id)+'">'
   +(x.item_kind==="share"?'<div class="share-head">'+profileTap(x.sharer_profile_id,avatar(x.sharer_display_name,x.sharer_avatar_path),"Open "+x.sharer_display_name+" profile")+'<p>🔁 '+profileTap(x.sharer_profile_id,esc(x.sharer_display_name))+' shared this</p></div>':"")
   +(x.media_kind==="video"&&x.media_path?'<span class="media-wrap"><video class="post-media" data-video-path="'+esc(x.media_path)+'" playsinline muted autoplay loop preload="metadata"></video><span class="play-mark" aria-hidden="true">▶</span></span>'
     :x.media_kind==="picture"&&x.media_path?'<img class="post-media" data-media-path="'+esc(x.media_path)+'" alt="Posted picture" hidden>':"")
   +actionBarHtml(x)
-  +(x.body?'<p class="post-body">'+esc(x.body)+'</p>':"")
+  +(song?song.card:"")
+  +(x.body?'<p class="post-body">'+esc(song?song.text:x.body)+'</p>':"")
   +tagHtml(postTags[x.post_id])
   +'<div class="post-person">'+profileTap(x.profile_id,avatar(x.display_name,x.avatar_path),"Open "+x.display_name+" profile")+'<div><h3>'+profileTap(x.profile_id,esc(x.display_name))+'</h3>'
   +(readyIds[x.profile_id]?'<p><span class="ready-light">🟢 READY TO WORK</span></p>':"")
