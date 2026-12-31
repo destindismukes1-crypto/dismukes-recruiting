@@ -1493,7 +1493,7 @@ body.dd-glove #appTabs{height:auto;min-height:102px}
 <div id="hawkResults" aria-live="polite"></div>
 <details id="hawkNest">
 <summary>🪺 THE HAWK'S NEST <span id="hawkNestCount"></span></summary>
-<p class="small">Tap <strong>Save</strong> on a Dismukes door or a web search and the hawk keeps it right here. The nest is saved on this phone/browser only — no account sync, nothing sent anywhere.</p>
+<p class="small">Tap <strong>Save</strong> on a Dismukes door or a web search and the hawk keeps it right here. <strong>Your Hawk's Nest is yours only — nobody else can see what you save.</strong> Not on your profile, not in the feed, not anywhere. It stays on this phone/browser, under your own name when you're signed in — no account sync, nothing sent anywhere.</p>
 <ul id="hawkNestList"></ul>
 <p class="small" id="hawkNestEmpty">Nothing saved yet. Search above, tap <strong>Save</strong>, and the hawk puts it in his nest.</p>
 </details>
@@ -10448,10 +10448,12 @@ renderSameMoon();
    against the site, OG DD pointed at the current Kingdom -- then one
    plain fly-out to DuckDuckGo's own results for the typed words.
    No scraping, no keys, no pretend results, and the golden egg never
-   verifies an outside page. The nest reuses the Watch Hawk page's
-   own browser list (watchhawk-nest-v1, {t,u}), so what a visitor
-   saved there shows here and the other way round. This phone/browser
-   only; it is not account-synced. Separate script on purpose: the
+   verifies an outside page. The nest is a browser list ({t,u}) —
+   and since Dec 31, 2026 it is kept per person (see nestIdentity
+   below): everybody gets their own Hawk's Nest, and nobody can
+   see what anybody else saved. This phone/browser only; it is
+   not account-synced, and it is never published anywhere — not
+   on a profile, not in the feed. Separate script on purpose: the
    hawk search works even while the network data is still loading. */
 (function(){
 "use strict";
@@ -10490,10 +10492,39 @@ var INDEX=[
 ];
 var q=document.getElementById("hawkQ"),results=document.getElementById("hawkResults");
 if(!q||!results)return;
-var KEY="watchhawk-nest-v1";
-function loadNest(){try{var v=JSON.parse(localStorage.getItem(KEY)||"[]");
- return Array.isArray(v)?v.filter(function(i){return i&&typeof i.t==="string"&&typeof i.u==="string";}):[];}catch(e){return[];}}
-function storeNest(n){try{localStorage.setItem(KEY,JSON.stringify(n));}catch(e){}}
+/* Dec 31, 2026 (Destin's order): everybody gets their OWN Hawk's
+   Nest — you can't see what other people save in theirs. Saves
+   never leave this browser and are never shown on a profile, in
+   the feed, or anywhere else; on top of that, the list itself is
+   kept under the signed-in person's own key (their account id,
+   else the email on the sign-in card, else a plain guest bucket),
+   so two people sharing one browser no longer see each other's
+   saves either. The key is settled fresh on every read and write,
+   so the nest follows whoever is signed in right now. The old
+   shared list (watchhawk-nest-v1) is claimed once by whoever this
+   browser says is here, merged into their own nest, and the
+   shared key is removed — no shared bucket survives. */
+var LEGACY_KEY="watchhawk-nest-v1";
+function nestIdentity(){
+ try{var s=JSON.parse(localStorage.getItem("sb-wwqorezsjerwpizvindp-auth-token")||"null");
+  if(s&&s.user&&s.user.id)return "u:"+s.user.id;}catch(e){}
+ try{var em=(localStorage.getItem("dd-network-email")||"").trim().toLowerCase();
+  if(em)return "e:"+em;}catch(e){}
+ return "guest";}
+function nestKey(){return "watchhawk-nest-v2:"+nestIdentity();}
+function cleanNest(v){return Array.isArray(v)?v.filter(function(i){return i&&typeof i.t==="string"&&typeof i.u==="string";}):[];}
+function claimLegacy(){
+ try{var raw=localStorage.getItem(LEGACY_KEY);if(raw===null)return;
+  var old=cleanNest(JSON.parse(raw||"[]")),k=nestKey(),
+      mine=cleanNest(JSON.parse(localStorage.getItem(k)||"[]")),seen={};
+  mine.forEach(function(i){seen[i.u]=1;});
+  old.forEach(function(i){if(!seen[i.u]){mine.push(i);seen[i.u]=1;}});
+  localStorage.setItem(k,JSON.stringify(mine));
+  localStorage.removeItem(LEGACY_KEY);}catch(e){}}
+function loadNest(){claimLegacy();
+ try{return cleanNest(JSON.parse(localStorage.getItem(nestKey())||"[]"));}catch(e){return[];}}
+function storeNest(n){claimLegacy();
+ try{localStorage.setItem(nestKey(),JSON.stringify(n));}catch(e){}}
 /* Older Watch Hawk saves can be that page's own #section; the white
    page is retired (Dec 24, 2026) — land those saves on My Hawk, the
    one Watch Hawk door now. Anything that is not https stays out. */
@@ -10554,6 +10585,10 @@ function runSearch(){
  results.appendChild(row("🌐 Search the web for “"+raw+"”",
   "Outside results on DuckDuckGo — not Dismukes pages, and not verified by the golden egg.",
   fly,true,"Web search: "+raw));}
+/* If the person signs in (or out) while this page sits open, the
+   nest on screen must follow whoever is here now — re-settle it
+   whenever the page comes back into view. */
+window.addEventListener("focus",function(){renderNest();runSearch();});
 q.addEventListener("input",runSearch);
 q.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();runSearch();}});
 document.getElementById("hawkGo").addEventListener("click",runSearch);
@@ -10571,7 +10606,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026122948);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026123102);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED
