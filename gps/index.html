@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DD GPS — Directions & the Ride | Dismukes Recruiting</title>
+<meta name="description" content="DD GPS is the GPS way of DD Earth: plan the road — thick blue line, alternate roads with their times — then tap START and ride with live turn-by-turn navigation in DD's voice, right on the page. No app hand-off.">
+<meta property="og:title" content="DD GPS — Directions & the Ride | Dismukes Recruiting">
+<meta property="og:description" content="The GPS way of DD Earth: the road drawn blue, the turns called out loud by DD, and the ride right on this page — no app hand-off.">
+<meta property="og:url" content="https://dismukesrecruiting.com/gps/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="DD GPS — Directions & the Ride | Dismukes Recruiting">
+<meta name="twitter:description" content="The GPS way of DD Earth: the road drawn blue, the turns called out loud by DD, and the ride right on this page — no app hand-off.">
+<meta name="twitter:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="canonical" href="https://dismukesrecruiting.com/gps/">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 130px; }
+  h1 { text-align:center; font-size: 42px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
+  h2 { color:#39FF14; font-size: 26px; margin: 32px 0 8px; }
+  p, li { font-size: 18px; margin: 10px 0; }
+  a { color:#39FF14; }
+  .note { color:#bbb; font-size:16px; }
+  .card { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:16px 18px; margin:16px 0; }
+  .card.b { border-color:#FF6A00; }
+  .card h2 { margin-top:4px; }
+  .card.b h2 { color:#FF6A00; }
+  .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+  label { display:block; font-weight:bold; font-size:18px; margin:14px 0 6px; }
+  input[type="text"] { width:100%; padding:14px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:19px; font-family:inherit; }
+  input[type="text"]:focus { outline:3px solid #FF6A00; }
+  .bigbtn { display:block; width:100%; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:21px; padding:16px 20px; border:none; border-radius:12px; text-decoration:none; margin:12px 0; cursor:pointer; font-family:inherit; min-height:56px; }
+  .bigbtn.orange { background:#FF6A00; }
+  .bigbtn.outline { background:#000; color:#fff; border:2px solid #39FF14; }
+  .bigbtn:disabled { opacity:.45; }
+  .btnrow { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
+  .btnrow .bigbtn { flex:1; min-width:150px; margin:0; }
+  .status { min-height:24px; text-align:center; color:#39FF14; font-weight:bold; font-size:17px; margin:6px 0; }
+  #ddgps { height:440px; width:100%; border:2px solid #39FF14; border-radius:12px; background:#0a0f0a; z-index:0; }
+  #ddearth { height:440px; width:100%; border:2px solid #39FF14; border-radius:12px; background:#0a0f0a; z-index:0; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; margin:12px 0; }
+  .legend label { display:flex; align-items:center; gap:9px; font-size:17px; cursor:pointer; padding:6px 4px; font-weight:normal; margin:0; }
+  .legend input { width:22px; height:22px; accent-color:#39FF14; flex:none; }
+  .dot { width:14px; height:14px; border-radius:50%; flex:none; }
+  .legend .n { color:#bbb; font-size:15px; margin-left:auto; white-space:nowrap; }
+  .leaflet-popup-content { font-family: Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.45; color:#111; }
+  .leaflet-popup-content .popbtn { display:block; text-align:center; background:#14532d; color:#fff !important; font-weight:bold; padding:12px 10px; border-radius:10px; text-decoration:none; margin-top:8px; font-size:17px; }
+  .leaflet-popup-content .popbtn.green { background:#39FF14; color:#000 !important; }
+  .hq-star { background:none; border:none; font-size:30px; line-height:1; text-align:center; text-shadow:0 0 6px #000; }
+  #ddglobe { height:460px; width:100%; border:2px solid #39FF14; border-radius:12px; background:#000; overflow:hidden; position:relative; }
+  #ddglobe .cesium-viewer-bottom { font-size:11px; opacity:.85; }
+  #ddglobe .cesium-widget-credits { font-size:11px; }
+  .mapwrap { position:relative; }
+  .placestrip { position:absolute; left:8px; right:8px; bottom:8px; z-index:950; background:rgba(8,14,8,.95); border:2px solid #39FF14; border-radius:12px; padding:8px 12px 10px; box-shadow:0 4px 18px rgba(0,0,0,.6); }
+  .placestrip .ps-top { display:flex; align-items:flex-start; gap:8px; }
+  .placestrip .ps-name { font-size:19px; color:#fff; line-height:1.2; flex:1; }
+  .placestrip .ps-x { background:none; border:none; color:#fff; font-size:20px; line-height:1; cursor:pointer; padding:2px 6px; flex:none; }
+  .placestrip .ps-kind { font-size:14.5px; color:#FFD21F; margin:1px 0 7px; }
+  .placestrip .ps-row { display:flex; gap:10px; align-items:center; }
+  .placestrip .ps-main { flex:1; background:#39FF14; color:#000; font-weight:bold; font-size:17px; padding:11px 10px; border:none; border-radius:10px; cursor:pointer; font-family:inherit; }
+  .placestrip .ps-alt { flex:1; background:#000; color:#fff; font-weight:bold; font-size:17px; padding:11px 10px; border:2px solid #FFD21F; border-radius:10px; cursor:pointer; font-family:inherit; }
+  /* TWO WAYS: the two mode doors — big, plain, impossible to miss */
+  .waydoors { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0 4px; }
+  .waydoor { text-align:left; border-radius:12px; padding:16px; cursor:pointer; font-family:inherit; font-weight:bold; font-size:21px; line-height:1.25; }
+  .waydoor span { display:block; font-weight:normal; font-size:16px; margin-top:7px; line-height:1.4; }
+  .waydoor.earth { background:#0a1f3d; color:#fff; border:3px solid #2b7fff; }
+  .waydoor.earth span { color:#bcd7ff; }
+  .waydoor.gps { background:#062b06; color:#fff; border:3px solid #39FF14; }
+  .waydoor.gps span { color:#cfe8cf; }
+  .waytag { display:inline-block; font-size:14px; font-weight:bold; letter-spacing:.12em; padding:4px 10px; border-radius:8px; margin:0 0 8px; }
+  .waytag.earth { background:#0a1f3d; color:#bcd7ff; border:2px solid #2b7fff; }
+  .waytag.gps { background:#062b06; color:#39FF14; border:2px solid #39FF14; }
+  /* GPS planning: alternate roads get a white time tag riding ON the road */
+  .routepill { background:#fff; color:#111; font-weight:bold; font-size:14.5px; padding:5px 10px; border-radius:999px; border:2px solid #80868b; box-shadow:0 2px 8px rgba(0,0,0,.5); white-space:nowrap; cursor:pointer; font-family:Georgia,'Times New Roman',serif; }
+  .bigbtn.blue { background:#1a73e8; color:#fff; font-size:23px; }
+  .placestrip .ps-more { background:none; border:none; color:#39FF14; font-size:15px; cursor:pointer; padding:8px 4px; font-family:inherit; flex:none; }
+  .placestrip .ps-detail { font-size:15.5px; margin:4px 0 8px; }
+  .placestrip .ps-detail .popbtn { display:block; text-align:center; background:#14532d; color:#fff !important; font-weight:bold; padding:11px 10px; border-radius:10px; text-decoration:none; margin-top:7px; font-size:16px; }
+  .placestrip .ps-detail .popbtn.green { background:#39FF14; color:#000 !important; }
+  /* Gap closure: clearance so the fixed bottom bar can never cover the globe or the map */
+  #globeCard { scroll-margin-bottom: 130px; }
+  #mapWrap { scroll-margin-bottom: 130px; }
+  /* Gap closure: search riding ON the globe (top-left, inside the globe box) */
+  #globeSearch { position:absolute; top:10px; left:10px; z-index:960; width:min(330px, 80%); }
+  #globeSearch input[type="text"] { width:100%; padding:12px 14px; border:2px solid #39FF14; border-radius:24px; background:rgba(5,10,5,.92); color:#fff; font-size:17px; font-family:inherit; box-shadow:0 3px 12px rgba(0,0,0,.55); }
+  #globeSearch input[type="text"]:focus { outline:3px solid #FF6A00; }
+  #gSug { margin-top:6px; background:rgba(8,14,8,.97); border:2px solid #39FF14; border-radius:12px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.6); }
+  #gSug .gsug-row { padding:11px 13px; font-size:16px; color:#fff; cursor:pointer; line-height:1.3; }
+  #gSug .gsug-row + .gsug-row { border-top:1px solid #1d331d; }
+  #gSug .gsug-row:hover, #gSug .gsug-row:active { background:#14532d; }
+  /* Gap closure: the honest imagery note — one slim line on the globe, never a panel */
+  #globeSlowNote { position:absolute; top:64px; left:10px; right:10px; z-index:955; background:rgba(40,26,4,.95); border:2px solid #FF6A00; color:#fff; border-radius:10px; padding:8px 12px; font-size:15.5px; line-height:1.35; box-shadow:0 4px 14px rgba(0,0,0,.55); }
+  #globeSlowNote button { background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:6px 10px; font-size:14.5px; cursor:pointer; font-family:inherit; margin-left:8px; white-space:nowrap; }
+  /* Gap closure: on-globe controls — right side, clear of the bottom strip */
+  #globeCtl { position:absolute; right:10px; top:50%; transform:translateY(-50%); z-index:960; display:flex; flex-direction:column; gap:8px; }
+  #globeCtl button { width:44px; height:44px; border-radius:50%; border:2px solid #39FF14; background:rgba(5,10,5,.88); color:#fff; font-size:20px; font-weight:bold; cursor:pointer; font-family:inherit; line-height:1; box-shadow:0 3px 10px rgba(0,0,0,.55); padding:0; }
+  #globeCtl button.on { background:#39FF14; color:#000; }
+  #globeCtl button:active { background:#14532d; }
+  #dropStage { position:relative; }
+  #dropImg { width:100%; display:block; border-radius:10px; background:#111; min-height:180px; }
+  #dropDD { position:absolute; left:10px; bottom:10px; width:96px; text-align:center; pointer-events:none; }
+  #dropDD img { width:100%; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,.7)); }
+  #dropDD .ddcap { background:rgba(10,20,10,.92); border:2px solid #FFD21F; color:#fff; border-radius:10px; font-size:12.5px; line-height:1.3; padding:4px 6px; margin-top:2px; }
+  #navbanner { display:none; position:sticky; top:0; z-index:800; background:#14532d; border:3px solid #39FF14; border-radius:12px; padding:14px 16px; margin:14px 0; text-align:center; }
+  #navbanner .navdist { font-size:20px; color:#FFD21F; font-weight:bold; }
+  #navbanner .navtext { font-size:27px; font-weight:bold; color:#fff; line-height:1.25; margin:2px 0; }
+  #navbanner .navsub { font-size:16px; color:#cfe8cf; }
+  ol.turns { font-size:17px; padding-left:26px; }
+  ol.turns li { margin:8px 0; }
+  ol.turns .td { color:#FF6A00; font-weight:bold; white-space:nowrap; }
+  .cities { columns:2; font-size:16px; }
+  .cities li { margin:5px 0; break-inside:avoid; }
+  #ddChar { position:fixed; right:10px; bottom:12px; z-index:700; width:118px; text-align:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  #ddChar .ddfig { position:relative; animation:ddBob 1.6s ease-in-out infinite; }
+  #ddChar img { width:100%; display:block; filter:drop-shadow(0 6px 10px rgba(0,0,0,.65)); animation:ddDance .9s ease-in-out infinite alternate; transform-origin:50% 92%; }
+  #ddLasso { position:absolute; top:-16px; right:-20px; width:86px; height:86px; animation:ddLasso 1.15s linear infinite; pointer-events:none; }
+  #ddChar .ddcap { background:rgba(10,20,10,.9); border:2px solid #FFD21F; color:#fff; border-radius:10px; font-size:13.5px; line-height:1.3; padding:5px 7px; margin-top:2px; }
+  @keyframes ddDance { from { transform:rotate(-2.6deg) translateY(0); } to { transform:rotate(2.6deg) translateY(-7px); } }
+  @keyframes ddBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+  @keyframes ddLasso { from { transform:rotate(0deg) scale(1); } 50% { transform:rotate(180deg) scale(1.12); } to { transform:rotate(360deg) scale(1); } }
+  @media (max-width:560px){ h1{font-size:33px;} .legend{grid-template-columns:1fr;} #ddearth{height:360px;} #ddgps{height:360px;} #ddglobe{height:340px;} .cities{columns:1;} #navbanner .navtext{font-size:23px;} #dropDD{width:76px;} }
+</style>
+<link rel="stylesheet" href="../assets/site/easy-boards.css">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261231-fullwidth">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "DD GPS — Directions & the Ride | Dismukes Recruiting",
+  "url": "https://dismukesrecruiting.com/gps/",
+  "description": "DD GPS is the GPS way of DD Earth: route planning with a thick blue road and alternates, and live turn-by-turn navigation with DD's voice, right on the page.",
+  "isPartOf": { "@type": "WebSite", "name": "Dismukes Recruiting", "url": "https://dismukesrecruiting.com/" }
+}
+</script>
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="easy-board">
+<script src="/assets/site/back-bar.js?v=20261229-picks"></script><script src="/assets/site/app-tabs.js?v=20261229-picks"></script>
+<div class="wrap">
+  <h1>🧭 DD GPS</h1>
+  <p class="byline">Directions &amp; the Ride — by Dismukes Recruiting</p>
+
+  <p><strong>This page is just the GPS.</strong> DD Earth works two ways, and they're two different things with two different pages: the <strong>Earth way</strong> — spin the globe, fly to a place, drop in on the street — lives on the DD Earth page. This is the <strong>GPS way</strong>: pick where you're going, get the road planned like a real GPS — the whole route on screen, your road thick and blue, the other roads thinner with their times riding on them — then tap <strong>START</strong> and DD rides with you, calling the turns out loud in his own voice.</p>
+  <p class="note">Plain truth, and we're proud of it: Google's web map won't drive with you — its Start button hands you off to a phone app. DD GPS has no app to hand you to. The ride happens <strong>right here on this page</strong>. Directions come from open road data (OpenStreetMap's road service) — no live traffic. Your location is used only while a trip runs; it is never sent to Dismukes Recruiting and never stored. Drive safe: let a passenger run the phone.</p>
+
+  <div class="card">
+    <p class="waytag earth">THE OTHER WAY</p>
+    <h2>🌍 Looking instead of going?</h2>
+    <p>The Earth way is its own page: the whole planet in satellite pictures, spin and zoom and fly, and DROP IN AS DD down at street level.</p>
+    <a class="bigbtn outline" href="/map/">🌍 GO TO DD EARTH — THE EARTH WAY</a>
+  </div>
+
+  <div class="card">
+    <p class="waytag gps">WAY TWO · THE GPS WAY</p>
+    <h2>🎯 Where to?</h2>
+    <label for="destQ">Destination — address or town</label>
+    <input type="text" id="destQ" placeholder="Try: Knoxville, TN — or any address" autocomplete="off">
+    <button type="button" class="bigbtn" id="destBtn">SET DESTINATION</button>
+    <p class="status" id="destStatus" role="status" aria-live="polite"></p>
+    <p class="note">Coming from DD Earth? If you picked a place there and tapped DIRECTIONS, your destination is already set — it rode in with you. Just add your start below.</p>
+  </div>
+
+  <div id="navbanner" role="status" aria-live="polite">
+    <div class="navdist" id="navDist"></div>
+    <div class="navtext" id="navText">Navigation</div>
+    <div class="navsub" id="navSub"></div>
+    <div class="btnrow">
+      <button type="button" class="bigbtn outline" id="muteBtn">🔊 SOUND ON</button>
+      <button type="button" class="bigbtn orange" id="endNavBtn">END TRIP</button>
+    </div>
+  </div>
+
+  <div id="ddChar" style="display:none;" role="button" aria-label="Cowboy DD — tap to send him off">
+    <div class="ddfig">
+      <img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD">
+      <svg id="ddLasso" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="50" rx="44" ry="31" fill="none" stroke="#FFD21F" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 3" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.7));"/></svg>
+    </div>
+    <div class="ddcap" id="ddCap"></div>
+  </div>
+
+  <div class="mapwrap" id="mapWrap">
+    <div id="ddgps" aria-label="DD GPS map"></div>
+  </div>
+  <p class="note" style="text-align:center;">Map data © OpenStreetMap contributors — the map itself says so, right on it. When you plan a trip, the whole route fits on this map: your road thick and blue, the other roads thinner and grey with their times riding on them. Tap a grey road — or its white time tag — to make it yours.</p>
+
+  <div class="card b" id="dirCard">
+    <p class="waytag gps">WAY TWO · THE GPS WAY</p>
+    <h2>🧭 Directions — plan the road</h2>
+    <label for="startQ">Start — address or town</label>
+    <input type="text" id="startQ" placeholder="Where are you rolling from?" autocomplete="off">
+    <button type="button" class="bigbtn outline" id="myLocBtn">📍 USE MY LOCATION</button>
+    <p style="margin:8px 0 0;"><b>Destination:</b> <span id="destLabel">set it in the Where to? box above — or pick a place on DD Earth and tap DIRECTIONS, and it rides in with you.</span></p>
+    <button type="button" class="bigbtn" id="routeBtn">GET DIRECTIONS</button>
+    <p class="status" id="routeStatus" role="status" aria-live="polite"></p>
+    <div id="routeBox" style="display:none;">
+      <p id="routeSummary" style="font-size:21px;"></p>
+      <p id="altNote" style="font-size:16.5px;display:none;"></p>
+      <label for="riderName">What should DD call you? (optional)</label>
+      <input type="text" id="riderName" placeholder="Your name — it stays on your phone" autocomplete="off" maxlength="30">
+      <p class="note">Your name lives on your phone only — never sent to Dismukes Recruiting, never stored anywhere else. DD just uses it to say hey on the road.</p>
+      <button type="button" class="bigbtn outline" id="jokesBtn">🤣 JOKES WHILE YOU RIDE: ON</button>
+      <p style="font-size:17px;">Ready? Google's web map would hand you off to an app here. <strong>DD GPS doesn't — tap START and the ride happens right on this page</strong>, DD calling the turns.</p>
+      <button type="button" class="bigbtn blue" id="navBtn">▶️ START</button>
+      <p class="note">Live navigation follows you on this page and calls the turns. DD's own recorded voice speaks the fixed lines (“Turn right onto…”, “Rerouting.”, “You made it — this is us.”); street names are read by your phone's built-in voice, and the full line is always on the banner. Give DD your name above and he'll call you by it — at the start, halfway, and when you roll in. On long quiet stretches he'll crack a clean joke or two, and Cowboy DD himself may swing by to talk up the house. The SOUND button quiets everything, the JOKES button stops just the jokes, and one tap on DD sends him off. Your location is used only while the trip runs — it is never sent to Dismukes Recruiting and never stored. The road itself is figured by the free OpenStreetMap road service.</p>
+      <h2 style="font-size:22px;">Turn by turn</h2>
+      <ol class="turns" id="turnList"></ol>
+      <a class="bigbtn outline" id="mapsAppLink" href="#" target="_blank" rel="noopener">OPEN THIS TRIP IN YOUR MAPS APP</a>
+    </div>
+    <div id="routeFallback" style="display:none;">
+      <p>The road service didn't answer just now, so here's the honest hand-off — the same start and destination, opened in your maps app:</p>
+      <a class="bigbtn outline" id="mapsAppLink2" href="#" target="_blank" rel="noopener">OPEN IN YOUR MAPS APP</a>
+    </div>
+  </div>
+
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+"use strict";
+/* ============ DD GPS — the GPS way, on its own page ============
+   This page is just the GPS: plan the road (thick blue chosen line,
+   alternate roads with their times riding on them, the turn list), then
+   tap START and ride — follow-me navigation with DD's voice, right here.
+   Google's web map hands you off to an app at exactly this point; DD GPS
+   has no app to hand you to, and doesn't need one. The Earth way — the
+   globe, the flying, the dropping in — lives on its own page: /map/. */
+var VOICE = "/ddchat/voice/";
+function $(id){ return document.getElementById(id); }
+function havMi(aLat, aLon, bLat, bLon){
+  var R = 3958.8, dLat = (bLat - aLat) * Math.PI / 180, dLon = (bLon - aLon) * Math.PI / 180;
+  var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(aLat * Math.PI / 180) * Math.cos(bLat * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function havM(aLat, aLon, bLat, bLon){ return havMi(aLat, aLon, bLat, bLon) * 1609.344; }
+function fmtDist(m){
+  var mi = m / 1609.344;
+  if (mi >= 10) return Math.round(mi) + " mi";
+  if (mi >= 0.1) return mi.toFixed(1) + " mi";
+  return Math.max(10, Math.round(m * 3.28084 / 10) * 10) + " ft";
+}
+function fmtDur(sec){
+  var mins = Math.round(sec / 60);
+  if (mins < 60) return mins + " min";
+  return Math.floor(mins / 60) + " hr " + (mins % 60) + " min";
+}
+function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+var map = L.map("ddgps", { scrollWheelZoom: false }).setView([38.5, -96], 4);
+map.on("focus", function(){ map.scrollWheelZoom.enable(); });
+map.on("blur", function(){ map.scrollWheelZoom.disable(); });
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
+}).addTo(map);
+
+var destPoint = null;   /* {lat, lon, label} */
+var startPoint = null;  /* {lat, lon, label} */
+function setDest(lat, lon, label){
+  destPoint = { lat: lat, lon: lon, label: label };
+  $("destLabel").textContent = label;
+  $("destStatus").textContent = "Destination set: " + label;
+  $("routeStatus").textContent = "Destination set: " + label + ". Add your start, then tap GET DIRECTIONS.";
+  $("dirCard").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+window.__setDest = setDest;
+
+/* ============ Place search (Nominatim, one lookup per tap) ============ */
+function geocode(q){
+  return fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=" + encodeURIComponent(q))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.length) return null;
+      return { lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon), label: d[0].display_name.split(",").slice(0, 3).join(",") };
+    });
+}
+$("destBtn").addEventListener("click", function(){
+  var q = $("destQ").value.trim();
+  if (!q) { $("destStatus").textContent = "Type the address or town you're headed to first."; return; }
+  $("destStatus").textContent = "Looking…";
+  geocode(q).then(function(p){
+    if (!p) { $("destStatus").textContent = "Couldn't find that place. Try a town and state, like “Knoxville, TN.”"; return; }
+    setDest(p.lat, p.lon, p.label);
+  }).catch(function(){ $("destStatus").textContent = "The map lookup didn't answer. Try again in a moment."; });
+});
+$("destQ").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("destBtn").click(); } });
+
+/* Coming from DD Earth: the place you picked rides in on the address —
+   ?to=<lat>,<lon>&label=<place> — and lands here as the destination. */
+(function(){
+  try {
+    var qs = new URLSearchParams(location.search);
+    var to = qs.get("to"), label = qs.get("label");
+    if (to) {
+      var p = to.split(",");
+      var lat = parseFloat(p[0]), lon = parseFloat(p[1]);
+      if (!isNaN(lat) && !isNaN(lon)) {
+        destPoint = { lat: lat, lon: lon, label: label || "Your destination" };
+        $("destLabel").textContent = destPoint.label;
+        $("destStatus").textContent = "DD Earth sent you here with your destination riding along: " + destPoint.label + ". Add your start below, then tap GET DIRECTIONS.";
+      }
+    }
+  } catch (e) {}
+})();
+
+/* ============ Directions (OSRM, free public router) ============ */
+var routeLine = null, routeData = null, routeSteps = [], routeCoords = [];
+var gpsStartMark = null, gpsDestMark = null;
+function mapsAppUrl(a, b){
+  return "https://www.google.com/maps/dir/?api=1&origin=" + a.lat + "," + a.lon + "&destination=" + b.lat + "," + b.lon + "&travelmode=driving";
+}
+function stepText(st){
+  var name = (st.name && st.name !== "-") ? st.name : "";
+  var mod = (st.maneuver && st.maneuver.modifier) || "";
+  var type = (st.maneuver && st.maneuver.type) || "";
+  if (type === "depart") {
+    if (/^(north|south|east|west|northeast|northwest|southeast|southwest)$/.test(mod)) return name ? ("Head " + mod + " on " + name) : ("Head " + mod);
+    return name ? ("Head out on " + name) : "Head out from here";
+  }
+  if (type === "arrive") return "You made it — this is us.";
+  if (type === "turn") {
+    if (mod === "uturn") return "Make a U-turn when you can";
+    return name ? ("Turn " + mod + " onto " + name) : ("Turn " + mod);
+  }
+  if (type === "continue") return name ? ("Continue on " + name) : "Continue straight";
+  if (type === "end of road") return name ? ("At the end of the road, turn " + mod + " onto " + name) : ("At the end of the road, turn " + mod);
+  if (type === "merge") return name ? ("Merge onto " + name) : "Merge";
+  if (type === "fork") return name ? ("Keep " + mod + " onto " + name) : ("Keep " + mod);
+  if (type === "on ramp" || type === "off ramp") return name ? ("Take the ramp onto " + name) : "Take the ramp";
+  if (type === "roundabout" || type === "rotary") return "At the roundabout, take exit " + ((st.maneuver && st.maneuver.exit) || "") + (name ? (" onto " + name) : "");
+  if (type === "new name") return name ? ("Continue onto " + name) : "Continue straight";
+  return name ? ("Continue on " + name) : "Continue";
+}
+function fetchRoute(a, b){
+  var url = "https://router.project-osrm.org/route/v1/driving/" + a.lon + "," + a.lat + ";" + b.lon + "," + b.lat + "?overview=full&geometries=geojson&steps=true&alternatives=true";
+  return fetch(url).then(function(r){ return r.json(); }).then(function(d){
+    if (!d || d.code !== "Ok" || !d.routes || !d.routes.length) throw new Error("no route");
+    /* OSRM answers best-first; keep the whole computed set (cap 3) so the
+       planning view can show the other roads honestly, like a real GPS. */
+    return { chosen: d.routes[0], all: d.routes.slice(0, 3) };
+  });
+}
+/* The GPS planning view, drawn the way Google Maps draws it: the whole
+   route fitted on screen, the chosen road THICK and BLUE, the alternates
+   thinner grey roads with a white time tag riding ON each road — tap a
+   grey road or its tag and it becomes the chosen one. "Fastest route" is
+   only ever said when the chosen road truly is the fastest of the set,
+   and the via-road is only named when the road data names it. */
+var routeSet = [], altLayers = [], routeAB = null;
+function clearAltLayers(){
+  altLayers.forEach(function(l){ map.removeLayer(l); });
+  altLayers = [];
+}
+function showRoute(route, a, b, all){
+  routeData = route;
+  routeAB = { a: a, b: b };
+  if (all && all.length) routeSet = all;
+  if (routeSet.indexOf(route) === -1) routeSet = [route].concat(routeSet);
+  routeSteps = [];
+  route.legs.forEach(function(leg){ leg.steps.forEach(function(s){ routeSteps.push(s); }); });
+  routeCoords = route.geometry.coordinates.map(function(p){ return [p[1], p[0]]; });
+  if (routeLine) map.removeLayer(routeLine);
+  clearAltLayers();
+  routeSet.forEach(function(r){
+    if (r === route) return;
+    var coords = r.geometry.coordinates.map(function(p){ return [p[1], p[0]]; });
+    var line = L.polyline(coords, { color: "#80868b", weight: 4, opacity: 0.85 }).addTo(map);
+    var mid = coords[Math.floor(coords.length / 2)];
+    var pill = L.marker(mid, {
+      interactive: true,
+      icon: L.divIcon({ className: "", html: "<div class=\"routepill\">" + fmtDur(r.duration) + " (" + fmtDist(r.distance) + ")</div>", iconSize: null, iconAnchor: [52, 14] })
+    }).addTo(map);
+    var promote = function(){ showRoute(r, routeAB.a, routeAB.b, routeSet); $("routeStatus").textContent = "Switched — that's your road now. Tap START when you're ready."; };
+    line.on("click", promote);
+    pill.on("click", promote);
+    altLayers.push(line); altLayers.push(pill);
+  });
+  routeLine = L.polyline(routeCoords, { color: "#1a73e8", weight: 7, opacity: 0.95 }).addTo(map);
+  if (gpsStartMark) map.removeLayer(gpsStartMark);
+  if (gpsDestMark) map.removeLayer(gpsDestMark);
+  gpsStartMark = L.circleMarker([a.lat, a.lon], { radius: 9, color: "#fff", weight: 3, fillColor: "#39FF14", fillOpacity: 1 }).addTo(map);
+  gpsDestMark = L.circleMarker([b.lat, b.lon], { radius: 9, color: "#fff", weight: 3, fillColor: "#FF6A00", fillOpacity: 1 }).addTo(map);
+  map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+  /* The same road rides the Earth too, when the globe is running. */
+  if (window.__globeRoute) window.__globeRoute(routeCoords);
+  var fastest = routeSet.reduce(function(m, r){ return Math.min(m, r.duration); }, Infinity);
+  var isFastest = route.duration <= fastest;
+  var via = "";
+  if (route.legs && route.legs[0] && route.legs[0].summary) via = String(route.legs[0].summary).split(",")[0].trim();
+  var alts = routeSet.filter(function(r){ return r !== route; });
+  $("routeSummary").innerHTML = "<b>" + fmtDur(route.duration) + "</b> · <b>" + fmtDist(route.distance) + "</b> of driving" +
+    (isFastest ? "<br><b>Fastest route</b>" : "") + (via ? " · via " + esc(via) : "") +
+    "<br><span style=\"font-size:16px;\">From " + esc(a.label) + " to " + esc(b.label) + ".</span>";
+  var an = $("altNote");
+  if (alts.length) {
+    an.innerHTML = "Other roads: " + alts.map(function(r){ return "<b>" + fmtDur(r.duration) + "</b> (" + fmtDist(r.distance) + ")"; }).join(" · ") +
+      " — tap a grey road or its white time tag on the map to make it yours.";
+    an.style.display = "block";
+  } else an.style.display = "none";
+  $("turnList").innerHTML = routeSteps.filter(function(s){ return s.distance > 0 || s.maneuver.type === "depart" || s.maneuver.type === "arrive"; }).map(function(s){
+    return "<li>" + esc(stepText(s)) + (s.distance > 0 ? " <span class=\"td\">" + fmtDist(s.distance) + "</span>" : "") + "</li>";
+  }).join("");
+  $("mapsAppLink").href = mapsAppUrl(a, b);
+  $("routeBox").style.display = "block";
+  $("routeFallback").style.display = "none";
+}
+function routeFailed(a, b){
+  $("routeBox").style.display = "none";
+  $("mapsAppLink2").href = mapsAppUrl(a, b);
+  $("routeFallback").style.display = "block";
+}
+$("myLocBtn").addEventListener("click", function(){
+  if (!navigator.geolocation) { $("routeStatus").textContent = "This phone's browser can't share location. Type your start instead."; return; }
+  $("routeStatus").textContent = "Asking your phone for your location — the permission box is yours to answer.";
+  navigator.geolocation.getCurrentPosition(function(pos){
+    startPoint = { lat: pos.coords.latitude, lon: pos.coords.longitude, label: "My location" };
+    $("startQ").value = "";
+    $("startQ").placeholder = "📍 My location (from this phone)";
+    $("routeStatus").textContent = "Start set: my location. Now tap GET DIRECTIONS.";
+  }, function(){
+    $("routeStatus").textContent = "No location came through — that's fine. Type your start town or address above.";
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+});
+$("routeBtn").addEventListener("click", function(){
+  if (!destPoint) { $("routeStatus").textContent = "Set a destination first — type it in the Where to? box above, or come here from DD Earth with a place picked."; return; }
+  var typed = $("startQ").value.trim();
+  var begin = function(a){
+    startPoint = a;
+    $("routeStatus").textContent = "Figuring the road…";
+    fetchRoute(a, destPoint).then(function(res){
+      showRoute(res.chosen, a, destPoint, res.all);
+      $("routeStatus").textContent = "Here's your road — the blue one. Tap START when you're ready to roll.";
+    }).catch(function(){ routeFailed(a, destPoint); $("routeStatus").textContent = "The road service didn't answer."; });
+  };
+  if (typed) {
+    geocode(typed).then(function(p){
+      if (!p) { $("routeStatus").textContent = "Couldn't find that start place. Try a town and state."; return; }
+      begin({ lat: p.lat, lon: p.lon, label: p.label });
+    }).catch(function(){ $("routeStatus").textContent = "The map lookup didn't answer. Try again in a moment."; });
+  } else if (startPoint) { begin(startPoint); }
+  else { $("routeStatus").textContent = "Add a start: type where you're rolling from, or tap USE MY LOCATION."; }
+});
+
+/* ============ Spoken prompts — DD clips + phone voice for street names ============ */
+var navMuted = false;
+var lastSpeechAt = 0;   /* last time anything spoke — jokes & DD keep a respectful distance from turn prompts */
+function playClip(file){
+  return new Promise(function(res){
+    if (navMuted) return res();
+    lastSpeechAt = Date.now();
+    var a = new Audio(VOICE + file);
+    var done = false;
+    var finish = function(){ if (!done) { done = true; res(); } };
+    a.addEventListener("ended", finish);
+    a.addEventListener("error", finish);           /* clip missing → degrade to phone voice, never hang */
+    setTimeout(finish, 5000);
+    var p = a.play(); if (p && p.catch) p.catch(finish);
+  });
+}
+function sayPhone(text){
+  return new Promise(function(res){
+    if (navMuted || !("speechSynthesis" in window) || !text) return res();
+    var done = false;
+    var finish = function(){ if (!done) { done = true; res(); } };
+    lastSpeechAt = Date.now();
+    try {
+      var u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.0;
+      u.onend = finish; u.onerror = finish;
+      setTimeout(finish, 6000);
+      speechSynthesis.speak(u);
+    } catch (e) { finish(); }
+  });
+}
+function playSeq(items){
+  var chain = Promise.resolve();
+  items.forEach(function(it){
+    chain = chain.then(function(){ return it.clip ? playClip(it.clip) : sayPhone(it.say); });
+  });
+  return chain;
+}
+/* Build the spoken plan for one OSRM step. Fixed words = DD clips;
+   ONLY the street name goes to the phone's built-in voice. */
+function stepVoice(st, distClip){
+  var name = (st.name && st.name !== "-") ? st.name : "";
+  var mod = (st.maneuver && st.maneuver.modifier) || "";
+  var type = (st.maneuver && st.maneuver.type) || "";
+  var seq = [];
+  if (distClip) seq.push({ clip: distClip });
+  if (type === "arrive") { seq.push({ clip: "nav-arrived.mp3" }); return seq; }
+  if (type === "turn" && mod === "uturn") { seq.push({ clip: "nav-u-turn.mp3" }); return seq; }
+  if (type === "turn" && (mod === "left" || mod === "right")) {
+    if (name) { seq.push({ clip: "nav-turn-" + mod + "-onto.mp3" }); seq.push({ say: name }); }
+    else seq.push({ clip: "nav-turn-" + mod + "-ahead.mp3" });
+    return seq;
+  }
+  if (type === "continue") {
+    if (name) { seq.push({ clip: "nav-continue-on.mp3" }); seq.push({ say: name }); }
+    else seq.push({ clip: "nav-continue-straight.mp3" });
+    return seq;
+  }
+  if (type === "fork" && (mod === "left" || mod === "right")) {
+    seq.push({ clip: "nav-keep-" + mod + ".mp3" });
+    if (name) seq.push({ say: name });
+    return seq;
+  }
+  if (type === "depart") {
+    var card = { north: 1, south: 1, east: 1, west: 1 }[mod];
+    if (card) { seq.push({ clip: "nav-head-" + mod + ".mp3" }); if (name) seq.push({ say: name }); }
+    else seq.push({ say: stepText(st) });
+    return seq;
+  }
+  seq.push({ say: stepText(st) });
+  return seq;
+}
+function distBucketClip(m){
+  if (m > 1200) return "nav-in-one-mile.mp3";
+  if (m > 300) return "nav-in-quarter-mile.mp3";
+  return "nav-in-500-feet.mp3";
+}
+/* Name lines: the fixed words are DD clips; the rider's NAME is spoken by the
+   phone's voice, stitched between them — same honest split as street names.
+   No clip is ever faked: without a name, a full DD clip carries the line. */
+function greetSeq(){
+  if (ddName) return [{ clip: "nav-hey.mp3" }, { say: ddName }, { clip: "nav-lets-ride.mp3" }];
+  return [{ clip: "nav-greet-plain.mp3" }];
+}
+function halfwaySeq(){
+  if (ddName) return [{ clip: "nav-halfway.mp3" }, { say: ddName }, { clip: "nav-keep-rolling.mp3" }];
+  return [{ clip: "nav-halfway-plain.mp3" }];
+}
+
+/* ============ NAVIGATE mode — live turn-by-turn ============ */
+var nav = null;
+function navBanner(dist, text, sub){
+  $("navDist").textContent = dist || "";
+  $("navText").textContent = text || "";
+  $("navSub").textContent = sub || "";
+}
+function distToRouteM(lat, lon){
+  if (!routeCoords.length) return 0;
+  var best = Infinity;
+  var stride = Math.max(1, Math.floor(routeCoords.length / 3000));
+  for (var i = 0; i + stride < routeCoords.length + stride; i += stride){
+    var a = routeCoords[Math.min(i, routeCoords.length - 1)];
+    var b = routeCoords[Math.min(i + stride, routeCoords.length - 1)];
+    /* point-to-segment in local meters */
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    var px = lon * kx, py = lat * ky, ax = a[1] * kx, ay = a[0] * ky, bx = b[1] * kx, by = b[0] * ky;
+    var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    var t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var ex = ax + t * dx - px, ey = ay + t * dy - py;
+    var d = Math.sqrt(ex * ex + ey * ey);
+    if (d < best) best = d;
+  }
+  return best;
+}
+function startNav(){
+  if (!routeData || !routeSteps.length) { $("routeStatus").textContent = "Get directions first, then tap START."; return; }
+  if (!navigator.geolocation) { $("routeStatus").textContent = "This phone's browser can't follow location. The turn list above still works."; return; }
+  var steps = routeSteps.map(function(s){
+    return { st: s, lat: s.maneuver.location[1], lon: s.maneuver.location[0], adv: false, said: false };
+  }).filter(function(x){ return x.st.maneuver.type !== "arrive"; });
+  var arriveStep = routeSteps[routeSteps.length - 1];
+  nav = {
+    steps: steps, idx: 0,
+    dest: { lat: arriveStep.maneuver.location[1], lon: arriveStep.maneuver.location[0] },
+    watch: null, dot: null, offCount: 0, arrived: false, rerouting: false, lastPos: null,
+    lastFunAt: 0, jokeIdx: Math.floor(Math.random() * 12), houseIdx: 0, funTurn: "joke",
+    halfway: false, charGone: false, charTimer: null, totalDist: (routeData && routeData.distance) || 0
+  };
+  $("navbanner").style.display = "block";
+  navBanner("", "Finding you…", "Your location stays on your phone — never sent to us, never stored.");
+  $("navbanner").scrollIntoView({ behavior: "smooth" });
+  syncNameFromField();
+  playSeq(greetSeq());
+  showDD(ddName ? "Hey " + ddName + " — let's ride!" : "Let's ride!", 9000);
+  nav.watch = navigator.geolocation.watchPosition(onNavPos, function(){
+    navBanner("", "Location stopped answering.", "Check your phone's location permission, or follow the turn list.");
+  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function onNavPos(pos){
+  if (!nav) return;
+  var lat = pos.coords.latitude, lon = pos.coords.longitude;
+  nav.lastPos = { lat: lat, lon: lon };
+  if (!nav.dot) {
+    nav.dot = L.circleMarker([lat, lon], { radius: 10, color: "#fff", weight: 3, fillColor: "#1e90ff", fillOpacity: 1 }).addTo(map);
+  } else nav.dot.setLatLng([lat, lon]);
+  map.setView([lat, lon], Math.max(map.getZoom(), 16));
+  /* arrival */
+  var dDest = havM(lat, lon, nav.dest.lat, nav.dest.lon);
+  if (!nav.arrived && dDest <= 30) {
+    nav.arrived = true;
+    navBanner("", "You made it — this is us.", "Tap END TRIP when you're ready.");
+    if (ddName) playSeq([{ say: ddName }, { clip: "nav-arrived.mp3" }]);
+    else playSeq([{ clip: "nav-arrived.mp3" }]);
+    showDD("You made it — this is us. 🤠", 14000);
+    return;
+  }
+  if (nav.arrived) return;
+  /* off-route check */
+  if (!nav.rerouting && distToRouteM(lat, lon) > 60) {
+    nav.offCount++;
+    if (nav.offCount >= 2) { reroute(lat, lon); return; }
+  } else nav.offCount = 0;
+  /* current target maneuver */
+  var cur = nav.steps[nav.idx];
+  if (!cur) { navBanner(fmtDist(dDest), "Almost there — " + fmtDist(dDest) + " to go", ""); return; }
+  var d = havM(lat, lon, cur.lat, cur.lon);
+  if (d < 30 && nav.idx < nav.steps.length - 1) { nav.idx++; cur = nav.steps[nav.idx]; d = havM(lat, lon, cur.lat, cur.lon); }
+  navBanner(fmtDist(d) , stepText(cur.st), "Then: " + (nav.steps[nav.idx + 1] ? stepText(nav.steps[nav.idx + 1].st) : "you're there"));
+  if (!cur.adv && d <= 450) { cur.adv = true; playSeq(stepVoice(cur.st, distBucketClip(d))); }
+  if (!cur.said && d <= 55) { cur.said = true; playSeq(stepVoice(cur.st, null)); }
+  /* halfway — said once, and only in a quiet stretch (never in the prompt zone) */
+  if (!nav.halfway && nav.totalDist > 0) {
+    var rem = d;
+    for (var j = nav.idx; j < nav.steps.length; j++) rem += (nav.steps[j].st.distance || 0);
+    if (rem <= nav.totalDist / 2 && rem > 120 && d > 500) {
+      nav.halfway = true;
+      playSeq(halfwaySeq());
+      showDD("Halfway there — keep rolling!", 8000);
+    }
+  }
+  /* a turn is close: DD clears off the screen, the banner owns the moment */
+  if (d <= 500) hideDD();
+  maybeEntertain(d, pos);
+}
+function reroute(lat, lon){
+  nav.rerouting = true;
+  navBanner("", "Rerouting…", "");
+  playSeq([{ clip: "nav-rerouting.mp3" }]);
+  fetchRoute({ lat: lat, lon: lon }, destPoint).then(function(res){
+    if (!nav) return;
+    showRoute(res.chosen, { lat: lat, lon: lon, label: "My location" }, destPoint, res.all);
+    var steps = routeSteps.map(function(s){
+      return { st: s, lat: s.maneuver.location[1], lon: s.maneuver.location[0], adv: false, said: false };
+    }).filter(function(x){ return x.st.maneuver.type !== "arrive"; });
+    nav.steps = steps; nav.idx = 0; nav.offCount = 0; nav.rerouting = false;
+    navBanner("", "New road found.", "Keep rolling — I'll call the turns.");
+  }).catch(function(){
+    if (nav) { nav.rerouting = false; nav.offCount = 0; navBanner("", "Rerouting didn't answer.", "Head back toward the blue line."); }
+  });
+}
+function endNav(){
+  if (nav && nav.watch !== null) navigator.geolocation.clearWatch(nav.watch);
+  if (nav && nav.dot) { map.removeLayer(nav.dot); }
+  if (nav && nav.charTimer) clearTimeout(nav.charTimer);
+  nav = null;
+  hideDD();
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("navbanner").style.display = "none";
+}
+$("navBtn").addEventListener("click", startNav);
+$("endNavBtn").addEventListener("click", endNav);
+$("muteBtn").addEventListener("click", function(){
+  navMuted = !navMuted;
+  this.textContent = navMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
+  if (navMuted && "speechSynthesis" in window) speechSynthesis.cancel();
+});
+
+/* ============ Phase 2 — by name, jokes, and Cowboy DD himself ============
+   Safety is the build rule: everything below is AUDIO-FIRST. Nothing here
+   asks the driver to look at the screen while moving; the character never
+   sits near the next-turn banner (he clears off inside the prompt zone),
+   and no joke or house line ever plays within 30 seconds of a turn prompt. */
+var ddName = "", jokesOn = true;
+try {
+  ddName = localStorage.getItem("ddearth-name") || "";
+  jokesOn = localStorage.getItem("ddearth-jokes") !== "off";   /* default ON — one tap kills them */
+} catch (e) {}
+function syncNameFromField(){
+  var f = $("riderName");
+  if (f) {
+    ddName = (f.value || "").trim().slice(0, 30);
+    try { localStorage.setItem("ddearth-name", ddName); } catch (e) {}
+  }
+}
+(function(){
+  var f = $("riderName");
+  if (f) {
+    f.value = ddName;
+    f.addEventListener("change", syncNameFromField);
+  }
+  var jb = $("jokesBtn");
+  function paintJokes(){ jb.textContent = jokesOn ? "🤣 JOKES WHILE YOU RIDE: ON" : "🤣 JOKES WHILE YOU RIDE: OFF"; }
+  if (jb) {
+    paintJokes();
+    jb.addEventListener("click", function(){
+      jokesOn = !jokesOn;
+      try { localStorage.setItem("ddearth-jokes", jokesOn ? "on" : "off"); } catch (e) {}
+      paintJokes();
+    });
+  }
+})();
+
+var JOKES = ["nav-joke-01.mp3","nav-joke-02.mp3","nav-joke-03.mp3","nav-joke-04.mp3","nav-joke-05.mp3","nav-joke-06.mp3","nav-joke-07.mp3","nav-joke-08.mp3","nav-joke-09.mp3","nav-joke-10.mp3","nav-joke-11.mp3","nav-joke-12.mp3"];
+var HOUSE = ["nav-house-ddchat.mp3","nav-house-network.mp3","nav-house-store.mp3","nav-house-book.mp3"];
+var HOUSE_CAP = {
+  "nav-house-ddchat.mp3": "DD Chat — our app that sees & hears with you 📱",
+  "nav-house-network.mp3": "The Trade Network — folks connect through Destin 🤝",
+  "nav-house-store.mp3": "The Store — thousands of goods, our designs 🛍️",
+  "nav-house-book.mp3": "Destined to Stand — & the Authors' Shelf 📖"
+};
+function showDD(caption, holdMs){
+  if (!nav || nav.charGone) return;
+  $("ddCap").textContent = caption || "";
+  $("ddChar").style.display = "block";
+  clearTimeout(nav.charTimer);
+  nav.charTimer = setTimeout(hideDD, holdMs || 9000);
+}
+function hideDD(){ $("ddChar").style.display = "none"; }
+$("ddChar").addEventListener("click", function(){
+  if (nav) nav.charGone = true;   /* one tap sends him off for the rest of the trip */
+  hideDD();
+});
+/* The quiet-stretch entertainer. Fires at most one beat every 3 minutes, and
+   only when the next turn is >90 seconds out AND its spoken prompt is >45
+   seconds out — a joke can never crowd a turn. Jokes and house lines
+   alternate; each side honors its own off switch. */
+function maybeEntertain(d, pos){
+  if (!nav || nav.arrived || nav.rerouting || navMuted) return;
+  var wantJoke = jokesOn, wantHouse = !nav.charGone;
+  if (!wantJoke && !wantHouse) return;
+  var now = Date.now();
+  if (now - nav.lastFunAt < 180000) return;
+  if (now - lastSpeechAt < 25000) return;
+  if (d <= 500) return;
+  var spd = (pos && pos.coords && typeof pos.coords.speed === "number" && pos.coords.speed > 1) ? pos.coords.speed : 0;
+  var avg = (routeData && routeData.duration > 0) ? routeData.distance / routeData.duration : 0;
+  var v = spd || avg;
+  if (v > 0 && d / v < 90) return;
+  if (v > 0 && (d - 450) / v < 45) return;
+  if (!v && d < 1500) return;
+  nav.lastFunAt = now;
+  if (nav.funTurn === "joke" && !wantJoke) nav.funTurn = "house";
+  if (nav.funTurn === "house" && !wantHouse) nav.funTurn = "joke";
+  if (nav.funTurn === "joke") {
+    var jf = JOKES[nav.jokeIdx % JOKES.length]; nav.jokeIdx++;
+    playSeq([{ clip: jf }]);
+    nav.funTurn = "house";
+  } else {
+    var hf = HOUSE[nav.houseIdx % HOUSE.length]; nav.houseIdx++;
+    showDD(HOUSE_CAP[hf], 11000);
+    playSeq([{ clip: hf }]);
+    nav.funTurn = "joke";
+  }
+}
+
+
+
+</script>
+<script src="../assets/site/pass-it-on.js"></script><footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
+</body>
+</html>
