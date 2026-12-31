@@ -797,6 +797,7 @@
       play.setAttribute("aria-label", (mrPlaying ? "Pause: " : "Play: ") + (mrState.track.title || "song"));
     }
     mrCard.classList.toggle("held", !!(mrState.playing && !mrPlaying));
+    try { navigator.mediaSession.playbackState = mrPlaying ? "playing" : "paused"; } catch (e) {}
   }
   function mrMeta() {
     if (!("mediaSession" in navigator) || !mrState) return;
@@ -835,6 +836,7 @@
       mrAudio.id = "ddMusicRideAudio";
       mrAudio.preload = "auto";
       mrAudio.addEventListener("ended", function () { mrStep(1, true); });
+      mrAudio.addEventListener("error", function () { mrStep(1, true); });
       mrAudio.addEventListener("pause", function () {
         if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0, playing: false }); mrFace(); }
       });
