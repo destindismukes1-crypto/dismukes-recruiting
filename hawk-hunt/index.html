@@ -1108,6 +1108,17 @@
     }
   }
 
+  /* is the "Not now"-skipped target still inside its own catch range of
+     the hunter? The skip lives exactly as long as the hunter stays in
+     that range — and not one fix longer. */
+  function skippedInRange() {
+    if (!skipKey || !lastFix) return false;
+    var hit = null;
+    allTargets().forEach(function (t) { if (targetKey(t) === skipKey) hit = t; });
+    if (!hit) return false;
+    return HH.havM(lastFix.lat, lastFix.lon, hit.lat, hit.lon) <= HH.CATCH_M;
+  }
+
   function updateSigns(best, bd) {
     var band = HH.bandFor(bd);
     var name = best.type === "hawk" ? best.hawk.name : best.find.name;
@@ -1128,7 +1139,10 @@
         strip.appendChild(c);
       });
     }
-    if (band !== "catch") skipKey = null;
+    /* a "Not now" skip clears ONLY when the hunter has truly left the
+       SKIPPED target's own range — never because the nearest sign changed
+       band, and never because something else was caught */
+    if (skipKey && lastFix && !skippedInRange()) skipKey = null;
     if (band !== lastBand) {
       if (best.type === "hawk") { if (BAND_CLIP[band]) playClip(BAND_CLIP[band]); }
       else if (band === "sign") playClip("hunt-find-near.mp3");
@@ -1255,7 +1269,8 @@
     spawns = spawns.filter(function (s) { return s !== raw; });
     findSpawns = findSpawns.filter(function (s) { return s !== raw; });
     drawSigns();
-    lastBand = null; lastDist = null; skipKey = null;
+    lastBand = null; lastDist = null;
+    if (skipKey === targetKey(t)) skipKey = null; /* a catch must never wipe another target's skip */
     if (lastFix) { var near = nearestTarget(); if (near) updateSigns(near.t, near.d); }
   }
 
