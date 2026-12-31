@@ -34,7 +34,7 @@
   ];
   var tabsRight = [
     ["doors", "🚪", "Doors", "/network/?tab=doors", "Doors — all our doors"],
-    ["market", "🏷️", "Market", "/marketplace/", "Marketplace"],
+    ["market", "🏷️", "Rooms + Market", "/marketplace/", "Marketplace"],
     ["hawk", "🦅", "Hawks", "/hawks/", "Hawks — one page, all the hawks"],
     ["me", "🤠", "Me", "/network/?tab=me", "Me — my profile"]
   ];
