@@ -2820,7 +2820,7 @@ function bindGalleries(root){if(!root)return;
  [].forEach.call(root.querySelectorAll("[data-gallery-image]"),function(b){b.onclick=function(){
   el("galleryViewerBody").innerHTML='<h2>'+esc(b.dataset.galleryLabel)+'</h2><img class="viewer-img" data-img-path="'+esc(b.dataset.galleryImage)+'" alt="'+esc(b.dataset.galleryLabel)+'" hidden>';
   el("galleryViewer").hidden=false;hydrateImages(el("galleryViewerBody"));};});}
-el("galleryClose").onclick=function(){el("galleryViewer").hidden=true;el("galleryViewerBody").innerHTML="";};
+el("galleryClose").onclick=function(){ddStampViewerClose();el("galleryViewer").hidden=true;el("galleryViewerBody").innerHTML="";};
 function kindLabel(k){return k==="owner"?"🤠 Owner":k==="company"?"🤝 Company":"👷 Worker";}
 /* v23 years badges: only the years a worker or the owner listed
    themselves. Nothing counted, checked, or guessed. */
@@ -4936,7 +4936,24 @@ function mvOpenEl(m){
  if(!mvItems.length)return;
  el("mediaViewer").hidden=false;mvOpen=true;
  document.body.style.overflow="hidden";mvShow();}
-function mvCloseFn(){
+/* Ghost-click guard (Dec 31, Destin's phone): a viewer's CLOSE acts
+   on pointerup and hides the overlay at once; the same tap's
+   follow-up click is then delivered to whatever sits UNDER that
+   spot. The media viewer's CLOSE sits over the top bar's key seat,
+   so the owner landed in MY TOOLS every time he backed out of a
+   picture (a member lands on Me the same way — rig-proven). Every
+   viewer close stamps the moment; the first click landing within
+   half a second of a close is that ghost and is eaten here, in the
+   capture phase, before any page control can see it. The viewer
+   itself never navigates: close just hides the overlay, so the
+   feed and its scroll spot are exactly where he left them. */
+var ddViewerClosedAt=0;
+function ddStampViewerClose(){ddViewerClosedAt=Date.now();}
+document.addEventListener("click",function(e){
+ if(ddViewerClosedAt&&Date.now()-ddViewerClosedAt<500){
+  ddViewerClosedAt=0;e.preventDefault();e.stopPropagation();}
+},true);
+function mvCloseFn(){ddStampViewerClose();
  el("mediaViewer").hidden=true;mvOpen=false;
  el("mvStage").innerHTML="";document.body.style.overflow="";}
 document.addEventListener("click",function(e){
@@ -5239,7 +5256,7 @@ async function openThread(card,postId){
    rules (no contact in a comment), same database doors as the old
    in-card thread — only the seat changed. */
 var cvPost=null;
-function closeCommentViewer(){
+function closeCommentViewer(){ddStampViewerClose();
  el("commentViewer").hidden=true;cvPost=null;}
 async function openCommentViewer(postId){
  var v=el("commentViewer");if(!v)return;
@@ -8093,7 +8110,7 @@ function storyGroups(){
   g.list.sort(function(a,b){return new Date(a.created_at)-new Date(b.created_at);});});
  return groups;}
 function stopStoryClock(){if(storyTimer){clearInterval(storyTimer);storyTimer=null;}}
-function closeStoryViewer(){stopStoryClock();
+function closeStoryViewer(){ddStampViewerClose();stopStoryClock();
  var v=el("storyViewerBody").querySelector("video");if(v){try{v.pause();}catch(e){}}
  el("storyViewer").hidden=true;el("storyViewerBody").innerHTML="";}
 function openStories(profileId,storyId){
