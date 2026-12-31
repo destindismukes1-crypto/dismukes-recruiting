@@ -870,13 +870,30 @@
     var pts = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
     return pts[Math.round(deg / 45) % 8];
   }
+  /* Camera ask, in plain steps. Ask for the back camera as an IDEAL, never
+     an exact demand — an exact facingMode demand makes some phones (moto g
+     play among them) throw OverconstrainedError even though the camera is
+     right there, and the old code then looped "try the camera again" with
+     the same doomed ask forever. If the ask fails in a way a plainer ask
+     can fix, retry ONCE with plain video. Only a REAL failure lands on the
+     map, and the note names which failure it was — denied is not busy is
+     not no-camera is not a browser that can't open one at all. */
+  var camAsking = false;
   function startCamera() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camDenied(); return; }
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+    if (camOn || camAsking) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail("noapi"); return; }
+    tryCamera({ video: { facingMode: { ideal: "environment" } }, audio: false }, false);
+  }
+  function tryCamera(constraints, isPlainRetry) {
+    camAsking = true;
+    navigator.mediaDevices.getUserMedia(constraints)
       .then(function (stream) {
+        camAsking = false;
         if (!hunting) { stream.getTracks().forEach(function (x) { x.stop(); }); return; }
         worldStream = stream; camOn = true;
-        $("worldVideo").srcObject = stream;
+        var v = $("worldVideo");
+        v.srcObject = stream;
+        try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
         $("worldView").classList.add("cam-on");
         $("camNote").style.display = "none";
         if (map) {
@@ -887,17 +904,46 @@
         ddSay("Camera's live — you're in the world now. Follow the blue line.");
         updateGuidance();
       })
-      .catch(function () { camDenied(); });
+      .catch(function (err) {
+        camAsking = false;
+        var name = (err && err.name) || "";
+        if (!isPlainRetry && name !== "NotAllowedError" && name !== "SecurityError") {
+          /* a plainer ask fixes constraint trouble, and a short beat lets a
+             busy camera (a call can be holding it) free up — one retry only */
+          var wait = (name === "NotReadableError" || name === "AbortError") ? 700 : 0;
+          camAsking = true;
+          setTimeout(function () { camAsking = false; if (hunting && !camOn) tryCamera({ video: true, audio: false }, true); }, wait);
+          return;
+        }
+        camFail(name === "NotAllowedError" || name === "SecurityError" ? "denied"
+              : name === "NotReadableError" || name === "AbortError" ? "busy"
+              : name === "NotFoundError" || name === "OverconstrainedError" ? "nocam"
+              : "error");
+      });
   }
-  function camDenied() {
+  function camFail(kind) {
     camOn = false;
     $("worldView").classList.remove("cam-on");
+    var msgs = {
+      denied: "📷 The camera was <strong>blocked — camera permission is off</strong> for this page, so the <strong>map is your game screen</strong>. Turn camera permission on for this site in your browser settings, then tap below. The hunt works the same on the map — DD still calls you in.",
+      busy: "📷 Your <strong>camera is busy</strong> — another app is holding it (a call can do that), so the <strong>map is your game screen</strong> for now. Close the other camera app, then tap below. The hunt works the same — DD still calls you in.",
+      nocam: "📷 This phone <strong>didn't offer a camera</strong> the game can use, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.",
+      noapi: "📷 <strong>This browser can't open a camera</strong> for a web page — that happens inside some apps — so the <strong>map is your game screen</strong>. Open this same page in Chrome and the camera can be the game. The hunt works the same right here.",
+      error: "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in."
+    };
+    var says = {
+      denied: "The camera was blocked — permission is off for this page. The map is your game screen until you turn it on.",
+      busy: "Your camera is busy — another app is holding it. The map is your game screen for now.",
+      nocam: "This phone didn't offer a camera the game can use. The map is your game screen.",
+      noapi: "This browser can't open a camera for a web page. Open this page in Chrome and the camera can be the game. The map is your game screen here.",
+      error: "Your camera didn't open, so the map is your game screen. The hunt works the same."
+    };
     var n = $("camNote");
-    n.innerHTML = "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
+    n.innerHTML = (msgs[kind] || msgs.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
     n.style.display = "block";
     var b = $("camRetry");
     if (b) b.addEventListener("click", startCamera);
-    ddSay("Your camera didn't open, so the map is your game screen. The hunt works the same.");
+    ddSay(says[kind] || says.error);
   }
   function stopCamera() {
     if (worldStream) { worldStream.getTracks().forEach(function (x) { x.stop(); }); worldStream = null; }
