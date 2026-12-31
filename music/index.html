@@ -207,7 +207,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
       <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door" aria-current="page"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
-<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-bgplay"></script>
+<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-deepfix"></script>
 <main class="wrap">
 <div class="dd-brand-head" style="text-align:center;margin:0 auto;padding:8px 16px 0;max-width:960px;box-sizing:border-box">
 <img src="/assets/site/dd-logo.webp" alt="Dismukes Recruiting logo — the gold emblem with the cowboy hat, wings, shield and boots" width="1920" height="1920" loading="lazy" decoding="async" style="display:block;margin:0 auto;width:min(110px,32vw);height:auto">
@@ -1828,6 +1828,30 @@ function doorSessionState(){
    }
  }catch(e){}
 }
+/* Dec 31, 2026 DEEP FIX (owner: "the music was to play seamlessly
+   through everything just like it stays on the music page the
+   whole time no matter where u go when if you leave the site or
+   app"): the note moves from sessionStorage to localStorage.
+   sessionStorage is per-tab, so every return through a fresh tab
+   (a tap on the chat link, Chrome reopening, the tab having been
+   closed) found NO song at all — the ride died before any restore
+   code ran. The note now also carries tab (a random id per page
+   load) and hb (a heartbeat the ~2s write tick refreshes): a note
+   whose heartbeat is fresh belongs to a tab that is still alive,
+   and no other tab may stomp it or sound over it. A note older
+   than 30 minutes is cleared, never restored. A legacy session
+   note is adopted once, then localStorage is the single source.
+   The tab id lives in sessionStorage under a shared key: it is
+   per TAB (survives same-tab navigation and a tab discard, so
+   the ride through every page stays the owner's own), while a
+   genuinely different tab always holds a different id. */
+var RIDE_TAB=(function(){ try{ var t=sessionStorage.getItem("ddRideTab");
+  if(!t){ t="t"+Math.random().toString(36).slice(2,10)+Date.now().toString(36); sessionStorage.setItem("ddRideTab",t); }
+  return t; }catch(e){ return "t"+Math.random().toString(36).slice(2,10)+Date.now().toString(36); } })();
+var rideLastGesture=0;
+function ridePeek(){ try{ return JSON.parse(localStorage.getItem(RIDE_KEY)||"null"); }catch(e){ return null; } }
+function rideForeign(s){ return !!(s&&s.tab&&s.tab!==RIDE_TAB&&s.hb&&(Date.now()-s.hb)<10000); }
+function rideSounding(){ if(!current)return false; return current.engine==="yt"?!!playing:!audioEl.paused; }
 function rideWrite(){
  if(!current)return;
  var isYt=current.engine==="yt";
@@ -1844,12 +1868,26 @@ function rideWrite(){
     system-imposed pause must never rewrite this to false. */
  isPlaying=doorWant;
  var note={v:1,track:trk,queue:q,qi:qi,
-   pos:pos,dur:dur,playing:isPlaying,at:Date.now()};
- try{ var old=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null");
+   pos:pos,dur:dur,playing:isPlaying,at:Date.now(),tab:RIDE_TAB,hb:Date.now()};
+ try{ var old=ridePeek();
+   if(rideForeign(old)){
+     /* Another live tab owns the ride — its note is not ours to
+        stomp. If this door isn't sounding, write nothing. If it
+        IS sounding but the other tab claimed the ride and no tap
+        of ours just claimed it back, go quiet: two tabs never
+        sound at once. A fresh tap stamps rideLastGesture (see
+        the rescue below) and the write falls through as owner. */
+     if(!rideSounding())return;
+     if(Date.now()-rideLastGesture>1500){
+       if(isYt){ try{ if(ytPlayer&&ytPlayer.pauseVideo)ytPlayer.pauseVideo(); }catch(e){} playing=false; }
+       else { try{ audioEl.pause(); }catch(e){} playing=false; }
+       $("btnPlay").textContent="▶ PLAY"; npFace(); return;
+     }
+   }
    if(old&&old.openNP)note.openNP=1; /* a pagehide write must not erase the open-player flag */
-   sessionStorage.setItem(RIDE_KEY,JSON.stringify(note)); }catch(e){}
+   localStorage.setItem(RIDE_KEY,JSON.stringify(note)); }catch(e){}
  doorSessionState(); }
-function rideClear(){ try{ sessionStorage.removeItem(RIDE_KEY); }catch(e){} }
+function rideClear(){ try{ localStorage.removeItem(RIDE_KEY); }catch(e){} try{ sessionStorage.removeItem(RIDE_KEY); }catch(e){} }
 audioEl.addEventListener("playing",rideWrite);
 audioEl.addEventListener("pause",rideWrite);
 audioEl.addEventListener("loadedmetadata",rideWrite);
@@ -1867,8 +1905,12 @@ var _saRide=stopAll;
 stopAll=function(){ _saRide(); rideWrite(); };
 /* Coming back to the door: pick the song up where it rode off. */
 (function rideRestore(){
- var s=null; try{ s=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null"); }catch(e){}
+ var s=ridePeek();
+ if(!s){ try{ var legacy=JSON.parse(sessionStorage.getItem(RIDE_KEY)||"null");
+   if(legacy){ s=legacy; try{ localStorage.setItem(RIDE_KEY,JSON.stringify(s)); sessionStorage.removeItem(RIDE_KEY); }catch(e){} } }catch(e){} }
+ if(s&&s.at&&(Date.now()-s.at)>30*60*1000){ rideClear(); s=null; } /* stale ride: cleared, never restored */
  if(!s||!s.track||(!s.track.url&&s.track.engine!=="yt"))return;
+ var foreign=rideForeign(s); /* a live tab still owns this ride: restore HELD only, tap takes it over */
  /* No "already a current song" bail here: at load the door's own
     last-played memory may already have filled `current` — the ride
     note is fresher and wins. */
@@ -1889,7 +1931,7 @@ stopAll=function(){ _saRide(); rideWrite(); };
  if(t.engine==="yt"){
    $("artStage").style.display="none"; $("ytStage").style.display="block";
    var yTarget=s.pos||0; if(s.playing&&s.at)yTarget+=(Date.now()-s.at)/1000;
-   var yWant=!!s.playing;
+   var yWant=!!s.playing&&!foreign;
    var yGo=function(){
      if(!ytReady||!ytPlayer)return false;
      ytPlayer.loadVideoById(t.id);
@@ -1905,13 +1947,13 @@ stopAll=function(){ _saRide(); rideWrite(); };
    if(!yGo()){ ytPending=t; var poll=setInterval(function(){ if(yGo())clearInterval(poll); },400); setTimeout(function(){clearInterval(poll);},15000); }
    npFace(); renderQueue();
    if(s.openNP){ document.body.classList.add("np-open");
-     try{ s.openNP=0; sessionStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
+     try{ s.openNP=0; localStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
    return;
  }
  audioEl.src=t.url;
  audioEl.load(); /* the door's element is preload="none": without load() the metadata (and the seek below) never arrives */
  var target=s.pos||0; if(s.playing&&s.at)target+=(Date.now()-s.at)/1000;
- var wantPlay=!!s.playing;
+ var wantPlay=!!s.playing&&!foreign;
  audioEl.addEventListener("loadedmetadata",function h(){
    audioEl.removeEventListener("loadedmetadata",h);
    var d=audioEl.duration||0;
@@ -1920,13 +1962,41 @@ stopAll=function(){ _saRide(); rideWrite(); };
    if(wantPlay){
      var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();
      if(p&&p.catch)p.catch(function(){ playing=false; $("btnPlay").textContent="▶ PLAY"; npFace();
-       setStatus("Your song rode back with you — tap the ▶ on its little picture, top-left, to bring it in."); });
-   } else { playing=false; $("btnPlay").textContent="▶ PLAY"; }
+       setStatus("Your song rode back with you — tap anywhere to bring it in."); });
+   } else { playing=false; $("btnPlay").textContent="▶ PLAY";
+     if(s.playing)setStatus("Your song rode back with you — tap anywhere to bring it in."); }
    npFace(); renderQueue();
  });
  if(s.openNP){ document.body.classList.add("np-open");
-   try{ s.openNP=0; sessionStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
+   try{ s.openNP=0; localStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
 })();
+
+/* Dec 31, 2026 DEEP FIX — the door wears the shell's first-tap
+   rescue now. A song the browser held on the way back in (its
+   autoplay rules refuse a fresh load's play()) used to wake ONLY
+   from the ▶ button; a tap anywhere else did nothing. Now the
+   first tap or key anywhere on the door brings a held song in —
+   the exact invariant the shell uses: fire only while the note's
+   intent says the song should be sounding (doorWant) and it
+   isn't, so a deliberate pause (doorWant=false) can never be
+   resurrected by a stray tap. The play buttons are skipped: they
+   run their own toggle on click, and a rescue on their
+   pointerdown would start the song a breath before the click
+   reads "playing" and switches it back off. Every gesture also
+   stamps rideLastGesture, which rideWrite reads to tell a
+   tap-claimed takeover from a ride another live tab owns. */
+function doorRescue(e){
+ if(e&&e.target&&e.target.closest&&e.target.closest("#btnPlay,#npCardPlay"))return;
+ if(!doorWant||!current||rideSounding())return;
+ if(current.engine==="yt"){
+   if(ytPlayer&&ytPlayer.playVideo){ try{ ytPlayer.playVideo(); }catch(e){} playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg(); npFace(); }
+   return;
+ }
+ var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg(); npFace();
+ if(p&&p.catch)p.catch(function(){ playing=false; $("btnPlay").textContent="▶ PLAY"; npFace(); });
+}
+window.addEventListener("pointerdown",function(e){ rideLastGesture=Date.now(); doorRescue(e); },true);
+window.addEventListener("keydown",function(e){ rideLastGesture=Date.now(); doorRescue(e); },true);
 
 /* Share to Feed, from the full player. */
 $("btnShareFeed").addEventListener("click",function(){ if(current)shareSong(current); });

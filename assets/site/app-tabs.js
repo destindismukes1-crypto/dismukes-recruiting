@@ -822,13 +822,51 @@
     } catch (e) {}
   }
   function mrIsYt(t) { return !!(t && t.engine === "yt" && t.id); }
+  /* Dec 31, 2026 DEEP FIX (mirrors the door): the ride note lives
+     in localStorage now, not sessionStorage — a fresh tab used to
+     find NO song at all. The note carries tab (random id per page
+     load) and hb (heartbeat, refreshed by every save): a fresh
+     heartbeat means a live tab owns the ride, and this page then
+     holds HELD-only (mrYielded) — it never writes the owner's
+     note and never sounds over it. A deliberate play here is a
+     takeover: mrDoPlay un-yields and its save claims the note,
+     and the old owner's tick sees the claim and goes quiet. A
+     note older than 30 minutes is cleared, never restored. A
+     legacy session note is adopted once. */
+  /* the tab id is per TAB, kept in sessionStorage under the key
+     all three copies share: it survives same-tab navigation (the
+     ride through every page stays this page's own) and a tab
+     discard, while a different tab always holds a different id */
+  var MR_TAB = (function () { try { var t = sessionStorage.getItem("ddRideTab");
+    if (!t) { t = "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem("ddRideTab", t); }
+    return t; } catch (e) { return "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); } })();
+  var mrYielded = false;
+  function mrPeek() {
+    try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; }
+  }
+  function mrForeign(s) { return !!(s && s.tab && s.tab !== MR_TAB && s.hb && (Date.now() - s.hb) < 10000); }
   function mrRead() {
-    try { var s = JSON.parse(sessionStorage.getItem(MR_KEY) || "null"); return (s && s.track && (s.track.url || mrIsYt(s.track))) ? s : null; } catch (e) { return null; }
+    var s = mrPeek();
+    if (!s) {
+      try { var old = JSON.parse(sessionStorage.getItem(MR_KEY) || "null");
+        if (old) { s = old; try { localStorage.setItem(MR_KEY, JSON.stringify(s)); sessionStorage.removeItem(MR_KEY); } catch (e) {} } } catch (e) {}
+    }
+    if (s && s.at && (Date.now() - s.at) > 30 * 60 * 1000) { try { localStorage.removeItem(MR_KEY); } catch (e) {} return null; }
+    return (s && s.track && (s.track.url || mrIsYt(s.track))) ? s : null;
   }
   function mrSave(patch) {
     if (!mrState) return;
-    mrState = Object.assign({}, mrState, patch || {}, { at: Date.now() });
-    try { sessionStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
+    if (mrYielded) {
+      /* not my note: the only write allowed is the door-trip flag,
+         and it keeps the owner's stamps */
+      if (patch && patch.openNP) {
+        mrState = Object.assign({}, mrState, patch, { at: Date.now() });
+        try { localStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
+      }
+      return;
+    }
+    mrState = Object.assign({}, mrState, patch || {}, { at: Date.now(), tab: MR_TAB, hb: Date.now() });
+    try { localStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
   }
   function mrSeat() {
     var bar = document.getElementById("ddTopShell");
@@ -904,6 +942,18 @@
     if (mrTick) clearInterval(mrTick);
     mrTick = setInterval(function () {
       if (!mrState) return;
+      if (mrForeign(mrPeek())) {
+        /* another tab claimed the ride: go quiet WITHOUT touching
+           its note (no playing:false from us — it isn't our pause
+           to record). mrYielded also muzzles mrSave, so the pause
+           events this fires can't stomp the claim back. */
+        mrYielded = true;
+        if (mrTick) { clearInterval(mrTick); mrTick = null; }
+        if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); }
+        else if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+        mrPlaying = false; mrFace();
+        return;
+      }
       if (mrIsYt(mrState.track)) { if (mrPlaying) mrSave({ pos: mrPos(), playing: true }); }
       else if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true });
       if (mrPlaying) mrPosState();
@@ -1023,7 +1073,7 @@
     });
   }
   function mrStart() {
-    if (!mrState) return;
+    if (!mrState || mrYielded) return; /* a live tab owns the ride: stay held, hands off */
     if (mrIsYt(mrState.track)) {
       if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
       mrYtStart();
@@ -1035,6 +1085,7 @@
   }
   function mrDoPlay() {
     if (!mrState) return;
+    mrYielded = false; /* a deliberate play is a takeover: the save below claims the note */
     mrSave({ playing: true });
     if (mrIsYt(mrState.track)) {
       if (mrYt && mrYtReady) { try { mrYt.playVideo(); } catch (e) {} }
@@ -1071,7 +1122,7 @@
       if (mrAnchor) mrAnchorSync(false);
       if (mrYt && mrYtReady) { try { mrYt.stopVideo(); } catch (e) {} }
       mrPlaying = false;
-      try { sessionStorage.removeItem(MR_KEY); } catch (e) {}
+      if (!mrYielded) { try { localStorage.removeItem(MR_KEY); } catch (e) {} }
       mrState = null;
       if (mrCard) mrCard.hidden = true;
     }
@@ -1081,6 +1132,7 @@
     if (document.getElementById("ddMusicCard")) return;
     mrState = mrRead();
     if (!mrState) return;
+    mrYielded = mrForeign(mrState); /* a live tab owns this ride: the card shows HELD and keeps hands off */
     mrCard = document.createElement("div");
     mrCard.id = "ddMusicCard";
     mrCard.className = "dd-mcard";
@@ -1142,7 +1194,7 @@
            the card held when this gesture landed? */
         if (mrState && mrState.playing && !mrPlaying) { mrHeldPd = mrPdSeq; mrHeldAt = e.timeStamp; }
       }
-      if (mrState && mrState.playing && !mrPlaying) mrDoPlay();
+      if (!mrYielded && mrState && mrState.playing && !mrPlaying) mrDoPlay();
     };
     window.addEventListener("pointerdown", rescue, true);
     window.addEventListener("keydown", rescue, true);
@@ -1154,6 +1206,18 @@
        and it isn't. */
     window.addEventListener("pageshow", rescue);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) rescue(); });
+    if (mrYielded) {
+      /* Watch the owner's heartbeat: if the ride is cleared, the
+         card goes away; when the heartbeat goes stale (owner tab
+         gone), adopt the ride — still HELD until a tap, because
+         this page's own load earned no autoplay trust either. */
+      var mrWatch = setInterval(function () {
+        var s = mrPeek();
+        if (!s || !s.track) { if (mrCard) mrCard.hidden = true; mrState = null; clearInterval(mrWatch); return; }
+        if (!mrForeign(s)) { mrYielded = false; mrState = mrRead(); clearInterval(mrWatch); if (mrState) mrBuild(); return; }
+        if (!!s.playing !== !!mrState.playing) { mrState = s; mrBuild(); }
+      }, 2000);
+    }
     mrBuild();
     mrStart();
   }

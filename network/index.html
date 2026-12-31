@@ -11159,8 +11159,36 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  var KEY="ddMusicRide", audio=null, card=null, state=null, tick=null, playing=false;
  var yt=null, ytReady=false, ytWant=null;
  function isYt(t){ return !!(t&&t.engine==="yt"&&t.id); }
- function read(){ try{ var s=JSON.parse(sessionStorage.getItem(KEY)||"null"); return (s&&s.track&&(s.track.url||isYt(s.track)))?s:null; }catch(e){ return null; } }
- function save(patch){ if(!state)return; state=Object.assign({},state,patch||{},{at:Date.now()}); try{ sessionStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
+ /* Dec 31, 2026 DEEP FIX (mirrors the door + shell): the ride note
+    lives in localStorage now, not sessionStorage — a fresh tab
+    used to find NO song at all. The note carries tab (random id
+    per page load) and hb (heartbeat, refreshed by every save): a
+    fresh heartbeat means a live tab owns the ride, and this page
+    then holds HELD-only (yielded) — it never writes the owner's
+    note and never sounds over it. A deliberate play here is a
+    takeover: doPlay un-yields and its save claims the note, and
+    the old owner's tick goes quiet. A note older than 30 minutes
+    is cleared, never restored. A legacy session note is adopted
+    once, then localStorage is the single source. */
+ /* the tab id is per TAB, kept in sessionStorage under the key
+    all three copies share: it survives same-tab navigation (the
+    ride through every page stays this page's own) and a tab
+    discard, while a different tab always holds a different id */
+ var TABID=(function(){ try{ var t=sessionStorage.getItem("ddRideTab");
+   if(!t){ t="t"+Math.random().toString(36).slice(2,10)+Date.now().toString(36); sessionStorage.setItem("ddRideTab",t); }
+   return t; }catch(e){ return "t"+Math.random().toString(36).slice(2,10)+Date.now().toString(36); } })();
+ var yielded=false;
+ function peek(){ try{ return JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){ return null; } }
+ function foreign(s){ return !!(s&&s.tab&&s.tab!==TABID&&s.hb&&(Date.now()-s.hb)<10000); }
+ function read(){ var s=peek();
+   if(!s){ try{ var old=JSON.parse(sessionStorage.getItem(KEY)||"null"); if(old){ s=old; try{ localStorage.setItem(KEY,JSON.stringify(s)); sessionStorage.removeItem(KEY); }catch(e){} } }catch(e){} }
+   if(s&&s.at&&(Date.now()-s.at)>30*60*1000){ try{ localStorage.removeItem(KEY); }catch(e){} return null; }
+   return (s&&s.track&&(s.track.url||isYt(s.track)))?s:null; }
+ function save(patch){ if(!state)return;
+   if(yielded){ /* not my note: only the door-trip flag may be
+      written, and it keeps the owner's stamps */
+     if(patch&&patch.openNP){ state=Object.assign({},state,patch,{at:Date.now()}); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} } return; }
+   state=Object.assign({},state,patch||{},{at:Date.now(),tab:TABID,hb:Date.now()}); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
  function seat(){ var bar=document.getElementById("ddTopBar"); var h=bar?Math.round(bar.getBoundingClientRect().height):102; if(card&&h>40&&h<220)card.style.top=(h+6)+"px"; }
  function face(){ if(!card||!state)return; var play=card.querySelector(".dd-mcard-play");
    play.textContent=playing?"⏸":"▶";
@@ -11201,6 +11229,14 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
    if(isYt(state.track)){ if(yt&&ytReady){ try{ return yt.getCurrentTime()||0; }catch(e){} } return state.pos||0; }
    return audio?(audio.currentTime||0):(state.pos||0); }
  function tickStart(){ if(tick)clearInterval(tick); tick=setInterval(function(){ if(!state)return;
+   if(foreign(peek())){ /* another tab claimed the ride: go quiet
+      WITHOUT touching its note (no playing:false from us — it
+      isn't our pause). yielded also muzzles save(), so the pause
+      events this fires can't stomp the claim back. */
+     yielded=true; if(tick){clearInterval(tick);tick=null;}
+     if(isYt(state.track)){ if(yt&&ytReady){ try{ yt.pauseVideo(); }catch(e){} } if(anchor)anchorSync(false); }
+     else if(audio){ try{ audio.pause(); }catch(e){} }
+     playing=false; face(); return; }
    if(isYt(state.track)){ if(playing)save({pos:pos(),playing:true}); }
    else if(audio&&!audio.paused)save({pos:audio.currentTime||0,playing:true});
    if(playing)posState(); },2000); }
@@ -11254,10 +11290,10 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
            else if(e.data===0){ anchorSync(false); step(1); } },
          onError:function(){ if(state&&isYt(state.track))step(1); }
        } }); }); }
- function start(){ if(!state)return;
+ function start(){ if(!state||yielded)return; /* a live tab owns the ride: stay held, hands off */
    if(isYt(state.track)){ if(audio){ try{ audio.pause(); }catch(e){} } ytStart(); }
    else{ if(yt&&ytReady){ try{ yt.pauseVideo(); }catch(e){} } if(anchor)anchorSync(false); audioStart(); } }
- function doPlay(){ if(!state)return; save({playing:true});
+ function doPlay(){ if(!state)return; yielded=false; /* a deliberate play is a takeover: the save claims the note */ save({playing:true});
    if(isYt(state.track)){ if(yt&&ytReady){ try{ yt.playVideo(); }catch(e){} } else ytStart(); return; }
    var a=audioEl();
    if(a.paused){ if(!a.src){ audioStart(); return; }
@@ -11276,8 +11312,9 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
    else if(dir>0){ if(tick){ clearInterval(tick); tick=null; } if(audio){ try{ audio.pause(); }catch(e){} }
      if(anchor)anchorSync(false);
      if(yt&&ytReady){ try{ yt.stopVideo(); }catch(e){} }
-     playing=false; try{ sessionStorage.removeItem(KEY); }catch(e){} state=null; if(card)card.hidden=true; } }
+     playing=false; if(!yielded){ try{ localStorage.removeItem(KEY); }catch(e){} } state=null; if(card)card.hidden=true; } }
  state=read(); if(!state)return;
+ yielded=foreign(state); /* a live tab owns this ride: the card shows HELD and keeps hands off */
  card=document.createElement("div"); card.id="ddMusicCard"; card.className="dd-mcard"; card.setAttribute("aria-label","Music player");
  card.innerHTML='<button type="button" class="dd-mcard-skip dd-mcard-prev" aria-label="Previous song">⏮</button><span class="dd-mcard-core"><button type="button" class="dd-mcard-art" aria-label="Open the music player"><img alt="" style="display:none"><span class="dd-mcard-emoji" aria-hidden="true">🎵</span></button><button type="button" class="dd-mcard-play" aria-label="Play or pause">▶</button></span><button type="button" class="dd-mcard-skip dd-mcard-next" aria-label="Next song">⏭</button>';
  document.body.appendChild(card);
@@ -11308,11 +11345,20 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
  document.addEventListener("visibilitychange",function(){ if(document.hidden&&state)save({pos:pos()}); });
  var rescue=function(e){ var g=!!(e&&(e.type==="pointerdown"||e.type==="keydown"));
    if(g){ pdSeq++; if(state&&state.playing&&!playing){ heldPd=pdSeq; heldAt=e.timeStamp; } }
-   if(state&&state.playing&&!playing)doPlay(); };
+   if(!yielded&&state&&state.playing&&!playing)doPlay(); };
  window.addEventListener("pointerdown",rescue,true);
  window.addEventListener("keydown",rescue,true);
  window.addEventListener("pageshow",rescue);
  document.addEventListener("visibilitychange",function(){ if(!document.hidden)rescue(); });
+ if(yielded){
+   /* Watch the owner's heartbeat: if the ride is cleared, the
+      card goes away; when the heartbeat goes stale (owner tab
+      gone), adopt the ride — still HELD until a tap, because
+      this page's own load earned no autoplay trust either. */
+   var watch=setInterval(function(){ var s=peek();
+     if(!s||!s.track){ if(card)card.hidden=true; state=null; clearInterval(watch); return; }
+     if(!foreign(s)){ yielded=false; state=read(); clearInterval(watch); if(state)build(); return; }
+     if(!!s.playing!==!!state.playing){ state=s; build(); } },2000); }
  build(); start();
 })();
 
