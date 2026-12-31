@@ -34,7 +34,7 @@
   ];
   var tabsRight = [
     ["doors", "🚪", "Doors", "/network/?tab=doors", "Doors — all our doors"],
-    ["market", "🏷️", "Rooms + Market", "/marketplace/", "Marketplace"],
+    ["market", "🏷️", "<span class='dd-rooms'><span>Rooms</span><span>Market</span></span>", "/marketplace/", "Marketplace"],
     ["hawk", "🦅", "Hawks", "/hawks/", "Hawks — one page, all the hawks"],
     ["me", "🤠", "Me", "/network/?tab=me", "Me — my profile"]
   ];
@@ -772,7 +772,7 @@
     if (!document.head) return;
     var l = document.createElement("link");
     l.rel = "stylesheet";
-    l.href = "/assets/site/app-shell.css?v=20261231-fullwidth";
+    l.href = "/assets/site/app-shell.css?v=20261231-roomsstack";
     document.head.appendChild(l);
   }
 
