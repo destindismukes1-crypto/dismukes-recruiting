@@ -306,6 +306,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 
 <h2 id="shelvesH">The shelves</h2>
 <p class="small">First three shelves are <strong>ours</strong> — the book read aloud, DD's voice, and the verses. The rest are famous songs we stocked and checked one by one. Tap a shelf, tap a song.</p>
+<p class="small">Know the song you want? <a href="/music/browse/" style="color:#39FF14;font-weight:bold">Browse every song &amp; artist, A&ndash;Z &rarr;</a> &mdash; every song has its own door.</p>
 <div class="chips" id="shelfChips"></div>
 <div id="trackList"></div>
 
@@ -1815,6 +1816,19 @@ $("btnShareFeed").addEventListener("click",function(){ if(current)shareSong(curr
  else return;
  playQueue([t],0);
  setStatus("Playing the song from the Feed — "+ref.t);
+})();
+
+/* Arriving from an artist door: /music/?artist=<name> — open that
+   artist's shelf, the same shelf a tap on the artist's name opens.
+   A name that matches nothing on our shelves leaves the door as it is. */
+(function artistParam(){
+ var m=/[?&]artist=([^&]+)/.exec(location.search||"");
+ if(!m)return;
+ var name=""; try{ name=decodeURIComponent(m[1].replace(/\+/g," ")); }catch(e){ return; }
+ if(!name)return;
+ var hit=false;
+ for(var i=0;i<DD_LIBRARY.tracks.length;i++){ if(artistMatches(DD_LIBRARY.tracks[i].artist,name)){ hit=true; break; } }
+ if(hit) openArtist(name);
 })();
 </script>
 </body>
