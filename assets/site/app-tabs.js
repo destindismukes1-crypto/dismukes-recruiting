@@ -30,7 +30,7 @@
     ["feed", "📰", "Feed", "/network/?tab=feed", "Feed — DD Trade Network"],
     ["games", "🎮", "Games", "/games.html", "Games — the Break Room"],
     ["bid", "🏛️", "Bid", "/bid/rooms/", "Bid — all the bid rooms"],
-    ["rooms", "🛏️", "Rooms", "/per-diem-stays/", "Rooms — per diem stays"]
+    ["music", "🎵", "Music", "/music/", "Music — the DD Music door"]
   ];
   var tabsRight = [
     ["doors", "🚪", "Doors", "/network/?tab=doors", "Doors — all our doors"],
@@ -42,7 +42,10 @@
   function activeTab(p) {
     if (p === "/" || p === "/index.html") return "home";
     if (/^\/(bid|bid-barn|bid-board|all-boards-pass)(\/|$)/.test(p)) return "bid";
-    if (/^\/per-diem-stays(\/|$)/.test(p)) return "rooms";
+    if (/^\/music(\/|$)/.test(p)) return "music";
+    /* Dec 31, 2026: Stays folded into the Marketplace — the stays
+       pages light the Market door now. */
+    if (/^\/per-diem-stays(\/|$)/.test(p)) return "market";
     if (/^\/marketplace(\/|$)/.test(p)) return "market";
     if (/^\/(hawks|my-hawk|watchhawk|texthawk|cert-hawk|pay-hawk|failure-log|second-chance-seal|form-hawk|name-hawk|listing-hawk|watch-hawk-outbound|quiet-quote|jsa-builder|traffichawk|document-looker|pitch-hawk)(\/|$)/.test(p)) return "hawk";
     if (/^\/globe(\/|$)/.test(p)) return "world";
@@ -121,7 +124,12 @@
          Dec 24, 2026 ONE CHROME: this bar's icons are the canonical
          set, identical to the network's own bar — 🏠 Home, 📰 Feed
          (newspaper everywhere, never the web), 🎮 Games, 🏛️ Bid,
-         🛏️ Rooms, 🚪 Doors, 🏷️ Market, 🦅 Hawks, 🤠 Me. */
+         🛏️ Rooms, 🚪 Doors, 🏷️ Market, 🦅 Hawks, 🤠 Me.
+         Dec 31, 2026 (Destin): the BED is OUT of the bar — Rooms /
+         Per Diem Stays folded into the Marketplace (a wide Stays
+         door stands on /marketplace/) — and 🎵 Music takes the
+         bed's seat: 🏠 Home, 📰 Feed, 🎮 Games, 🏛️ Bid, 🎵 Music,
+         🚪 Doors, 🏷️ Market, 🦅 Hawks, 🤠 Me. */
       nav.innerHTML = tabsLeft.concat(tabsRight).map(tabHtml).join("");
       document.body.appendChild(nav);
     }
