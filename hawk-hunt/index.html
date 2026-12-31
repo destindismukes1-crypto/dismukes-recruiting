@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Hawk Hunt — Walk the Real World, Find DD's Hawks | Dismukes Recruiting</title>
-<meta name="description" content="Hawk Hunt is Dismukes Recruiting's walking game on DD Earth: Hawks from Destin's own Hawk family hide at real public places near you. Walk to one, DD calls you in by voice, and it joins your Roost. Free, walking only, your location never leaves your phone.">
-<meta property="og:title" content="Hawk Hunt — Walk the Real World, Find DD's Hawks">
-<meta property="og:description" content="Our walking game: DD's Hawks hide at real places near you. Walk, listen for DD's voice, and build your Roost. On DD Earth, by Dismukes Recruiting.">
+<title>DD Job Go — Walk the Real World, Find DD's Hawks | Dismukes Recruiting</title>
+<meta name="description" content="DD Job Go is Dismukes Recruiting's walking game on DD Earth: you hunt through your camera, following the blue line to Hawks from Destin's own Hawk family hiding at real public places near you — and so do the DD Dog, Wild DD, treasures and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost. Free, walking only, your location never leaves your phone.">
+<meta property="og:title" content="DD Job Go — Walk the Real World, Find DD's Hawks">
+<meta property="og:description" content="Our walking game: DD's Hawks hide at real places near you — plus the Dog, Wild DD, treasures and doors. Walk, listen for DD's voice, and build your Roost. On DD Earth, by Dismukes Recruiting.">
 <meta property="og:url" content="https://dismukesrecruiting.com/hawk-hunt/">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Hawk Hunt — Walk the Real World, Find DD's Hawks">
-<meta name="twitter:description" content="DD's Hawks hide at real places near you. Walk to one, DD calls you in, it joins your Roost. Free on DD Earth.">
+<meta name="twitter:title" content="DD Job Go — Walk the Real World, Find DD's Hawks">
+<meta name="twitter:description" content="DD's Hawks hide at real places near you — and more besides. Walk to a find, DD calls you in, it joins your Roost. Free on DD Earth.">
 <meta name="twitter:image" content="https://dismukesrecruiting.com/site-icon-512.png">
 <link rel="canonical" href="https://dismukesrecruiting.com/hawk-hunt/">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -23,6 +23,7 @@
   h1 { text-align:center; font-size: 42px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
   .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
   h2 { color:#39FF14; font-size: 26px; margin: 32px 0 8px; }
+  h3 { color:#FFD21F; font-size: 21px; margin: 22px 0 6px; }
   p, li { font-size: 18px; margin: 10px 0; }
   a { color:#39FF14; }
   .note { color:#bbb; font-size:16px; }
@@ -39,32 +40,88 @@
   .btnrow .bigbtn { flex:1; min-width:150px; margin:0; }
   .status { min-height:24px; text-align:center; color:#39FF14; font-weight:bold; font-size:17px; margin:6px 0; }
   #huntmap { height:440px; width:100%; border:2px solid #39FF14; border-radius:12px; background:#0a0f0a; z-index:0; }
+  /* ---- v2.1: the camera IS the game — world view, minimap, blue line ---- */
+  #worldView { position:relative; border:2px solid #39FF14; border-radius:12px; overflow:hidden; background:#0a0f0a; }
+  #worldView #huntmap { border:none; border-radius:0; }
+  #worldVideo { display:none; width:100%; height:560px; object-fit:cover; background:#000; }
+  #worldView.cam-on #worldVideo { display:block; }
+  #worldView.cam-on #mapWrap { position:absolute; top:10px; left:10px; width:142px; height:142px; z-index:850; border:2px solid #39FF14; border-radius:12px; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.75); }
+  #worldView.cam-on #huntmap { height:100%; }
+  #worldView.cam-on #followBtn { display:none !important; }
+  #pathSvg { position:absolute; left:0; right:0; bottom:0; height:54%; width:100%; display:none; z-index:820; pointer-events:none; }
+  #pathSvg.on { display:block; }
+  #pathLine { fill:none; stroke:#2ea6ff; stroke-width:2.4; stroke-linecap:round; stroke-dasharray:5 3; animation:hhMarch 1s linear infinite; }
+  #pathGlow { fill:none; stroke:rgba(46,166,255,.35); stroke-width:5.5; stroke-linecap:round; }
+  @keyframes hhMarch { to { stroke-dashoffset:-8; } }
+  #dirArrow { position:absolute; top:10px; right:10px; z-index:860; width:76px; text-align:center; background:rgba(5,12,5,.92); border:2px solid #2ea6ff; border-radius:12px; padding:6px 4px; }
+  #dirArrowGlyph { font-size:30px; color:#2ea6ff; line-height:1.1; display:inline-block; }
+  #dirArrowTxt { font-size:12.5px; color:#cfe8ff; font-weight:bold; line-height:1.25; }
+  #camNote { position:absolute; left:10px; bottom:10px; z-index:870; background:rgba(5,12,5,.94); border:2px solid #FF6A00; color:#ffe9d6; border-radius:10px; padding:8px 11px; font-size:13.5px; line-height:1.4; max-width:80%; }
+  #camNote button { margin-top:6px; background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:8px 12px; font-family:inherit; font-size:14px; cursor:pointer; }
   .leaflet-popup-content { font-family: Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.45; color:#111; }
-  .you-dot { background:#39FF14; border:3px solid #fff; border-radius:50%; box-shadow:0 0 10px #39FF14; }
   .sign-mark { background:none; border:none; font-size:30px; line-height:1; text-align:center; text-shadow:0 0 8px #000; }
+  /* ---- v2: you are on the map ---- */
+  #mapWrap { position:relative; }
+  .you-inner { position:relative; width:46px; height:46px; }
+  .you-cone { position:absolute; left:0; top:0; width:46px; height:46px; }
+  .you-cone i { position:absolute; left:50%; top:0; margin-left:-12px; width:0; height:0; border-left:12px solid transparent; border-right:12px solid transparent; border-bottom:22px solid rgba(57,255,20,.5); }
+  .you-dot2 { position:absolute; left:50%; top:50%; width:20px; height:20px; margin:-10px 0 0 -10px; background:#39FF14; border:3px solid #fff; border-radius:50%; box-shadow:0 0 12px #39FF14; }
+  .you-pulse { position:absolute; left:50%; top:50%; width:40px; height:40px; margin:-20px 0 0 -20px; border:2px solid rgba(57,255,20,.65); border-radius:50%; animation:hhPulse 2s ease-out infinite; }
+  @keyframes hhPulse { from { transform:scale(.45); opacity:1; } to { transform:scale(1.15); opacity:0; } }
+  #followBtn { position:absolute; top:10px; right:10px; z-index:900; background:#39FF14; color:#000; font-weight:bold; border:none; border-radius:999px; padding:11px 15px; font-family:inherit; font-size:15px; cursor:pointer; display:none; box-shadow:0 2px 10px rgba(0,0,0,.65); }
+  /* ---- v2: DD rides on the hunt screen ---- */
+  #ddCompanion { position:absolute; left:6px; bottom:6px; z-index:800; display:none; align-items:flex-end; gap:6px; pointer-events:none; max-width:82%; }
+  #ddCompanion .ddfig { height:118px; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,.8)); }
+  #ddBubble { background:rgba(5,12,5,.94); border:2px solid #39FF14; border-radius:12px; padding:7px 10px; font-size:13.5px; line-height:1.35; color:#eaffea; max-width:185px; margin-bottom:30px; }
+  #partyRow { position:absolute; left:6px; top:6px; z-index:845; display:flex; flex-direction:column; gap:6px; }
+  #worldView.cam-on #partyRow { left:auto; right:10px; top:104px; align-items:flex-end; }
+  .party-chip { display:flex; align-items:center; gap:7px; background:rgba(5,12,5,.93); border:2px solid #FFD21F; border-radius:999px; padding:3px 12px 3px 4px; font-size:13.5px; font-weight:bold; color:#fff; width:max-content; max-width:250px; }
+  .party-chip img { width:30px; height:30px; border-radius:50%; object-fit:cover; display:block; }
+  .party-chip.dog { border-color:#FF6A00; }
+  /* ---- sign panel + nearby strip ---- */
   #signPanel { text-align:center; }
   #signWords { font-size:24px; font-weight:bold; color:#FFD21F; margin:4px 0; }
   #signSub { color:#cfe8cf; font-size:16px; margin:2px 0; }
   .meter { height:16px; background:#12240f; border:2px solid #1f7a2e; border-radius:999px; overflow:hidden; margin:10px 0; }
   .meter > div { height:100%; background:#39FF14; width:0%; transition:width .6s ease; }
+  #nearbyTitle { text-align:left; font-size:14px; color:#bbb; margin:10px 0 0; letter-spacing:.05em; }
+  #nearbyStrip { display:flex; gap:8px; overflow-x:auto; padding:7px 2px 4px; }
+  .near-chip { flex:0 0 auto; background:#0a0f0a; border:2px solid #1f7a2e; border-radius:999px; padding:5px 12px; font-size:14px; white-space:nowrap; color:#eaffea; }
+  .near-chip .nb { color:#FFD21F; font-weight:bold; letter-spacing:2px; margin-left:6px; }
+  .near-chip.find { border-color:#FF6A00; }
   #lockBar { display:none; background:#5c1010; border:3px solid #ff5252; border-radius:12px; padding:16px; text-align:center; margin:14px 0; }
   #lockBar .big { font-size:26px; font-weight:bold; color:#fff; }
-  #catchStage { position:relative; display:none; border:2px solid #FFD21F; border-radius:12px; overflow:hidden; background:#111; margin:14px 0; }
-  #catchVideo { width:100%; display:block; min-height:300px; object-fit:cover; background:#111; }
-  #catchStage.nocam { min-height:300px; background:linear-gradient(180deg,#0a2013,#050505); }
-  #catchHawk { position:absolute; left:50%; bottom:16%; width:190px; transform:translateX(-50%); text-align:center; pointer-events:none; animation:hhSway 2.2s ease-in-out infinite alternate; }
+  /* ---- catch / encounter stage: an overlay INSIDE the world view ---- */
+  #catchStage { position:absolute; inset:0; display:none; z-index:880; overflow:hidden; background:transparent; }
+  #catchStage.nocam { background:linear-gradient(180deg, rgba(10,32,19,.9), rgba(5,5,5,.92)); }
+  #catchPanel { position:absolute; left:0; right:0; bottom:0; padding:12px 14px; background:rgba(0,0,0,.88); }
+  #catchHawk { position:absolute; left:50%; bottom:36%; width:190px; transform:translateX(-50%); text-align:center; pointer-events:none; animation:hhSway 2.2s ease-in-out infinite alternate; }
   #catchHawk img { width:100%; display:block; border-radius:14px; filter:drop-shadow(0 8px 16px rgba(0,0,0,.8)); }
   #catchStage.golden #catchHawk img { filter:sepia(1) saturate(3) hue-rotate(5deg) brightness(1.15) drop-shadow(0 0 22px #FFD21F); }
+  #catchStage.goldart #catchHawk img { filter:sepia(1) saturate(2.6) hue-rotate(2deg) brightness(1.25) drop-shadow(0 0 20px rgba(255,210,31,.75)); border-radius:50%; }
+  #catchStage.cam-on #catchHawk { background:radial-gradient(circle,rgba(0,0,0,.5) 0%,rgba(0,0,0,0) 72%); border-radius:50%; padding:12px; }
+  #catchGlyph { position:absolute; left:50%; bottom:40%; transform:translateX(-50%); font-size:120px; line-height:1; display:none; pointer-events:none; text-shadow:0 6px 24px rgba(0,0,0,.8); }
+  #ringBox { position:absolute; left:50%; top:38%; width:240px; height:240px; transform:translate(-50%,-50%); display:none; pointer-events:none; }
+  #ringTarget { position:absolute; left:50%; top:50%; width:96px; height:96px; margin:-48px 0 0 -48px; border:4px solid rgba(255,210,31,.95); border-radius:50%; box-shadow:0 0 14px rgba(255,210,31,.5); }
+  #ringMove { position:absolute; left:50%; top:50%; border:4px solid #fff; border-radius:50%; transform:translate(-50%,-50%); width:240px; height:240px; }
   #catchDD { position:absolute; left:8px; bottom:8px; width:84px; pointer-events:none; }
   #catchDD img { width:100%; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,.7)); }
   @keyframes hhSway { from { transform:translateX(-54%) translateY(0); } to { transform:translateX(-46%) translateY(-10px); } }
+  /* ---- roost, finds, your hawk, trail ---- */
   .roost { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin:12px 0; }
   .hawk-card { background:#0a0f0a; border:2px solid #1f7a2e; border-radius:12px; padding:10px; text-align:center; }
   .hawk-card.got { border-color:#39FF14; }
   .hawk-card.rare { border-color:#FFD21F; }
   .hawk-card img { width:100%; height:92px; object-fit:cover; border-radius:8px; display:block; background:#111; }
+  /* treasures (Golden Boot / Gold Crest): the art is a mark, not a photo —
+     contain it whole over a dark gold glow, never cover-crop it into a blob */
+  .hawk-card img.treasure { object-fit:contain; padding:9px 14px; background:radial-gradient(circle at 50% 40%, rgba(255,210,31,.32), rgba(16,12,2,.96) 72%); }
   .hawk-card:not(.got) img { filter:grayscale(1) brightness(.45); }
   .hawk-card.golden.got img { filter:sepia(1) saturate(3) hue-rotate(5deg) brightness(1.15); }
+  .hawk-card .goldimg { filter:sepia(1) saturate(2.6) hue-rotate(2deg) brightness(1.2); }
+  .hawk-card:not(.got) .goldimg { filter:grayscale(1) brightness(.45); }
+  .hawk-card.got .goldimg { filter:sepia(1) saturate(2.6) hue-rotate(2deg) brightness(1.2); }
+  .hawk-card .glyphart { height:92px; display:flex; align-items:center; justify-content:center; font-size:58px; background:#111; border-radius:8px; }
   .hawk-card .hn { font-weight:bold; font-size:16.5px; margin:7px 0 2px; color:#fff; }
   .hawk-card .hd { font-size:13.5px; color:#cfe8cf; line-height:1.35; min-height:36px; }
   .hawk-card .hs { display:inline-block; font-size:12px; font-weight:bold; letter-spacing:.06em; padding:2px 8px; border-radius:999px; border:1.5px solid #39FF14; color:#39FF14; margin-top:5px; }
@@ -74,7 +131,20 @@
   .egg { border:2px solid #FF6A00; border-radius:12px; padding:12px 14px; margin:10px 0; background:#120b06; }
   .egg .et { font-weight:bold; font-size:18px; }
   .pill { display:inline-block; border:2px solid #39FF14; border-radius:999px; padding:3px 12px; font-weight:bold; font-size:15px; margin:3px 4px 3px 0; }
-  @media (max-width:560px){ h1{font-size:32px;} #huntmap{height:360px;} #catchHawk{width:150px;} }
+  .yh-wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+  .yh-figbox { text-align:center; width:118px; flex:0 0 auto; }
+  .yh-figbox img { width:112px; height:112px; object-fit:cover; border-radius:50%; border:3px solid #FFD21F; display:block; background:#111; }
+  .yh-figbox.chick img { transform:scale(.66); filter:sepia(.45) brightness(.94); }
+  .yh-figbox.young img { transform:scale(.86); }
+  .yh-figbox.full img { box-shadow:0 0 18px rgba(255,210,31,.65); }
+  .yh-figbox .ys { font-size:13px; color:#FFD21F; font-weight:bold; margin-top:5px; }
+  .yh-main { flex:1; min-width:200px; }
+  .yh-name { font-size:25px; font-weight:bold; color:#fff; margin:2px 0; }
+  .namein { width:100%; padding:13px; font-size:18px; border-radius:10px; border:2px solid #39FF14; background:#0a0f0a; color:#fff; font-family:inherit; margin:8px 0; }
+  #trailMap { height:230px; width:100%; border:2px solid #1f7a2e; border-radius:12px; background:#0a0f0a; display:none; margin:10px 0; z-index:0; }
+  .trail-item { border-left:3px solid #FFD21F; padding:5px 0 5px 12px; margin:9px 0; font-size:16.5px; }
+  .trail-item .tp { color:#bbb; font-size:14.5px; }
+  @media (max-width:560px){ h1{font-size:32px;} #huntmap{height:360px;} #worldVideo{height:58vh; min-height:400px;} #worldView.cam-on #mapWrap{width:112px;height:112px;} #dirArrow{width:64px;} #dirArrowGlyph{font-size:25px;} #catchHawk{width:150px;} #ddCompanion .ddfig{height:96px;} #ddBubble{max-width:150px; font-size:12.5px;} #ringBox{width:200px;height:200px;} #ringTarget{width:80px;height:80px;margin:-40px 0 0 -40px;} }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261231-fullwidth">
@@ -82,9 +152,9 @@
 {
   "@context": "https://schema.org",
   "@type": "VideoGame",
-  "name": "Hawk Hunt",
+  "name": "DD Job Go",
   "url": "https://dismukesrecruiting.com/hawk-hunt/",
-  "description": "A walking game on DD Earth: Destin's Hawks hide at real public places near you. Walk to one, DD calls you in by voice, and it joins your Roost.",
+  "description": "A walking game on DD Earth: Destin's Hawks hide at real public places near you — and so do the DD Dog, Wild DD, treasures of the Network and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost.",
   "applicationCategory": "Game",
   "gamePlatform": "Web browser",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock" },
@@ -96,561 +166,1235 @@
 <body class="easy-board">
 <script src="/assets/site/app-tabs.js?v=20261229-bar1"></script>
 <div class="wrap">
-  <h1>🦅 HAWK HUNT</h1>
-  <p class="byline">Walk the Real World. Find DD's Hawks. — on DD Earth</p>
-
-  <p><strong>This is our walking game.</strong> Hawks from Destin's own Hawk family are hiding at real public places near you — parks, libraries, landmarks, the square. Open the hunt, walk, and follow the signs. The closer you get, the stronger the sign — and DD calls you in with his own voice. Reach a Hawk and it joins your <strong>Roost</strong>, your collection, saved on your phone. Hawk Eggs hatch by the distance you walk.</p>
-  <p class="note">Plain truth, up front: the hunt only runs while this page is open — close it and the hunt sleeps. Your location is used on your phone, right here, to run the game. It is never sent to Dismukes Recruiting and never stored by us. Hawks only hide at public places — never in roads, never on anybody's private land. Walking only: roll past a walk in a vehicle and the hunt locks until you park. Eyes up, ears first — DD's voice does the guiding.</p>
+  <h1>🦅 DD JOB GO</h1>
+  <p class="byline">Walk the Real World. Find DD's Hawks — and Everything Else Out There. — on DD Earth</p>
 
   <div class="card">
     <h2>🥾 Start the hunt</h2>
-    <p>One tap starts it. Your phone will ask if this page can use your location — that's your call, and the hunt can't run without it. Nothing leaves your phone.</p>
+    <p>Tap start, allow location and camera, and walk. <strong>You hunt through your camera</strong> — the world in front of you is the game screen, the blue line on the ground points your way, DD rides with you, and the little map in the corner keeps the wide view.</p>
     <button type="button" class="bigbtn" id="startBtn">🦅 START THE HUNT</button>
     <div class="btnrow">
-      <button type="button" class="bigbtn outline" id="soundBtn">🔊 DD'S VOICE: ON</button>
-      <button type="button" class="bigbtn outline" id="stopBtn" disabled>⏹ STOP HUNT</button>
+      <button type="button" class="bigbtn outline" id="soundBtn">🔊 SOUND: ON</button>
+      <button type="button" class="bigbtn outline" id="stopBtn" style="display:none">⏹ STOP THE HUNT</button>
     </div>
-    <p class="status" id="huntStatus" role="status" aria-live="polite">The hunt is asleep. Tap START when you're ready to walk.</p>
-    <div id="lockBar"><div class="big">🛑 PARK FIRST. HAWKS WAIT.</div><p style="margin:6px 0 0;">You're rolling too fast to hunt. The Hawks aren't going anywhere — park, then walk.</p></div>
-    <div id="huntMapBox" style="display:none;">
-      <div id="huntmap"></div>
-      <div id="signPanel">
-        <div id="signWords">Looking for signs…</div>
-        <div id="signSub">Walk. DD will call it as the sign grows.</div>
+    <p class="status" id="huntStatus">The hunt is asleep. Tap START when you're ready to walk.</p>
+    <div id="lockBar"><span class="big">🚗 TOO FAST — THE HUNT IS PAUSED</span><br>You're moving at driving speed. Pull over and park — the hunt picks back up when you're on foot.</div>
+    <div id="huntMapBox" style="display:none">
+      <div id="worldView">
+        <video id="worldVideo" autoplay playsinline muted></video>
+        <div id="mapWrap">
+          <div id="huntmap"></div>
+          <button type="button" id="followBtn">🎯 FOLLOW ME</button>
+        </div>
+        <svg id="pathSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="pathGlow" d=""></path><path id="pathLine" d=""></path></svg>
+        <div id="dirArrow" style="display:none"><div id="dirArrowGlyph">➤</div><div id="dirArrowTxt"></div></div>
+        <div id="partyRow"></div>
+        <div id="ddCompanion"><img class="ddfig" src="/assets/site/outfit-cowboy.webp" alt="DD"><div id="ddBubble">Let's hunt.</div></div>
+        <div id="camNote" style="display:none"></div>
+        <div id="catchStage">
+          <div id="catchHawk"><img id="catchArt" src="/assets/site/hub/hawk.jpg" alt="A Hawk"></div>
+          <div id="catchGlyph"></div>
+          <div id="ringBox"><div id="ringTarget"></div><div id="ringMove"></div></div>
+          <div id="catchDD"><img src="/assets/site/outfit-cowboy.webp" alt="DD"></div>
+          <div id="catchPanel">
+            <h3 id="catchName" style="margin:2px 0">A Hawk!</h3>
+            <p id="catchText" style="margin:4px 0">You found one.</p>
+            <button type="button" class="bigbtn" id="throwBtn" style="display:none">🎯 THROW</button>
+            <button type="button" class="bigbtn orange" id="catchBtn">🤝 CATCH</button>
+            <button type="button" class="bigbtn outline" id="catchSkipBtn">Not now</button>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="signPanel">
+        <div id="signWords">👣 Looking for the first sign…</div>
+        <div id="signSub">Your sign shows how close the nearest find is. Walk, and watch it grow.</div>
         <div class="meter"><div id="signMeter"></div></div>
-        <div id="signPills"></div>
+        <p id="nearbyTitle" style="display:none">WHAT'S HIDING NEAR YOU</p>
+        <div id="nearbyStrip"></div>
       </div>
     </div>
   </div>
 
-  <div id="catchStage">
-    <video id="catchVideo" autoplay playsinline muted></video>
-    <div id="catchHawk"><img src="/assets/site/hub/hawk.jpg" alt="A Hawk from Destin's Hawk family, sitting in the real street in front of you"></div>
-    <div id="catchDD"><img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD"></div>
-    <div style="position:absolute;left:0;right:0;bottom:0;background:rgba(5,10,5,.92);padding:12px;">
-      <div id="catchName" style="font-size:22px;font-weight:bold;color:#FFD21F;text-align:center;">A Hawk!</div>
-      <button type="button" class="bigbtn" id="catchBtn" style="margin:8px 0 2px;">🤝 WELCOME HIM TO MY ROOST</button>
-      <button type="button" class="bigbtn outline" id="catchSkipBtn" style="margin:4px 0 0;">Not now — keep hunting</button>
-    </div>
-  </div>
+  <p><strong>This is our walking game.</strong> Hawks from Destin's own Hawk family are hiding at real public places near you — parks, libraries, landmarks, the square. And they're not alone out there: the <strong>DD Dog</strong> runs wild, <strong>Wild DD</strong> himself turns up at real places, <strong>treasures of the Network</strong> — the Golden Boot and the Gold Crest — are hidden waiting, and <strong>our own doors</strong> hide near our cities, ready to open for real. Open the hunt, walk, and follow the signs. You stand on the map, DD rides right on the screen with you, and the closer you get, the stronger the sign. Reach a find and it joins your <strong>Roost</strong>, your collection, saved on your phone. Hawk Eggs hatch by the distance you walk — and your first egg hatches a Hawk that is <strong>yours alone</strong>.</p>
+  <p class="note">Plain truth, up front: the hunt only runs while this page is open — close it and the hunt sleeps. Your location is used on your phone, right here, to run the game. It is never sent to Dismukes Recruiting and never stored by us. Your camera is the game screen — the camera view stays on your phone too; nothing is recorded or sent anywhere. If your camera won't open, the map becomes the game screen instead and the hunt says so, plain. Finds only hide at public places — never in roads, never on anybody's private land. Walking only: roll past a walk in a vehicle and the hunt locks until you park. Finds are moments and marks for your Roost — never money, never prizes, nothing to buy. Eyes up, ears first — DD's voice does the guiding.</p>
 
   <div class="card b">
     <h2>🥚 Hawk Eggs</h2>
-    <p>Every hunter carries Hawk Eggs. They hatch by <strong>walking distance</strong> — counted only while the hunt is open and you're on foot. A hatched Hawk joins your Roost. Catch a Hawk and DD hands you another egg. This is the big brother of our <a href="/hawk-egg-trail/">Hawk Egg Trail</a> game — same family, its own door.</p>
-    <div id="eggBox"><p class="note">Your eggs show up here once the hunt starts.</p></div>
-    <p class="note" id="walkTotal"></p>
+    <p>Every catch earns an Egg. Eggs hatch by the honest distance you walk — short ones at 500 metres, long ones at 2,000. Whatever hatches joins your Roost — and if a catch comes with no Egg to give, the Egg itself hatches after 500 metres of walking, so the walking always pays.</p>
+    <div id="eggsBox"><p class="note">No eggs yet. Catch a find and DD will hand you one.</p></div>
+  </div>
+
+  <div class="card" id="yourHawkCard">
+    <h2>💛 Your Hawk</h2>
+    <div id="yourHawkBox"><p>Your very first Egg hatches a Hawk that is <strong>yours alone</strong> — no other hunter has him, and no other hunter ever will. You name him. He grows as you walk together: a chick at first, a young Hawk at 1,000 metres walked together, and a full-grown Hawk at 5,000. He rides on your hunt screen from the day he's born.</p></div>
   </div>
 
   <div class="card">
-    <h2>🪺 Your Roost</h2>
-    <p>Every Hawk you catch lives here, saved on your phone only. Each card tells the truth about what that Hawk really is — <strong>Built</strong>, or <strong>Design only</strong> where that's the truth. Tap a caught Hawk to hear DD introduce him again.</p>
+    <h2>🏠 The Roost</h2>
+    <p>Your collection — every Hawk you've caught or hatched, counted right here on your phone. <span id="roostCount"></span></p>
     <div class="roost" id="roostGrid"></div>
   </div>
 
   <div class="card b">
-    <h2>🦅 The Hawks out there</h2>
-    <p><strong>Around town (common):</strong> Watch Hawk, Text Hawk, Bid Hawk, Stay Hawk, Cert Hawk, Pay Hawk, Traffic Hawk, Story Hawk.</p>
-    <p><strong>Parks &amp; landmarks (uncommon, longer walks):</strong> Check-In Hawk, Shield Hawk, Steel Hawk, Heir Hawk, Shadow Clock.</p>
-    <p><strong>Rare — only at our doors:</strong> the <strong>Golden Watch Hawk</strong> hides near our 59 job cities, and the <strong>Lantern Hawk</strong> comes out at night near our doors. Truth told on the Lantern: the Lantern itself is still a design today — its Hawk flies ahead of it, and its card says so.</p>
+    <h2>✨ Finds</h2>
+    <p>Not everything out there is a Hawk. These finds are hiding at real places too — meet one and it joins the shelf, same as a catch.</p>
+    <div class="roost" id="findsGrid"></div>
   </div>
 
   <div class="card">
-    <h2>🌎 Keep going</h2>
+    <h2>🗺️ Your Trail</h2>
+    <p>Every find leaves a mark. This is your trail — where you've been, and what you found there.</p>
+    <div id="trailMap"></div>
+    <div id="trailList"><p class="note">No marks yet. Your first find starts the trail.</p></div>
+  </div>
+
+  <div class="card b">
+    <h2>🔎 What's out there</h2>
+    <ul>
+      <li><strong>Common Hawks (9)</strong> — hiding at parks and public places everywhere.</li>
+      <li><strong>The Golden Hawk</strong> — rare, and it only ever hides near one of our 59 job cities.</li>
+      <li><strong>The Lantern Hawk</strong> — rare, out only after dark (your phone's own clock, 7 PM to 6 AM).</li>
+      <li><strong>The Watch, Text and Bid Hawks</strong> — working Hawks, design stage only for now; they can be caught like any other, and their cards say plainly what they are.</li>
+      <li><strong>The DD Dog 🐕</strong> — the Network's own dog, out at parks and landmarks. Say hello and he joins your party — he rides your hunt screen after that.</li>
+      <li><strong>Wild DD 🤠</strong> — the rarest meet of all. DD himself, out in the wild.</li>
+      <li><strong>The Golden Boot 🥾 and the Gold Crest 🛡️</strong> — treasures of the Network, hidden at public places near our cities.</li>
+      <li><strong>Our doors 🚪</strong> — near our job cities, a find can open a real door: the crew board for that city, or the Per Diem Stays board for that city — the real pages, working today.</li>
+    </ul>
+    <p class="note">The sign only ever shows how strong it is — never an exact distance, and never an arrow that walks you onto private land. When you reach a find, you're standing at a public place; the find itself is the moment, not a thing on the ground.</p>
+  </div>
+
+  <div class="card">
+    <h2>Keep going</h2>
     <div class="btnrow">
-      <a class="bigbtn orange" href="/map/">🌎 DD EARTH — our map &amp; directions</a>
-      <a class="bigbtn outline" href="/games.html">🎮 ALL THE GAMES</a>
+      <a class="bigbtn" href="/map/">🌍 DD EARTH — THE GLOBE</a>
+      <a class="bigbtn orange" href="/ddchat/">💬 DD CHAT</a>
     </div>
-    <a class="bigbtn outline" href="/hawks/">🦅 MEET THE WHOLE HAWK FAMILY</a>
+    <div class="btnrow">
+      <a class="bigbtn outline" href="/games.html">🎮 ALL THE GAMES</a>
+      <a class="bigbtn outline" href="/join/">✋ JOIN THE NETWORK</a>
+    </div>
   </div>
 
   <div class="foot">
-    <p>Hawk Hunt is a free game from Dismukes Recruiting, played on DD Earth. Map and places from OpenStreetMap's open data (© OpenStreetMap contributors, ODbL) — fetched by your phone when you hunt. Play safe: walk, watch your step, and never hunt from a moving vehicle.</p>
-    <p>Questions? Call DD at (423) 523-9361.</p>
+    <p>DD Job Go runs on <a href="/map/">DD Earth</a>, built by <a href="/">Dismukes Recruiting</a>. Map and places from OpenStreetMap's open data (© OpenStreetMap contributors, ODbL). Your Roost, your Eggs, your Hawk and your Trail live only on this phone — clear your browser data and they go with it.</p>
+    <p><a href="/">Home</a> · <a href="/map/">DD Earth</a> · <a href="/ddchat/">DD Chat</a> · <a href="/games.html">Games</a> · <a href="/join/">Join</a></p>
   </div>
 </div>
-
+<noscript><p style="text-align:center;padding:20px">DD Job Go needs JavaScript turned on to run.</p></noscript>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
-"use strict";
-/* ================= HAWK HUNT v1 =================
-   Pure game logic lives on window.HH so it can be harness-tested.
-   Safety rules are in the code, not pasted on:
-   - spawns only on an ALLOWLIST of public OSM feature types
-   - speed lock above walking speed
-   - location never leaves the phone (Overpass gets a map area,
-     never a track; the Roost and eggs live in localStorage) */
-var VOICE_DIR = "/ddchat/voice/";
-
-var HAWKS = [
-  { id:"watch",   name:"Watch Hawk",      does:"Watches over doors and places.",              status:"Built",       rarity:"common",   clip:"hunt-hawk-watch.mp3" },
-  { id:"text",    name:"Text Hawk",       does:"Catches spam texts before they reach you.",   status:"Built",       rarity:"common",   clip:"hunt-hawk-text.mp3" },
-  { id:"bid",     name:"Bid Hawk",        does:"Watches the job bids.",                       status:"Built",       rarity:"common",   clip:"hunt-hawk-bid.mp3" },
-  { id:"stay",    name:"Stay Hawk",       does:"Finds rooms for traveling hands.",            status:"Built",       rarity:"common",   clip:"hunt-hawk-stay.mp3" },
-  { id:"cert",    name:"Cert Hawk",       does:"Keeps a worker's cards and dates straight.",  status:"Built",       rarity:"common",   clip:"hunt-hawk-cert.mp3" },
-  { id:"pay",     name:"Pay Hawk",        does:"Watches who pays on time.",                   status:"Built",       rarity:"common",   clip:"hunt-hawk-pay.mp3" },
-  { id:"traffic", name:"Traffic Hawk",    does:"Watches roads and work zones.",               status:"Built",       rarity:"common",   clip:"hunt-hawk-traffic.mp3" },
-  { id:"story",   name:"Story Hawk",      does:"Hears a person's story in their own words.",  status:"Built",       rarity:"common",   clip:"hunt-hawk-story.mp3" },
-  { id:"checkin", name:"Check-In Hawk",   does:"Watches over the lone worker.",               status:"Built",       rarity:"uncommon", clip:"hunt-hawk-checkin.mp3" },
-  { id:"shield",  name:"Shield Hawk",     does:"Spots the shape of a scam.",                  status:"Built",       rarity:"uncommon", clip:"hunt-hawk-shield.mp3" },
-  { id:"steel",   name:"Steel Hawk",      does:"Feels a machine's shake.",                    status:"Built",       rarity:"uncommon", clip:"hunt-hawk-steel.mp3" },
-  { id:"heir",    name:"Heir Hawk",       does:"Helps families find what's theirs.",          status:"Built",       rarity:"uncommon", clip:"hunt-hawk-heir.mp3" },
-  { id:"shadow",  name:"Shadow Clock",    does:"Tells time by the sun.",                      status:"Built",       rarity:"uncommon", clip:"hunt-hawk-shadow.mp3" },
-  { id:"golden",  name:"Golden Watch Hawk", does:"Watch Hawk in his golden skin — only at our doors.", status:"Built", rarity:"rare", clip:"hunt-hawk-golden.mp3" },
-  { id:"lantern", name:"The Lantern Hawk", does:"Lights our doors at night. The Lantern itself is still a design today — this Hawk flies ahead of it.", status:"Design only", rarity:"rare", clip:"hunt-hawk-lantern.mp3" }
-];
-var HAWK_BY_ID = {};
-HAWKS.forEach(function(h){ HAWK_BY_ID[h.id] = h; });
-
-var CITIES = [{"c":"Morristown","s":"TN","lat":36.21398,"lon":-83.29489},{"c":"Houston","s":"TX","lat":29.75894,"lon":-95.3677},{"c":"Port Arthur","s":"TX","lat":29.87166,"lon":-93.93323},{"c":"Newport News","s":"VA","lat":36.9775,"lon":-76.42977},{"c":"Pascagoula","s":"MS","lat":30.36468,"lon":-88.5586},{"c":"Mobile","s":"AL","lat":30.69135,"lon":-88.04375},{"c":"Jacksonville","s":"FL","lat":30.32622,"lon":-81.65792},{"c":"Charleston","s":"SC","lat":32.82101,"lon":-79.95611},{"c":"San Diego","s":"CA","lat":32.71571,"lon":-117.16383},{"c":"Baton Rouge","s":"LA","lat":30.44942,"lon":-91.18697},{"c":"Corpus Christi","s":"TX","lat":27.79612,"lon":-97.40408},{"c":"Norfolk","s":"VA","lat":36.84937,"lon":-76.28995},{"c":"Trussville","s":"AL","lat":33.61963,"lon":-86.60843},{"c":"Anchorage","s":"AK","lat":61.21631,"lon":-149.89485},{"c":"Phoenix","s":"AZ","lat":33.44844,"lon":-112.07414},{"c":"Osceola","s":"AR","lat":35.70508,"lon":-89.96953},{"c":"Fresno","s":"CA","lat":36.73944,"lon":-119.78483},{"c":"Denver","s":"CO","lat":39.73924,"lon":-104.98486},{"c":"Newtown","s":"CT","lat":41.41348,"lon":-73.30864},{"c":"Newark","s":"DE","lat":39.68284,"lon":-75.75157},{"c":"Orlando","s":"FL","lat":28.54212,"lon":-81.37905},{"c":"Fayetteville","s":"GA","lat":33.44873,"lon":-84.45493},{"c":"Honolulu","s":"HI","lat":21.30455,"lon":-157.85568},{"c":"Lewiston","s":"ID","lat":46.41959,"lon":-117.02161},{"c":"Chicago","s":"IL","lat":41.87556,"lon":-87.62442},{"c":"Batesville","s":"IN","lat":39.30001,"lon":-85.22218},{"c":"Des Moines","s":"IA","lat":41.58687,"lon":-93.62495},{"c":"Wichita","s":"KS","lat":37.69224,"lon":-97.33754},{"c":"Mayfield","s":"KY","lat":36.74134,"lon":-88.63555},{"c":"Port Allen","s":"LA","lat":30.45335,"lon":-91.21006},{"c":"Lewiston","s":"ME","lat":44.09907,"lon":-70.21771},{"c":"Lanham","s":"MD","lat":38.96536,"lon":-76.84179},{"c":"North Grafton","s":"MA","lat":42.23351,"lon":-71.70794},{"c":"Hastings","s":"MI","lat":42.64845,"lon":-85.28952},{"c":"Maple Grove","s":"MN","lat":45.0985,"lon":-93.44192},{"c":"Webb City","s":"MO","lat":37.14357,"lon":-94.46347},{"c":"Belgrade","s":"MT","lat":45.77629,"lon":-111.17717},{"c":"Alliance","s":"NE","lat":42.09719,"lon":-102.87071},{"c":"Elko","s":"NV","lat":40.83914,"lon":-115.7645},{"c":"Newington","s":"NH","lat":43.10048,"lon":-70.83435},{"c":"Newark","s":"NJ","lat":40.73566,"lon":-74.17237},{"c":"Albuquerque","s":"NM","lat":35.0841,"lon":-106.65099},{"c":"Buffalo","s":"NY","lat":42.88642,"lon":-78.87815},{"c":"Fletcher","s":"NC","lat":35.43093,"lon":-82.50112},{"c":"Ray","s":"ND","lat":48.34447,"lon":-103.16518},{"c":"Mansfield","s":"OH","lat":40.75839,"lon":-82.51545},{"c":"Collinsville","s":"OK","lat":36.36612,"lon":-95.83981},{"c":"Portland","s":"OR","lat":45.52025,"lon":-122.67419},{"c":"McConnellsburg","s":"PA","lat":39.93259,"lon":-77.99889},{"c":"North Kingstown","s":"RI","lat":41.55143,"lon":-71.46939},{"c":"Rock Hill","s":"SC","lat":34.92487,"lon":-81.02508},{"c":"Rapid City","s":"SD","lat":44.0806,"lon":-103.22802},{"c":"Nashville","s":"TN","lat":36.16228,"lon":-86.7743},{"c":"Grantsville","s":"UT","lat":40.60008,"lon":-112.46353},{"c":"North Clarendon","s":"VT","lat":43.56999,"lon":-72.96524},{"c":"Seattle","s":"WA","lat":47.60383,"lon":-122.33006},{"c":"Apple Grove","s":"WV","lat":37.43761,"lon":-81.80484},{"c":"Wausau","s":"WI","lat":44.95979,"lon":-89.62728},{"c":"Cheyenne","s":"WY","lat":41.13998,"lon":-104.82025}];
-
-/* ---------- pure helpers ---------- */
-function havM(aLat, aLon, bLat, bLon) {
-  var R = 6371000, t = Math.PI / 180;
-  var dLat = (bLat - aLat) * t, dLon = (bLon - aLon) * t;
-  var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-          Math.cos(aLat * t) * Math.cos(bLat * t) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return 2 * R * Math.asin(Math.sqrt(s));
-}
-function seededRand(seed) { /* mulberry32 — deterministic for tests + stable sign jitter */
-  var a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    var t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/* Spawn safety: an ALLOWLIST. A place can only hold a Hawk if its OSM
-   tags name a public feature type from this list. Roads, rail, water,
-   houses and private land are never on it, so they can never be picked.
-   Hard exclusions are checked first and always win. */
-var EXCLUDE_AMENITY = { hospital:1, clinic:1, doctors:1, school:1, kindergarten:1, college:1, university:1, police:1, fire_station:1, prison:1, fuel:1, parking:1, nursing_home:1 };
-function featureKind(tags) {
-  if (!tags) return null;
-  if (tags.access === "private" || tags.private === "yes") return null;
-  if (tags.building === "residential" || tags.building === "house" || tags.building === "apartments") return null;
-  if (tags.landuse === "residential") return null;
-  if (tags.amenity && EXCLUDE_AMENITY[tags.amenity]) return null;
-  if (tags.leisure === "park" || tags.leisure === "common" || tags.leisure === "nature_reserve") return "park";
-  if (tags.amenity === "library") return "library";
-  if (tags.amenity === "place_of_worship") return "worship";
-  if (tags.amenity === "marketplace" || tags.amenity === "public_building" || tags.amenity === "townhall" ||
-      tags.amenity === "community_centre" || tags.amenity === "arts_centre") return "public";
-  if (tags.place === "square") return "square";
-  if (tags.highway === "trailhead") return "trailhead";
-  if (tags.tourism === "viewpoint") return "viewpoint";
-  if (tags.tourism) return "landmark";
-  if (tags.historic) return "landmark";
-  return null;
-}
-var UNCOMMON_KINDS = { landmark:1, trailhead:1, viewpoint:1 };
-
-function bandFor(d) {
-  if (d <= 45) return "catch";
-  if (d <= 110) return "warmer";
-  if (d <= 220) return "warm";
-  if (d <= 450) return "sign";
-  return "far";
-}
-var BAND_CLIP = { sign:"hunt-sign.mp3", warm:"hunt-warm.mp3", warmer:"hunt-warmer.mp3", catch:"hunt-hot.mp3" };
-var BAND_WORDS = {
-  far:   ["No sign yet", "Walk toward parks, the library, the square — that's where Hawks hide."],
-  sign:  ["🪶 A sign!", "A feather, a shadow — a Hawk is hiding near here."],
-  warm:  ["🪶 Getting warmer…", "The sign is stronger. Keep walking."],
-  warmer:["🪶🪶 Warmer still!", "He's close. Slow down and look around."],
-  catch: ["🦅 THERE HE IS!", "You found him. Tap to welcome him in."]
-};
-
-/* Pick up to 5 spawns from real features. opts:
-   { rng, golden (bool — near one of our 59 job cities),
-     night (bool), caughtIds (set-like object) } */
-function pickSpawns(features, player, opts) {
-  opts = opts || {};
-  var rng = opts.rng || Math.random;
-  var usable = [];
-  features.forEach(function (f) {
-    var d = havM(player.lat, player.lon, f.lat, f.lon);
-    if (d >= 120 && d <= 1400) usable.push({ f: f, d: d });
-  });
-  usable.sort(function (a, b) { return a.d - b.d; });
-  /* spread the picks: shuffle within distance order so repeat hunts vary */
-  var pool = usable.slice(0, 14);
-  for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
-  var commons = HAWKS.filter(function (h) { return h.rarity === "common"; });
-  var uncommon = HAWKS.filter(function (h) { return h.rarity === "uncommon"; });
-  function pickFrom(list) { return list[Math.floor(rng() * list.length)]; }
-  var spawns = [], usedFeat = {};
-  function addSpawn(u, hawk) {
-    var key = u.f.lat.toFixed(5) + "," + u.f.lon.toFixed(5);
-    if (usedFeat[key]) return false;
-    usedFeat[key] = 1;
-    var jr = seededRand(Math.floor(Math.abs(u.f.lat * 1e5) + Math.abs(u.f.lon * 1e5)));
-    var ang = jr() * Math.PI * 2, dist = 70 + jr() * 60; /* sign sits 70–130 m off the true spot */
-    var dLat = (dist * Math.cos(ang)) / 111320, dLon = (dist * Math.sin(ang)) / (111320 * Math.cos(u.f.lat * Math.PI / 180));
-    spawns.push({ hawk: hawk, lat: u.f.lat, lon: u.f.lon, kind: u.f.kind, place: u.f.name || "",
-                  signLat: u.f.lat + dLat, signLon: u.f.lon + dLon });
-    return true;
-  }
-  /* rare slots first: Golden near our cities, Lantern at night */
-  if (opts.golden && pool.length) { addSpawn(pool[0], HAWK_BY_ID.golden); }
-  if (opts.night && pool.length > 1) { addSpawn(pool[1], HAWK_BY_ID.lantern); }
-  for (var k = 0; k < pool.length && spawns.length < 5; k++) {
-    var u = pool[k];
-    var hawk = UNCOMMON_KINDS[u.f.kind] ? pickFrom(uncommon) : pickFrom(commons);
-    addSpawn(u, hawk);
-  }
-  return spawns;
-}
-
-/* Speed lock: hunting pauses above a brisk walk (3.5 m/s ≈ 12.6 km/h),
-   releases under 1.6 m/s. Median of the last 3 fixes so one GPS jump
-   can't lock or unlock the game by itself. */
-function makeSpeedWatch() {
-  var speeds = [], locked = false, last = null;
-  return {
-    update: function (fix) {
-      var sp = (typeof fix.speed === "number" && fix.speed >= 0) ? fix.speed : null;
-      if (sp === null && last) {
-        var dt = (fix.t - last.t) / 1000;
-        if (dt > 0.5) sp = havM(last.lat, last.lon, fix.lat, fix.lon) / dt;
-      }
-      last = fix;
-      if (sp !== null && isFinite(sp)) { speeds.push(sp); if (speeds.length > 3) speeds.shift(); }
-      if (speeds.length) {
-        var sorted = speeds.slice().sort(function (a, b) { return a - b; });
-        var med = sorted[Math.floor(sorted.length / 2)];
-        if (!locked && med > 3.5) locked = true;
-        else if (locked && med < 1.6) locked = false;
-      }
-      return locked;
-    },
-    isLocked: function () { return locked; },
-    reset: function () { speeds = []; locked = false; last = null; }
-  };
-}
-
-/* Roost + eggs — localStorage on the phone only. */
-var STORE_KEY = "hawkhunt-v1";
-function defaultState() {
-  return { caught: {}, eggs: [{ need: 500, got: 0 }], walked: 0, nextEggLong: true };
-}
-function loadState(store) {
-  try {
-    var raw = store.getItem(STORE_KEY);
-    if (!raw) return defaultState();
-    var s = JSON.parse(raw);
-    if (!s || typeof s !== "object" || !s.caught || !Array.isArray(s.eggs)) return defaultState();
-    return s;
-  } catch (e) { return defaultState(); }
-}
-function saveState(store, s) { try { store.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {} }
-/* addWalk: feed honest walking meters; returns array of hatched egg indexes */
-function addWalk(state, meters) {
-  if (!(meters > 0)) return [];
-  state.walked += meters;
-  var hatched = [];
-  state.eggs.forEach(function (egg, i) {
-    egg.got += meters;
-    if (egg.got >= egg.need) hatched.push(i);
-  });
-  return hatched;
-}
-function grantEgg(state) {
-  if (state.eggs.length >= 3) return null;
-  var egg = { need: state.nextEggLong ? 2000 : 500, got: 0 };
-  state.nextEggLong = !state.nextEggLong;
-  state.eggs.push(egg);
-  return egg;
-}
-function hatchInto(state, rng) {
-  var missing = HAWKS.filter(function (h) { return h.rarity !== "rare" && !state.caught[h.id]; });
-  var list = missing.length ? missing : HAWKS.filter(function (h) { return h.rarity !== "rare"; });
-  return list[Math.floor(rng() * list.length)];
-}
-
-window.HH = { HAWKS: HAWKS, HAWK_BY_ID: HAWK_BY_ID, CITIES: CITIES, havM: havM, seededRand: seededRand,
-  featureKind: featureKind, bandFor: bandFor, pickSpawns: pickSpawns, makeSpeedWatch: makeSpeedWatch,
-  loadState: loadState, saveState: saveState, addWalk: addWalk, grantEgg: grantEgg, hatchInto: hatchInto,
-  defaultState: defaultState };
-</script>
-<script>
-"use strict";
-/* ================= runtime (browser only) ================= */
+/* =====================================================================
+   DD JOB GO (v2) — pure game logic (no DOM in this block; the rig tests
+   this logic headlessly through window.HH).
+   v2 keeps the v1 hunt whole and adds FINDS: the DD Dog, Wild DD, the
+   Golden Boot, the Gold Crest, and door finds that open real pages —
+   plus YOUR HAWK (the first egg hatches a hawk that is yours alone),
+   and a TRAIL of where your finds happened.
+   ===================================================================== */
 (function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var store = window.localStorage;
-  var state = loadState(store);
-  var soundOn = true, hunting = false, watchId = null;
-  var map = null, youMark = null, signMarks = [];
-  var spawns = [], activeSpawn = null, lastBand = null, lastDist = null;
-  var speedWatch = makeSpeedWatch();
-  var lastFix = null, fetchCenter = null, fetching = false;
-  var audioQ = [], audioPlaying = false;
+  "use strict";
 
-  /* ---- DD's voice: one clip at a time, in order ---- */
-  function playClip(file) {
-    if (!soundOn || !file) return;
-    audioQ.push(file);
-    pumpAudio();
-  }
-  function pumpAudio() {
-    if (audioPlaying || !audioQ.length) return;
-    audioPlaying = true;
-    var a = new Audio(VOICE_DIR + audioQ.shift());
-    a.onended = a.onerror = function () { audioPlaying = false; pumpAudio(); };
-    var p = a.play(); if (p && p.catch) p.catch(function () { audioPlaying = false; pumpAudio(); });
-  }
+  /* ---- the Hawk family (Destin's Hawks; facts from ~/memory/topics/inventions-and-hawks.md) ---- */
+  var HUB = "/assets/site/hub/hawk.jpg";
+  var HAWKS = [
+    { id: "watch",   name: "Watch Hawk",      rarity: "common", art: HUB, line: "The one who watches. Whole-screen alerts that fix the problem, not just flag it.", intro: "hunt-hawk-watch.mp3" },
+    { id: "text",    name: "Text Hawk",       rarity: "common", art: HUB, line: "The texting Hawk. Design stage — its card says so, plain.", intro: "hunt-hawk-text.mp3", design: true },
+    { id: "bid",     name: "Bid Hawk",        rarity: "common", art: HUB, line: "The bid Hawk. Design stage — its card says so, plain.", intro: "hunt-hawk-bid.mp3", design: true },
+    { id: "statement", name: "Statement Hawk", rarity: "common", art: HUB, line: "Reads a bank statement and makes it plain — built on synthetic statements only.", intro: "hunt-hawk-statement.mp3" },
+    { id: "heir",    name: "Heir Hawk",       rarity: "common", art: HUB, line: "The helping Hawk — built to put unclaimed money back with the families it belongs to.", intro: "hunt-hawk-heir.mp3" },
+    { id: "light",   name: "Light Sense Hawk", rarity: "common", art: HUB, line: "The light Hawk — carries the Light Sense System idea.", intro: "hunt-hawk-light.mp3" },
+    { id: "covenant", name: "Covenant Hawk",  rarity: "common", art: HUB, line: "The covenant Hawk — already built local, synthetic-only.", intro: "hunt-hawk-covenant.mp3" },
+    { id: "email",   name: "Email Watchdog Hawk", rarity: "common", art: HUB, line: "The email watchdog — the block rides the bottom of every outward email.", intro: "hunt-hawk-email.mp3" },
+    { id: "spam",    name: "Spam Hawk",       rarity: "common", art: HUB, line: "The spam Hawk — spam goes to the case file first.", intro: "hunt-hawk-spam.mp3" },
+    { id: "golden",  name: "The Golden Hawk", rarity: "rare", art: HUB, line: "The rare one. It only ever hides near one of our 59 job cities.", intro: "hunt-hawk-golden.mp3" },
+    { id: "lantern", name: "The Lantern Hawk", rarity: "rare", art: HUB, line: "The night Hawk. Out only after dark — it carries the light.", intro: "hunt-hawk-lantern.mp3" },
+    { id: "storm",   name: "Storm Hawk",      rarity: "common", art: HUB, line: "The storm Hawk — flies when the weather turns.", intro: "hunt-hawk-storm.mp3" },
+    { id: "river",   name: "River Hawk",      rarity: "common", art: HUB, line: "The river Hawk — works the water and the banks.", intro: "hunt-hawk-river.mp3" },
+    { id: "ridge",   name: "Ridge Hawk",      rarity: "common", art: HUB, line: "The ridge Hawk — high ground, long view.", intro: "hunt-hawk-ridge.mp3" },
+    { id: "ember",   name: "Ember Hawk",      rarity: "common", art: HUB, line: "The ember Hawk — small fire, steady heat.", intro: "hunt-hawk-ember.mp3" }
+  ];
+  var HAWK_BY_ID = {}; HAWKS.forEach(function (h) { HAWK_BY_ID[h.id] = h; });
+  var COMMONS = HAWKS.filter(function (h) { return h.rarity === "common"; });
 
-  function setStatus(t) { $("huntStatus").textContent = t; }
+  /* ---- FINDS (v2): not Hawks — moments that join the shelf the same way ---- */
+  var FINDS = [
+    { id: "dog", name: "The DD Dog", kind: "meet", glyph: "🐕", art: "/assets/site/dog-hero.webp",
+      line: "The Network's own dog. You said hello — he rides with you now.",
+      clip: "hunt-dog.mp3", weight: 30, kinds: ["park", "landmark", "square", "trailhead", "viewpoint"] },
+    { id: "boot", name: "The Golden Boot", kind: "treasure", glyph: "🥾", art: "/assets/site/dd-rider-mark-white.png", gold: 1,
+      line: "A treasure of the Network — the boot that rides. Hidden near our cities, waiting.",
+      clip: "hunt-boot.mp3", weight: 14, nearCityOnly: true },
+    { id: "crest", name: "The Gold Crest", kind: "treasure", glyph: "🛡️", art: "/assets/site/dd-logo.webp", gold: 1,
+      line: "A treasure of the Network — the crest itself, out in the wild.",
+      clip: "hunt-crest.mp3", weight: 12, nearCityOnly: true },
+    { id: "wilddd", name: "Wild DD", kind: "meet", glyph: "🤠", art: "/assets/site/outfit-cowboy.webp",
+      line: "You met DD himself, out in the wild. The rarest meet on the hunt.",
+      clip: "hunt-wilddd.mp3", weight: 5 },
+    { id: "door", name: "A Door of the Network", kind: "door", glyph: "🚪", art: null,
+      line: "A door of the Network, standing open.",
+      clip: "hunt-door.mp3", weight: 16, nearCityOnly: true }
+  ];
+  var FIND_BY_ID = {}; FINDS.forEach(function (f) { FIND_BY_ID[f.id] = f; });
 
-  /* ---- Roost render ---- */
-  function renderRoost() {
-    var g = $("roostGrid"); g.innerHTML = "";
-    HAWKS.forEach(function (h) {
-      var got = state.caught[h.id];
-      var d = document.createElement("div");
-      d.className = "hawk-card" + (got ? " got" : "") + (h.rarity === "rare" ? " rare" : "") + (h.id === "golden" ? " golden" : "");
-      var html = '<img src="/assets/site/hub/hawk.jpg" alt="">' +
-        '<div class="hn">' + (got ? h.name : "❓ Not found yet") + '</div>' +
-        '<div class="hd">' + (got ? h.does : "Keep hunting — this Hawk is still out there.") + '</div>' +
-        '<span class="hs' + (h.status === "Design only" ? " design" : "") + '">' + h.status.toUpperCase() + (h.rarity === "rare" ? " · RARE" : h.rarity === "uncommon" ? " · UNCOMMON" : "") + '</span>';
-      if (got) html += '<div class="hc">In your Roost × ' + got.n + '</div><button type="button">🔊 HEAR DD</button>';
-      d.innerHTML = html;
-      if (got) d.querySelector("button").addEventListener("click", function () { playClip(h.clip); });
-      g.appendChild(d);
-    });
-  }
-  function renderEggs() {
-    var box = $("eggBox"); box.innerHTML = "";
-    if (!state.eggs.length) box.innerHTML = '<p class="note">No eggs right now. Catch a Hawk and DD hands you another.</p>';
-    state.eggs.forEach(function (egg, i) {
-      var pct = Math.min(100, Math.round(egg.got / egg.need * 100));
-      var d = document.createElement("div"); d.className = "egg";
-      d.innerHTML = '<span class="et">🥚 Egg ' + (i + 1) + '</span> — ' + Math.floor(egg.got) + ' of ' + egg.need + ' m walked' +
-        '<div class="meter"><div style="width:' + pct + '%"></div></div>';
-      box.appendChild(d);
-    });
-    $("walkTotal").textContent = state.walked ? ("Total walked with the hunt open: " + (state.walked / 1000).toFixed(2) + " km. Counted on this phone only.") : "";
-  }
-  function persist() { saveState(store, state); renderRoost(); renderEggs(); }
+  /* ---- the 59 real job cities (the SAME list the job doors were built from) ---- */
+  var CITIES = [
+    { c: "Anchorage", s: "AK", lat: 61.2181, lon: -149.9003 }, { c: "Fairbanks", s: "AK", lat: 64.8378, lon: -147.7164 },
+    { c: "Juneau", s: "AK", lat: 58.3019, lon: -134.4197 }, { c: "Birmingham", s: "AL", lat: 33.5207, lon: -86.8025 },
+    { c: "Huntsville", s: "AL", lat: 34.7304, lon: -86.5859 }, { c: "Mobile", s: "AL", lat: 30.6954, lon: -88.0399 },
+    { c: "Montgomery", s: "AL", lat: 32.3792, lon: -86.3077 }, { c: "Little Rock", s: "AR", lat: 34.7465, lon: -92.2896 },
+    { c: "Phoenix", s: "AZ", lat: 33.4484, lon: -112.0740 }, { c: "Tucson", s: "AZ", lat: 32.2217, lon: -110.9265 },
+    { c: "Bakersfield", s: "CA", lat: 35.3733, lon: -119.0187 }, { c: "Fresno", s: "CA", lat: 36.7378, lon: -119.7871 },
+    { c: "Long Beach", s: "CA", lat: 33.7701, lon: -118.1937 }, { c: "Los Angeles", s: "CA", lat: 34.0522, lon: -118.2437 },
+    { c: "Oakland", s: "CA", lat: 37.8044, lon: -122.2711 }, { c: "Sacramento", s: "CA", lat: 38.5816, lon: -121.4944 },
+    { c: "San Diego", s: "CA", lat: 32.7157, lon: -117.1611 }, { c: "San Jose", s: "CA", lat: 37.3387, lon: -121.8853 },
+    { c: "Denver", s: "CO", lat: 39.7392, lon: -104.9903 }, { c: "Jacksonville", s: "FL", lat: 30.3322, lon: -81.6557 },
+    { c: "Miami", s: "FL", lat: 25.7617, lon: -80.1918 }, { c: "Orlando", s: "FL", lat: 28.5455, lon: -81.3778 },
+    { c: "Tampa", s: "FL", lat: 27.9506, lon: -82.4572 }, { c: "Atlanta", s: "GA", lat: 33.7501, lon: -84.3885 },
+    { c: "Savannah", s: "GA", lat: 32.0835, lon: -81.0998 }, { c: "Honolulu", s: "HI", lat: 21.3099, lon: -157.8581 },
+    { c: "Chicago", s: "IL", lat: 41.8781, lon: -87.6298 }, { c: "Indianapolis", s: "IN", lat: 39.7684, lon: -86.1581 },
+    { c: "Louisville", s: "KY", lat: 38.2527, lon: -85.7585 }, { c: "Baton Rouge", s: "LA", lat: 30.4515, lon: -91.1871 },
+    { c: "New Orleans", s: "LA", lat: 29.9511, lon: -90.0715 }, { c: "Shreveport", s: "LA", lat: 32.5252, lon: -93.7502 },
+    { c: "Baltimore", s: "MD", lat: 39.2904, lon: -76.6122 }, { c: "Detroit", s: "MI", lat: 42.3314, lon: -83.0458 },
+    { c: "Kansas City", s: "MO", lat: 39.0997, lon: -94.5786 }, { c: "Jackson", s: "MS", lat: 32.2988, lon: -90.1848 },
+    { c: "Charlotte", s: "NC", lat: 35.2271, lon: -80.8431 }, { c: "Raleigh", s: "NC", lat: 35.7796, lon: -78.6382 },
+    { c: "Omaha", s: "NE", lat: 41.2565, lon: -95.9345 }, { c: "Las Vegas", s: "NV", lat: 36.1699, lon: -115.1398 },
+    { c: "Cincinnati", s: "OH", lat: 39.1031, lon: -84.5120 }, { c: "Cleveland", s: "OH", lat: 41.4993, lon: -81.6944 },
+    { c: "Columbus", s: "OH", lat: 39.9612, lon: -82.9988 }, { c: "Oklahoma City", s: "OK", lat: 35.4676, lon: -97.5164 },
+    { c: "Tulsa", s: "OK", lat: 36.1540, lon: -95.9928 }, { c: "Portland", s: "OR", lat: 45.5152, lon: -122.6784 },
+    { c: "Charleston", s: "SC", lat: 32.7765, lon: -79.9311 }, { c: "Chattanooga", s: "TN", lat: 35.0456, lon: -85.3097 },
+    { c: "Knoxville", s: "TN", lat: 35.9606, lon: -83.9207 }, { c: "Memphis", s: "TN", lat: 35.1495, lon: -90.0490 },
+    { c: "Morristown", s: "TN", lat: 36.2140, lon: -83.2950 }, { c: "Nashville", s: "TN", lat: 36.1627, lon: -86.7816 },
+    { c: "Beaumont", s: "TX", lat: 30.0802, lon: -94.1266 }, { c: "Corpus Christi", s: "TX", lat: 27.8006, lon: -97.3964 },
+    { c: "Dallas", s: "TX", lat: 32.7767, lon: -96.7970 }, { c: "Houston", s: "TX", lat: 29.7604, lon: -95.3698 },
+    { c: "Norfolk", s: "VA", lat: 36.8508, lon: -76.2859 }, { c: "Seattle", s: "WA", lat: 47.6062, lon: -122.3321 },
+    { c: "Cheyenne", s: "WY", lat: 41.1400, lon: -104.8202 }
+  ];
 
-  /* ---- Overpass: real public places near the player (open data) ---- */
-  function overpassQuery(lat, lon) {
-    var r = 1400;
-    var q = '[out:json][timeout:25];(' +
-      'node["leisure"~"^(park|common|nature_reserve)$"](around:' + r + ',' + lat + ',' + lon + ');' +
-      'way["leisure"~"^(park|common|nature_reserve)$"](around:' + r + ',' + lat + ',' + lon + ');' +
-      'node["amenity"~"^(library|place_of_worship|marketplace|public_building|townhall|community_centre|arts_centre)$"](around:' + r + ',' + lat + ',' + lon + ');' +
-      'node["tourism"](around:' + r + ',' + lat + ',' + lon + ');' +
-      'node["historic"](around:' + r + ',' + lat + ',' + lon + ');' +
-      'node["highway"="trailhead"](around:' + r + ',' + lat + ',' + lon + ');' +
-      'node["place"="square"](around:' + r + ',' + lat + ',' + lon + ');' +
-      ');out center 60;';
-    return q;
+  /* ---- city doors: real pages only. jobs-in city pages exist for exactly
+     these slugs (verified against the repo); stays pages exist for exactly
+     these slugs (verified against the repo). Anything else falls back to
+     the board hub — a door find NEVER names a page that isn't real. ---- */
+  var JOB_CITY_SLUGS = { "mobile-al": 1, "anchorage-ak": 1, "fairbanks-ak": 1, "juneau-ak": 1, "morristown-tn": 1, "knoxville-tn": 1, "chattanooga-tn": 1, "memphis-tn": 1, "nashville-tn": 1, "houston-tx": 1, "dallas-tx": 1, "beaumont-tx": 1, "corpus-christi-tx": 1, "norfolk-va": 1 };
+  var STAY_CITY_SLUGS = { "morristown-tn": 1, "knoxville-tn": 1, "chattanooga-tn": 1, "memphis-tn": 1, "nashville-tn": 1, "mobile-al": 1, "houston-tx": 1, "dallas-tx": 1, "beaumont-tx": 1, "norfolk-va": 1, "anchorage-ak": 1 };
+  function slugify(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+  function citySlug(city) { return slugify(city.c) + "-" + city.s.toLowerCase(); }
+  function doorLinks(city) {
+    var slug = citySlug(city);
+    return {
+      jobs: JOB_CITY_SLUGS[slug] ? "/jobs-in/" + slug + "/" : "/join/",
+      stays: STAY_CITY_SLUGS[slug] ? "/per-diem-stays/" + slug + "/" : "/per-diem-stays/"
+    };
   }
-  function fetchFeatures(lat, lon) {
-    var body = "data=" + encodeURIComponent(overpassQuery(lat, lon));
-    var heads = { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" };
-    return fetch("https://overpass-api.de/api/interpreter", { method: "POST", headers: heads, body: body })
-      .then(function (r) { if (!r.ok) throw new Error("overpass " + r.status); return r.json(); })
-      .catch(function () {
-        return fetch("https://overpass.kumi.systems/api/interpreter", { method: "POST", headers: heads, body: body })
-          .then(function (r) { if (!r.ok) throw new Error("overpass2 " + r.status); return r.json(); });
-      })
-      .then(function (j) {
-        var feats = [];
-        (j.elements || []).forEach(function (el) {
-          var la = el.lat, lo = el.lon;
-          if ((la === undefined || lo === undefined) && el.center) { la = el.center.lat; lo = el.center.lon; }
-          if (la === undefined || lo === undefined) return;
-          var kind = featureKind(el.tags || {});
-          if (!kind) return;
-          feats.push({ lat: la, lon: lo, kind: kind, name: (el.tags && el.tags.name) || "" });
-        });
-        return feats;
-      });
-  }
-
   function nearestCity(lat, lon) {
     var best = null, bd = 1e18;
-    CITIES.forEach(function (c) { var d = havM(lat, lon, c.lat, c.lon); if (d < bd) { bd = d; best = c; } });
+    CITIES.forEach(function (ct) { var d = havM(lat, lon, ct.lat, ct.lon); if (d < bd) { bd = d; best = ct; } });
     return { city: best, d: bd };
   }
-  function isNight() { var h = new Date().getHours(); return h >= 19 || h < 6; }
 
-  function refreshSpawns(lat, lon, forceSayNone) {
-    if (fetching) return;
-    fetching = true;
+  /* ---- place safety: strict ALLOWLIST of public-place feature kinds.
+     Anything not plainly a public place is refused — houses, schools,
+     roads, water, private anything. This is the safety core of the game. */
+  var ALLOWED = {
+    park: 1, library: 1, museum: 1, square: 1, viewpoint: 1, landmark: 1,
+    worship: 1, townhall: 1, community: 1, market: 1, trailhead: 1, garden: 1
+  };
+  var BAD_ACCESS = { "private": 1, "no": 1, "customers": 1, "permit": 1, "destination": 1 };
+  function featureKind(tags) {
+    if (!tags) return null;
+    if (tags.highway || tags.railway || tags.waterway) return null;
+    if (tags.building === "house" || tags.building === "apartments" || tags.building === "residential") return null;
+    if (tags.landuse === "residential" || tags.landuse === "private") return null;
+    if (tags.access && BAD_ACCESS[tags.access]) return null;
+    if (tags.leisure === "park" || tags.leisure === "common") return "park";
+    if (tags.leisure === "garden") return "garden";
+    if (tags.leisure === "nature_reserve") return "trailhead";
+    if (tags.amenity === "library") return "library";
+    if (tags.amenity === "place_of_worship") return "worship";
+    if (tags.amenity === "townhall") return "townhall";
+    if (tags.amenity === "community_centre") return "community";
+    if (tags.amenity === "marketplace") return "market";
+    if (tags.tourism === "museum") return "museum";
+    if (tags.tourism === "viewpoint") return "viewpoint";
+    if (tags.tourism === "attraction") return "landmark";
+    if (tags.historic) return "landmark";
+    if (tags.boundary === "national_park") return "park";
+    if (tags.place === "square") return "square";
+    return null;
+  }
+  function osmFeaturesToPlaces(elements) {
+    var out = [];
+    (elements || []).forEach(function (el) {
+      var lat = el.lat, lon = el.lon;
+      if ((lat === undefined || lon === undefined) && el.center) { lat = el.center.lat; lon = el.center.lon; }
+      if (lat === undefined || lon === undefined) return;
+      var kind = featureKind(el.tags || {});
+      if (!kind) return;
+      out.push({ lat: lat, lon: lon, kind: kind, name: (el.tags && el.tags.name) || "" });
+    });
+    return out;
+  }
+
+  /* ---- distance ---- */
+  function havM(lat1, lon1, lat2, lon2) {
+    var t = Math.PI / 180, dLat = (lat2 - lat1) * t, dLon = (lon2 - lon1) * t;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * 6371000 * Math.asin(Math.sqrt(s));
+  }
+  function offsetM(lat, lon, northM, eastM) {
+    return {
+      lat: lat + northM / 111320,
+      lon: lon + eastM / (111320 * Math.cos(lat * Math.PI / 180))
+    };
+  }
+  function seededRand(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---- spawning: Hawks hide ON real allowlisted features 120–1400m out.
+     The SIGN the hunter follows sits 70–130m off the true spot, on purpose:
+     the sign must never be able to walk anyone onto private land or into a
+     road. The catch unlocks at 45m of the TRUE spot — and every true spot
+     is an allowlisted public place. ---- */
+  var SPAWN_MIN = 120, SPAWN_MAX = 1400, CATCH_M = 45;
+  function pickSpawns(features, player, opts) {
+    opts = opts || {};
+    var rng = opts.rng || Math.random;
+    var pool = (features || []).map(function (f) {
+      return { f: f, d: havM(player.lat, player.lon, f.lat, f.lon) };
+    }).filter(function (x) { return x.d >= SPAWN_MIN && x.d <= SPAWN_MAX; })
+      .sort(function (a, b) { return a.d - b.d; }).slice(0, 14);
+    if (!pool.length) return [];
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+    var count = Math.min(pool.length, 3 + Math.floor(rng() * 3)); /* 3–5 */
+    var out = [];
+    for (var k = 0; k < count; k++) {
+      var feat = pool[k].f, hawk;
+      if (k === 0 && opts.golden) hawk = HAWK_BY_ID.golden;
+      else if (k === 1 && opts.night) hawk = HAWK_BY_ID.lantern;
+      else hawk = COMMONS[Math.floor(rng() * COMMONS.length)];
+      var ang = rng() * Math.PI * 2, off = 70 + rng() * 60;
+      var sp = offsetM(feat.lat, feat.lon, Math.sin(ang) * off, Math.cos(ang) * off);
+      out.push({ hawk: hawk, lat: feat.lat, lon: feat.lon, signLat: sp.lat, signLon: sp.lon, place: feat.name || "", kind: feat.kind });
+    }
+    return out;
+  }
+
+  /* ---- FINDS spawning: same ring, same sign offset, never on a feature a
+     Hawk already holds. Odds per find roll: dog ~30%, boot ~14%, crest
+     ~12%, door ~16% (cities only), Wild DD ~5% — any single roll can also
+     come up empty; 0–3 finds ride alongside the Hawks. ---- */
+  function pickFinds(features, player, opts) {
+    opts = opts || {};
+    var rng = opts.rng || Math.random;
+    var used = opts.usedKeys || {};
+    var pool = (features || []).filter(function (f) {
+      var d = havM(player.lat, player.lon, f.lat, f.lon);
+      if (d < SPAWN_MIN || d > SPAWN_MAX) return false;
+      return !used[f.lat.toFixed(5) + "," + f.lon.toFixed(5)];
+    }).sort(function (a, b) { return havM(player.lat, player.lon, a.lat, a.lon) - havM(player.lat, player.lon, b.lat, b.lon); }).slice(0, 14);
+    if (!pool.length) return [];
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(rng() * (i + 1)); var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+    var want = 1 + Math.floor(rng() * 3); /* 1–3 */
+    var out = [], pi = 0;
+    FINDS.forEach(function (fd) {
+      if (out.length >= want || pi >= pool.length) return;
+      if (fd.nearCityOnly && !opts.nearCity) return;
+      if (rng() * 100 >= fd.weight) return;
+      var feat = null;
+      while (pi < pool.length) {
+        var cand = pool[pi++];
+        if (!fd.kinds || fd.kinds.indexOf(cand.kind) >= 0) { feat = cand; break; }
+      }
+      if (!feat) return;
+      var ang = rng() * Math.PI * 2, off = 70 + rng() * 60;
+      var sp = offsetM(feat.lat, feat.lon, Math.sin(ang) * off, Math.cos(ang) * off);
+      var item = { find: fd, lat: feat.lat, lon: feat.lon, signLat: sp.lat, signLon: sp.lon, place: feat.name || "", kind: feat.kind };
+      if (fd.id === "door" && opts.city) {
+        var links = doorLinks(opts.city);
+        var which = rng() < 0.5 ? "jobs" : "stays";
+        item.doorKind = which;
+        item.doorUrl = links[which];
+        item.doorCity = opts.city;
+      }
+      out.push(item);
+    });
+    return out;
+  }
+
+  /* ---- sign bands: words only, NEVER an exact distance ---- */
+  function bandFor(d) {
+    if (d <= CATCH_M) return "catch";
+    if (d <= 110) return "warmer";
+    if (d <= 220) return "warm";
+    if (d <= 450) return "sign";
+    return "far";
+  }
+  var BAND_WORDS = {
+    far: "👣 No sign yet — keep walking",
+    sign: "✦ A sign… something's out there",
+    warm: "✦✦ The sign is growing",
+    warmer: "✦✦✦ Strong sign — you're close",
+    "catch": "🎯 THERE — right here!"
+  };
+  var BAND_DOTS = { far: "●○○○", sign: "●●○○", warm: "●●●○", warmer: "●●●●", "catch": "🎯" };
+  function nearbyList(targets, lat, lon) {
+    return (targets || []).map(function (t) {
+      var d = havM(lat, lon, t.lat, t.lon);
+      return { label: t.hawk ? t.hawk.name : t.find.name, isFind: !t.hawk, d: d, band: BAND_DOTS[bandFor(d)] };
+    }).sort(function (a, b) { return a.d - b.d; }).slice(0, 4);
+  }
+
+  /* ---- the catch ring: a shrinking ring, a gold target ring. Stop it
+     inside the gold and the catch lands. Pure timing math — testable. ---- */
+  var RING_PERIOD = 1700; /* ms per shrink */
+  function ringScaleAt(ms, period) {
+    var p = (ms % period) / period;
+    return 1 - p * 0.88; /* 1.00 → 0.12 */
+  }
+  function ringThrow(scale) {
+    if (scale >= 0.34 && scale <= 0.46) return "great";
+    if (scale >= 0.26 && scale <= 0.54) return "good";
+    return "miss";
+  }
+
+  /* ---- speed watch: locks at driving speed, releases when parked.
+     Uses the GPS speed when the phone gives one; otherwise works it out
+     from the fixes. Median of the last 3 readings, so one wild GPS jump
+     can never lock the hunt by itself. ---- */
+  function makeSpeedWatch() {
+    var speeds = [], locked = false, prev = null;
+    function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }); return s[Math.floor(s.length / 2)]; }
+    return {
+      update: function (fix) {
+        var sp = (fix.speed !== null && fix.speed !== undefined && fix.speed >= 0) ? fix.speed : null;
+        if (sp === null && prev) {
+          var dt = (fix.t - prev.t) / 1000;
+          if (dt > 0.2) sp = havM(prev.lat, prev.lon, fix.lat, fix.lon) / dt;
+        }
+        prev = fix;
+        if (sp === null) return locked;
+        speeds.push(sp); if (speeds.length > 3) speeds.shift();
+        if (speeds.length >= 3) {
+          var m = median(speeds);
+          if (!locked && m > 8) locked = true;        /* ~18 mph sustained */
+          else if (locked && m < 1.6) locked = false; /* parked / walking */
+        }
+        return locked;
+      },
+      isLocked: function () { return locked; },
+      reset: function () { speeds = []; locked = false; prev = null; }
+    };
+  }
+
+  /* ---- the save (phone-local; v1 saves migrate — nothing is wiped) ---- */
+  var STORE_KEY = "hawkhunt-v1";
+  function defaultState() {
+    return { caught: {}, eggs: [{ need: 500, got: 0 }], walked: 0, nextEggLong: false, finds: {}, doors: {}, trail: [], yourHawk: null };
+  }
+  function loadState(store) {
+    try {
+      var raw = store.getItem(STORE_KEY);
+      if (!raw) return defaultState();
+      var s = JSON.parse(raw), d = defaultState();
+      if (!s || typeof s !== "object") return d;
+      if (s.caught && typeof s.caught === "object") d.caught = s.caught;
+      if (Array.isArray(s.eggs)) d.eggs = s.eggs.filter(function (e) { return e && e.need > 0 && !e.done; });
+      if (typeof s.walked === "number" && s.walked >= 0) d.walked = s.walked;
+      if (typeof s.nextEggLong === "boolean") d.nextEggLong = s.nextEggLong;
+      if (s.finds && typeof s.finds === "object") d.finds = s.finds;
+      if (s.doors && typeof s.doors === "object") d.doors = s.doors;
+      if (Array.isArray(s.trail)) d.trail = s.trail.slice(-60);
+      if (s.yourHawk && typeof s.yourHawk === "object" && typeof s.yourHawk.walked === "number") d.yourHawk = s.yourHawk;
+      return d;
+    } catch (e) { return defaultState(); }
+  }
+  function saveState(store, s) { try { store.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) {} }
+  function addWalk(s, meters) {
+    s.walked += meters;
+    var hatched = [];
+    s.eggs.forEach(function (e) {
+      if (e.done) return;
+      e.got += meters;
+      if (e.got >= e.need) { e.done = true; hatched.push(e); }
+    });
+    return hatched;
+  }
+  function grantEgg(s) {
+    if (s.eggs.length >= 3) return null;
+    var egg = { need: s.nextEggLong ? 500 : 2000, got: 0 };
+    s.nextEggLong = !s.nextEggLong;
+    s.eggs.push(egg);
+    return egg;
+  }
+  function hatchInto(s, rng) {
+    var h = COMMONS[Math.floor((rng || Math.random)() * COMMONS.length)];
+    if (!s.caught[h.id]) s.caught[h.id] = { n: 0, first: Date.now() };
+    s.caught[h.id].n++;
+    return h;
+  }
+  /* ---- YOUR HAWK: born from the FIRST hatched egg, yours alone ---- */
+  var YH_STAGES = [
+    { key: "chick", name: "a chick", min: 0 },
+    { key: "young", name: "a young Hawk", min: 1000 },
+    { key: "full", name: "a full-grown Hawk", min: 5000 }
+  ];
+  function yourHawkStage(walked) {
+    var st = YH_STAGES[0];
+    YH_STAGES.forEach(function (x) { if (walked >= x.min) st = x; });
+    return st.key;
+  }
+  function yourHawkStageName(key) {
+    for (var i = 0; i < YH_STAGES.length; i++) if (YH_STAGES[i].key === key) return YH_STAGES[i].name;
+    return YH_STAGES[0].name;
+  }
+  function growYourHawk(s, meters) {
+    if (!s.yourHawk) return false;
+    var before = yourHawkStage(s.yourHawk.walked);
+    s.yourHawk.walked += meters;
+    return yourHawkStage(s.yourHawk.walked) !== before;
+  }
+  function addTrail(s, mark) { s.trail.push(mark); if (s.trail.length > 60) s.trail = s.trail.slice(-60); }
+
+  window.HH = {
+    HAWKS: HAWKS, HAWK_BY_ID: HAWK_BY_ID, FINDS: FINDS, FIND_BY_ID: FIND_BY_ID, CITIES: CITIES,
+    featureKind: featureKind, osmFeaturesToPlaces: osmFeaturesToPlaces,
+    havM: havM, offsetM: offsetM, seededRand: seededRand,
+    pickSpawns: pickSpawns, pickFinds: pickFinds, bandFor: bandFor, BAND_WORDS: BAND_WORDS,
+    nearbyList: nearbyList, doorLinks: doorLinks, nearestCity: nearestCity,
+    ringScaleAt: ringScaleAt, ringThrow: ringThrow, RING_PERIOD: RING_PERIOD,
+    makeSpeedWatch: makeSpeedWatch,
+    defaultState: defaultState, loadState: loadState, saveState: saveState,
+    addWalk: addWalk, grantEgg: grantEgg, hatchInto: hatchInto,
+    yourHawkStage: yourHawkStage, yourHawkStageName: yourHawkStageName, growYourHawk: growYourHawk, addTrail: addTrail,
+    CATCH_M: CATCH_M
+  };
+})();
+</script>
+<script>
+/* ================= DD JOB GO (v2) — runtime (DOM) ================= */
+(function () {
+  "use strict";
+  var HH = window.HH;
+  var HAWKS = HH.HAWKS, HAWK_BY_ID = HH.HAWK_BY_ID, FIND_BY_ID = HH.FIND_BY_ID;
+  var $ = function (id) { return document.getElementById(id); };
+  var store = window.localStorage;
+  var state = HH.loadState(store);
+
+  /* ---- DD's voice ---- */
+  var voiceOn = true, clipAudio = null, speaking = null;
+  function playClip(file) {
+    if (!voiceOn || !file) return;
+    try {
+      if (clipAudio) { clipAudio.pause(); }
+      clipAudio = new Audio("/ddchat/voice/" + file);
+      clipAudio.play().catch(function () {});
+    } catch (e) {}
+  }
+  function ddSay(text) {
+    var b = $("ddBubble");
+    if (b) b.textContent = text;
+    if (!voiceOn || !("speechSynthesis" in window)) return;
+    try {
+      if (speaking) speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.02; u.pitch = 0.82;
+      var vs = speechSynthesis.getVoices();
+      for (var i = 0; i < vs.length; i++) {
+        if (/en[-_]US/i.test(vs[i].lang) && /male|david|daniel|guy|christopher/i.test(vs[i].name)) { u.voice = vs[i]; break; }
+      }
+      speaking = u;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  if ("speechSynthesis" in window) { try { speechSynthesis.getVoices(); } catch (e) {} }
+
+  function persist() { HH.saveState(store, state); renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail(); renderParty(); }
+  function setStatus(t) { $("huntStatus").textContent = t; }
+
+  /* ---- the Roost ---- */
+  function renderRoost() {
+    var grid = $("roostGrid"); grid.innerHTML = "";
+    var total = 0;
+    HAWKS.forEach(function (h) {
+      var c = state.caught[h.id]; if (c) total += c.n;
+      var d = document.createElement("div");
+      d.className = "hawk-card" + (c ? " got" : "") + (h.rarity === "rare" ? " rare" : "");
+      d.innerHTML = '<img src="' + h.art + '" alt="">' +
+        '<div class="hn">' + h.name + "</div>" +
+        '<div class="hd">' + (c ? h.line : "Not found yet. It's out there, hiding at a real place.") + "</div>" +
+        '<span class="hs' + (h.design ? " design" : "") + '">' + (h.rarity === "rare" ? "RARE" : (h.design ? "DESIGN STAGE" : "ON THE HUNT")) + "</span>" +
+        (c ? '<div class="hc">In your Roost × ' + c.n + "</div>" : "");
+      grid.appendChild(d);
+    });
+    var kinds = Object.keys(state.caught).length;
+    $("roostCount").textContent = total ? ("You've brought home " + total + " — " + kinds + " of " + HAWKS.length + " kinds.") : "";
+  }
+
+  /* ---- the Finds shelf ---- */
+  function renderFinds() {
+    var grid = $("findsGrid"); if (!grid) return;
+    grid.innerHTML = "";
+    HH.FINDS.forEach(function (f) {
+      var n = state.finds[f.id] || 0;
+      var d = document.createElement("div");
+      d.className = "hawk-card" + (n ? " got" : "");
+      var art = f.art ? '<img src="' + f.art + '" alt=""' + (f.gold ? ' class="goldimg treasure"' : "") + ">" :
+        '<div class="glyphart">' + f.glyph + "</div>";
+      var sub = n ? f.line : "Not met yet. It's out there.";
+      if (f.id === "door" && (state.doors.jobs || state.doors.stays)) {
+        sub = "Doors opened so far — crew board × " + (state.doors.jobs || 0) + ", Per Diem Stays × " + (state.doors.stays || 0) + ".";
+      }
+      d.innerHTML = art +
+        '<div class="hn">' + f.glyph + " " + f.name + "</div>" +
+        '<div class="hd">' + sub + "</div>" +
+        '<span class="hs' + (f.kind === "treasure" ? "" : " design") + '">' + (f.kind === "treasure" ? "TREASURE" : (f.kind === "door" ? "OPENS A REAL DOOR" : "A MEET")) + "</span>" +
+        (n ? '<div class="hc">Found × ' + n + "</div>" : "");
+      grid.appendChild(d);
+    });
+  }
+
+  /* ---- Eggs ---- */
+  function renderEggs() {
+    var box = $("eggsBox");
+    if (!state.eggs.filter(function (e) { return !e.done; }).length) { box.innerHTML = '<p class="note">No eggs right now. Your next catch brings one.</p>'; return; }
+    box.innerHTML = "";
+    state.eggs.filter(function (e) { return !e.done; }).forEach(function (e) {
+      var pct = Math.min(100, Math.round(e.got / e.need * 100));
+      var d = document.createElement("div");
+      d.className = "egg";
+      d.innerHTML = '<span class="et">🥚 Hawk Egg</span> <span class="pill">' + Math.floor(e.got) + " / " + e.need + " m walked</span>" +
+        '<div class="meter"><div style="width:' + pct + '%"></div></div>' +
+        '<p class="note" style="margin:2px 0 0">Hatches on its own when the walking is done.</p>';
+      box.appendChild(d);
+    });
+  }
+
+  /* ---- Your Hawk ---- */
+  function renderYourHawk() {
+    var box = $("yourHawkBox"); if (!box) return;
+    var yh = state.yourHawk;
+    if (!yh) return; /* the intro copy in the HTML stands until he's born */
+    var stage = HH.yourHawkStage(yh.walked), stageName = HH.yourHawkStageName(stage);
+    var next = stage === "chick" ? 1000 : (stage === "young" ? 5000 : null);
+    var nameHtml = yh.name ?
+      '<div class="yh-name">💛 ' + yh.name + "</div>" :
+      '<div class="yh-name">💛 Your Hawk is here.</div>' +
+      '<p style="margin:4px 0">He\'s yours alone — no other hunter has him. Give him his name:</p>' +
+      '<input class="namein" id="yhName" maxlength="24" placeholder="Name your Hawk">' +
+      '<button type="button" class="bigbtn" id="yhNameBtn">💛 THAT\'S HIS NAME</button>';
+    box.innerHTML = '<div class="yh-wrap">' +
+      '<div class="yh-figbox ' + stage + '"><img src="/assets/site/hub/hawk.jpg" alt="Your Hawk"><div class="ys">' + stageName.toUpperCase() + "</div></div>" +
+      '<div class="yh-main">' + nameHtml +
+      '<p style="margin:4px 0">Walked together: <strong>' + Math.floor(yh.walked) + " m</strong>" +
+      (next ? " — " + (next - Math.floor(yh.walked)) + " m more and he grows." : " — full-grown, and still walking with you.") + "</p>" +
+      '<p class="note" style="margin:2px 0 0">He rides your hunt screen every time you hunt.</p></div></div>';
+    var btn = $("yhNameBtn");
+    if (btn) btn.addEventListener("click", function () {
+      var v = ($("yhName").value || "").trim();
+      if (!v) { ddSay("Give him a name first — any name you like."); return; }
+      state.yourHawk.name = v;
+      persist();
+      playClip("hunt-yourhawk.mp3");
+      ddSay(v + ". That's his name. He rides with you from here on.");
+      setStatus("💛 " + v + " — your Hawk, yours alone.");
+    });
+  }
+
+  /* ---- the party chips on the hunt screen ---- */
+  function renderParty() {
+    var row = $("partyRow"); if (!row) return;
+    var html = "";
+    if (state.yourHawk) {
+      var st = HH.yourHawkStage(state.yourHawk.walked);
+      html += '<span class="party-chip"><img src="/assets/site/hub/hawk.jpg" alt="">' + (state.yourHawk.name ? state.yourHawk.name : "Your Hawk") + " · " + HH.yourHawkStageName(st) + "</span>";
+    }
+    if (state.finds.dog) html += '<span class="party-chip dog"><img src="/assets/site/dog-hero.webp" alt="">The DD Dog rides along</span>';
+    row.innerHTML = html;
+  }
+
+  /* ---- the Trail ---- */
+  var trailMap = null, trailLayer = null;
+  function renderTrail() {
+    var list = $("trailList"); if (!list) return;
+    if (!state.trail.length) { list.innerHTML = '<p class="note">No marks yet. Your first find starts the trail.</p>'; $("trailMap").style.display = "none"; return; }
+    list.innerHTML = "";
+    state.trail.slice().reverse().forEach(function (m) {
+      var d = document.createElement("div");
+      d.className = "trail-item";
+      var when = new Date(m.t).toLocaleDateString([], { month: "short", day: "numeric" });
+      d.innerHTML = "<strong>" + m.name + '</strong> <span class="tp">— ' + (m.place ? m.place + " · " : "") + when + "</span>";
+      list.appendChild(d);
+    });
+    if (window.L) {
+      $("trailMap").style.display = "block";
+      if (!trailMap) {
+        trailMap = L.map("trailMap", { scrollWheelZoom: false }).setView([state.trail[0].lat, state.trail[0].lon], 12);
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(trailMap);
+        trailLayer = L.layerGroup().addTo(trailMap);
+        setTimeout(function () { trailMap.invalidateSize(); }, 60);
+      }
+      trailLayer.clearLayers();
+      var pts = [];
+      state.trail.forEach(function (m) {
+        pts.push([m.lat, m.lon]);
+        L.marker([m.lat, m.lon]).addTo(trailLayer).bindPopup("<strong>" + m.name + "</strong>" + (m.place ? "<br>" + m.place : ""));
+      });
+      if (pts.length === 1) trailMap.setView(pts[0], 14);
+      else trailMap.fitBounds(pts, { padding: [24, 24] });
+    }
+  }
+
+  /* ---- the hunt ---- */
+  var map = null, youMark = null, signLayer = null, watchId = null;
+  var spawns = [], findSpawns = [], hunting = false;
+  var lastFix = null, fetchCenter = null, lastBand = null, lastDist = null;
+  var speedWatch = HH.makeSpeedWatch(), wasLocked = false;
+  var followMode = true, lastHeadingShown = null, compassHeading = null;
+  var framedOnce = false, skipKey = null;
+  /* ---- camera-first: the camera is the whole game ---- */
+  var worldStream = null, camOn = false, lastCourse = null;
+  function bearingDeg(lat1, lon1, lat2, lon2) {
+    var t = Math.PI / 180;
+    var y = Math.sin((lon2 - lon1) * t) * Math.cos(lat2 * t);
+    var x = Math.cos(lat1 * t) * Math.sin(lat2 * t) - Math.sin(lat1 * t) * Math.cos(lat2 * t) * Math.cos((lon2 - lon1) * t);
+    return (Math.atan2(y, x) / t + 360) % 360;
+  }
+  function compassPoint(deg) {
+    var pts = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return pts[Math.round(deg / 45) % 8];
+  }
+  function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camDenied(); return; }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .then(function (stream) {
+        if (!hunting) { stream.getTracks().forEach(function (x) { x.stop(); }); return; }
+        worldStream = stream; camOn = true;
+        $("worldVideo").srcObject = stream;
+        $("worldView").classList.add("cam-on");
+        $("camNote").style.display = "none";
+        if (map) {
+          try { map.dragging.disable(); map.scrollWheelZoom.disable(); } catch (e) {}
+          followMode = true;
+          setTimeout(function () { map.invalidateSize(); if (lastFix) map.setView([lastFix.lat, lastFix.lon], 16); }, 80);
+        }
+        ddSay("Camera's live — you're in the world now. Follow the blue line.");
+        updateGuidance();
+      })
+      .catch(function () { camDenied(); });
+  }
+  function camDenied() {
+    camOn = false;
+    $("worldView").classList.remove("cam-on");
+    var n = $("camNote");
+    n.innerHTML = "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
+    n.style.display = "block";
+    var b = $("camRetry");
+    if (b) b.addEventListener("click", startCamera);
+    ddSay("Your camera didn't open, so the map is your game screen. The hunt works the same.");
+  }
+  function stopCamera() {
+    if (worldStream) { worldStream.getTracks().forEach(function (x) { x.stop(); }); worldStream = null; }
+    camOn = false;
+    var v = $("worldVideo"); if (v) v.srcObject = null;
+    $("worldView").classList.remove("cam-on");
+    $("pathSvg").classList.remove("on");
+    $("dirArrow").style.display = "none";
+  }
+  /* the blue line + the arrow: drawn from REAL bearing + REAL heading.
+     No heading available → the line runs straight and the chip names the
+     compass direction instead of pretending to know which way you face. */
+  function updateGuidance() {
+    var svg = $("pathSvg"), arrow = $("dirArrow");
+    if (!camOn || !lastFix || $("catchStage").style.display === "block") { svg.classList.remove("on"); arrow.style.display = "none"; return; }
+    var near = nearestTarget();
+    if (!near) { svg.classList.remove("on"); arrow.style.display = "none"; return; }
+    var band = HH.bandFor(near.d);
+    if (band === "catch") { svg.classList.remove("on"); arrow.style.display = "none"; return; }
+    var brg = bearingDeg(lastFix.lat, lastFix.lon, near.t.lat, near.t.lon);
+    var heading = (compassHeading !== null && compassHeading !== undefined) ? compassHeading :
+      ((lastFix.heading !== null && lastFix.heading !== undefined) ? lastFix.heading : lastCourse);
+    var rel = null;
+    if (heading !== null && heading !== undefined && !isNaN(heading)) rel = ((brg - heading + 540) % 360) - 180;
+    var endX = rel === null ? 50 : 50 + Math.max(-65, Math.min(65, rel)) * 0.52;
+    var d = "M 50 100 C " + (50 + (endX - 50) * 0.25).toFixed(1) + " 76, " + endX.toFixed(1) + " 60, " + endX.toFixed(1) + " 38";
+    $("pathLine").setAttribute("d", d);
+    $("pathGlow").setAttribute("d", d);
+    svg.classList.add("on");
+    arrow.style.display = "block";
+    var glyph = $("dirArrowGlyph"), txt = $("dirArrowTxt");
+    if (rel === null) {
+      glyph.textContent = "🧭";
+      glyph.style.transform = "none";
+      txt.textContent = "Head " + compassPoint(brg);
+    } else {
+      glyph.textContent = "➤";
+      glyph.style.transform = "rotate(" + (rel - 90) + "deg)";
+      txt.textContent = Math.abs(rel) > 150 ? "Turn around" : "This way";
+    }
+  }
+
+  var BAND_CLIP = { sign: "hunt-sign.mp3", warm: "hunt-warm.mp3", warmer: "hunt-warmer.mp3", "catch": "hunt-catch.mp3" };
+
+  function allTargets() {
+    var t = [];
+    spawns.forEach(function (s) { t.push({ type: "hawk", hawk: s.hawk, lat: s.lat, lon: s.lon, signLat: s.signLat, signLon: s.signLon, place: s.place, raw: s }); });
+    findSpawns.forEach(function (s) { t.push({ type: "find", find: s.find, lat: s.lat, lon: s.lon, signLat: s.signLat, signLon: s.signLon, place: s.place, doorKind: s.doorKind, doorUrl: s.doorUrl, doorCity: s.doorCity, raw: s }); });
+    return t;
+  }
+  function nearestTarget() {
+    if (!lastFix) return null;
+    var best = null, bd = 1e18;
+    allTargets().forEach(function (t) {
+      var d = HH.havM(lastFix.lat, lastFix.lon, t.lat, t.lon);
+      if (d < bd) { bd = d; best = t; }
+    });
+    return best ? { t: best, d: bd } : null;
+  }
+
+  /* ---- fetch real public places around a point (OpenStreetMap Overpass) ---- */
+  function fetchFeatures(lat, lon) {
+    var q = '[out:json][timeout:20];(' +
+      'node["leisure"~"park|common|garden|nature_reserve"](around:1500,' + lat + "," + lon + ");" +
+      'way["leisure"~"park|common|garden|nature_reserve"](around:1500,' + lat + "," + lon + ");" +
+      'node["amenity"~"library|place_of_worship|townhall|community_centre|marketplace"](around:1500,' + lat + "," + lon + ");" +
+      'way["amenity"~"library|place_of_worship|townhall|community_centre|marketplace"](around:1500,' + lat + "," + lon + ");" +
+      'node["tourism"~"museum|viewpoint|attraction"](around:1500,' + lat + "," + lon + ");" +
+      'way["tourism"~"museum|viewpoint|attraction"](around:1500,' + lat + "," + lon + ");" +
+      'node["historic"](around:1500,' + lat + "," + lon + ");" +
+      'way["historic"](around:1500,' + lat + "," + lon + ");" +
+      'node["place"="square"](around:1500,' + lat + "," + lon + ");" +
+      ");out center 120;";
+    return fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "data=" + encodeURIComponent(q)
+    }).then(function (r) { if (!r.ok) throw new Error("overpass " + r.status); return r.json(); })
+      .then(function (j) { return HH.osmFeaturesToPlaces(j.elements || []); });
+  }
+
+  function refreshSpawns(lat, lon) {
     fetchFeatures(lat, lon).then(function (feats) {
-      fetching = false; fetchCenter = { lat: lat, lon: lon };
-      var nc = nearestCity(lat, lon);
-      var opts = { golden: nc.d <= 2500, night: isNight(), rng: Math.random };
-      var fresh = pickSpawns(feats, { lat: lat, lon: lon }, opts);
-      if (!fresh.length) {
-        if (forceSayNone) { setStatus("No public places near here for a Hawk to hide. Head toward a park, a library, or the square."); playClip("hunt-nofeatures.mp3"); }
+      fetchCenter = { lat: lat, lon: lon };
+      var hr = new Date().getHours();
+      var nc = HH.nearestCity(lat, lon);
+      var fresh = HH.pickSpawns(feats, { lat: lat, lon: lon },
+        { rng: Math.random, golden: nc.d <= 2500, night: hr >= 19 || hr < 6 });
+      if (!fresh.length && !spawns.length) {
+        setStatus("No public places showed up close by — the hunt needs a park, a library, a landmark or the square within a walk. Move toward town and the signs will come.");
+        ddSay("No signs around here. Head toward a park or the square — that's where they hide.");
         return;
       }
       spawns = fresh;
+      var usedKeys = {};
+      spawns.forEach(function (s) { usedKeys[s.lat.toFixed(5) + "," + s.lon.toFixed(5)] = 1; });
+      findSpawns = HH.pickFinds(feats, { lat: lat, lon: lon },
+        { rng: Math.random, nearCity: nc.d <= 2500, city: nc.city, usedKeys: usedKeys });
       drawSigns();
-      if (opts.golden && spawns.some(function (s) { return s.hawk.id === "golden"; })) playClip("hunt-golden-near.mp3");
-      setStatus("Signs are out — " + spawns.length + " Hawk" + (spawns.length > 1 ? "s" : "") + " hiding near you. Walk!");
+      /* first draw of a hunt: frame you AND the nearest sign together in
+         the map corner, so there's always something to walk toward */
+      if (!framedOnce && lastFix && map) {
+        framedOnce = true;
+        var nt = null, nd = 1e18;
+        allTargets().forEach(function (s) { var dd2 = HH.havM(lastFix.lat, lastFix.lon, s.lat, s.lon); if (dd2 < nd) { nd = dd2; nt = s; } });
+        if (nt && nd <= 900) {
+          try { map.fitBounds([[lastFix.lat, lastFix.lon], [nt.signLat, nt.signLon]], { padding: [30, 30], maxZoom: 16 }); } catch (e) {}
+        } else if (nt) { map.setView([lastFix.lat, lastFix.lon], 15); }
+      }
+      var near = nearestTarget();
+      if (near) updateSigns(near.t, near.d);
     }).catch(function () {
-      fetching = false;
-      setStatus("The map service didn't answer. Check your signal, walk a little, and it will try again on its own.");
+      if (!spawns.length) setStatus("The hunt couldn't reach the map of real places just now. Check your signal and tap START again.");
     });
   }
 
   function drawSigns() {
-    signMarks.forEach(function (m) { map.removeLayer(m); });
-    signMarks = [];
-    spawns.forEach(function (s) {
-      var icon = L.divIcon({ className: "", html: '<div class="sign-mark">🪶</div>', iconSize: [34, 34], iconAnchor: [17, 17] });
-      var m = L.marker([s.signLat, s.signLon], { icon: icon }).addTo(map);
-      m.bindPopup("🪶 A Hawk sign. The Hawk itself is hiding somewhere near here — follow DD's voice.");
-      signMarks.push(m);
+    if (!map || !signLayer) return;
+    signLayer.clearLayers();
+    allTargets().forEach(function (t) {
+      var glyph = t.type === "hawk" ? (t.hawk.rarity === "rare" ? "🌟" : "✦") : t.find.glyph;
+      var label = t.type === "hawk" ? "A sign — something is hiding near here." :
+        (t.find.kind === "door" ? "A door sign — something is standing open near here." : "A find sign — something is near here.");
+      var icon = L.divIcon({ className: "", html: '<div class="sign-mark">' + glyph + "</div>", iconSize: [34, 34], iconAnchor: [17, 17] });
+      L.marker([t.signLat, t.signLon], { icon: icon }).addTo(signLayer)
+        .bindPopup("<strong>" + label + "</strong><br>Walk toward the sign and listen to DD — the closer you get, the stronger it gets.");
     });
   }
 
-  /* ---- position handling ---- */
-  function onFix(pos) {
-    var lat = pos.coords.latitude, lon = pos.coords.longitude, acc = pos.coords.accuracy || 999;
-    var fix = { lat: lat, lon: lon, t: Date.now(), speed: (typeof pos.coords.speed === "number" ? pos.coords.speed : null) };
+  function youIconHtml() {
+    var rot = (compassHeading !== null && compassHeading !== undefined) ? compassHeading : lastHeadingShown;
+    var cone = (rot === null || rot === undefined) ? "" :
+      '<div class="you-cone" style="transform:rotate(' + rot + 'deg)"><i></i></div>';
+    return '<div class="you-inner"><div class="you-pulse"></div>' + cone + '<div class="you-dot2"></div></div>';
+  }
+  function drawYou(lat, lon, heading) {
+    if (!map) return;
+    if (heading !== null && heading !== undefined && !isNaN(heading)) lastHeadingShown = heading;
+    var icon = L.divIcon({ className: "", html: youIconHtml(), iconSize: [46, 46], iconAnchor: [23, 23] });
     if (!youMark) {
-      youMark = L.circleMarker([lat, lon], { radius: 9, className: "you-dot", color: "#fff", weight: 3, fillColor: "#39FF14", fillOpacity: 1 }).addTo(map);
-      map.setView([lat, lon], 16);
-    } else youMark.setLatLng([lat, lon]);
+      youMark = L.marker([lat, lon], { icon: icon, zIndexOffset: 1000 }).addTo(map)
+        .bindPopup("<strong>That's you.</strong><br>Walk toward a sign — DD calls you in as you close in.");
+    } else {
+      youMark.setLatLng([lat, lon]);
+      youMark.setIcon(icon);
+    }
+    if (followMode) map.setView([lat, lon], Math.max(map.getZoom() || 16, 16));
+    updateGuidance();
+  }
 
-    var wasLocked = speedWatch.isLocked();
+  function onFix(pos) {
+    var fix = {
+      lat: pos.coords.latitude, lon: pos.coords.longitude,
+      acc: pos.coords.accuracy || 999,
+      speed: (pos.coords.speed === null || pos.coords.speed === undefined) ? null : pos.coords.speed,
+      heading: (pos.coords.heading === null || pos.coords.heading === undefined) ? null : pos.coords.heading,
+      t: Date.now()
+    };
+    if (fix.acc > 65) { setStatus("📡 The GPS signal is rough right now — the hunt waits for a cleaner fix."); lastFix = fix; return; }
     var locked = speedWatch.update(fix);
-    if (locked && !wasLocked) { $("lockBar").style.display = "block"; playClip("hunt-locked.mp3"); }
-    if (!locked && wasLocked) { $("lockBar").style.display = "none"; setStatus("Parked. The hunt is back on — walk."); }
+    if (locked !== wasLocked) {
+      wasLocked = locked;
+      $("lockBar").style.display = locked ? "block" : "none";
+      if (locked) { playClip("hunt-locked.mp3"); ddSay("Too fast — the hunt is paused. Park up, and we hunt on foot."); }
+      else { playClip("hunt-resume.mp3"); ddSay("That's better. We're hunting again."); }
+    }
+    if (locked) { lastFix = fix; drawYou(fix.lat, fix.lon, fix.heading); return; }
 
-    /* egg distance: honest walking meters only — on foot, unlocked,
-       sane GPS, no teleport jumps */
-    if (lastFix && !locked && acc <= 65) {
-      var step = havM(lastFix.lat, lastFix.lon, lat, lon);
+    if (lastFix && fetchCenter) {
+      var step = HH.havM(lastFix.lat, lastFix.lon, fix.lat, fix.lon);
       var dt = (fix.t - lastFix.t) / 1000;
+      if (step >= 3) lastCourse = bearingDeg(lastFix.lat, lastFix.lon, fix.lat, fix.lon);
       if (step >= 1 && step <= 60 && dt > 0 && step / dt <= 3.5) {
-        var hatched = addWalk(state, step);
-        if (hatched.length) {
-          hatched.sort(function (a, b) { return b - a; }).forEach(function (i) { state.eggs.splice(i, 1); });
-          var hawk = hatchInto(state, Math.random);
-          state.caught[hawk.id] = state.caught[hawk.id] || { n: 0, first: Date.now() };
-          state.caught[hawk.id].n++;
-          playClip("hunt-hatched.mp3"); playClip(hawk.clip);
-          setStatus("🥚➜🦅 It hatched! " + hawk.name + " joined your Roost.");
+        var hatched = HH.addWalk(state, step);
+        var stageUp = HH.growYourHawk(state, step);
+        hatched.forEach(function () {
+          if (!state.yourHawk) {
+            state.yourHawk = { name: "", born: Date.now(), walked: 0 };
+            playClip("hunt-yourhawk.mp3");
+            setStatus("💛 Your first Egg hatched — and it's a Hawk that is YOURS ALONE. Name him below.");
+            ddSay("Look at that! Your first egg hatched a Hawk that's yours alone. Give him a name.");
+          } else {
+            var h = HH.hatchInto(state);
+            playClip("hunt-hatch.mp3");
+            setStatus("🥚 An Egg hatched on your walk — " + h.name + " joined your Roost!");
+            ddSay("An egg hatched! " + h.name + " is in your Roost.");
+          }
+        });
+        if (stageUp) {
+          playClip("hunt-yourhawk-grow.mp3");
+          setStatus("💛 Look at him now — " + (state.yourHawk.name || "your Hawk") + " just grew to " + HH.yourHawkStageName(HH.yourHawkStage(state.yourHawk.walked)) + "!");
+          ddSay("Look at him now! Your Hawk's growing with every step.");
         }
-        persist();
+        /* every-step work stays LIGHT (save + eggs + party chips) — the full
+           re-render (Roost, shelf, trail map) only runs when something
+           actually changed, so walking never janks the page */
+        if (hatched.length || stageUp) persist();
+        else { HH.saveState(store, state); renderEggs(); renderParty(); }
       }
     }
     lastFix = fix;
-    if (locked) return;
+    drawYou(fix.lat, fix.lon, fix.heading);
+    if (!fetchCenter || HH.havM(fetchCenter.lat, fetchCenter.lon, fix.lat, fix.lon) > 600) {
+      refreshSpawns(fix.lat, fix.lon);
+    } else {
+      var near = nearestTarget();
+      if (near) updateSigns(near.t, near.d);
+    }
+  }
 
-    if (!fetchCenter || havM(fetchCenter.lat, fetchCenter.lon, lat, lon) > 600) refreshSpawns(lat, lon, false);
-    if (!spawns.length) return;
-
-    /* nearest spawn drives the signs */
-    var best = null, bd = 1e18;
-    spawns.forEach(function (s) { var d = havM(lat, lon, s.lat, s.lon); if (d < bd) { bd = d; best = s; } });
-    activeSpawn = best;
-    var band = bandFor(bd);
-    var words = BAND_WORDS[band];
-    $("signWords").textContent = words[0];
-    $("signSub").textContent = words[1] + (best.place ? " (near " + best.place + ")" : "");
+  function updateSigns(best, bd) {
+    var band = HH.bandFor(bd);
+    var name = best.type === "hawk" ? best.hawk.name : best.find.name;
+    $("signWords").textContent = HH.BAND_WORDS[band];
+    $("signSub").textContent = band === "catch" ?
+      name + " — right here" + (best.place ? " (near " + best.place + ")" : "") + "!" :
+      "The nearest sign is for something hiding" + (best.place ? " near " + best.place : " nearby") + ".";
     $("signMeter").style.width = Math.max(4, Math.min(100, Math.round(100 - (bd / 450) * 100))) + "%";
-    $("signPills").innerHTML = '<span class="pill">🦅 ' + spawns.length + ' hiding</span>' +
-      (best.hawk.rarity === "rare" ? '<span class="pill">⭐ a rare one is near</span>' : '') +
-      '<span class="pill">🥚 ' + state.eggs.length + ' egg' + (state.eggs.length === 1 ? "" : "s") + '</span>';
+    var nl = HH.nearbyList(allTargets(), lastFix.lat, lastFix.lon);
+    var strip = $("nearbyStrip");
+    if (nl.length) {
+      $("nearbyTitle").style.display = "block";
+      strip.innerHTML = "";
+      nl.forEach(function (n) {
+        var c = document.createElement("span");
+        c.className = "near-chip" + (n.isFind ? " find" : "");
+        c.innerHTML = n.label + '<span class="nb">' + n.band + "</span>";
+        strip.appendChild(c);
+      });
+    }
+    if (band !== "catch") skipKey = null;
     if (band !== lastBand) {
-      if (BAND_CLIP[band]) playClip(BAND_CLIP[band]);
-      if (band === "catch") openCatch(best);
+      if (best.type === "hawk") { if (BAND_CLIP[band]) playClip(BAND_CLIP[band]); }
+      else if (band === "sign") playClip("hunt-find-near.mp3");
+      if (band === "sign") ddSay("There's a sign! Something's hiding near here.");
+      if (band === "warm") ddSay("Getting warmer. The sign is stronger here.");
+      if (band === "warmer") ddSay("Warmer still! Slow down and look around.");
       lastBand = band;
     } else if (lastDist !== null && bd > lastDist + 30 && (band === "warm" || band === "warmer")) {
-      playClip("hunt-cold.mp3"); lastDist = bd;
+      playClip("hunt-cold.mp3"); ddSay("Colder. The sign is fading — turn back the way you came."); lastDist = bd;
     }
     if (band !== "catch") lastDist = bd;
-  }
-  function onGeoErr(err) {
-    setStatus(err && err.code === 1
-      ? "Location is off for this page. The hunt needs it — turn it on in your phone's settings for this site, then tap START again."
-      : "Your phone couldn't find you just now. Step outside the car, give it a few seconds, and tap START again.");
-    stopHunt(false);
+    /* the catch moment must never be swallowed: try to open on every fix
+       while in catch range — a skipped target stays skipped (until the
+       hunter leaves its range), every other target opens the moment the
+       hunter steps into its range, even if the band never changed */
+    if (band === "catch" && targetKey(best) !== skipKey) openEncounter(best);
+    updateGuidance();
   }
 
-  /* ---- catch ---- */
-  var camStream = null;
-  function openCatch(spawn) {
-    if (!spawn) return;
-    activeSpawn = spawn;
-    var stage = $("catchStage");
-    stage.className = spawn.hawk.id === "golden" ? "golden" : "";
-    stage.style.display = "block";
-    $("catchName").textContent = spawn.hawk.name + " — you found him!";
-    playClip("hunt-catch.mp3");
-    var vid = $("catchVideo");
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
-        .then(function (stream) { camStream = stream; vid.srcObject = stream; vid.style.display = "block"; stage.classList.remove("nocam"); })
-        .catch(function () { vid.style.display = "none"; stage.classList.add("nocam"); });
-    } else { vid.style.display = "none"; stage.classList.add("nocam"); }
-    stage.scrollIntoView({ behavior: "smooth", block: "center" });
+  /* ---- encounters: the catch happens INSIDE the camera view ---- */
+  function targetKey(t) {
+    if (!t) return "";
+    var id = t.type === "hawk" ? t.hawk.id : (t.find.id + ":" + (t.doorKind || ""));
+    return t.type + ":" + id + "@" + t.lat.toFixed(4) + "," + t.lon.toFixed(4);
   }
+  var ringRAF = null, ringStart = 0, curScale = 1, activeTarget = null;
+
+  function stopRing() { if (ringRAF) cancelAnimationFrame(ringRAF); ringRAF = null; $("ringBox").style.display = "none"; }
   function closeCatch() {
+    stopRing();
     $("catchStage").style.display = "none";
-    if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    activeTarget = null;
+    $("ddCompanion").style.display = hunting ? "flex" : "none";
+    updateGuidance();
   }
-  $("catchBtn").addEventListener("click", function () {
-    if (!activeSpawn) return;
-    var h = activeSpawn.hawk;
-    state.caught[h.id] = state.caught[h.id] || { n: 0, first: Date.now() };
-    state.caught[h.id].n++;
-    var egg = grantEgg(state);
-    persist();
-    playClip("hunt-caught.mp3"); playClip(h.clip);
-    if (egg) setTimeout(function () { playClip("hunt-egg.mp3"); }, 10);
-    setStatus("🦅 " + h.name + " is in your Roost! " + h.does + (egg ? " DD handed you another egg — walk it to hatch it." : ""));
-    spawns = spawns.filter(function (s) { return s !== activeSpawn; });
-    drawSigns(); closeCatch(); lastBand = null; lastDist = null;
-    if (lastFix && spawns.length < 2) refreshSpawns(lastFix.lat, lastFix.lon, false);
-  });
-  $("catchSkipBtn").addEventListener("click", function () { closeCatch(); });
+  function showEncounterStage() {
+    var st = $("catchStage");
+    st.style.display = "block";
+    $("ddCompanion").style.display = "none";
+    $("pathSvg").classList.remove("on");
+    $("dirArrow").style.display = "none";
+  }
 
-  /* ---- start / stop ---- */
+  function openEncounter(t) {
+    var st = $("catchStage");
+    if (st.style.display === "block") return;
+    activeTarget = t;
+    st.className = "";
+    $("catchGlyph").style.display = "none";
+    $("catchHawk").style.display = "block";
+    $("throwBtn").style.display = "none";
+    $("catchBtn").style.display = "block";
+    if (t.type === "hawk") {
+      var h = t.hawk;
+      $("catchArt").src = h.art;
+      if (h.id === "golden") st.className = "golden";
+      $("catchName").textContent = (h.rarity === "rare" ? "🌟 " : "🦅 ") + h.name + "!";
+      playClip(h.intro);
+      ddSay("There he is! " + h.name + "! Catch him!");
+      showEncounterStage();
+      /* the catch lives in the SAME camera view the hunt runs in: the Hawk
+         stands in the world in front of you and the ring throw makes the
+         catch. No camera (denied/unavailable) → the honest scene fallback
+         with the button, and the text says why. Never a fake camera view. */
+      if (camOn) {
+        $("catchText").textContent = "You walked right up on " + h.name + (t.place ? " near " + t.place : "") + " — he's right there in front of you. Time the ring into the gold. " + h.line;
+        $("throwBtn").style.display = "block";
+        $("catchBtn").style.display = "none";
+        startRing();
+      } else {
+        st.classList.add("nocam");
+        $("catchText").textContent = "You walked right up on " + h.name + (t.place ? " near " + t.place : "") + ". Your camera is off, so the catch happens here on the scene. " + h.line;
+        $("throwBtn").style.display = "none";
+        $("catchBtn").style.display = "block";
+      }
+    } else {
+      var f = t.find;
+      if (!camOn) st.classList.add("nocam");
+      if (f.art) { $("catchArt").src = f.art; if (f.gold) st.className = "goldart nocam"; }
+      else { $("catchHawk").style.display = "none"; var g = $("catchGlyph"); g.textContent = f.glyph; g.style.display = "block"; }
+      if (f.id === "door") {
+        var cityName = t.doorCity ? (t.doorCity.c + ", " + t.doorCity.s) : "this city";
+        $("catchName").textContent = "🚪 A Door of the Network — " + cityName;
+        $("catchText").textContent = t.doorKind === "jobs" ?
+          "A door stands open: the crew board for " + cityName + " — real work doors, on the Network. Step through, or keep hunting." :
+          "A door stands open: Per Diem Stays for " + cityName + " — real rooms for hands on the road. Step through, or keep hunting.";
+        $("catchBtn").textContent = "🚪 OPEN THE DOOR";
+      } else if (f.id === "dog") {
+        $("catchName").textContent = "🐕 The DD Dog!";
+        $("catchText").textContent = "The Network's own dog, out at " + (t.place || "a public place") + ". Say hello — he rides with you after that.";
+        $("catchBtn").textContent = "🐕 SAY HELLO";
+      } else if (f.id === "wilddd") {
+        $("catchName").textContent = "🤠 Wild DD!";
+        $("catchText").textContent = "You met DD himself, out in the wild" + (t.place ? " near " + t.place : "") + ". The rarest meet on the hunt.";
+        $("catchBtn").textContent = "🤠 SHAKE HIS HAND";
+      } else {
+        $("catchName").textContent = f.glyph + " " + f.name + "!";
+        $("catchText").textContent = f.line + (t.place ? " Found near " + t.place + "." : "");
+        $("catchBtn").textContent = "✨ TAKE IT HOME";
+      }
+      playClip(f.clip);
+      ddSay($("catchName").textContent + " " + (f.id === "door" ? "A door of the Network, standing open." : f.line));
+      showEncounterStage();
+    }
+  }
+
+  function startRing() {
+    $("ringBox").style.display = "block";
+    ringStart = performance.now();
+    var loop = function (now) {
+      curScale = HH.ringScaleAt(now - ringStart, HH.RING_PERIOD);
+      var boxW = ($("ringBox").clientWidth || 240);
+      var px = Math.max(28, Math.round(boxW * curScale));
+      var rm = $("ringMove");
+      rm.style.width = px + "px"; rm.style.height = px + "px";
+      ringRAF = requestAnimationFrame(loop);
+    };
+    ringRAF = requestAnimationFrame(loop);
+  }
+
+  function dropTarget(t) {
+    /* t is the allTargets() wrapper — the spawn lists hold the RAW objects */
+    var raw = t.raw || t;
+    spawns = spawns.filter(function (s) { return s !== raw; });
+    findSpawns = findSpawns.filter(function (s) { return s !== raw; });
+    drawSigns();
+    lastBand = null; lastDist = null; skipKey = null;
+    if (lastFix) { var near = nearestTarget(); if (near) updateSigns(near.t, near.d); }
+  }
+
+  function recordTrail(t, name) {
+    HH.addTrail(state, { t: Date.now(), kind: t.type, name: name, place: t.place || "", lat: t.lat, lon: t.lon });
+  }
+
+  function completeCatch() {
+    var t = activeTarget; if (!t) return;
+    if (t.type === "find") { completeFind(t); return; }
+    var h = t.hawk;
+    if (!state.caught[h.id]) state.caught[h.id] = { n: 0, first: Date.now() };
+    state.caught[h.id].n++;
+    var egg = HH.grantEgg(state);
+    recordTrail(t, h.name);
+    persist();
+    closeCatch();
+    playClip("hunt-caught.mp3");
+    setStatus("🎉 " + h.name + " is in your Roost!" + (egg ? " DD hands you a Hawk Egg — walk " + egg.need + " m to hatch it." : ""));
+    ddSay(h.name + " is yours! He's in your Roost.");
+    dropTarget(t);
+  }
+
+  function completeFind(t) {
+    var f = t.find;
+    if (f.id === "door") {
+      state.doors[t.doorKind] = (state.doors[t.doorKind] || 0) + 1;
+      recordTrail(t, t.doorKind === "jobs" ? "Door — Crew Board" : "Door — Per Diem Stays");
+      persist();
+      var url = t.doorUrl;
+      closeCatch();
+      playClip("hunt-caught.mp3");
+      setStatus("🚪 The door is open — stepping through…");
+      dropTarget(t);
+      window.location.href = url;
+      return;
+    }
+    state.finds[f.id] = (state.finds[f.id] || 0) + 1;
+    var egg = HH.grantEgg(state);
+    recordTrail(t, f.name);
+    persist();
+    closeCatch();
+    playClip("hunt-caught.mp3");
+    if (f.id === "dog") {
+      setStatus("🐕 The DD Dog said hello — he rides with you now. Check your hunt screen." + (egg ? " And DD hands you a Hawk Egg." : ""));
+      ddSay("That's my dog! He rides with you now.");
+    } else if (f.id === "wilddd") {
+      setStatus("🤠 You met Wild DD! The rarest meet on the hunt — it's on your shelf." + (egg ? " And DD hands you a Hawk Egg." : ""));
+      ddSay("You found me! Out in the wild!");
+    } else {
+      setStatus("✨ " + f.name + " — it's yours, on the Finds shelf." + (egg ? " And DD hands you a Hawk Egg." : ""));
+      ddSay(f.name + "! A treasure of the Network, and it's yours.");
+    }
+    dropTarget(t);
+  }
+
+  $("throwBtn").addEventListener("click", function () {
+    if (!activeTarget || activeTarget.type !== "hawk") return;
+    var verdict = HH.ringThrow(curScale);
+    var h = activeTarget.hawk;
+    if (verdict === "miss") {
+      playClip("hunt-miss.mp3");
+      ddSay("Missed the ring! Wait for it to close on the gold and throw again.");
+      setStatus("🎯 Missed — the ring has to land inside the gold. Throw again!");
+      ringStart = performance.now();
+      return;
+    }
+    if (verdict === "good") playClip("hunt-caught.mp3");
+    completeCatch();
+  });
+  $("catchBtn").addEventListener("click", completeCatch);
+  $("catchSkipBtn").addEventListener("click", function () {
+    if (activeTarget) skipKey = targetKey(activeTarget);
+    closeCatch();
+  });
+
+  /* ---- compass: the cone turns with the phone when it offers a heading ---- */
+  function onOrient(e) {
+    var h = (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) ? e.webkitCompassHeading : (e.alpha !== null && e.alpha !== undefined ? 360 - e.alpha : null);
+    if (h !== null && !isNaN(h)) { compassHeading = h; if (lastFix) drawYou(lastFix.lat, lastFix.lon, null); }
+  }
+
   function startHunt() {
-    if (hunting) return;
-    if (!navigator.geolocation) { setStatus("This phone's browser can't share location, so the hunt can't run here."); return; }
+    if (!("geolocation" in navigator)) { setStatus("This phone isn't offering its location, so the hunt can't run here."); return; }
+    if (!window.L) { setStatus("The map is still loading — give it a second and tap START again."); return; }
+    try {
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
+        DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") window.addEventListener("deviceorientation", onOrient, true); }).catch(function () {});
+      } else { window.addEventListener("deviceorientation", onOrient, true); }
+    } catch (e) {}
     if (!map) {
-      map = L.map("huntmap", { zoomControl: true });
+      map = L.map("huntmap").setView([36.2140, -83.2950], 13);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
-      map.setView([36.21398, -83.29489], 13);
+      signLayer = L.layerGroup().addTo(map);
+      map.on("dragstart", function () {
+        if (followMode) { followMode = false; $("followBtn").style.display = "block"; }
+      });
     }
     $("huntMapBox").style.display = "block";
     setTimeout(function () { map.invalidateSize(); }, 60);
+    setTimeout(function () { var wv = $("worldView"); if (wv && wv.scrollIntoView) wv.scrollIntoView({ behavior: "smooth", block: "start" }); }, 140);
+    $("ddCompanion").style.display = "flex";
+    renderParty();
     hunting = true;
-    $("startBtn").disabled = true; $("stopBtn").disabled = false;
-    speedWatch.reset(); lastFix = null; lastBand = null; lastDist = null; fetchCenter = null;
-    setStatus("Hunt is on. Finding you…");
+    startCamera();
+    speedWatch.reset(); lastFix = null; lastBand = null; lastDist = null; fetchCenter = null; framedOnce = false; skipKey = null; lastCourse = null;
     playClip("hunt-start.mp3");
-    watchId = navigator.geolocation.watchPosition(onFix, onGeoErr, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
-    renderEggs();
+    ddSay("Alright — we're hunting. Walk toward a sign, and I'll call you in.");
+    setStatus("🦅 The hunt is on. Finding real places near you…");
+    $("stopBtn").style.display = "block";
+    watchId = navigator.geolocation.watchPosition(onFix, function (err) {
+      setStatus("The hunt needs your location to run — allow location for this page and tap START again.");
+    }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   }
-  function stopHunt(sayIt) {
+  function stopHunt() {
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-    hunting = false; closeCatch();
-    $("lockBar").style.display = "none";
-    $("startBtn").disabled = false; $("stopBtn").disabled = true;
-    if (sayIt !== false) setStatus("Hunt stopped. Your Roost and eggs are saved on this phone.");
+    window.removeEventListener("deviceorientation", onOrient, true);
+    hunting = false;
+    closeCatch();
+    stopCamera();
+    if (map) { try { map.dragging.enable(); map.scrollWheelZoom.enable(); } catch (e) {} }
+    $("stopBtn").style.display = "none";
+    setStatus("The hunt is asleep. Your Roost, Eggs, your Hawk and your Trail are saved on this phone.");
+    ddSay("Hunt's resting. Everything you found is saved right here.");
   }
   $("startBtn").addEventListener("click", startHunt);
-  $("stopBtn").addEventListener("click", function () { stopHunt(true); });
+  $("stopBtn").addEventListener("click", stopHunt);
+  $("followBtn").addEventListener("click", function () {
+    followMode = true;
+    $("followBtn").style.display = "none";
+    if (lastFix && map) map.setView([lastFix.lat, lastFix.lon], Math.max(map.getZoom() || 16, 16));
+  });
   $("soundBtn").addEventListener("click", function () {
-    soundOn = !soundOn;
-    $("soundBtn").textContent = soundOn ? "🔊 DD'S VOICE: ON" : "🔇 DD'S VOICE: OFF";
-    if (!soundOn) { audioQ = []; }
+    voiceOn = !voiceOn;
+    this.textContent = voiceOn ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
+    if (!voiceOn) { if (clipAudio) clipAudio.pause(); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
   });
 
-  renderRoost(); renderEggs();
+  renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();
 })();
 </script>
 </body>
