@@ -16,6 +16,7 @@
 <meta name="twitter:image" content="https://dismukesrecruiting.com/site-icon-512.png">
 <link rel="canonical" href="https://dismukesrecruiting.com/map/">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/cesium@1.124.0/Build/Cesium/Widgets/widgets.css">
 <style>
   * { box-sizing: border-box; }
   body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
@@ -51,6 +52,14 @@
   .leaflet-popup-content .popbtn { display:block; text-align:center; background:#14532d; color:#fff !important; font-weight:bold; padding:12px 10px; border-radius:10px; text-decoration:none; margin-top:8px; font-size:17px; }
   .leaflet-popup-content .popbtn.green { background:#39FF14; color:#000 !important; }
   .hq-star { background:none; border:none; font-size:30px; line-height:1; text-align:center; text-shadow:0 0 6px #000; }
+  #ddglobe { height:460px; width:100%; border:2px solid #39FF14; border-radius:12px; background:#000; overflow:hidden; position:relative; }
+  #ddglobe .cesium-viewer-bottom { font-size:11px; opacity:.85; }
+  #ddglobe .cesium-widget-credits { font-size:11px; }
+  #dropStage { position:relative; }
+  #dropImg { width:100%; display:block; border-radius:10px; background:#111; min-height:180px; }
+  #dropDD { position:absolute; left:10px; bottom:10px; width:96px; text-align:center; pointer-events:none; }
+  #dropDD img { width:100%; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,.7)); }
+  #dropDD .ddcap { background:rgba(10,20,10,.92); border:2px solid #FFD21F; color:#fff; border-radius:10px; font-size:12.5px; line-height:1.3; padding:4px 6px; margin-top:2px; }
   #navbanner { display:none; position:sticky; top:0; z-index:800; background:#14532d; border:3px solid #39FF14; border-radius:12px; padding:14px 16px; margin:14px 0; text-align:center; }
   #navbanner .navdist { font-size:20px; color:#FFD21F; font-weight:bold; }
   #navbanner .navtext { font-size:27px; font-weight:bold; color:#fff; line-height:1.25; margin:2px 0; }
@@ -68,7 +77,7 @@
   @keyframes ddDance { from { transform:rotate(-2.6deg) translateY(0); } to { transform:rotate(2.6deg) translateY(-7px); } }
   @keyframes ddBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
   @keyframes ddLasso { from { transform:rotate(0deg) scale(1); } 50% { transform:rotate(180deg) scale(1.12); } to { transform:rotate(360deg) scale(1); } }
-  @media (max-width:560px){ h1{font-size:33px;} .legend{grid-template-columns:1fr;} #ddearth{height:360px;} .cities{columns:1;} #navbanner .navtext{font-size:23px;} }
+  @media (max-width:560px){ h1{font-size:33px;} .legend{grid-template-columns:1fr;} #ddearth{height:360px;} #ddglobe{height:340px;} .cities{columns:1;} #navbanner .navtext{font-size:23px;} #dropDD{width:76px;} }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="stylesheet" href="/assets/site/app-shell.css?v=20261229-picks">
@@ -90,8 +99,23 @@
   <h1>🌎 DD EARTH</h1>
   <p class="byline">Our Map &amp; Directions — by Dismukes Recruiting</p>
 
-  <p><strong>This is our own Earth.</strong> DD Earth is the map on our own site — the job cities where our board has work, our home office, and the doors to rooms and the Marketplace. Type any address or town, and DD Earth flies you there and shows you what's ours near it. Pick a place and it draws you the road — and if you want, it rides with you, calling the turns out loud.</p>
-  <p class="note">Plain truth: DD Earth lives here on our site, drawn from OpenStreetMap's open map and road data. It is not Google Maps and it does not appear inside Google. Directions come from open road data — no live traffic. Drive safe: let a passenger run the phone.</p>
+  <p><strong>This is our own Earth.</strong> DD Earth opens on the whole planet — spin the 3D Earth, zoom down, and fly to any place. Down at street level it's our map: the job cities where our board has work, our home office, and the doors to rooms and the Marketplace. Type any address or town, and DD Earth flies you there and shows you what's ours near it. Pick a place and it draws you the road — and if you want, it rides with you, calling the turns out loud. You can even <strong>drop in as DD</strong> and stand on the street in real street pictures, with Cowboy DD as your guide.</p>
+  <p class="note">Plain truth: DD Earth lives here on our site. The Earth pictures are real satellite pictures (Esri); the street map and road data come from OpenStreetMap's open map. It is not Google Maps and it does not appear inside Google. Directions come from open road data — no live traffic. Drive safe: let a passenger run the phone.</p>
+
+  <div class="card" id="globeCard">
+    <h2>🌍 Spin the Earth</h2>
+    <p>This is DD Earth from space — the real Earth, in satellite pictures. <strong>Drag to spin it. Pinch or scroll to zoom.</strong> The green pins are our job cities and the gold star is home. Tap a pin, or search a place below, and DD Earth flies you down to it. Ready for streets? Tap <strong>SEE THE MAP</strong>. Want to stand on the street itself? Tap <strong>DROP IN AS DD</strong>.</p>
+    <div id="ddglobe" aria-label="DD Earth 3D globe"></div>
+    <p class="note" id="globeFallback" style="display:none;">Your phone couldn't start the 3D Earth, so the regular map below is carrying the load — every bit of DD Earth still works there.</p>
+    <div class="btnrow">
+      <button type="button" class="bigbtn" id="globeSatBtn">🛰️ SATELLITE</button>
+      <button type="button" class="bigbtn outline" id="globeStreetBtn">🗺️ STREETS</button>
+    </div>
+    <p class="status" id="globeCap" role="status" aria-live="polite">The whole Earth — spin it.</p>
+    <button type="button" class="bigbtn orange" id="globeMapBtn" style="display:none;">🗺️ SEE THE MAP</button>
+    <button type="button" class="bigbtn outline" id="globeDropBtn" style="display:none;">🤠 DROP IN AS DD</button>
+    <p class="note">Earth pictures: Esri, Maxar, Earthstar Geographics · Place names: Esri · Streets: © OpenStreetMap contributors. Plain truth: DD Earth doesn't do street-level photo tours with camera cars like the big boys — DROP IN AS DD uses real street pictures that drivers shared openly on KartaView, where they exist. Where nobody has shared a street picture yet, DD says so plain and takes you back to the sky view. DD Earth never makes up a street picture.</p>
+  </div>
 
   <div class="card">
     <h2>🔎 Find a place</h2>
@@ -102,12 +126,41 @@
     <div id="nearBox" style="display:none;">
       <h2 style="margin-top:10px;">What's ours near there</h2>
       <div id="nearList"></div>
+      <button type="button" class="bigbtn" id="seeMapBtn">🗺️ SEE THE MAP</button>
+      <button type="button" class="bigbtn outline" id="nearDropBtn">🤠 DROP IN AS DD</button>
       <div class="btnrow">
         <a class="bigbtn orange" href="/per-diem-stays/">🛏️ PER DIEM STAYS — rooms near the job</a>
         <a class="bigbtn outline" href="/marketplace/">🧰 MARKETPLACE — the board</a>
       </div>
       <button type="button" class="bigbtn outline" id="nearDirBtn">🧭 DIRECTIONS TO THIS PLACE</button>
     </div>
+  </div>
+
+  <div class="card b" id="dropinCard" style="display:none;">
+    <h2>🤠 Dropped in as DD</h2>
+    <p id="dropPlace" style="font-weight:bold;font-size:20px;"></p>
+    <div id="dropStage">
+      <img id="dropImg" alt="Real street-level photo from KartaView" style="display:none;">
+      <p id="dropMsg" style="font-size:19px;display:none;"></p>
+      <div id="dropDD" style="display:none;">
+        <img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD">
+        <div class="ddcap">You dropped in as DD 🤠</div>
+      </div>
+    </div>
+    <p class="note" id="dropMeta"></p>
+    <div class="btnrow" id="dropStepRow" style="display:none;">
+      <button type="button" class="bigbtn outline" id="dropPrev">◀ STEP BACK</button>
+      <button type="button" class="bigbtn outline" id="dropNext">STEP ON ▶</button>
+    </div>
+    <h2 style="font-size:22px;">What's ours near here</h2>
+    <div id="dropGuide"></div>
+    <div class="btnrow">
+      <a class="bigbtn orange" href="/per-diem-stays/">🛏️ PER DIEM STAYS — rooms near the job</a>
+      <a class="bigbtn outline" href="/marketplace/">🧰 MARKETPLACE — the board</a>
+    </div>
+    <button type="button" class="bigbtn" id="dropDirBtn">🧭 DIRECTIONS TO THIS PLACE</button>
+    <button type="button" class="bigbtn outline" id="dropOutBtn">⬆️ BACK TO THE SKY VIEW</button>
+    <p class="note">Street pictures are real photos shared openly by drivers on <a href="https://kartaview.org/" target="_blank" rel="noopener">KartaView</a> (OpenStreetCam), shown with their credit — faces and plates come blurred by KartaView. Coverage is thick in cities and thin in the country; where no street picture exists near a spot, DD says so plain. DD Earth never makes up a street picture of a real place.</p>
   </div>
 
   <div id="navbanner" role="status" aria-live="polite">
@@ -129,7 +182,8 @@
   </div>
 
   <div id="ddearth" aria-label="DD Earth map"></div>
-  <p class="note" style="text-align:center;">Map data © OpenStreetMap contributors — the map itself says so, right on it. Drag to move. Pinch or use + / − to zoom.</p>
+  <p class="note" style="text-align:center;">Map data © OpenStreetMap contributors — the map itself says so, right on it. Drag to move. Pinch or use + / − to zoom. Tap any spot on the map and you can drop in there as DD.</p>
+  <button type="button" class="bigbtn outline" id="mapDropBtn" style="display:none;">🤠 DROP IN AS DD — at the spot you tapped</button>
 
   <div class="card">
     <h2>🎛️ What am I looking at?</h2>
@@ -237,12 +291,14 @@ CITIES.forEach(function(c){
   var titles = c.t.map(function(t){ return "• " + esc(t); }).join("<br>");
   var html = "<b>" + esc(c.c) + ", " + esc(c.s) + "</b><br>" + titles +
     "<a class=\"popbtn green\" href=\"" + door + "\">SEE THE WORK</a>" +
-    "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + c.lat + "," + c.lon + ",'" + esc(c.c) + ", " + esc(c.s) + "');return false;\">🧭 DIRECTIONS HERE</a>";
+    "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + c.lat + "," + c.lon + ",'" + esc(c.c) + ", " + esc(c.s) + "');return false;\">🧭 DIRECTIONS HERE</a>" +
+    "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + c.lat + "," + c.lon + ",'" + esc(c.c) + ", " + esc(c.s) + "');return false;\">🤠 DROP IN AS DD</a>";
   L.marker([c.lat, c.lon], { icon: cityIcon }).bindPopup(html).addTo(citiesLayer);
 });
 L.marker([HQ.lat, HQ.lon], { icon: hqIcon }).bindPopup(
   "<b>⭐ Dismukes Recruiting — Home Office</b><br>Morristown, Tennessee. This is home base." +
-  "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + HQ.lat + "," + HQ.lon + ",'Home Office — Morristown, TN');return false;\">🧭 DIRECTIONS HERE</a>"
+  "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + HQ.lat + "," + HQ.lon + ",'Home Office — Morristown, TN');return false;\">🧭 DIRECTIONS HERE</a>" +
+  "<a class=\"popbtn\" href=\"#\" onclick=\"window.__dropIn(" + HQ.lat + "," + HQ.lon + ",'Home Office — Morristown, TN');return false;\">🤠 DROP IN AS DD</a>"
 ).addTo(hqLayer);
 
 $("lyrCities").addEventListener("change", function(){ this.checked ? map.addLayer(citiesLayer) : map.removeLayer(citiesLayer); });
@@ -284,9 +340,12 @@ $("searchBtn").addEventListener("click", function(){
     if (!p) { $("searchStatus").textContent = "Couldn't find that place. Try a town and state, like “Morristown, TN.”"; return; }
     searchedPlace = p;
     $("searchStatus").textContent = "Found: " + p.label;
-    if (searchMarker) map.removeLayer(searchMarker);
-    searchMarker = L.marker([p.lat, p.lon]).addTo(map).bindPopup("<b>" + esc(p.label) + "</b>");
-    map.flyTo([p.lat, p.lon], 10, { duration: 1.4 });
+    var flewGlobe = !!(window.__ddGlobeFly && window.__ddGlobeFly(p.lat, p.lon, p.label));
+    if (!flewGlobe) {
+      if (searchMarker) map.removeLayer(searchMarker);
+      searchMarker = L.marker([p.lat, p.lon]).addTo(map).bindPopup("<b>" + esc(p.label) + "</b>");
+      map.flyTo([p.lat, p.lon], 10, { duration: 1.4 });
+    }
     var near = nearestCities(p.lat, p.lon);
     $("nearList").innerHTML = near.map(function(n){
       var door = n.c.slug ? ("/jobs-in/" + n.c.slug + "/") : "/join/";
@@ -298,6 +357,23 @@ $("searchBtn").addEventListener("click", function(){
 $("q").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("searchBtn").click(); } });
 $("nearDirBtn").addEventListener("click", function(){
   if (searchedPlace) setDest(searchedPlace.lat, searchedPlace.lon, searchedPlace.label);
+});
+$("seeMapBtn").addEventListener("click", function(){
+  if (searchedPlace && window.__seeOnMap) window.__seeOnMap(searchedPlace.lat, searchedPlace.lon, searchedPlace.label);
+});
+$("nearDropBtn").addEventListener("click", function(){
+  if (searchedPlace && window.__dropIn) window.__dropIn(searchedPlace.lat, searchedPlace.lon, searchedPlace.label);
+});
+/* Tap any spot on the 2D map → a drop-in door for that exact spot */
+var tapMarker = null, tapSpot = null;
+map.on("click", function(e){
+  tapSpot = { lat: e.latlng.lat, lon: e.latlng.lng, label: "The spot you tapped" };
+  if (tapMarker) map.removeLayer(tapMarker);
+  tapMarker = L.marker(e.latlng).addTo(map).bindPopup("<b>The spot you tapped</b><br>Use the DROP IN AS DD button under the map to stand there.");
+  $("mapDropBtn").style.display = "block";
+});
+$("mapDropBtn").addEventListener("click", function(){
+  if (tapSpot && window.__dropIn) window.__dropIn(tapSpot.lat, tapSpot.lon, tapSpot.label);
 });
 
 /* ============ Directions (OSRM, free public router) ============ */
@@ -694,6 +770,270 @@ function maybeEntertain(d, pos){
 }
 
 
+</script>
+<script>window.CESIUM_BASE_URL = "https://unpkg.com/cesium@1.124.0/Build/Cesium/";</script>
+<script src="https://unpkg.com/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<script>
+/* ============ DD Earth 3D globe + DROP IN AS DD ============
+   The globe is the front face; the 2D map below stays the working map.
+   Everything here degrades honestly: no WebGL → the 2D map carries the
+   load; no street photos near a spot → DD says so plain. Nothing is faked. */
+(function(){
+"use strict";
+var G = { viewer: null, ready: false, place: null, satLayer: null, streetLayer: null, labelLayer: null, pin: null, spin: true, lastTick: 0 };
+function $(id){ return document.getElementById(id); }
+function stopSpin(){ G.spin = false; }
+function globeFallback(){
+  var f = $("globeFallback"); if (f) f.style.display = "block";
+  var c = $("ddglobe"); if (c) c.style.display = "none";
+}
+function webglOK(){
+  try {
+    var cv = document.createElement("canvas");
+    return !!(window.WebGLRenderingContext && (cv.getContext("webgl2") || cv.getContext("webgl") || cv.getContext("experimental-webgl")));
+  } catch (e) { return false; }
+}
+function setGlobePlace(place, capText){
+  G.place = place;
+  if (capText) $("globeCap").textContent = capText;
+  $("globeMapBtn").style.display = "block";
+  $("globeDropBtn").style.display = "block";
+}
+function initGlobe(){
+  if (!window.Cesium || !webglOK()) { globeFallback(); return; }
+  var Cesium = window.Cesium;
+  try {
+    var viewer = new Cesium.Viewer("ddglobe", {
+      imageryProvider: new Cesium.UrlTemplateImageryProvider({
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        credit: new Cesium.Credit("Esri, Maxar, Earthstar Geographics"),
+        maximumLevel: 18
+      }),
+      terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+      baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
+      navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
+      infoBox: false, selectionIndicator: false
+    });
+    G.viewer = viewer; G.ready = true;
+    viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(-96, 38.5, 19000000) });
+    G.satLayer = viewer.imageryLayers.get(0);
+    G.labelLayer = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+      url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      credit: new Cesium.Credit("Esri"),
+      maximumLevel: 18
+    }));
+    G.streetLayer = viewer.imageryLayers.addImageryProvider(new Cesium.UrlTemplateImageryProvider({
+      url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      credit: new Cesium.Credit("© OpenStreetMap contributors"),
+      maximumLevel: 19
+    }));
+    G.streetLayer.show = false;
+    /* The same 59 real job cities + HQ that ride the 2D map */
+    var green = Cesium.Color.fromCssColorString("#39FF14");
+    var dark = Cesium.Color.fromCssColorString("#062b06");
+    CITIES.forEach(function(c, i){
+      viewer.entities.add({
+        name: c.c + ", " + c.s,
+        position: Cesium.Cartesian3.fromDegrees(c.lon, c.lat),
+        point: { pixelSize: 11, color: green, outlineColor: dark, outlineWidth: 2,
+                 scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.5, 2.5e7, 0.65) },
+        properties: { kind: "city", idx: i }
+      });
+    });
+    viewer.entities.add({
+      name: "Home Office — Morristown, TN",
+      position: Cesium.Cartesian3.fromDegrees(HQ.lon, HQ.lat),
+      point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#FFD21F"), outlineColor: Cesium.Color.BLACK, outlineWidth: 2 },
+      label: { text: "⭐ HOME OFFICE — Morristown, TN", font: "bold 15px Georgia, serif",
+               fillColor: Cesium.Color.fromCssColorString("#FFD21F"), outlineColor: Cesium.Color.BLACK, outlineWidth: 3,
+               style: Cesium.LabelStyle.FILL_AND_OUTLINE, pixelOffset: new Cesium.Cartesian2(0, -24),
+               scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.5e7, 0.0) },
+      properties: { kind: "hq" }
+    });
+    /* Tap a pin → the place is chosen; SEE THE MAP / DROP IN AS DD light up */
+    var handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+    handler.setInputAction(function(m){
+      stopSpin();
+      var picked = viewer.scene.pick(m.position);
+      if (Cesium.defined(picked) && picked.id && picked.id.properties && picked.id.properties.kind) {
+        var kind = picked.id.properties.kind.getValue();
+        if (kind === "city") {
+          var c = CITIES[picked.id.properties.idx.getValue()];
+          setGlobePlace({ lat: c.lat, lon: c.lon, label: c.c + ", " + c.s },
+            "📍 " + c.c + ", " + c.s + " — " + c.n + (c.n === 1 ? " posting" : " postings") + " on our board. SEE THE MAP for streets & directions, or DROP IN AS DD to stand on the street.");
+        } else if (kind === "hq") {
+          setGlobePlace({ lat: HQ.lat, lon: HQ.lon, label: HQ.label },
+            "⭐ Home base — Morristown, Tennessee. SEE THE MAP or DROP IN AS DD.");
+        }
+      }
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+    /* A slow spin until the first touch — the Google Earth hello */
+    viewer.clock.onTick.addEventListener(function(){
+      if (!G.spin) return;
+      var now = Date.now();
+      if (G.lastTick) {
+        var dt = Math.min(0.05, (now - G.lastTick) / 1000);
+        viewer.camera.rotate(Cesium.Cartesian3.UNIT_Z, -0.03 * dt);
+      }
+      G.lastTick = now;
+    });
+    ["pointerdown", "wheel", "touchstart"].forEach(function(ev){
+      viewer.canvas.addEventListener(ev, stopSpin, { passive: true });
+    });
+    /* Satellite / Streets skins */
+    $("globeSatBtn").addEventListener("click", function(){
+      if (!G.ready) return;
+      G.satLayer.show = true; G.labelLayer.show = true; G.streetLayer.show = false;
+      $("globeSatBtn").className = "bigbtn"; $("globeStreetBtn").className = "bigbtn outline";
+      $("globeCap").textContent = "Satellite — the real Earth from above.";
+    });
+    $("globeStreetBtn").addEventListener("click", function(){
+      if (!G.ready) return;
+      G.satLayer.show = false; G.labelLayer.show = false; G.streetLayer.show = true;
+      $("globeStreetBtn").className = "bigbtn"; $("globeSatBtn").className = "bigbtn outline";
+      $("globeCap").textContent = "Streets — the open street map skin.";
+    });
+  } catch (e) { globeFallback(); }
+}
+/* Search flies the globe: animated descent + pin. Returns false when the
+   globe isn't running, so the caller falls back to the 2D map exactly as before. */
+window.__ddGlobeFly = function(lat, lon, label){
+  if (!G.ready || !window.Cesium) return false;
+  var Cesium = window.Cesium;
+  stopSpin();
+  try {
+    if (G.pin) { G.pin.position = Cesium.Cartesian3.fromDegrees(lon, lat); G.pin.show = true; }
+    else {
+      G.pin = G.viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(lon, lat),
+        point: { pixelSize: 15, color: Cesium.Color.fromCssColorString("#FF6A00"), outlineColor: Cesium.Color.WHITE, outlineWidth: 2 }
+      });
+    }
+    G.viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(lon, lat, 45000),
+      orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-55), roll: 0 },
+      duration: 2.6
+    });
+  } catch (e) { return false; }
+  setGlobePlace({ lat: lat, lon: lon, label: label },
+    "📍 " + label + " — that's the spot from the sky. SEE THE MAP takes you down to the streets.");
+  return true;
+};
+/* One tap from the sky to the street map at the same spot */
+window.__seeOnMap = function(lat, lon, label){
+  if (searchMarker) map.removeLayer(searchMarker);
+  searchMarker = L.marker([lat, lon]).addTo(map).bindPopup("<b>" + esc(label) + "</b>");
+  map.flyTo([lat, lon], 11, { duration: 1.2 });
+  $("ddearth").scrollIntoView({ behavior: "smooth" });
+};
+$("globeMapBtn").addEventListener("click", function(){
+  if (G.place) window.__seeOnMap(G.place.lat, G.place.lon, G.place.label);
+});
+$("globeDropBtn").addEventListener("click", function(){
+  if (G.place && window.__dropIn) window.__dropIn(G.place.lat, G.place.lon, G.place.label);
+});
+
+/* ============ DROP IN AS DD — real street pictures, DD as the guide ============
+   Source: KartaView (OpenStreetCam) public API — keyless, and its CORS
+   header names this site. Mapillary was tested first and is NOT wired: its
+   API answers "Invalid OAuth 2.0 Access Token" without a token and its
+   tiles 403. Where KartaView has no photo near a spot, DD says so plain. */
+var drop = null;
+var DIRS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function compass(deg){
+  var d = parseFloat(deg);
+  if (isNaN(d)) return "";
+  return DIRS[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+}
+function shotWhen(s){
+  if (!s) return "";
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (!m) return "";
+  return MONTHS[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + ", " + m[1];
+}
+function dropShow(){
+  if (!drop || !drop.photos.length) return;
+  var r = drop.photos[drop.idx];
+  var img = $("dropImg");
+  img.onerror = function(){
+    if (img.getAttribute("src") !== r.imageProcUrl) img.src = r.imageProcUrl;
+  };
+  img.src = r.imageLthUrl || r.imageProcUrl;
+  img.style.display = "block";
+  $("dropDD").style.display = "block";
+  var when = shotWhen(r.shotDate), face = compass(r.heading);
+  $("dropMeta").textContent = "Street picture " + (drop.idx + 1) + " of " + drop.photos.length + " near this spot" +
+    (when ? " · shot " + when : "") + (face ? " · looking " + face : "") +
+    " · Photo: KartaView (OpenStreetCam) contributor, CC BY-SA";
+  $("dropStepRow").style.display = drop.photos.length > 1 ? "flex" : "none";
+  $("dropPrev").disabled = drop.idx <= 0;
+  $("dropNext").disabled = drop.idx >= drop.photos.length - 1;
+}
+function dropGuide(place){
+  var near = nearestCities(place.lat, place.lon);
+  $("dropGuide").innerHTML = near.map(function(n){
+    var door = n.c.slug ? ("/jobs-in/" + n.c.slug + "/") : "/join/";
+    return "<p>📍 <b>" + esc(n.c.c) + ", " + esc(n.c.s) + "</b> — about " + (n.mi < 10 ? n.mi.toFixed(1) : Math.round(n.mi)) + " mi from here · " + n.c.n + (n.c.n === 1 ? " posting" : " postings") + " on the board · <a href=\"" + door + "\">see the work</a></p>";
+  }).join("") +
+  "<p>⭐ Home base is Morristown, Tennessee — every road on DD Earth leads back to Dismukes Recruiting. Rooms ride on Per Diem Stays and the board rides on the Marketplace — the doors are right below.</p>";
+}
+window.__dropIn = function(lat, lon, label){
+  drop = { place: { lat: lat, lon: lon, label: label }, photos: [], idx: 0 };
+  var card = $("dropinCard");
+  card.style.display = "block";
+  $("dropPlace").textContent = "📍 " + label;
+  $("dropImg").style.display = "none";
+  $("dropStepRow").style.display = "none";
+  $("dropDD").style.display = "none";
+  var msg = $("dropMsg");
+  msg.style.display = "block";
+  msg.textContent = "🤠 DD is dropping in — looking for street pictures near " + label + "…";
+  $("dropMeta").textContent = "";
+  dropGuide(drop.place);
+  card.scrollIntoView({ behavior: "smooth", block: "start" });
+  fetch("https://api.kartaview.org/2.0/photo/?lat=" + encodeURIComponent(lat) + "&lng=" + encodeURIComponent(lon) + "&radius=500")
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!drop) return;
+      var recs = (d && d.result && d.result.data) || [];
+      var seen = {}, photos = [];
+      recs.forEach(function(r){
+        if (r && r.id && !seen[r.id] && (r.imageLthUrl || r.imageProcUrl)) { seen[r.id] = 1; photos.push(r); }
+      });
+      photos.sort(function(a, b){ return (parseFloat(a.distance) || 0) - (parseFloat(b.distance) || 0); });
+      drop.photos = photos.slice(0, 20); drop.idx = 0;
+      if (!drop.photos.length) {
+        msg.textContent = "🤠 No street pictures out here yet — nobody has shared one near this spot. That's the honest truth of open street pictures: thick in the cities, thin in the country. Here's the sky view instead — tap BACK TO THE SKY VIEW, and the satellite and the map still show you the place.";
+        $("dropDD").style.display = "block";
+        return;
+      }
+      msg.style.display = "none";
+      dropShow();
+      if (!window.nav) { try { playSeq([{ clip: "nav-house-network.mp3" }]); } catch (e) {} }
+    })
+    .catch(function(){
+      if (!drop) return;
+      msg.textContent = "🤠 The street-picture shelf didn't answer just now — that's on the shelf, not on you. The sky view still works: tap BACK TO THE SKY VIEW.";
+      $("dropDD").style.display = "block";
+    });
+};
+$("dropPrev").addEventListener("click", function(){ if (drop && drop.idx > 0) { drop.idx--; dropShow(); } });
+$("dropNext").addEventListener("click", function(){ if (drop && drop.idx < drop.photos.length - 1) { drop.idx++; dropShow(); } });
+document.addEventListener("keydown", function(e){
+  if (!drop || $("dropinCard").style.display === "none") return;
+  if (e.key === "ArrowLeft") $("dropPrev").click();
+  if (e.key === "ArrowRight") $("dropNext").click();
+});
+$("dropDirBtn").addEventListener("click", function(){
+  if (drop) setDest(drop.place.lat, drop.place.lon, drop.place.label);
+});
+$("dropOutBtn").addEventListener("click", function(){
+  $("globeCard").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initGlobe);
+else initGlobe();
+})();
 </script>
 <script src="../assets/site/pass-it-on.js"></script><footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
 </body>
