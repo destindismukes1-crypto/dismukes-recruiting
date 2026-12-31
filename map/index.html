@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DD Earth — Our Map & Directions | Dismukes Recruiting</title>
+<meta name="description" content="DD Earth is Dismukes Recruiting's own map: find job cities, per diem stays and doors near you, get directions, and ride with live turn-by-turn navigation. Jobs, stays and doors near you — on our map, on our site.">
+<meta property="og:title" content="DD Earth — Our Map & Directions | Dismukes Recruiting">
+<meta property="og:description" content="Our own Earth. Job cities, per diem stays and doors near you, directions and live turn-by-turn — all on the Dismukes Recruiting map.">
+<meta property="og:url" content="https://dismukesrecruiting.com/map/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="DD Earth — Our Map & Directions | Dismukes Recruiting">
+<meta name="twitter:description" content="Our own Earth. Job cities, per diem stays and doors near you, directions and live turn-by-turn — all on the Dismukes Recruiting map.">
+<meta name="twitter:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="canonical" href="https://dismukesrecruiting.com/map/">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { text-align:center; font-size: 42px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
+  h2 { color:#39FF14; font-size: 26px; margin: 32px 0 8px; }
+  p, li { font-size: 18px; margin: 10px 0; }
+  a { color:#39FF14; }
+  .note { color:#bbb; font-size:16px; }
+  .card { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:16px 18px; margin:16px 0; }
+  .card.b { border-color:#FF6A00; }
+  .card h2 { margin-top:4px; }
+  .card.b h2 { color:#FF6A00; }
+  .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+  label { display:block; font-weight:bold; font-size:18px; margin:14px 0 6px; }
+  input[type="text"] { width:100%; padding:14px; border:2px solid #39FF14; border-radius:10px; background:#050505; color:#fff; font-size:19px; font-family:inherit; }
+  input[type="text"]:focus { outline:3px solid #FF6A00; }
+  .bigbtn { display:block; width:100%; text-align:center; background:#39FF14; color:#000; font-weight:bold; font-size:21px; padding:16px 20px; border:none; border-radius:12px; text-decoration:none; margin:12px 0; cursor:pointer; font-family:inherit; min-height:56px; }
+  .bigbtn.orange { background:#FF6A00; }
+  .bigbtn.outline { background:#000; color:#fff; border:2px solid #39FF14; }
+  .bigbtn:disabled { opacity:.45; }
+  .btnrow { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
+  .btnrow .bigbtn { flex:1; min-width:150px; margin:0; }
+  .status { min-height:24px; text-align:center; color:#39FF14; font-weight:bold; font-size:17px; margin:6px 0; }
+  #ddearth { height:440px; width:100%; border:2px solid #39FF14; border-radius:12px; background:#0a0f0a; z-index:0; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; margin:12px 0; }
+  .legend label { display:flex; align-items:center; gap:9px; font-size:17px; cursor:pointer; padding:6px 4px; font-weight:normal; margin:0; }
+  .legend input { width:22px; height:22px; accent-color:#39FF14; flex:none; }
+  .dot { width:14px; height:14px; border-radius:50%; flex:none; }
+  .legend .n { color:#bbb; font-size:15px; margin-left:auto; white-space:nowrap; }
+  .leaflet-popup-content { font-family: Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.45; color:#111; }
+  .leaflet-popup-content .popbtn { display:block; text-align:center; background:#14532d; color:#fff !important; font-weight:bold; padding:12px 10px; border-radius:10px; text-decoration:none; margin-top:8px; font-size:17px; }
+  .leaflet-popup-content .popbtn.green { background:#39FF14; color:#000 !important; }
+  .hq-star { background:none; border:none; font-size:30px; line-height:1; text-align:center; text-shadow:0 0 6px #000; }
+  #navbanner { display:none; position:sticky; top:0; z-index:800; background:#14532d; border:3px solid #39FF14; border-radius:12px; padding:14px 16px; margin:14px 0; text-align:center; }
+  #navbanner .navdist { font-size:20px; color:#FFD21F; font-weight:bold; }
+  #navbanner .navtext { font-size:27px; font-weight:bold; color:#fff; line-height:1.25; margin:2px 0; }
+  #navbanner .navsub { font-size:16px; color:#cfe8cf; }
+  ol.turns { font-size:17px; padding-left:26px; }
+  ol.turns li { margin:8px 0; }
+  ol.turns .td { color:#FF6A00; font-weight:bold; white-space:nowrap; }
+  .cities { columns:2; font-size:16px; }
+  .cities li { margin:5px 0; break-inside:avoid; }
+  @media (max-width:560px){ h1{font-size:33px;} .legend{grid-template-columns:1fr;} #ddearth{height:360px;} .cities{columns:1;} #navbanner .navtext{font-size:23px;} }
+</style>
+<link rel="stylesheet" href="../assets/site/easy-boards.css">
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261229-picks">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "DD Earth — Our Map & Directions | Dismukes Recruiting",
+  "url": "https://dismukesrecruiting.com/map/",
+  "description": "DD Earth is Dismukes Recruiting's own map: job cities, per diem stays and doors near you, directions and live turn-by-turn navigation.",
+  "isPartOf": { "@type": "WebSite", "name": "Dismukes Recruiting", "url": "https://dismukesrecruiting.com/" }
+}
+</script>
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</head>
+<body class="easy-board">
+<script src="/assets/site/back-bar.js?v=20261229-picks"></script><script src="/assets/site/app-tabs.js?v=20261229-picks"></script>
+<div class="wrap">
+  <h1>🌎 DD EARTH</h1>
+  <p class="byline">Our Map &amp; Directions — by Dismukes Recruiting</p>
+
+  <p><strong>This is our own Earth.</strong> DD Earth is the map on our own site — the job cities where our board has work, our home office, and the doors to rooms and the Marketplace. Type any address or town, and DD Earth flies you there and shows you what's ours near it. Pick a place and it draws you the road — and if you want, it rides with you, calling the turns out loud.</p>
+  <p class="note">Plain truth: DD Earth lives here on our site, drawn from OpenStreetMap's open map and road data. It is not Google Maps and it does not appear inside Google. Directions come from open road data — no live traffic. Drive safe: let a passenger run the phone.</p>
+
+  <div class="card">
+    <h2>🔎 Find a place</h2>
+    <label for="q">Address or town</label>
+    <input type="text" id="q" placeholder="Try: Morristown, TN — or any address" autocomplete="off">
+    <button type="button" class="bigbtn" id="searchBtn">FLY THERE</button>
+    <p class="status" id="searchStatus" role="status" aria-live="polite"></p>
+    <div id="nearBox" style="display:none;">
+      <h2 style="margin-top:10px;">What's ours near there</h2>
+      <div id="nearList"></div>
+      <div class="btnrow">
+        <a class="bigbtn orange" href="/per-diem-stays/">🛏️ PER DIEM STAYS — rooms near the job</a>
+        <a class="bigbtn outline" href="/marketplace/">🧰 MARKETPLACE — the board</a>
+      </div>
+      <button type="button" class="bigbtn outline" id="nearDirBtn">🧭 DIRECTIONS TO THIS PLACE</button>
+    </div>
+  </div>
+
+  <div id="navbanner" role="status" aria-live="polite">
+    <div class="navdist" id="navDist"></div>
+    <div class="navtext" id="navText">Navigation</div>
+    <div class="navsub" id="navSub"></div>
+    <div class="btnrow">
+      <button type="button" class="bigbtn outline" id="muteBtn">🔊 SOUND ON</button>
+      <button type="button" class="bigbtn orange" id="endNavBtn">END TRIP</button>
+    </div>
+  </div>
+
+  <div id="ddearth" aria-label="DD Earth map"></div>
+  <p class="note" style="text-align:center;">Map data © OpenStreetMap contributors — the map itself says so, right on it. Drag to move. Pinch or use + / − to zoom.</p>
+
+  <div class="card">
+    <h2>🎛️ What am I looking at?</h2>
+    <div class="legend">
+      <label><input type="checkbox" id="lyrCities" checked><span class="dot" style="background:#39FF14;"></span> Job cities — work on our board <span class="n" id="cityCount"></span></label>
+      <label><input type="checkbox" id="lyrHQ" checked><span style="font-size:18px;">⭐</span> Home office — Morristown, TN <span class="n">1</span></label>
+    </div>
+    <p>Every green pin is a real city from our own job board — tap one to see the work and get directions to it. The star is home: our Morristown, Tennessee home office (city pin — we don't print a street address here).</p>
+    <div class="btnrow">
+      <a class="bigbtn" href="/per-diem-stays/">🛏️ PER DIEM STAYS</a>
+      <a class="bigbtn" href="/marketplace/">🧰 MARKETPLACE</a>
+      <a class="bigbtn outline" href="/chain-map/">📶 THE CHAIN MAP — free Wi-Fi stops</a>
+    </div>
+    <p class="note">Rooms don't get pins yet — no rooms are up on Per Diem Stays today, and DD Earth never pins a room that doesn't exist. When real rooms go up, they'll earn their pins.</p>
+  </div>
+
+  <div class="card b">
+    <h2>🧭 Directions</h2>
+    <label for="startQ">Start — address or town</label>
+    <input type="text" id="startQ" placeholder="Where are you rolling from?" autocomplete="off">
+    <button type="button" class="bigbtn outline" id="myLocBtn">📍 USE MY LOCATION</button>
+    <p style="margin:8px 0 0;"><b>Destination:</b> <span id="destLabel">tap a pin on the map, or search a place above, and choose “Directions.”</span></p>
+    <button type="button" class="bigbtn" id="routeBtn">GET DIRECTIONS</button>
+    <p class="status" id="routeStatus" role="status" aria-live="polite"></p>
+    <div id="routeBox" style="display:none;">
+      <p id="routeSummary" style="font-size:21px;"></p>
+      <button type="button" class="bigbtn orange" id="navBtn">▶️ NAVIGATE — ride with live turn-by-turn</button>
+      <p class="note">Live navigation follows you on this page and calls the turns. DD's own recorded voice speaks the fixed lines (“Turn right onto…”, “Rerouting.”, “You made it — this is us.”); street names are read by your phone's built-in voice, and the full line is always on the banner. Your location is used only while the trip runs — it is never sent to Dismukes Recruiting and never stored. The road itself is figured by the free OpenStreetMap road service.</p>
+      <h2 style="font-size:22px;">Turn by turn</h2>
+      <ol class="turns" id="turnList"></ol>
+      <a class="bigbtn outline" id="mapsAppLink" href="#" target="_blank" rel="noopener">OPEN THIS TRIP IN YOUR MAPS APP</a>
+    </div>
+    <div id="routeFallback" style="display:none;">
+      <p>The road service didn't answer just now, so here's the honest hand-off — the same start and destination, opened in your maps app:</p>
+      <a class="bigbtn outline" id="mapsAppLink2" href="#" target="_blank" rel="noopener">OPEN IN YOUR MAPS APP</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📌 Every job city on DD Earth</h2>
+    <p>These are the real cities from our job board — <span id="cityCount2"></span> cities, coast to coast, from Morristown and Houston to Pascagoula, San Diego, Anchorage and Honolulu. Tap a name to fly there.</p>
+    <ul class="cities" id="cityList"></ul>
+    <p class="note">Don't see your town? We hire everywhere — <a href="/join/">get on the crew list</a> and the work comes to you.</p>
+  </div>
+
+  <div class="foot">DD Earth — Dismukes Recruiting · Map &amp; road data © OpenStreetMap contributors · <a href="/chain-map/">The Chain Map</a> · <a href="/per-diem-stays/">Per Diem Stays</a> · <a href="/marketplace/">Marketplace</a></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+var CITIES = [{"c":"Morristown","s":"TN","lat":36.21398,"lon":-83.29489,"n":2,"t":["Coatings Crew — Morristown Area","Coatings Crew Foreman — Morristown, TN Area"],"slug":"morristown-tn"},{"c":"Houston","s":"TX","lat":29.75894,"lon":-95.3677,"n":2,"t":["Industrial Painters — Houston, TX","Painter / Blaster — 2nd Shift — Celeros Flow Technology"],"slug":"houston-tx"},{"c":"Port Arthur","s":"TX","lat":29.87166,"lon":-93.93323,"n":1,"t":["Abrasive Blasters — Port Arthur, TX"],"slug":"port-arthur-tx"},{"c":"Newport News","s":"VA","lat":36.9775,"lon":-76.42977,"n":2,"t":["Structural Welders — Newport News, VA","Brush Crew — Painters & Blasters — CTR Group"],"slug":"newport-news-va"},{"c":"Pascagoula","s":"MS","lat":30.36468,"lon":-88.5586,"n":2,"t":["Coatings Inspector Helpers — Pascagoula, MS","Painter — Skilled — Huntington Ingalls Industries (Ingalls Shipbuilding)"],"slug":"pascagoula-ms"},{"c":"Mobile","s":"AL","lat":30.69135,"lon":-88.04375,"n":1,"t":["Insulators — Mobile, AL"],"slug":"mobile-al"},{"c":"Jacksonville","s":"FL","lat":30.32622,"lon":-81.65792,"n":1,"t":["General Laborers — Jacksonville, FL"],"slug":"jacksonville-fl"},{"c":"Charleston","s":"SC","lat":32.82101,"lon":-79.95611,"n":1,"t":["Blaster / Painter Combo Hands — Charleston, SC"],"slug":"charleston-sc"},{"c":"San Diego","s":"CA","lat":32.71571,"lon":-117.16383,"n":1,"t":["Shipyard Painters — San Diego, CA"],"slug":"san-diego-ca"},{"c":"Baton Rouge","s":"LA","lat":30.44942,"lon":-91.18697,"n":1,"t":["Tank Painters & Coatings Hands — Baton Rouge, LA"],"slug":"baton-rouge-la"},{"c":"Corpus Christi","s":"TX","lat":27.79612,"lon":-97.40408,"n":1,"t":["Firewatch / Hole Watch — Corpus Christi, TX"],"slug":"corpus-christi-tx"},{"c":"Norfolk","s":"VA","lat":36.84937,"lon":-76.28995,"n":1,"t":["Scaffold Builders — Norfolk, VA"],"slug":"norfolk-va"},{"c":"Trussville","s":"AL","lat":33.61963,"lon":-86.60843,"n":1,"t":["Paint Blaster — Staffmark Group"],"slug":null},{"c":"Anchorage","s":"AK","lat":61.21631,"lon":-149.89485,"n":1,"t":["Welder — Waste Connections (Alaska Waste)"],"slug":null},{"c":"Phoenix","s":"AZ","lat":33.44844,"lon":-112.07414,"n":1,"t":["Boilermaker / Welder — D2B Groups"],"slug":null},{"c":"Osceola","s":"AR","lat":35.70508,"lon":-89.96953,"n":1,"t":["Combo Pipe Welder – BRS — The Systems Group"],"slug":null},{"c":"Fresno","s":"CA","lat":36.73944,"lon":-119.78483,"n":1,"t":["Sand Blaster — Manpower"],"slug":null},{"c":"Denver","s":"CO","lat":39.73924,"lon":-104.98486,"n":1,"t":["Journeyman Electrician — RK Industries"],"slug":null},{"c":"Newtown","s":"CT","lat":41.41348,"lon":-73.30864,"n":1,"t":["Journeyman Electrician — Spearhead Staffing"],"slug":null},{"c":"Newark","s":"DE","lat":39.68284,"lon":-75.75157,"n":1,"t":["Experienced TIG Welder — Weekend Shift — Bloom Energy"],"slug":null},{"c":"Orlando","s":"FL","lat":28.54212,"lon":-81.37905,"n":1,"t":["Painter — Show Finisher — Walt Disney World"],"slug":null},{"c":"Fayetteville","s":"GA","lat":33.44873,"lon":-84.45493,"n":1,"t":["Electrician — Trillium Staffing"],"slug":null},{"c":"Honolulu","s":"HI","lat":21.30455,"lon":-157.85568,"n":1,"t":["Construction Laborer — LAUKOA"],"slug":null},{"c":"Lewiston","s":"ID","lat":46.41959,"lon":-117.02161,"n":1,"t":["Journeyman Electrician — Clearwater Paper"],"slug":null},{"c":"Chicago","s":"IL","lat":41.87556,"lon":-87.62442,"n":1,"t":["Welder — Intermediate, 2nd Shift — S&C Electric Company"],"slug":null},{"c":"Batesville","s":"IN","lat":39.30001,"lon":-85.22218,"n":1,"t":["Machine Operator / Welder — Malone"],"slug":null},{"c":"Des Moines","s":"IA","lat":41.58687,"lon":-93.62495,"n":1,"t":["Painter — Vermeer"],"slug":null},{"c":"Wichita","s":"KS","lat":37.69224,"lon":-97.33754,"n":1,"t":["Welder — Production — Spirit AeroSystems, Inc."],"slug":null},{"c":"Mayfield","s":"KY","lat":36.74134,"lon":-88.63555,"n":1,"t":["Industrial Painter / Sandblaster — Impact Workforce Solutions"],"slug":null},{"c":"Port Allen","s":"LA","lat":30.45335,"lon":-91.21006,"n":1,"t":["Welder — Hutco, Inc."],"slug":null},{"c":"Lewiston","s":"ME","lat":44.09907,"lon":-70.21771,"n":1,"t":["Lead Painter — Bates College"],"slug":null},{"c":"Lanham","s":"MD","lat":38.96536,"lon":-76.84179,"n":1,"t":["Painter, Finisher — HARGROVE — Encore"],"slug":null},{"c":"North Grafton","s":"MA","lat":42.23351,"lon":-71.70794,"n":1,"t":["Journeyman Pipefitter Plumber (Union) — Precision Castparts"],"slug":null},{"c":"Hastings","s":"MI","lat":42.64845,"lon":-85.28952,"n":1,"t":["Auto Body Technician / Painter — M-43 Auto Body & Mechanical"],"slug":null},{"c":"Maple Grove","s":"MN","lat":45.0985,"lon":-93.44192,"n":1,"t":["Field Welder Laborer — Wells"],"slug":null},{"c":"Webb City","s":"MO","lat":37.14357,"lon":-94.46347,"n":1,"t":["MIG Welder — Cardinal Scale Manufacturing, Co."],"slug":null},{"c":"Belgrade","s":"MT","lat":45.77629,"lon":-111.17717,"n":1,"t":["Equipment Operator — MDU Construction Services Group"],"slug":null},{"c":"Alliance","s":"NE","lat":42.09719,"lon":-102.87071,"n":1,"t":["Welder 1 (74NE) — Black Hills Energy"],"slug":null},{"c":"Elko","s":"NV","lat":40.83914,"lon":-115.7645,"n":1,"t":["Welder — Epiroc USA LLC"],"slug":null},{"c":"Newington","s":"NH","lat":43.10048,"lon":-70.83435,"n":1,"t":["Fabrication B Mechanic — Westinghouse Electric Company"],"slug":null},{"c":"Newark","s":"NJ","lat":40.73566,"lon":-74.17237,"n":1,"t":["Painter — RWJBarnabas Health"],"slug":null},{"c":"Albuquerque","s":"NM","lat":35.0841,"lon":-106.65099,"n":1,"t":["Welder — Federal Signal Corp"],"slug":null},{"c":"Buffalo","s":"NY","lat":42.88642,"lon":-78.87815,"n":1,"t":["Fabricator Set-Up Welder — 2nd Shift — API Heat Transfer"],"slug":null},{"c":"Fletcher","s":"NC","lat":35.43093,"lon":-82.50112,"n":1,"t":["Welder — Rinehart Racing"],"slug":null},{"c":"Ray","s":"ND","lat":48.34447,"lon":-103.16518,"n":1,"t":["Heavy Wall Welder — PCL Industrial Construction Co."],"slug":null},{"c":"Mansfield","s":"OH","lat":40.75839,"lon":-82.51545,"n":1,"t":["Painter — Volt Information Sciences Inc"],"slug":null},{"c":"Collinsville","s":"OK","lat":36.36612,"lon":-95.83981,"n":1,"t":["Class A Welder — Day Shift — Stand-By Personnel"],"slug":null},{"c":"Portland","s":"OR","lat":45.52025,"lon":-122.67419,"n":1,"t":["Skilled Residential Painter — Pearl Painters"],"slug":null},{"c":"McConnellsburg","s":"PA","lat":39.93259,"lon":-77.99889,"n":1,"t":["MIG Welders — Kelly Services"],"slug":null},{"c":"North Kingstown","s":"RI","lat":41.55143,"lon":-71.46939,"n":1,"t":["Painter — Entry Level and Skilled — General Dynamics Electric Boat"],"slug":null},{"c":"Rock Hill","s":"SC","lat":34.92487,"lon":-81.02508,"n":1,"t":["Journeyman-Level Electrician — CCS Construction Staffing"],"slug":null},{"c":"Rapid City","s":"SD","lat":44.0806,"lon":-103.22802,"n":1,"t":["Painter / General Maintenance — South Dakota Mines"],"slug":null},{"c":"Nashville","s":"TN","lat":36.16228,"lon":-86.7743,"n":1,"t":["Overnight Painter — Gaylord Hotels (Marriott International)"],"slug":null},{"c":"Grantsville","s":"UT","lat":40.60008,"lon":-112.46353,"n":1,"t":["Welder — Per Diem Offered — Trillium Construction"],"slug":null},{"c":"North Clarendon","s":"VT","lat":43.56999,"lon":-72.96524,"n":1,"t":["HVAC Service Technician — Alliance Group Services, LLC"],"slug":null},{"c":"Seattle","s":"WA","lat":47.60383,"lon":-122.33006,"n":1,"t":["Welder — Journey Level, Swing — Vigor Marine"],"slug":null},{"c":"Apple Grove","s":"WV","lat":37.43761,"lon":-81.80484,"n":1,"t":["Structural MIG Welder — Mural Group"],"slug":null},{"c":"Wausau","s":"WI","lat":44.95979,"lon":-89.62728,"n":1,"t":["Painter or Welder — Apogee Enterprises Inc"],"slug":null},{"c":"Cheyenne","s":"WY","lat":41.13998,"lon":-104.82025,"n":1,"t":["Journeyman Electrician — State of Wyoming"],"slug":null}];
+"use strict";
+/* ============ DD Earth — data & helpers ============ */
+var HQ = { label: "Home Office — Morristown, TN", lat: 36.21398, lon: -83.29489 };
+var VOICE = "/ddchat/voice/";
+function $(id){ return document.getElementById(id); }
+function havMi(aLat, aLon, bLat, bLon){
+  var R = 3958.8, dLat = (bLat - aLat) * Math.PI / 180, dLon = (bLon - aLon) * Math.PI / 180;
+  var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(aLat * Math.PI / 180) * Math.cos(bLat * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function havM(aLat, aLon, bLat, bLon){ return havMi(aLat, aLon, bLat, bLon) * 1609.344; }
+function fmtDist(m){
+  var mi = m / 1609.344;
+  if (mi >= 10) return Math.round(mi) + " mi";
+  if (mi >= 0.1) return mi.toFixed(1) + " mi";
+  return Math.max(10, Math.round(m * 3.28084 / 10) * 10) + " ft";
+}
+function fmtDur(sec){
+  var mins = Math.round(sec / 60);
+  if (mins < 60) return mins + " min";
+  return Math.floor(mins / 60) + " hr " + (mins % 60) + " min";
+}
+function esc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+/* ============ Map setup ============ */
+var map = L.map("ddearth", { scrollWheelZoom: false }).setView([38.5, -96], 4);
+map.on("focus", function(){ map.scrollWheelZoom.enable(); });
+map.on("blur", function(){ map.scrollWheelZoom.disable(); });
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: "&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors"
+}).addTo(map);
+
+var cityIcon = L.divIcon({ className: "", html: "<div style=\"width:18px;height:18px;border-radius:50%;background:#39FF14;border:3px solid #062b06;box-shadow:0 0 6px #000;\"></div>", iconSize: [18, 18], iconAnchor: [9, 9] });
+var hqIcon = L.divIcon({ className: "hq-star", html: "⭐", iconSize: [30, 30], iconAnchor: [15, 15] });
+var citiesLayer = L.layerGroup().addTo(map);
+var hqLayer = L.layerGroup().addTo(map);
+
+var destPoint = null;   /* {lat, lon, label} */
+var startPoint = null;  /* {lat, lon, label} */
+function setDest(lat, lon, label){
+  destPoint = { lat: lat, lon: lon, label: label };
+  $("destLabel").textContent = label;
+  $("routeStatus").textContent = "Destination set: " + label + ". Add your start, then tap GET DIRECTIONS.";
+  document.querySelector(".card.b").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+window.__setDest = setDest;
+
+CITIES.forEach(function(c){
+  var door = c.slug ? ("/jobs-in/" + c.slug + "/") : "/join/";
+  var titles = c.t.map(function(t){ return "• " + esc(t); }).join("<br>");
+  var html = "<b>" + esc(c.c) + ", " + esc(c.s) + "</b><br>" + titles +
+    "<a class=\"popbtn green\" href=\"" + door + "\">SEE THE WORK</a>" +
+    "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + c.lat + "," + c.lon + ",'" + esc(c.c) + ", " + esc(c.s) + "');return false;\">🧭 DIRECTIONS HERE</a>";
+  L.marker([c.lat, c.lon], { icon: cityIcon }).bindPopup(html).addTo(citiesLayer);
+});
+L.marker([HQ.lat, HQ.lon], { icon: hqIcon }).bindPopup(
+  "<b>⭐ Dismukes Recruiting — Home Office</b><br>Morristown, Tennessee. This is home base." +
+  "<a class=\"popbtn\" href=\"#\" onclick=\"window.__setDest(" + HQ.lat + "," + HQ.lon + ",'Home Office — Morristown, TN');return false;\">🧭 DIRECTIONS HERE</a>"
+).addTo(hqLayer);
+
+$("lyrCities").addEventListener("change", function(){ this.checked ? map.addLayer(citiesLayer) : map.removeLayer(citiesLayer); });
+$("lyrHQ").addEventListener("change", function(){ this.checked ? map.addLayer(hqLayer) : map.removeLayer(hqLayer); });
+$("cityCount").textContent = CITIES.length + "";
+$("cityCount2").textContent = CITIES.length + "";
+
+var cityListHtml = CITIES.slice().sort(function(a, b){ return (a.c + a.s).localeCompare(b.c + b.s); }).map(function(c){
+  return "<li><a href=\"#\" data-fly=\"" + c.lat + "," + c.lon + "\">" + esc(c.c) + ", " + esc(c.s) + "</a> — " + c.n + (c.n === 1 ? " posting" : " postings") + "</li>";
+}).join("");
+$("cityList").innerHTML = cityListHtml;
+$("cityList").addEventListener("click", function(e){
+  var a = e.target.closest("[data-fly]"); if (!a) return;
+  e.preventDefault();
+  var p = a.getAttribute("data-fly").split(",");
+  map.flyTo([parseFloat(p[0]), parseFloat(p[1])], 9, { duration: 1.2 });
+  $("ddearth").scrollIntoView({ behavior: "smooth" });
+});
+
+/* ============ Place search (Nominatim, one lookup per tap) ============ */
+var searchMarker = null, searchedPlace = null;
+function geocode(q){
+  return fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&q=" + encodeURIComponent(q))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.length) return null;
+      return { lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon), label: d[0].display_name.split(",").slice(0, 3).join(",") };
+    });
+}
+function nearestCities(lat, lon){
+  return CITIES.map(function(c){ return { c: c, mi: havMi(lat, lon, c.lat, c.lon) }; })
+    .sort(function(a, b){ return a.mi - b.mi; }).slice(0, 3);
+}
+$("searchBtn").addEventListener("click", function(){
+  var q = $("q").value.trim();
+  if (!q) { $("searchStatus").textContent = "Type an address or a town first."; return; }
+  $("searchStatus").textContent = "Looking…";
+  geocode(q).then(function(p){
+    if (!p) { $("searchStatus").textContent = "Couldn't find that place. Try a town and state, like “Morristown, TN.”"; return; }
+    searchedPlace = p;
+    $("searchStatus").textContent = "Found: " + p.label;
+    if (searchMarker) map.removeLayer(searchMarker);
+    searchMarker = L.marker([p.lat, p.lon]).addTo(map).bindPopup("<b>" + esc(p.label) + "</b>");
+    map.flyTo([p.lat, p.lon], 10, { duration: 1.4 });
+    var near = nearestCities(p.lat, p.lon);
+    $("nearList").innerHTML = near.map(function(n){
+      var door = n.c.slug ? ("/jobs-in/" + n.c.slug + "/") : "/join/";
+      return "<p>📍 <b>" + esc(n.c.c) + ", " + esc(n.c.s) + "</b> — about " + (n.mi < 10 ? n.mi.toFixed(1) : Math.round(n.mi)) + " mi away · " + n.c.n + (n.c.n === 1 ? " posting" : " postings") + " on the board · <a href=\"" + door + "\">see the work</a></p>";
+    }).join("");
+    $("nearBox").style.display = "block";
+  }).catch(function(){ $("searchStatus").textContent = "The map lookup didn't answer. Try again in a moment."; });
+});
+$("q").addEventListener("keydown", function(e){ if (e.key === "Enter") { e.preventDefault(); $("searchBtn").click(); } });
+$("nearDirBtn").addEventListener("click", function(){
+  if (searchedPlace) setDest(searchedPlace.lat, searchedPlace.lon, searchedPlace.label);
+});
+
+/* ============ Directions (OSRM, free public router) ============ */
+var routeLine = null, routeData = null, routeSteps = [], routeCoords = [];
+function mapsAppUrl(a, b){
+  return "https://www.google.com/maps/dir/?api=1&origin=" + a.lat + "," + a.lon + "&destination=" + b.lat + "," + b.lon + "&travelmode=driving";
+}
+function stepText(st){
+  var name = (st.name && st.name !== "-") ? st.name : "";
+  var mod = (st.maneuver && st.maneuver.modifier) || "";
+  var type = (st.maneuver && st.maneuver.type) || "";
+  if (type === "depart") {
+    if (/^(north|south|east|west|northeast|northwest|southeast|southwest)$/.test(mod)) return name ? ("Head " + mod + " on " + name) : ("Head " + mod);
+    return name ? ("Head out on " + name) : "Head out from here";
+  }
+  if (type === "arrive") return "You made it — this is us.";
+  if (type === "turn") {
+    if (mod === "uturn") return "Make a U-turn when you can";
+    return name ? ("Turn " + mod + " onto " + name) : ("Turn " + mod);
+  }
+  if (type === "continue") return name ? ("Continue on " + name) : "Continue straight";
+  if (type === "end of road") return name ? ("At the end of the road, turn " + mod + " onto " + name) : ("At the end of the road, turn " + mod);
+  if (type === "merge") return name ? ("Merge onto " + name) : "Merge";
+  if (type === "fork") return name ? ("Keep " + mod + " onto " + name) : ("Keep " + mod);
+  if (type === "on ramp" || type === "off ramp") return name ? ("Take the ramp onto " + name) : "Take the ramp";
+  if (type === "roundabout" || type === "rotary") return "At the roundabout, take exit " + ((st.maneuver && st.maneuver.exit) || "") + (name ? (" onto " + name) : "");
+  if (type === "new name") return name ? ("Continue onto " + name) : "Continue straight";
+  return name ? ("Continue on " + name) : "Continue";
+}
+function fetchRoute(a, b){
+  var url = "https://router.project-osrm.org/route/v1/driving/" + a.lon + "," + a.lat + ";" + b.lon + "," + b.lat + "?overview=full&geometries=geojson&steps=true";
+  return fetch(url).then(function(r){ return r.json(); }).then(function(d){
+    if (!d || d.code !== "Ok" || !d.routes || !d.routes.length) throw new Error("no route");
+    return d.routes[0];
+  });
+}
+function showRoute(route, a, b){
+  routeData = route;
+  routeSteps = [];
+  route.legs.forEach(function(leg){ leg.steps.forEach(function(s){ routeSteps.push(s); }); });
+  routeCoords = route.geometry.coordinates.map(function(p){ return [p[1], p[0]]; });
+  if (routeLine) map.removeLayer(routeLine);
+  routeLine = L.polyline(routeCoords, { color: "#39FF14", weight: 6, opacity: 0.9 }).addTo(map);
+  map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+  $("routeSummary").innerHTML = "<b>" + fmtDist(route.distance) + "</b> · about <b>" + fmtDur(route.duration) + "</b> of driving<br><span style=\"font-size:16px;\">From " + esc(a.label) + " to " + esc(b.label) + ".</span>";
+  $("turnList").innerHTML = routeSteps.filter(function(s){ return s.distance > 0 || s.maneuver.type === "depart" || s.maneuver.type === "arrive"; }).map(function(s){
+    return "<li>" + esc(stepText(s)) + (s.distance > 0 ? " <span class=\"td\">" + fmtDist(s.distance) + "</span>" : "") + "</li>";
+  }).join("");
+  $("mapsAppLink").href = mapsAppUrl(a, b);
+  $("routeBox").style.display = "block";
+  $("routeFallback").style.display = "none";
+}
+function routeFailed(a, b){
+  $("routeBox").style.display = "none";
+  $("mapsAppLink2").href = mapsAppUrl(a, b);
+  $("routeFallback").style.display = "block";
+}
+$("myLocBtn").addEventListener("click", function(){
+  if (!navigator.geolocation) { $("routeStatus").textContent = "This phone's browser can't share location. Type your start instead."; return; }
+  $("routeStatus").textContent = "Asking your phone for your location — the permission box is yours to answer.";
+  navigator.geolocation.getCurrentPosition(function(pos){
+    startPoint = { lat: pos.coords.latitude, lon: pos.coords.longitude, label: "My location" };
+    $("startQ").value = "";
+    $("startQ").placeholder = "📍 My location (from this phone)";
+    $("routeStatus").textContent = "Start set: my location. Now tap GET DIRECTIONS.";
+  }, function(){
+    $("routeStatus").textContent = "No location came through — that's fine. Type your start town or address above.";
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+});
+$("routeBtn").addEventListener("click", function(){
+  if (!destPoint) { $("routeStatus").textContent = "Pick a destination first — tap a pin, or search a place and choose Directions."; return; }
+  var typed = $("startQ").value.trim();
+  var begin = function(a){
+    startPoint = a;
+    $("routeStatus").textContent = "Figuring the road…";
+    fetchRoute(a, destPoint).then(function(route){
+      showRoute(route, a, destPoint);
+      $("routeStatus").textContent = "Here's your road.";
+    }).catch(function(){ routeFailed(a, destPoint); $("routeStatus").textContent = "The road service didn't answer."; });
+  };
+  if (typed) {
+    geocode(typed).then(function(p){
+      if (!p) { $("routeStatus").textContent = "Couldn't find that start place. Try a town and state."; return; }
+      begin({ lat: p.lat, lon: p.lon, label: p.label });
+    }).catch(function(){ $("routeStatus").textContent = "The map lookup didn't answer. Try again in a moment."; });
+  } else if (startPoint) { begin(startPoint); }
+  else { $("routeStatus").textContent = "Add a start: type where you're rolling from, or tap USE MY LOCATION."; }
+});
+
+/* ============ Spoken prompts — DD clips + phone voice for street names ============ */
+var navMuted = false;
+function playClip(file){
+  return new Promise(function(res){
+    if (navMuted) return res();
+    var a = new Audio(VOICE + file);
+    var done = false;
+    var finish = function(){ if (!done) { done = true; res(); } };
+    a.addEventListener("ended", finish);
+    a.addEventListener("error", finish);           /* clip missing → degrade to phone voice, never hang */
+    setTimeout(finish, 5000);
+    var p = a.play(); if (p && p.catch) p.catch(finish);
+  });
+}
+function sayPhone(text){
+  return new Promise(function(res){
+    if (navMuted || !("speechSynthesis" in window) || !text) return res();
+    var done = false;
+    var finish = function(){ if (!done) { done = true; res(); } };
+    try {
+      var u = new SpeechSynthesisUtterance(text);
+      u.rate = 1.0;
+      u.onend = finish; u.onerror = finish;
+      setTimeout(finish, 6000);
+      speechSynthesis.speak(u);
+    } catch (e) { finish(); }
+  });
+}
+function playSeq(items){
+  var chain = Promise.resolve();
+  items.forEach(function(it){
+    chain = chain.then(function(){ return it.clip ? playClip(it.clip) : sayPhone(it.say); });
+  });
+  return chain;
+}
+/* Build the spoken plan for one OSRM step. Fixed words = DD clips;
+   ONLY the street name goes to the phone's built-in voice. */
+function stepVoice(st, distClip){
+  var name = (st.name && st.name !== "-") ? st.name : "";
+  var mod = (st.maneuver && st.maneuver.modifier) || "";
+  var type = (st.maneuver && st.maneuver.type) || "";
+  var seq = [];
+  if (distClip) seq.push({ clip: distClip });
+  if (type === "arrive") { seq.push({ clip: "nav-arrived.mp3" }); return seq; }
+  if (type === "turn" && mod === "uturn") { seq.push({ clip: "nav-u-turn.mp3" }); return seq; }
+  if (type === "turn" && (mod === "left" || mod === "right")) {
+    if (name) { seq.push({ clip: "nav-turn-" + mod + "-onto.mp3" }); seq.push({ say: name }); }
+    else seq.push({ clip: "nav-turn-" + mod + "-ahead.mp3" });
+    return seq;
+  }
+  if (type === "continue") {
+    if (name) { seq.push({ clip: "nav-continue-on.mp3" }); seq.push({ say: name }); }
+    else seq.push({ clip: "nav-continue-straight.mp3" });
+    return seq;
+  }
+  if (type === "fork" && (mod === "left" || mod === "right")) {
+    seq.push({ clip: "nav-keep-" + mod + ".mp3" });
+    if (name) seq.push({ say: name });
+    return seq;
+  }
+  if (type === "depart") {
+    var card = { north: 1, south: 1, east: 1, west: 1 }[mod];
+    if (card) { seq.push({ clip: "nav-head-" + mod + ".mp3" }); if (name) seq.push({ say: name }); }
+    else seq.push({ say: stepText(st) });
+    return seq;
+  }
+  seq.push({ say: stepText(st) });
+  return seq;
+}
+function distBucketClip(m){
+  if (m > 1200) return "nav-in-one-mile.mp3";
+  if (m > 300) return "nav-in-quarter-mile.mp3";
+  return "nav-in-500-feet.mp3";
+}
+
+/* ============ NAVIGATE mode — live turn-by-turn ============ */
+var nav = null;
+function navBanner(dist, text, sub){
+  $("navDist").textContent = dist || "";
+  $("navText").textContent = text || "";
+  $("navSub").textContent = sub || "";
+}
+function distToRouteM(lat, lon){
+  if (!routeCoords.length) return 0;
+  var best = Infinity;
+  var stride = Math.max(1, Math.floor(routeCoords.length / 3000));
+  for (var i = 0; i + stride < routeCoords.length + stride; i += stride){
+    var a = routeCoords[Math.min(i, routeCoords.length - 1)];
+    var b = routeCoords[Math.min(i + stride, routeCoords.length - 1)];
+    /* point-to-segment in local meters */
+    var kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540;
+    var px = lon * kx, py = lat * ky, ax = a[1] * kx, ay = a[0] * ky, bx = b[1] * kx, by = b[0] * ky;
+    var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    var t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var ex = ax + t * dx - px, ey = ay + t * dy - py;
+    var d = Math.sqrt(ex * ex + ey * ey);
+    if (d < best) best = d;
+  }
+  return best;
+}
+function startNav(){
+  if (!routeData || !routeSteps.length) { $("routeStatus").textContent = "Get directions first, then tap NAVIGATE."; return; }
+  if (!navigator.geolocation) { $("routeStatus").textContent = "This phone's browser can't follow location. The turn list above still works."; return; }
+  var steps = routeSteps.map(function(s){
+    return { st: s, lat: s.maneuver.location[1], lon: s.maneuver.location[0], adv: false, said: false };
+  }).filter(function(x){ return x.st.maneuver.type !== "arrive"; });
+  var arriveStep = routeSteps[routeSteps.length - 1];
+  nav = {
+    steps: steps, idx: 0,
+    dest: { lat: arriveStep.maneuver.location[1], lon: arriveStep.maneuver.location[0] },
+    watch: null, dot: null, offCount: 0, arrived: false, rerouting: false, lastPos: null
+  };
+  $("navbanner").style.display = "block";
+  navBanner("", "Finding you…", "Your location stays on your phone — never sent to us, never stored.");
+  $("navbanner").scrollIntoView({ behavior: "smooth" });
+  nav.watch = navigator.geolocation.watchPosition(onNavPos, function(){
+    navBanner("", "Location stopped answering.", "Check your phone's location permission, or follow the turn list.");
+  }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+}
+function onNavPos(pos){
+  if (!nav) return;
+  var lat = pos.coords.latitude, lon = pos.coords.longitude;
+  nav.lastPos = { lat: lat, lon: lon };
+  if (!nav.dot) {
+    nav.dot = L.circleMarker([lat, lon], { radius: 10, color: "#fff", weight: 3, fillColor: "#1e90ff", fillOpacity: 1 }).addTo(map);
+  } else nav.dot.setLatLng([lat, lon]);
+  map.setView([lat, lon], Math.max(map.getZoom(), 16));
+  /* arrival */
+  var dDest = havM(lat, lon, nav.dest.lat, nav.dest.lon);
+  if (!nav.arrived && dDest <= 30) {
+    nav.arrived = true;
+    navBanner("", "You made it — this is us.", "Tap END TRIP when you're ready.");
+    playSeq([{ clip: "nav-arrived.mp3" }]);
+    return;
+  }
+  if (nav.arrived) return;
+  /* off-route check */
+  if (!nav.rerouting && distToRouteM(lat, lon) > 60) {
+    nav.offCount++;
+    if (nav.offCount >= 2) { reroute(lat, lon); return; }
+  } else nav.offCount = 0;
+  /* current target maneuver */
+  var cur = nav.steps[nav.idx];
+  if (!cur) { navBanner(fmtDist(dDest), "Almost there — " + fmtDist(dDest) + " to go", ""); return; }
+  var d = havM(lat, lon, cur.lat, cur.lon);
+  if (d < 30 && nav.idx < nav.steps.length - 1) { nav.idx++; cur = nav.steps[nav.idx]; d = havM(lat, lon, cur.lat, cur.lon); }
+  navBanner(fmtDist(d) , stepText(cur.st), "Then: " + (nav.steps[nav.idx + 1] ? stepText(nav.steps[nav.idx + 1].st) : "you're there"));
+  if (!cur.adv && d <= 450) { cur.adv = true; playSeq(stepVoice(cur.st, distBucketClip(d))); }
+  if (!cur.said && d <= 55) { cur.said = true; playSeq(stepVoice(cur.st, null)); }
+}
+function reroute(lat, lon){
+  nav.rerouting = true;
+  navBanner("", "Rerouting…", "");
+  playSeq([{ clip: "nav-rerouting.mp3" }]);
+  fetchRoute({ lat: lat, lon: lon }, destPoint).then(function(route){
+    if (!nav) return;
+    showRoute(route, { lat: lat, lon: lon, label: "My location" }, destPoint);
+    var steps = routeSteps.map(function(s){
+      return { st: s, lat: s.maneuver.location[1], lon: s.maneuver.location[0], adv: false, said: false };
+    }).filter(function(x){ return x.st.maneuver.type !== "arrive"; });
+    nav.steps = steps; nav.idx = 0; nav.offCount = 0; nav.rerouting = false;
+    navBanner("", "New road found.", "Keep rolling — I'll call the turns.");
+  }).catch(function(){
+    if (nav) { nav.rerouting = false; nav.offCount = 0; navBanner("", "Rerouting didn't answer.", "Head back toward the green line."); }
+  });
+}
+function endNav(){
+  if (nav && nav.watch !== null) navigator.geolocation.clearWatch(nav.watch);
+  if (nav && nav.dot) { map.removeLayer(nav.dot); }
+  nav = null;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("navbanner").style.display = "none";
+}
+$("navBtn").addEventListener("click", startNav);
+$("endNavBtn").addEventListener("click", endNav);
+$("muteBtn").addEventListener("click", function(){
+  navMuted = !navMuted;
+  this.textContent = navMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
+  if (navMuted && "speechSynthesis" in window) speechSynthesis.cancel();
+});
+
+
+</script>
+<script src="../assets/site/pass-it-on.js"></script><footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
+</body>
+</html>
