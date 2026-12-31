@@ -58,6 +58,8 @@
   #dirArrowTxt { font-size:12.5px; color:#cfe8ff; font-weight:bold; line-height:1.25; }
   #camNote { position:absolute; left:10px; bottom:10px; z-index:870; background:rgba(5,12,5,.94); border:2px solid #FF6A00; color:#ffe9d6; border-radius:10px; padding:8px 11px; font-size:13.5px; line-height:1.4; max-width:80%; }
   #camNote button { margin-top:6px; background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:8px 12px; font-family:inherit; font-size:14px; cursor:pointer; }
+  #camPreNote { background:rgba(5,12,5,.94); border:2px solid #FF6A00; color:#ffe9d6; border-radius:10px; padding:8px 11px; font-size:13.5px; line-height:1.45; margin:10px 0; text-align:left; }
+  #camPreNote button { margin-top:6px; background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:8px 12px; font-family:inherit; font-size:14px; cursor:pointer; }
   .leaflet-popup-content { font-family: Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.45; color:#111; }
   .sign-mark { background:none; border:none; font-size:30px; line-height:1; text-align:center; text-shadow:0 0 8px #000; }
   /* ---- v2: you are on the map ---- */
@@ -178,6 +180,7 @@
       <button type="button" class="bigbtn outline" id="stopBtn" style="display:none">⏹ STOP THE HUNT</button>
     </div>
     <p class="status" id="huntStatus">The hunt is asleep. Tap START when you're ready to walk.</p>
+    <div id="camPreNote" style="display:none"></div>
     <div id="lockBar"><span class="big">🚗 TOO FAST — THE HUNT IS PAUSED</span><br>You're moving at driving speed. Pull over and park — the hunt picks back up when you're on foot.</div>
     <div id="huntMapBox" style="display:none">
       <div id="worldView">
@@ -878,10 +881,33 @@
      can fix, retry ONCE with plain video. Only a REAL failure lands on the
      map, and the note names which failure it was — denied is not busy is
      not no-camera is not a browser that can't open one at all. */
-  var camAsking = false;
+  /* The honest camera notes — one wording, two homes: #camNote inside the
+     world view once the hunt is running, #camPreNote in the start card when
+     the load flow finds the problem before the hunt even starts. */
+  var CAM_MSGS = {
+    denied: "📷 The camera was <strong>blocked — camera permission is off</strong> for this page, and the browser won't ask again on its own. To turn it on: tap the <strong>icon at the left end of the address bar</strong>, tap <strong>Permissions</strong> (or <strong>Site settings</strong>), set <strong>Camera</strong> to <strong>Allow</strong>, then tap below. Until then the <strong>map is your game screen</strong> — the hunt works the same on the map, DD still calls you in.",
+    busy: "📷 Your <strong>camera is busy</strong> — another app is holding it (a call can do that), so the <strong>map is your game screen</strong> for now. Close the other camera app, then tap below. The hunt works the same — DD still calls you in.",
+    nocam: "📷 This phone <strong>didn't offer a camera</strong> the game can use, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.",
+    noapi: "📷 <strong>This browser can't open a camera</strong> for a web page — that happens inside some apps — so the <strong>map is your game screen</strong>. Open this same page in Chrome and the camera can be the game. The hunt works the same right here.",
+    error: "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in."
+  };
+  var CAM_SAYS = {
+    denied: "The camera was blocked — permission is off for this page. The map is your game screen until you turn it on.",
+    busy: "Your camera is busy — another app is holding it. The map is your game screen for now.",
+    nocam: "This phone didn't offer a camera the game can use. The map is your game screen.",
+    noapi: "This browser can't open a camera for a web page. Open this page in Chrome and the camera can be the game. The map is your game screen here.",
+    error: "Your camera didn't open, so the map is your game screen. The hunt works the same."
+  };
+  /* camPreArm marks an ask that started on page load, before the hunt: its
+     stream is KEPT and the world view revealed (the hunt adopts it at
+     START) instead of being stopped for "not hunting yet". */
+  var camAsking = false, camPreArm = false;
   function startCamera() {
     if (camOn || camAsking) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail("noapi"); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (camPreArm && !hunting) { camPreArm = false; preNote("noapi"); } else { camFail("noapi"); }
+      return;
+    }
     tryCamera({ video: { facingMode: { ideal: "environment" } }, audio: false }, false);
   }
   function tryCamera(constraints, isPlainRetry) {
@@ -889,13 +915,16 @@
     navigator.mediaDevices.getUserMedia(constraints)
       .then(function (stream) {
         camAsking = false;
-        if (!hunting) { stream.getTracks().forEach(function (x) { x.stop(); }); return; }
+        var preArm = camPreArm; camPreArm = false;
+        if (!hunting && !preArm) { stream.getTracks().forEach(function (x) { x.stop(); }); return; }
         worldStream = stream; camOn = true;
         var v = $("worldVideo");
         v.srcObject = stream;
         try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
         $("worldView").classList.add("cam-on");
         $("camNote").style.display = "none";
+        var pn = $("camPreNote"); if (pn) pn.style.display = "none";
+        if (!hunting) { revealPreCam(); return; }
         if (map) {
           try { map.dragging.disable(); map.scrollWheelZoom.disable(); } catch (e) {}
           followMode = true;
@@ -912,38 +941,89 @@
              busy camera (a call can be holding it) free up — one retry only */
           var wait = (name === "NotReadableError" || name === "AbortError") ? 700 : 0;
           camAsking = true;
-          setTimeout(function () { camAsking = false; if (hunting && !camOn) tryCamera({ video: true, audio: false }, true); }, wait);
+          setTimeout(function () { camAsking = false; if (!camOn && (hunting || camPreArm)) tryCamera({ video: true, audio: false }, true); }, wait);
           return;
         }
-        camFail(name === "NotAllowedError" || name === "SecurityError" ? "denied"
+        var kind = name === "NotAllowedError" || name === "SecurityError" ? "denied"
               : name === "NotReadableError" || name === "AbortError" ? "busy"
               : name === "NotFoundError" || name === "OverconstrainedError" ? "nocam"
-              : "error");
+              : "error";
+        if (camPreArm && !hunting) { camPreArm = false; preCamFail(kind, name); return; }
+        camPreArm = false;
+        camFail(kind);
       });
   }
   function camFail(kind) {
     camOn = false;
     $("worldView").classList.remove("cam-on");
-    var msgs = {
-      denied: "📷 The camera was <strong>blocked — camera permission is off</strong> for this page, so the <strong>map is your game screen</strong>. Turn camera permission on for this site in your browser settings, then tap below. The hunt works the same on the map — DD still calls you in.",
-      busy: "📷 Your <strong>camera is busy</strong> — another app is holding it (a call can do that), so the <strong>map is your game screen</strong> for now. Close the other camera app, then tap below. The hunt works the same — DD still calls you in.",
-      nocam: "📷 This phone <strong>didn't offer a camera</strong> the game can use, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.",
-      noapi: "📷 <strong>This browser can't open a camera</strong> for a web page — that happens inside some apps — so the <strong>map is your game screen</strong>. Open this same page in Chrome and the camera can be the game. The hunt works the same right here.",
-      error: "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in."
-    };
-    var says = {
-      denied: "The camera was blocked — permission is off for this page. The map is your game screen until you turn it on.",
-      busy: "Your camera is busy — another app is holding it. The map is your game screen for now.",
-      nocam: "This phone didn't offer a camera the game can use. The map is your game screen.",
-      noapi: "This browser can't open a camera for a web page. Open this page in Chrome and the camera can be the game. The map is your game screen here.",
-      error: "Your camera didn't open, so the map is your game screen. The hunt works the same."
-    };
     var n = $("camNote");
-    n.innerHTML = (msgs[kind] || msgs.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
+    n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
     n.style.display = "block";
     var b = $("camRetry");
     if (b) b.addEventListener("click", startCamera);
-    ddSay(says[kind] || says.error);
+    ddSay(CAM_SAYS[kind] || CAM_SAYS.error);
+  }
+  /* ---- camera-first: the load flow ------------------------------------
+     Opening the game asks for the camera right away. Already granted →
+     the stream opens on load and the player lands straight in the camera
+     (and if location is already granted too, the hunt starts itself).
+     Hard-blocked (permission denied once, browser never re-asks) → the
+     permission state is read up front and the turn-it-on note shows at
+     once, with the exact steps — never a silent sit on the map. A browser
+     that won't run a load-time ask leaves START as the one-tap way in. */
+  function preNote(kind) {
+    var n = $("camPreNote"); if (!n) return;
+    n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) +
+      (kind === "denied" ? "<br><button type=\"button\" id=\"camPreRetry\">📷 CHECK THE CAMERA AGAIN</button>" : "");
+    n.style.display = "block";
+    var b = $("camPreRetry");
+    if (b) b.addEventListener("click", function () { n.style.display = "none"; cameraOnLoad(); });
+  }
+  function preCamFail(kind, name) {
+    if (name === "NotAllowedError" || name === "SecurityError") {
+      /* a load-time "no" can be a real block or a browser that wants a tap
+         first — the permission state knows which. Still "prompt" means
+         nobody blocked anything: keep START as the quiet way in, no note. */
+      if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: "camera" }).then(function (st) {
+          if (st.state === "denied") preNote("denied");
+          else setStatus("📷 Tap START and allow the camera — you land straight in the game.");
+        }).catch(function () { preNote("denied"); });
+        return;
+      }
+      preNote("denied");
+      return;
+    }
+    preNote(kind);
+  }
+  function revealPreCam() {
+    $("huntMapBox").style.display = "block";
+    setTimeout(function () { var wv = $("worldView"); if (wv && wv.scrollIntoView) wv.scrollIntoView({ behavior: "smooth", block: "start" }); }, 140);
+    setStatus("📷 Your camera is live — this is your game screen. Tap START and allow location to begin the hunt.");
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: "geolocation" }).then(function (gs) {
+        if (gs.state === "granted" && window.L && !hunting) startHunt();
+      }).catch(function () {});
+    }
+  }
+  function cameraOnLoad() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { preNote("noapi"); return; }
+    var ask = function () { if (!camOn && !camAsking && !hunting) { camPreArm = true; startCamera(); } };
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: "camera" }).then(function (st) {
+        try {
+          st.onchange = function () {
+            if (st.state === "denied") { if (!hunting) preNote("denied"); }
+            else {
+              var n = $("camPreNote"); if (n) n.style.display = "none";
+              if (!hunting) ask();
+            }
+          };
+        } catch (e) {}
+        if (st.state === "denied") { preNote("denied"); return; }
+        ask();
+      }).catch(function () { ask(); });
+    } else { ask(); }
   }
   function stopCamera() {
     if (worldStream) { worldStream.getTracks().forEach(function (x) { x.stop(); }); worldStream = null; }
@@ -1456,6 +1536,7 @@
   });
 
   renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();
+  cameraOnLoad();
 })();
 </script>
 </body>
