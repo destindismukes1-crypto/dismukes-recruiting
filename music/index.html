@@ -115,7 +115,7 @@ body.np-open{overflow:hidden}
 .trow .mini{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;color:#000;background:#FF6A00;border-radius:999px;padding:2px 8px}
 .trow .mini.ours{background:#39FF14}
 .trow .heart{flex:none;font-size:22px;background:none;border:0;color:#fff;cursor:pointer;padding:8px;font-family:inherit}
-.tartist,.cartist{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.4);text-underline-offset:3px}
+.tartist,.cartist,.artistlink{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.4);text-underline-offset:3px}
 #npArtist{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.4);text-underline-offset:3px}
 .trow .share{flex:none;font-size:20px;background:none;border:0;color:#fff;cursor:pointer;padding:8px;font-family:inherit}
 .trow .heart.saved{color:#ff2d40}
@@ -197,6 +197,16 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <p style="margin:6px 0 0;font-size:13px;color:#9fb3c8">Tap the 📣 on any song and it lands on the Trade Network Feed as a song card — tap it there and it plays.</p>
 </div>
 <p class="brand">DISMUKES RECRUITING</p>
+<!-- THE ARTIST SHELF: tapping a name anywhere in the door lands
+     here — that artist's (or person's) songs in one shelf. -->
+<div id="artistShelf" style="display:none;margin:14px 0 4px;padding:12px 12px 6px;border:2px solid #39FF14;border-radius:14px;background:rgba(57,255,20,.05)">
+<div style="display:flex;align-items:center;gap:8px">
+<h3 id="artistShelfTitle" style="margin:0;flex:1 1 auto;font-size:17px"></h3>
+<button type="button" id="artistShelfClose" class="btn" aria-label="Close this shelf">✕ CLOSE</button>
+</div>
+<p id="artistShelfNote" class="small" style="margin:4px 0 8px"></p>
+<div id="artistShelfRows"></div>
+</div>
 <div class="hero">
 <img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD standing at the music door">
 <div>
@@ -731,16 +741,62 @@ function refreshHearts(){
    var fired=(store.fired||[]).indexOf(k)>=0;
    var on=store.saved.some(function(x){return trackKey(x)===k;});
    h.textContent=fired?"🔥":(on?"❤️":"🤍"); h.classList.toggle("saved",on||fired); });}
-/* ---- the artist's name is a door (Destin, Dec 31): tap a name,
-   land on that artist's shelf — the door's own search gathers
-   their songs from every source it knows. Play stays play; the
+/* ---- the artist's name is a door (Destin, Dec 31, restated
+   6:52 AM): tap a name in the door — the artist on a track, or a
+   person's name riding with a song — and THEIR PLAYLIST opens:
+   their songs in one shelf you can look through and play from.
+   The shelf fills INSTANTLY from our own shelves (no waiting on
+   the network), then Audius and the Archive top it up with more
+   of theirs when they answer. A person's shared line-ups from
+   the crew board count as their songs too. Play stays play; the
    NAME is what carries you. ---- */
+var crewRowsCache=[];
+function artistMatches(trackArtist,name){
+ var a=norm(trackArtist||""), n=norm(name||"");
+ if(!a||!n)return false;
+ if(a===n||(Math.min(a.length,n.length)>=3&&(a.indexOf(n)>=0||n.indexOf(a)>=0)))return true;
+ /* Our own credits carry per-part tails ("… · Chapters 8–14 ·
+    11 min") — the parts are one work under one name, so the
+    shelf matches on the name with the tail stripped too. */
+ function head(s){ return s.replace(/\b(chapters?|parts?|min|mins|vol|volume|disc|cd)\b.*$/,"").trim(); }
+ var ha=head(a), hn=head(n);
+ return ha.length>=4&&ha===hn;
+}
 function openArtist(name){
  name=String(name||"").trim(); if(!name)return;
- $("q").value=name;
- $("searchForm").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));
- setTimeout(function(){ var el=$("searchResults"); if(el)el.scrollIntoView({behavior:"smooth",block:"start"}); },60);
+ var shelf=$("artistShelf"), rowsBox=$("artistShelfRows"), note=$("artistShelfNote");
+ var dispName=name.split("·")[0].trim(); if(dispName.length<3)dispName=name;
+ $("artistShelfTitle").textContent="🎤 "+dispName+" — their songs";
+ var list=[], seen={};
+ function add(t){ var k=trackKey(t); if(seen[k])return; seen[k]=1; list.push(t); }
+ DD_LIBRARY.tracks.forEach(function(t){ if(artistMatches(t.artist,name))add(t); });
+ crewRowsCache.forEach(function(s){
+   if(artistMatches(s.owner_name,name))(s.tracks||[]).forEach(function(x){ add(Object.assign({},x)); }); });
+ shelf.style.display="block";
+ if(list.length){ note.textContent="From our own shelves — more of theirs lands below as the other doors answer."; renderRows(rowsBox,list); }
+ else { note.textContent="Looking through every door for their songs…"; rowsBox.innerHTML=""; }
+ shelf.scrollIntoView({behavior:"smooth",block:"start"});
+ var jobs=[];
+ jobs.push(fetch(ENGINES.audiusHost+"/v1/tracks/search?query="+encodeURIComponent(name)+"&app_name="+ENGINES.audiusApp+"&limit=15")
+   .then(function(r){return r.json();})
+   .then(function(d){ (d.data||[]).forEach(function(t){ var tr={engine:"audius",id:t.id,title:t.title,
+      artist:(t.user&&t.user.name)||"",genre:t.genre||"",art:(t.artwork&&(t.artwork["480x480"]||t.artwork["150x150"]))||""};
+      if(artistMatches(tr.artist,name))add(tr); }); })
+   .catch(function(){}));
+ jobs.push(fetch("https://archive.org/advancedsearch.php?q="+encodeURIComponent("creator:("+name+") AND mediatype:audio")
+   +"&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&rows=15&sort%5B%5D=downloads+desc&output=json")
+   .then(function(r){return r.json();})
+   .then(function(d){ ((d.response&&d.response.docs)||[]).forEach(function(x){ var tr={engine:"archive",id:x.identifier,
+      title:x.title||x.identifier,artist:x.creator||"Internet Archive",art:"https://archive.org/services/img/"+x.identifier};
+      if(artistMatches(tr.artist,name))add(tr); }); })
+   .catch(function(){}));
+ Promise.all(jobs).then(function(){
+   if(!list.length){ note.textContent="No songs under that name in the door yet — when they share or dedicate one, it lands here."; rowsBox.innerHTML=""; return; }
+   note.textContent=list.length+" song"+(list.length===1?"":"s")+" — tap any one to play it.";
+   renderRows(rowsBox,list); refreshHearts(); highlightRows();
+ });
 }
+$("artistShelfClose").addEventListener("click",function(){ $("artistShelf").style.display="none"; });
 function highlightRows(){
  document.querySelectorAll(".trow,.acard").forEach(function(r){
    r.classList.toggle("playing", !!current && r.getAttribute("data-tkey")===trackKey(current)); });}
@@ -1288,7 +1344,11 @@ function vnRender(notes){
    var row=document.createElement("div"); row.className="trow";
    var badge = n.status==="approved" ? "✅ public" : (n.status==="pending" ? "⏳ waiting on Destin's OK — only you see this" : "didn't make the shelf");
    row.innerHTML='<span class="tt"><strong></strong><small></small></span><span class="go">▶</span>';
-   row.querySelector("strong").textContent="🎤 "+(n.author_name||"A working hand");
+   var au=row.querySelector("strong");
+   au.textContent="🎤 "+(n.author_name||"A working hand");
+   if(n.author_name){ au.classList.add("artistlink"); au.setAttribute("role","button");
+     au.setAttribute("aria-label","Open "+n.author_name+"'s playlist");
+     au.addEventListener("click",function(e){ e.stopPropagation(); openArtist(n.author_name); }); }
    row.querySelector("small").textContent=Math.max(1,Math.round(n.duration_sec||0))+"s · "+badge;
    row.addEventListener("click",function(){ vnPlay(n); });
    box.appendChild(row); });
@@ -1425,13 +1485,18 @@ function loadCrew(){
  .then(function(res){
    var box=$("crewPlList"); box.innerHTML="";
    var rows=res.data||[];
+   crewRowsCache=rows;
    if(!rows.length){ box.innerHTML='<p class="small">Nobody has shared a line-up yet. Share one of yours and it lands here.</p>'; return; }
    rows.forEach(function(s){
      var items=Array.isArray(s.tracks)?s.tracks:[];
      var card=document.createElement("div"); card.className="plcard";
-     card.innerHTML='<p style="margin:0"><strong></strong></p><p class="small" style="margin:2px 0 8px"></p>';
+     card.innerHTML='<p style="margin:0"><strong></strong></p><p class="small" style="margin:2px 0 8px">from <span class="artistlink" role="button"></span></p>';
      card.querySelector("strong").textContent="🎵 "+s.name;
-     card.querySelector(".small").textContent="from "+s.owner_name+" · "+items.length+" song"+(items.length===1?"":"s");
+     var own=card.querySelector(".artistlink");
+     own.textContent=s.owner_name;
+     own.setAttribute("aria-label","Open "+s.owner_name+"'s playlist");
+     own.addEventListener("click",function(){ openArtist(s.owner_name); });
+     card.querySelector(".small").appendChild(document.createTextNode(" · "+items.length+" song"+(items.length===1?"":"s")));
      var play=document.createElement("button"); play.type="button"; play.className="btn solid"; play.textContent="▶ PLAY IT";
      play.addEventListener("click",function(){ if(items.length) playQueue(items.map(function(x){ return Object.assign({},x); }),0); });
      card.appendChild(play);
@@ -1512,8 +1577,17 @@ $("btnDedFind").addEventListener("click",function(){
    rows.forEach(function(n){
      var row=document.createElement("div"); row.className="trow";
      row.innerHTML='<span class="tt"><strong></strong><small></small></span><span class="go">▶</span>';
-     row.querySelector("strong").textContent="💌 "+n.song_title+(n.song_artist?(" — "+n.song_artist):"");
-     row.querySelector("small").textContent="from "+(n.author_name||"a working hand")+" · tap to hear their note";
+     var dst=row.querySelector("strong");
+     dst.textContent="💌 "+n.song_title+(n.song_artist?" — ":"");
+     if(n.song_artist){ var dsp=document.createElement("span"); dsp.className="artistlink"; dsp.setAttribute("role","button");
+       dsp.setAttribute("aria-label","Open "+n.song_artist+"'s playlist"); dsp.textContent=n.song_artist;
+       dsp.addEventListener("click",function(e){ e.stopPropagation(); openArtist(n.song_artist); });
+       dst.appendChild(dsp); }
+     var dsm=row.querySelector("small");
+     dsm.textContent="from "+(n.author_name||"a working hand")+" · tap to hear their note";
+     if(n.author_name){ dsm.classList.add("artistlink"); dsm.setAttribute("role","button");
+       dsm.setAttribute("aria-label","Open "+n.author_name+"'s playlist");
+       dsm.addEventListener("click",function(e){ e.stopPropagation(); openArtist(n.author_name); }); }
      row.addEventListener("click",function(){ vnPlay(n); });
      box.appendChild(row); });
  }).catch(function(){ box.innerHTML='<p class="small">That lookup hiccuped — try once more.</p>'; });
