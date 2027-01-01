@@ -330,6 +330,19 @@
      speech box, the way the owner set it up. */
   #parrotGuide { position:absolute; top:150px; right:10px; width:96px; z-index:812; display:none; pointer-events:none; filter:drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
   #worldView.cam-on #parrotGuide.on { display:block; }
+  /* ---- map fallback (Jan 1, 2027 play-test): no camera -> the map
+     is the game screen, and the cast plays ON it. The parrot keeps
+     its corner seat over the map; the camera note steps up to the
+     top of the frame where it covers no cast; the FLIP button is
+     present here too and answers honestly (see flipCamera). ---- */
+  #worldView.hunting #parrotGuide.on { display:block; }
+  #worldView.mapmode #camNote { top:10px; bottom:auto; left:10px; right:10px; width:auto; max-width:none; transform:none; max-height:48%; overflow-y:auto; }
+  #worldView.mapmode #camNote button { display:inline-block; margin-right:6px; }
+  #worldView.mapmode #camFlipBtn { display:block; top:auto; bottom:24px; }
+  #worldView.mapmode #dirArrow { top:64px; }
+  #worldView.mapmode #hawkGuide { top:148px; }
+  #worldView.mapmode #parrotGuide { top:196px; }
+  #worldView.mapmode #ddBubble { margin-bottom:64px; }
   #parrotGuide img { display:block; width:100%; height:auto; animation:hhBobSoft 2.2s ease-in-out infinite; }
   @keyframes hhBobSoft { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2.5px); } }
   #parrotGuide.left { right:auto; left:10px; transform:scaleX(-1); }
@@ -1405,6 +1418,7 @@
         v.srcObject = stream;
         try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
         $("worldView").classList.add("cam-on");
+        $("worldView").classList.remove("mapmode");
         armStallWatchdog();
         enterCamFull();
         camDoorWait(false); camDoorBtn(false);
@@ -1447,12 +1461,16 @@
     $("worldView").classList.remove("cam-on");
     exitCamFull();
     var n = $("camNote");
+    if (hunting) $("worldView").classList.add("mapmode");
     n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>" +
+      "<button type=\"button\" id=\"camNoteX\">✕ HIDE THIS NOTE</button>" +
       ((kind === "noapi" || kind === "slow" || kind === "frozen") ? chromeBtnHTML() : "");
     n.style.display = "block";
     bindChromeBtn();
     var b = $("camRetry");
     if (b) b.addEventListener("click", startCamera);
+    var nx = $("camNoteX");
+    if (nx) nx.addEventListener("click", function () { n.style.display = "none"; });
     ddSay(CAM_SAYS[kind] || CAM_SAYS.error);
     playClip(CAM_CLIP[kind] || CAM_CLIP.error);
   }
@@ -1560,6 +1578,7 @@
     camOn = false;
     var v = $("worldVideo"); if (v) v.srcObject = null;
     $("worldView").classList.remove("cam-on");
+    $("worldView").classList.remove("mapmode");
     exitCamFull();
     $("pathSvg").classList.remove("on");
     $("dirArrow").style.display = "none";
@@ -1656,12 +1675,13 @@
   function parrotSetImg(src) { var im = $("parrotImg"); if (im && im.getAttribute("src") !== src) im.src = src; }
   function parrotReportLine() {
     var near = (typeof nearestTarget === "function") ? nearestTarget() : null;
-    if (near && near.t) return "Parrot's back! Sign ahead — " + near.t.name + ". Follow the dots.";
+    var nm = near && near.t ? (near.t.name || (near.t.hawk && near.t.hawk.name) || (near.t.find && near.t.find.name)) : null;
+    if (near && nm) return "Parrot's back! Sign ahead — " + nm + ". Follow the dots.";
     return "Parrot's back! Nothing new out there — sky's clear, I'm keeping watch.";
   }
   function parrotCycle() {
     var p = $("parrotGuide"); if (!p) { parrotTimer = null; return; }
-    if (p.className.indexOf("on") < 0 || selfieOn || !$("worldView").classList.contains("cam-on")) { parrotTimer = null; parrotState = "home"; return; }
+    if (p.className.indexOf("on") < 0 || selfieOn || !($("worldView").classList.contains("cam-on") || $("worldView").classList.contains("mapmode"))) { parrotTimer = null; parrotState = "home"; return; }
     if (parrotState === "home") {
       var names = ["scout-a", "scout-b", "scout-c"], durs = [4200, 4600, 5000], i;
       do { i = Math.floor(Math.random() * 3); } while (i === parrotLastScout);
@@ -1710,7 +1730,8 @@
     }
   }
   function flipCamera() {
-    if (!hunting || !camOn) return;
+    if (!hunting) return;
+    if (!camOn) { ddSay("The flip needs your camera — the parrot's shoulder seat lives in the camera view. The map hunt keeps rolling from here."); return; }
     selfieOn = !selfieOn;
     $("worldView").classList.toggle("selfie", selfieOn);
     if (worldStream) { try { worldStream.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {} worldStream = null; }
@@ -1840,7 +1861,13 @@
      compass direction instead of pretending to know which way you face. */
   function updateGuidance() {
     var svg = $("pathSvg"), arrow = $("dirArrow");
-    if (!camOn || !lastFix || $("catchStage").style.display === "block") { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("off", null); return; }
+    var mapMode = $("worldView").classList.contains("mapmode");
+    if ($("catchStage").style.display === "block") { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("off", null); return; }
+    if (!camOn && !mapMode) { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("off", null); return; }
+    /* no fix yet: no honest route to draw — but on the map the
+       birds still hold their seats (hawk circling, parrot at its
+       corner) instead of vanishing with the camera. */
+    if (!lastFix) { svg.classList.remove("on"); arrow.style.display = "none"; setGuide(mapMode ? "circle" : "off", null); return; }
     var near = nearestTarget();
     if (!near) { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("circle", null); return; }
     var band = HH.bandFor(near.d);
@@ -2389,6 +2416,7 @@
     stopTileWatch();
     hunting = false;
     $("worldView").classList.remove("hunting");
+    $("worldView").classList.remove("mapmode");
     clearFail();
     closeCatch();
     stopCamera();
