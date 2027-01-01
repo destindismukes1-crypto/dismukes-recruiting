@@ -1155,8 +1155,10 @@
     $("worldView").classList.remove("cam-on");
     exitCamFull();
     var n = $("camNote");
-    n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
+    n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>" +
+      ((kind === "noapi" || kind === "slow") ? chromeBtnHTML() : "");
     n.style.display = "block";
+    bindChromeBtn();
     var b = $("camRetry");
     if (b) b.addEventListener("click", startCamera);
     ddSay(CAM_SAYS[kind] || CAM_SAYS.error);
@@ -1174,8 +1176,10 @@
     camDoorWait(false);
     if (kind === "denied") camDoorBtn(false); else camDoorBtn(true, "📷 TRY THE CAMERA AGAIN");
     n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) +
-      (kind === "denied" ? "<br><button type=\"button\" id=\"camPreRetry\">📷 CHECK THE CAMERA AGAIN</button>" : "");
+      (kind === "denied" ? "<br><button type=\"button\" id=\"camPreRetry\">📷 CHECK THE CAMERA AGAIN</button>" : "") +
+      ((kind === "noapi" || kind === "slow") ? chromeBtnHTML() : "");
     n.style.display = "block";
+    bindChromeBtn();
     var b = $("camPreRetry");
     if (b) b.addEventListener("click", function () { n.style.display = "none"; cameraOnLoad(); });
   }
@@ -1197,6 +1201,11 @@
       camPreArm = true; startCamera();
     }
   }
+  function openInChrome() {
+    window.location.href = "intent://dismukesrecruiting.com/hawk-hunt/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fdismukesrecruiting.com%2Fhawk-hunt%2F;end";
+  }
+  function chromeBtnHTML() { return "<br><button type=\"button\" id=\"camChromeBtn\" style=\"margin-top:10px;font-size:1.15em;padding:14px 18px;\">📷 OPEN IN CHROME — THE CAMERA WORKS THERE</button>"; }
+  function bindChromeBtn() { var b = $("camChromeBtn"); if (b) b.addEventListener("click", openInChrome); }
   function preCamFail(kind, name) {
     if (name === "NotAllowedError" || name === "SecurityError") {
       /* a load-time "no" can be a real block or a browser that wants a tap
