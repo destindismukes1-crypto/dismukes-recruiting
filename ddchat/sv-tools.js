@@ -41,6 +41,7 @@
     ".svs-log{font-size:15px;color:var(--muted);text-align:center;min-height:20px;margin:4px 0;white-space:pre-line}",
     ".svs-lamp{width:190px;height:190px;border-radius:50%;margin:10px auto;background:radial-gradient(circle at 50% 42%,#3a463e,#20261f 70%);border:3px solid var(--card2);display:flex;align-items:center;justify-content:center;font-size:64px;font-weight:800;color:#101412;transition:background .05s}",
     ".svs-lamp.lit{background:radial-gradient(circle at 50% 42%,#ffffff,#ffeeb0 55%,#e8a33d 100%);border-color:var(--amber)}",
+    ".svs-lampwide{width:100%;height:230px;border-radius:18px}",
     ".svs-bar{height:26px;background:var(--dark);border-radius:13px;overflow:hidden;margin:8px 0;border:2px solid var(--card2)}",
     ".svs-fill{height:100%;background:var(--green-bright);width:0%}",
     ".svs-gauge{position:relative;height:30px;background:var(--dark);border:2px solid var(--card2);border-radius:15px;margin:10px 0}",
@@ -250,6 +251,80 @@
     bodyEl.querySelector(".svs-sos").addEventListener("click", function(){ bz(); send("SOS"); });
     bodyEl.querySelector(".svs-stop").addEventListener("click", function(){ bz(); stop(); });
     onCleanup(function(){ stop(); stopStream(stream); });
+  }
+
+  /* ================= FLASHLIGHT — a steady light that stays on =================
+     Jan 1, 2027 (survival toolkit room): BLINK LINK talks in
+     light, but a person in the dark first needs a plain light
+     that just STAYS on. Same honest light-pick as Blink Link —
+     the person picks the back LED or the screen, nothing swaps
+     in silence. LED rides the camera torch where the phone
+     hands it over; the screen road is a big white panel, and it
+     asks the phone to stay awake while it burns. */
+  function toolTorch(bodyEl){
+    bodyEl.innerHTML = '<div class="svs-lamp svs-lampwide"></div>' +
+      '<div class="svs-lab svs-mode">PICK YOUR LIGHT 👇</div>' +
+      '<div class="svs-row"><button class="svs-btn svs-led" style="min-height:84px;font-size:21px">🔦<br>LED LIGHT</button>' +
+      '<button class="svs-btn svs-scr" style="min-height:84px;font-size:21px">📱<br>SCREEN</button></div>' +
+      '<button class="svs-btn green svs-toggle" style="min-height:88px;font-size:23px">💡 LIGHT ON</button>' +
+      '<div class="svs-log svs-note"></div>';
+    var lamp = bodyEl.querySelector(".svs-lamp"), mode = bodyEl.querySelector(".svs-mode"),
+        note = bodyEl.querySelector(".svs-note"), toggle = bodyEl.querySelector(".svs-toggle");
+    var stream = null, track = null, pick = null, on = false, wake = null;
+    function setOn(next){
+      on = next;
+      lamp.classList.toggle("lit", on && pick === "screen");
+      toggle.textContent = on ? "■ LIGHT OFF" : "💡 LIGHT ON";
+      toggle.classList.toggle("red", on);
+      toggle.classList.toggle("green", !on);
+      if (pick === "led" && track) torchSet(track, on).catch(function(){});
+      if (pick === "screen") {
+        if (on && navigator.wakeLock && navigator.wakeLock.request) {
+          navigator.wakeLock.request("screen").then(function(w){ wake = w; }).catch(function(){});
+        } else if (!on && wake) { try { wake.release(); } catch(e){} wake = null; }
+      }
+    }
+    bodyEl.querySelector(".svs-led").addEventListener("click", function(){
+      bz();
+      if (pick === "led") return;
+      mode.textContent = "ASKING THE PHONE FOR THE BACK LIGHT…";
+      openCamStream().then(function(s){
+        var tr = s.getVideoTracks()[0];
+        if (tr && torchCapable(tr)) {
+          stream = s; track = tr; pick = "led";
+          mode.textContent = "LIGHT: 🔦 LED — THE BACK LIGHT";
+          note.textContent = "";
+          say("Back light ready.");
+        } else {
+          stopStream(s);
+          mode.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT. 📱 SCREEN is the light this phone gives here — tap it.";
+          say("The back light could not be reached on this phone.");
+        }
+      }).catch(function(){
+        mode.textContent = "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. Allow the camera (lock by the address bar → Site settings → Camera → Allow), then tap 🔦 LED LIGHT again. Or tap 📱 SCREEN.";
+        say("The camera is not allowed on this page.");
+      });
+    });
+    bodyEl.querySelector(".svs-scr").addEventListener("click", function(){
+      bz();
+      if (on) setOn(false);
+      if (track) { torchSet(track, false).catch(function(){}); }
+      stopStream(stream); stream = null; track = null;
+      pick = "screen";
+      mode.textContent = "LIGHT: 📱 SCREEN";
+      note.textContent = "Turn the screen brightness all the way up for the most light.";
+    });
+    toggle.addEventListener("click", function(){
+      bz();
+      if (!pick) { mode.textContent = "👆 PICK A LIGHT FIRST — 🔦 LED LIGHT or 📱 SCREEN"; return; }
+      setOn(!on);
+      say(on ? "Light on." : "Light off.");
+    });
+    onCleanup(function(){
+      if (track) torchSet(track, false).catch(function(){});
+      stopStream(stream);
+      if (wake) { try { wake.release(); } catch(e){} }
+    });
   }
 
   /* ================= COMPASS ================= */
@@ -732,6 +807,7 @@
   /* ================= the registry + the door ================= */
   var TOOLS = {
     "BLINK LINK": toolBlink,
+    "FLASHLIGHT": toolTorch,
     "COMPASS": toolCompass,
     "LIGHT COMPASS": toolLightCompass,
     "HOME ARROW": toolHome,

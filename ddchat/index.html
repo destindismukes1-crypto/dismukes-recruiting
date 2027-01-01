@@ -5939,9 +5939,12 @@ function ddBridgeApplyPhoto(){
   var SV_CATS = [
     { head: "🆘 GET FOUND", tiles: [
       { ic: "🆘", name: "SOS BEACON", line: "Beacons your DD Chat people for help. Not 911 — not a safety guarantee.", act: "sos" },
+      { ic: "📞", name: "CALL FOR HELP", line: "One tap to 911 — and to the people on your Emergency Card.", act: "callhelp" },
+      { ic: "🔦", name: "FLASHLIGHT", line: "A steady light that stays on — the back LED, or the screen gone white.", app: true, needs: "the camera flash or the screen" },
       { ic: "📣", name: "WHISTLE", line: "A loud whistle from the speaker — one blast, or three for distress.", act: "whistle" },
-      { ic: "🔦", name: "BLINK LINK", line: "Talk in light — flash Morse or a light-knock so somebody can see you.", app: true, needs: "the camera flash" },
-      { ic: "📍", name: "WHERE I STAND", line: "Your coordinates — and how sure the phone is of them.", act: "geo" }
+      { ic: "💡", name: "BLINK LINK", line: "Talk in light — flash Morse or a light-knock so somebody can see you.", app: true, needs: "the camera flash" },
+      { ic: "📍", name: "WHERE I STAND", line: "Your coordinates — and how sure the phone is of them. Copy them or send them.", act: "geo" },
+      { ic: "🪪", name: "EMERGENCY CARD", line: "Your name, health notes and who to call — saved on this phone only.", act: "card" }
     ]},
     { head: "🧭 FIND YOUR WAY", tiles: [
       { ic: "🧭", name: "COMPASS", line: "The needle points to magnetic north.", app: true, needs: "the compass sensor" },
@@ -5963,7 +5966,11 @@ function ddBridgeApplyPhoto(){
     "Where water hides, and how to catch it.",
     "Getting out of the weather, and keeping your heat.",
     "How to be seen and heard by searchers.",
-    "What to do first when you realize you are lost."
+    "What to do first when you realize you are lost.",
+    "Bleeding, choking, and a stopped heart — the first moves.",
+    "Getting a flame up, and keeping it alive.",
+    "Four knots, step by step, that earn their keep.",
+    "Heat hurts quiet. The signs, and what to do."
   ];
   function svTileHtml(t, ci, ti){
     return '<button class="wtile" data-sv="' + ci + ":" + ti + '"><span class="wic">' + t.ic + '</span><span class="wname">' + t.name + '</span><span class="wsub">' + esc(t.line) + "</span></button>";
@@ -6055,6 +6062,116 @@ function ddBridgeApplyPhoto(){
             box.appendChild(btn);
           };
           mk("🎵 ONE BLAST", 1); mk("🎵 THREE BLASTS — DISTRESS", 3);
+        } else if (t.act === "callhelp") {
+          /* Jan 1, 2027 (survival toolkit room): the real road to
+             help — one tap dials 911, and the people from his
+             Emergency Card sit right under it, one tap each. No
+             fake "sent" claims: a call is a call, the phone app
+             dials it. */
+          var card0 = null;
+          try { card0 = JSON.parse(LS.get("emcard") || "null"); } catch(e){}
+          var call911 = document.createElement("a");
+          call911.className = "btn red"; call911.href = "tel:911";
+          call911.style.display = "block"; call911.style.textAlign = "center"; call911.style.textDecoration = "none";
+          call911.textContent = "📞 CALL 911";
+          box.appendChild(call911);
+          var anyC = false;
+          [["c1n", "c1p"], ["c2n", "c2p"]].forEach(function(pr){
+            var nm = card0 && card0[pr[0]], ph = card0 && card0[pr[1]];
+            if (ph) {
+              anyC = true;
+              var ca = document.createElement("a");
+              ca.className = "btn"; ca.href = "tel:" + String(ph).replace(/[^0-9+]/g, "");
+              ca.style.display = "block"; ca.style.textAlign = "center"; ca.style.textDecoration = "none"; ca.style.marginTop = "10px";
+              ca.textContent = "📞 CALL " + (nm ? String(nm).toUpperCase() : "MY CONTACT");
+              box.appendChild(ca);
+            }
+          });
+          var hn = document.createElement("p");
+          hn.className = "sub"; hn.style.fontSize = "17px"; hn.style.marginTop = "12px"; hn.style.whiteSpace = "pre-line";
+          hn.textContent = (anyC ? "" : "No emergency contacts yet. Fill in your EMERGENCY CARD and your people will sit here, one tap to call.\n") +
+            "Calls need phone signal. No signal? Blow the WHISTLE — three blasts — and work the FLASHLIGHT and BLINK LINK so searchers can see you.";
+          box.appendChild(hn);
+        } else if (t.act === "card") {
+          /* Jan 1, 2027 (survival toolkit room): the card a hurt
+             person can't speak for. He fills it in once; it lives
+             in this phone's own storage (ddchat_emcard) and
+             nowhere else — nothing is uploaded, nothing is sent.
+             Helpers read it off the screen; its phone numbers are
+             one tap to call, here and in CALL FOR HELP. */
+          var wrap = document.createElement("div");
+          box.appendChild(wrap);
+          var FIELDS = [
+            ["name", "YOUR NAME", "text"],
+            ["blood", "BLOOD TYPE (IF YOU KNOW IT)", "text"],
+            ["cond", "HEALTH CONDITIONS", "text"],
+            ["meds", "MEDICINES YOU TAKE", "text"],
+            ["alg", "ALLERGIES", "text"],
+            ["c1n", "EMERGENCY PERSON 1 — NAME", "text"],
+            ["c1p", "EMERGENCY PERSON 1 — PHONE", "tel"],
+            ["c2n", "EMERGENCY PERSON 2 — NAME", "text"],
+            ["c2p", "EMERGENCY PERSON 2 — PHONE", "tel"]
+          ];
+          function loadCard(){ try { return JSON.parse(LS.get("emcard") || "null"); } catch(e){ return null; } }
+          function callBtn(d, pr){
+            var a = document.createElement("a");
+            a.className = "btn"; a.href = "tel:" + String(d[pr[1]]).replace(/[^0-9+]/g, "");
+            a.style.display = "block"; a.style.textAlign = "center"; a.style.textDecoration = "none"; a.style.marginTop = "10px";
+            a.textContent = "📞 CALL " + (d[pr[0]] ? String(d[pr[0]]).toUpperCase() : "MY CONTACT");
+            return a;
+          }
+          function showCard(){
+            var d = loadCard();
+            wrap.innerHTML = "";
+            if (!d || !d.name) { showForm(d || {}); return; }
+            var head = document.createElement("div");
+            head.className = "sub"; head.style.fontSize = "20px"; head.style.whiteSpace = "pre-line"; head.style.color = "var(--light)";
+            var rows = ["🪪 " + d.name];
+            if (d.blood) rows.push("Blood: " + d.blood);
+            if (d.cond) rows.push("Conditions: " + d.cond);
+            if (d.meds) rows.push("Medicines: " + d.meds);
+            if (d.alg) rows.push("Allergies: " + d.alg);
+            head.textContent = rows.join("\n");
+            wrap.appendChild(head);
+            [["c1n", "c1p"], ["c2n", "c2p"]].forEach(function(pr){ if (d[pr[1]]) wrap.appendChild(callBtn(d, pr)); });
+            var note = document.createElement("p");
+            note.className = "sub"; note.style.marginTop = "12px";
+            note.textContent = "Show this page to anybody helping you. It lives only on this phone — nothing is sent anywhere.";
+            wrap.appendChild(note);
+            var ed = document.createElement("button");
+            ed.className = "btn"; ed.textContent = "✏️ FIX MY CARD";
+            ed.addEventListener("click", function(){ buzz(); showForm(d); });
+            wrap.appendChild(ed);
+          }
+          function showForm(d){
+            wrap.innerHTML = "";
+            var inputs = {};
+            FIELDS.forEach(function(f){
+              var lab = document.createElement("p");
+              lab.className = "sub"; lab.style.margin = "10px 0 2px"; lab.textContent = f[1];
+              var inp = document.createElement("input");
+              inp.type = f[2]; inp.value = d[f[0]] || "";
+              inp.setAttribute("autocomplete", "off");
+              inp.style.cssText = "width:100%;box-sizing:border-box;font-size:19px;padding:12px;border-radius:12px;border:2px solid var(--card2);background:var(--dark);color:var(--light)";
+              inputs[f[0]] = inp;
+              wrap.appendChild(lab); wrap.appendChild(inp);
+            });
+            var sv = document.createElement("button");
+            sv.className = "btn green"; sv.style.marginTop = "14px"; sv.textContent = "💾 SAVE MY CARD";
+            sv.addEventListener("click", function(){
+              buzz();
+              var out = {};
+              FIELDS.forEach(function(f){ out[f[0]] = inputs[f[0]].value.trim(); });
+              LS.set("emcard", JSON.stringify(out));
+              showCard();
+            });
+            wrap.appendChild(sv);
+            var note2 = document.createElement("p");
+            note2.className = "sub"; note2.style.marginTop = "10px";
+            note2.textContent = "Kept only on this phone. Nothing is sent anywhere. Fill in what you know — blank is fine.";
+            wrap.appendChild(note2);
+          }
+          showCard();
         } else if (t.act === "geo") {
           /* Dec 29, 2026: the old handler wrote its answer over
              the card's own words (box.firstChild) in a box shared
@@ -6068,6 +6185,41 @@ function ddBridgeApplyPhoto(){
           var ans = document.createElement("div");
           ans.className = "sub"; ans.style.fontSize = "19px"; ans.style.marginTop = "12px"; ans.style.whiteSpace = "pre-line";
           box.appendChild(gb); box.appendChild(ans);
+          /* Jan 1, 2027 (survival toolkit room): once there is a
+             fix, the coordinates can LEAVE the phone — copy them,
+             or hand them to any app through the share sheet. A
+             person who can send "I am at these numbers" can be
+             found. Buttons stay hidden until a real fix exists;
+             nothing is ever made up. */
+          var shareRow = document.createElement("div");
+          shareRow.style.display = "none"; shareRow.style.gap = "10px"; shareRow.style.marginTop = "10px";
+          var copyBtn = document.createElement("button");
+          copyBtn.className = "btn"; copyBtn.textContent = "📋 COPY MY COORDS";
+          var sendBtn = document.createElement("button");
+          sendBtn.className = "btn"; sendBtn.textContent = "📤 SEND MY COORDS";
+          shareRow.appendChild(copyBtn); shareRow.appendChild(sendBtn);
+          box.appendChild(shareRow);
+          var lastFix = null;
+          function coordsText(){
+            if (!lastFix) return "";
+            return "I am at " + lastFix.lat.toFixed(5) + ", " + lastFix.lon.toFixed(5) +
+              " (the phone is sure within about " + Math.round(lastFix.acc) + " meters)." +
+              "\nhttps://maps.google.com/?q=" + lastFix.lat.toFixed(5) + "," + lastFix.lon.toFixed(5);
+          }
+          copyBtn.addEventListener("click", function(){
+            buzz();
+            var txt = coordsText(); if (!txt) return;
+            function done(){ copyBtn.textContent = "✅ COPIED — PASTE IT ANYWHERE"; setTimeout(function(){ copyBtn.textContent = "📋 COPY MY COORDS"; }, 2600); }
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function(){ ans.textContent += "\n\nCopy this: " + txt; });
+            else ans.textContent += "\n\nCopy this: " + txt;
+          });
+          sendBtn.addEventListener("click", function(){
+            buzz();
+            var txt = coordsText(); if (!txt) return;
+            if (navigator.share) navigator.share({ title: "Where I stand", text: txt }).catch(function(){});
+            else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){ sendBtn.textContent = "✅ COPIED INSTEAD — NO SHARE SHEET HERE"; setTimeout(function(){ sendBtn.textContent = "📤 SEND MY COORDS"; }, 2600); });
+            else ans.textContent += "\n\nSend this: " + txt;
+          });
           var geoBusy = false;
           gb.addEventListener("click", function(){
             buzz();
@@ -6077,6 +6229,8 @@ function ddBridgeApplyPhoto(){
             ans.textContent = "📍 Getting a fix…";
             navigator.geolocation.getCurrentPosition(function(pos){
               geoBusy = false; gb.disabled = false;
+              lastFix = { lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy };
+              shareRow.style.display = "flex";
               ans.textContent = "📍 You stand at " + pos.coords.latitude.toFixed(5) + ", " + pos.coords.longitude.toFixed(5) +
                 "\nThe phone is sure within about " + Math.round(pos.coords.accuracy) + " meters.";
             }, function(err){
