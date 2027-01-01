@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>
+/* Dec 31, 2026 PHONE-VERDICT FIX — THE RIDE STARTS IN THE HEAD.
+   The owner's phone overruled every rig pass: the song still
+   stopped and stuttered on page changes. Measured cause (rig,
+   phone-realistic throttling, real bar taps): the ride code lived
+   at the END of the pages — the network's copy sits at byte
+   ~872,000 of its 889,000 — so on every hop the audio element was
+   only created after the whole heavy page had downloaded and
+   parsed, and the song's file only started fetching after that:
+   door->network measured 9.7 s of silence, door->home 2.9 s.
+   This boot runs on the first bytes of <head>: if the ride note
+   says a song should be sounding, it creates the very element the
+   page's own piece will use (id ddMusicRideAudio), starts the file
+   loading at once, seeks to the song's place and tries to play —
+   while the page is still arriving. The page's piece then ADOPTS
+   this element instead of starting a second one. Rules kept:
+   intent only (the note's playing flag is the only word — a
+   deliberate pause is never resurrected), a live foreign tab's
+   ride is left alone, a note older than 30 minutes is dead,
+   YouTube-shelf songs are not this element's business (their
+   hidden streamer handles them, as before). It also registers
+   the service worker early, so the worker's fresh-page rule is
+   already standing on the next hop. */
+(function(){try{
+  if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("/sw.js"); }catch(e){} }
+  if(window.__ddRideBoot)return;
+  var s=JSON.parse(localStorage.getItem("ddMusicRide")||"null");
+  if(!s||!s.track||!s.playing||!s.track.url)return;
+  if(s.at&&(Date.now()-s.at)>30*60*1000)return;
+  var tab=null; try{ tab=sessionStorage.getItem("ddRideTab"); }catch(e){}
+  if(s.tab&&s.hb&&(Date.now()-s.hb)<10000&&(!tab||s.tab!==tab))return;
+  var a=document.createElement("audio");
+  a.id="ddMusicRideAudio"; a.preload="auto"; a.src=s.track.url;
+  /* LATENCY PASS (Dec 31): the element goes INTO the page right
+     here, synchronously — it used to stay detached until the
+     page's own piece adopted it at the end of the page, so on a
+     heavy page nothing existed (and nothing could be found or
+     heard) for seconds. In the document from the first bytes,
+     the file starts loading while the page is still arriving. */
+  (document.head||document.documentElement).appendChild(a);
+  var B=window.__ddRideBoot={audio:a,url:s.track.url,blocked:false,
+    kill:function(){ try{ a.pause(); a.removeAttribute("src"); a.load(); }catch(e){} if(window.__ddRideBoot===B)window.__ddRideBoot=null; }};
+  /* BG-PLAY PASS (Dec 31, 2026): THE SHADE CARD FROM THE FIRST
+     BYTES. The boot starts the song before any page code runs,
+     but it registered no media session \u2014 until the page's own
+     piece arrived (seconds later on the heavy pages) the phone's
+     pull-down shade had no card for a song already sounding, and
+     the tab read as a plain page, not a player. The boot now
+     registers the session itself: the note's title/artist/art,
+     and play/pause handlers with the ride's intent semantics \u2014
+     a shade pause is a DELIBERATE pause, so it writes
+     playing:false to the note (anything less and every page
+     would resurrect a song he stopped from the shade); a shade
+     play claims the ride. The page's own piece replaces these
+     handlers wholesale when it adopts the element. */
+  if("mediaSession" in navigator){ try{
+    var art=[]; if(s.track.art)art.push({src:s.track.art});
+    art.push({src:location.origin+"/assets/site/cowboy-icon-192.png",sizes:"192x192",type:"image/png"});
+    art.push({src:location.origin+"/assets/site/cowboy-icon-512.png",sizes:"512x512",type:"image/png"});
+    navigator.mediaSession.metadata=new MediaMetadata({title:s.track.title||"DD Music",artist:s.track.artist||"",album:"DD Music",artwork:art});
+    var noteW=function(patch){ try{ var n=JSON.parse(localStorage.getItem("ddMusicRide")||"null"); if(!n)return;
+      for(var k in patch)n[k]=patch[k]; n.at=Date.now(); localStorage.setItem("ddMusicRide",JSON.stringify(n)); }catch(e){} };
+    navigator.mediaSession.setActionHandler("play",function(){ noteW({playing:true}); var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); });
+    navigator.mediaSession.setActionHandler("pause",function(){ noteW({playing:false,pos:a.currentTime||0}); try{ a.pause(); }catch(e){} });
+    var psSync=function(){ try{ navigator.mediaSession.playbackState=a.paused?"paused":"playing"; }catch(e){} };
+    a.addEventListener("playing",psSync); a.addEventListener("pause",psSync);
+  }catch(e){} }
+  /* LATENCY PASS (Dec 31): guess the song's place ONLY while the
+     owner's heartbeat is fresh (it advances every ~2 s while the
+     song sounds). Once the heartbeat is stale the song stopped
+     where the note last said it was — adding the dead minutes on
+     top invented seconds of song nobody heard (the takeover
+     landed ~4.6 s past the true place). */
+  var est=s.pos||0; if(s.at&&s.hb&&(Date.now()-s.hb)<=4000)est+=(Date.now()-s.at)/1000;
+  /* \u00a711.5 BOOT SEEK FIX (Jan 1, 2027): the seek used to live
+     INSIDE the one-shot go() \u2014 when the 1,500 ms timer beat the
+     file's metadata (the normal case with a slow song on a phone),
+     duration was still NaN, the seek was silently skipped, the done
+     flag ate the later loadedmetadata, and the song sounded from
+     position 0 (owner, live: "Music played. Back to the same place
+     it was."). The seek is now its own idempotent step: it lands
+     the moment the duration is known \u2014 from go, from
+     loadedmetadata, from canplay \u2014 before any audible data can
+     flow, and never twice. */
+  var sought=false;
+  var doSeek=function(){ if(sought)return;
+    try{ if(a.duration&&isFinite(a.duration)&&est<a.duration-0.5){ a.currentTime=Math.max(0,est); sought=true; } }catch(e){} };
+  var done=false;
+  var go=function(){ doSeek(); if(done)return; done=true;
+    var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); };
+  a.addEventListener("loadedmetadata",go);
+  a.addEventListener("loadedmetadata",doSeek);
+  a.addEventListener("canplay",doSeek);
+  setTimeout(go,1500);
+}catch(e){}})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Foreman Jokes — Every One in Writing | DD Music</title>
+<meta name="description" content="Foreman jokes from the DD joke albums, written out plain — every joke where the foreman catches it: his ego, his attitude, his time-clock talk. Real jokes…">
+<meta property="og:title" content="Foreman Jokes — Every One in Writing | DD Music">
+<meta property="og:description" content="Foreman jokes from the DD joke albums, written out plain — every joke where the foreman catches it: his ego, his attitude, his time-clock talk. Real jokes…">
+<meta property="og:url" content="https://dismukesrecruiting.com/music/jokes/foreman-jokes/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/assets/site/dd-logo.webp">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Foreman Jokes — Every One in Writing | DD Music">
+<meta name="twitter:description" content="Foreman jokes from the DD joke albums, written out plain — every joke where the foreman catches it: his ego, his attitude, his time-clock talk. Real jokes…">
+<meta name="twitter:image" content="https://dismukesrecruiting.com/assets/site/dd-logo.webp">
+<link rel="canonical" href="https://dismukesrecruiting.com/music/jokes/foreman-jokes/">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { text-align:center; font-size: 34px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
+  h2 { color:#39FF14; font-size: 26px; margin: 34px 0 8px; }
+  p { font-size: 19px; margin: 10px 0; }
+  .big { font-size: 22px; }
+  .answer { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:16px 20px; margin:18px 0; }
+  .joke { background:#0d0d0d; border:1px solid #39FF14; border-radius:12px; padding:14px 18px; margin:14px 0; }
+  .joke h3 { color:#FF6A00; font-size:21px; margin:2px 0 6px; }
+  .joke p { margin:4px 0; }
+  .doorbtn { display:block; text-align:center; font-weight:bold; font-size:21px; padding:16px 20px; border-radius:12px; text-decoration:none; margin:14px 0 8px; min-height:56px; }
+  .doorbtn.green { background:#39FF14; color:#000; }
+  .doorbtn.orange { background:#FF6A00; color:#000; }
+  .doorbtn.dark { background:#111; color:#39FF14; border:2px solid #39FF14; }
+  .note { text-align:center; color:#bbb; font-size:16px; }
+  a { color:#39FF14; }
+  .albumrow { display:block; background:#0d0d0d; border:1px solid #39FF14; border-radius:12px; padding:13px 18px; margin:12px 0; text-decoration:none; }
+  .albumrow b { color:#fff; font-size:20px; }
+  .albumrow span { color:#FF6A00; font-weight:bold; }
+  .foot { margin-top:44px; border-top:1px solid #333; padding-top:16px; text-align:center; color:#999; font-size:15px; }
+</style>
+<script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="/assets/site/app-shell.css?v=20261231-fullwidth">
+</head>
+<body>
+<script src="/assets/site/back-bar.js?v=20261229-picks"></script><script src="/assets/site/app-tabs.js?v=20261229-picks"></script>
+<div class="wrap">
+  <a href="tel:+14235239361" aria-label="Tap to call Dismukes Recruiting at (423) 523-9361" style="display:flex;align-items:center;justify-content:center;gap:10px;min-height:68px;margin:0 0 14px;padding:16px 20px;background:#39FF14;color:#000000;font-size:23px;font-weight:bold;text-decoration:none;border-radius:14px;border:3px solid #FF6A00;text-align:center;line-height:1.25;">&#128222; Tap to Call &mdash; (423) 523-9361</a>
+<main>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","name":"Foreman Jokes","url":"https://dismukesrecruiting.com/music/jokes/foreman-jokes/","isAccessibleForFree":true},{"@type":"ItemList","name":"Foreman Jokes","numberOfItems":21,"itemListElement":[{"@type":"ListItem","position":1,"name":"The Job Box","description":"Yo mama's lunchbox is so big, the crew thought it was the job box — the foreman tried to lock it up at quitting time.","url":"https://dismukesrecruiting.com/music/jokes/yo-mama/the-job-box/"},{"@type":"ListItem","position":2,"name":"Hose or Hose","description":"The blaster had a choice — choose between a hose or a hose. He picked the hose, because the other hose was just the foreman yelling at him to hurry up.","url":"https://dismukesrecruiting.com/music/jokes/job-site/hose-or-hose/"},{"@type":"ListItem","position":3,"name":"The Dead Man","description":"Why does the blaster use the dead man? So he doesn't have to hold the trigger while the foreman watches him take a nap.","url":"https://dismukesrecruiting.com/music/jokes/job-site/the-dead-man/"},{"@type":"ListItem","position":4,"name":"Paid Vacation","description":"Why didn't the blaster come out when the hose blew? He was getting a free blow from the hose — his paid vacation, and he wasn't clocking out early just because the foreman was panicking.","url":"https://dismukesrecruiting.com/music/jokes/job-site/paid-vacation/"},{"@type":"ListItem","position":5,"name":"Watch Himself Work","description":"Why did the painter bring a mirror to the job site? So he could watch himself work for once — the foreman does it all day.","url":"https://dismukesrecruiting.com/music/jokes/job-site/watch-himself-work/"},{"@type":"ListItem","position":6,"name":"Tank Break","description":"Why did the blaster go down in the tank and never come out for lunch? It's the only place on the job the foreman can't watch him.","url":"https://dismukesrecruiting.com/music/jokes/job-site/tank-break/"},{"@type":"ListItem","position":7,"name":"The Whole Watch","description":"Why did the whole watch leave? Because even the watch couldn't take another minute of the foreman's time-clock talk.","url":"https://dismukesrecruiting.com/music/jokes/job-site/the-whole-watch/"},{"@type":"ListItem","position":8,"name":"Excuses Till Lunch","description":"He stopped shooting sand out the hose. What'd he do? He figured if he can't blast sand, he'll just blast the foreman with excuses till lunch.","url":"https://dismukesrecruiting.com/music/jokes/job-site/excuses-till-lunch/"},{"@type":"ListItem","position":9,"name":"Tank Beach","description":"How much sand did the sand fill up the tank? Enough sand to turn that tank into a beach — and the foreman still asked why there was no room for his lunch cooler.","url":"https://dismukesrecruiting.com/music/jokes/job-site/tank-beach/"},{"@type":"ListItem","position":10,"name":"The Glass","description":"Why didn't the blaster change his glass? Because he figured if he can't see through it, the foreman can't see him napping behind it either.","url":"https://dismukesrecruiting.com/music/jokes/job-site/the-glass/"},{"@type":"ListItem","position":11,"name":"Dirty Pump","description":"Why didn't the painter clean the pump after? He left it dirty on purpose, so the next guy would think the foreman already did the hard work.","url":"https://dismukesrecruiting.com/music/jokes/job-site/dirty-pump/"},{"@type":"ListItem","position":12,"name":"The Only Break","description":"Why did the painter like huffing the paint fumes? Because he said it was the only break where the foreman couldn't tell him he was slacking off.","url":"https://dismukesrecruiting.com/music/jokes/job-site/the-only-break/"},{"@type":"ListItem","position":13,"name":"Kiss-Up","description":"Why was the painter kissing the foreman's ass? He was hoping a little kiss-up would get him out of cleaning that pump and straight to lunch.","url":"https://dismukesrecruiting.com/music/jokes/job-site/kiss-up/"},{"@type":"ListItem","position":14,"name":"Fresh Coat","description":"Why did the painter come to the shipyard? He heard the ships needed a fresh coat and thought maybe he'd finally get to paint something bigger than a foreman's ego.","url":"https://dismukesrecruiting.com/music/jokes/job-site/fresh-coat/"},{"@type":"ListItem","position":15,"name":"Pot of Gold","description":"Why did the painter find himself at the end of the rainbow? Because that's where the foreman promised the pot of gold if he finished the whole ship without a single drip.","url":"https://dismukesrecruiting.com/music/jokes/job-site/pot-of-gold/"},{"@type":"ListItem","position":16,"name":"Steel Grit","description":"Why did the blaster say he wanted to blast with steel grit? He said regular sand was too soft, and he wanted something tough enough to scrape the foreman's attitude right off the hull.","url":"https://dismukesrecruiting.com/music/jokes/job-site/steel-grit/"},{"@type":"ListItem","position":17,"name":"The Navy Man","description":"What did the blaster say to the navy man? He told the navy man if he thinks sandblasting is tough, he should try sandblasting a foreman's attitude off a hull.","url":"https://dismukesrecruiting.com/music/jokes/job-site/the-navy-man/"},{"@type":"ListItem","position":18,"name":"Sponge Best","description":"Why did the blaster figure out of all the blasting materials he liked sponge the best? Because sponges soak up all the mess, and he figured if he blasted with them long enough, even the foreman might finally disappear.","url":"https://dismukesrecruiting.com/music/jokes/job-site/sponge-best/"},{"@type":"ListItem","position":19,"name":"Something Salty","description":"Why did the blaster like blasting with salt? Because he wanted to season the hull and finally give the foreman something salty to complain about.","url":"https://dismukesrecruiting.com/music/jokes/job-site/something-salty/"},{"@type":"ListItem","position":20,"name":"Soft Landing","description":"Why did the painter leave lint all in the paint job? He figured if he left the lint in, the foreman would finally have something soft to land on for once.","url":"https://dismukesrecruiting.com/music/jokes/job-site/soft-landing/"},{"@type":"ListItem","position":21,"name":"Fluent Sand","description":"Why the blaster no speak English? Because his hose speaks fluent sand, and the foreman still can't understand a word of it.","url":"https://dismukesrecruiting.com/music/jokes/job-site/fluent-sand/"}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://dismukesrecruiting.com/"},{"@type":"ListItem","position":2,"name":"DD Music","item":"https://dismukesrecruiting.com/music/"},{"@type":"ListItem","position":3,"name":"Joke Albums","item":"https://dismukesrecruiting.com/music/jokes/"},{"@type":"ListItem","position":4,"name":"Foreman Jokes","item":"https://dismukesrecruiting.com/music/jokes/foreman-jokes/"}]}]}
+</script>
+  <h1>&#128221; FOREMAN JOKES</h1>
+  <p class="byline">from the joke albums at DD Music &mdash; Dismukes Recruiting</p>
+  <div class="answer"><p class="big" style="margin-top:0"><b>The short answer:</b> Foreman jokes from the DD joke albums, written out plain — every joke where the foreman catches it: his ego, his attitude, his time-clock talk. Real jokes from the Yo Mama and Job Site albums, told out loud free on DD Music.</p></div>
+  <a class="doorbtn green" href="/music/">&#127911; HEAR THEM TOLD OUT LOUD &mdash; DD MUSIC</a>
+  <div class="joke"><h3><a href="/music/jokes/yo-mama/the-job-box/">The Job Box.</a></h3><p>Yo mama&#x27;s lunchbox is so big, the crew thought it was the job box — the foreman tried to lock it up at quitting time.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/hose-or-hose/">Hose or Hose.</a></h3><p>The blaster had a choice — choose between a hose or a hose. He picked the hose, because the other hose was just the foreman yelling at him to hurry up.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/the-dead-man/">The Dead Man.</a></h3><p>Why does the blaster use the dead man? So he doesn&#x27;t have to hold the trigger while the foreman watches him take a nap.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/paid-vacation/">Paid Vacation.</a></h3><p>Why didn&#x27;t the blaster come out when the hose blew? He was getting a free blow from the hose — his paid vacation, and he wasn&#x27;t clocking out early just because the foreman was panicking.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/watch-himself-work/">Watch Himself Work.</a></h3><p>Why did the painter bring a mirror to the job site? So he could watch himself work for once — the foreman does it all day.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/tank-break/">Tank Break.</a></h3><p>Why did the blaster go down in the tank and never come out for lunch? It&#x27;s the only place on the job the foreman can&#x27;t watch him.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/the-whole-watch/">The Whole Watch.</a></h3><p>Why did the whole watch leave? Because even the watch couldn&#x27;t take another minute of the foreman&#x27;s time-clock talk.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/excuses-till-lunch/">Excuses Till Lunch.</a></h3><p>He stopped shooting sand out the hose. What&#x27;d he do? He figured if he can&#x27;t blast sand, he&#x27;ll just blast the foreman with excuses till lunch.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/tank-beach/">Tank Beach.</a></h3><p>How much sand did the sand fill up the tank? Enough sand to turn that tank into a beach — and the foreman still asked why there was no room for his lunch cooler.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/the-glass/">The Glass.</a></h3><p>Why didn&#x27;t the blaster change his glass? Because he figured if he can&#x27;t see through it, the foreman can&#x27;t see him napping behind it either.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/dirty-pump/">Dirty Pump.</a></h3><p>Why didn&#x27;t the painter clean the pump after? He left it dirty on purpose, so the next guy would think the foreman already did the hard work.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/the-only-break/">The Only Break.</a></h3><p>Why did the painter like huffing the paint fumes? Because he said it was the only break where the foreman couldn&#x27;t tell him he was slacking off.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/kiss-up/">Kiss-Up.</a></h3><p>Why was the painter kissing the foreman&#x27;s ass? He was hoping a little kiss-up would get him out of cleaning that pump and straight to lunch.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/fresh-coat/">Fresh Coat.</a></h3><p>Why did the painter come to the shipyard? He heard the ships needed a fresh coat and thought maybe he&#x27;d finally get to paint something bigger than a foreman&#x27;s ego.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/pot-of-gold/">Pot of Gold.</a></h3><p>Why did the painter find himself at the end of the rainbow? Because that&#x27;s where the foreman promised the pot of gold if he finished the whole ship without a single drip.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/steel-grit/">Steel Grit.</a></h3><p>Why did the blaster say he wanted to blast with steel grit? He said regular sand was too soft, and he wanted something tough enough to scrape the foreman&#x27;s attitude right off the hull.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/the-navy-man/">The Navy Man.</a></h3><p>What did the blaster say to the navy man? He told the navy man if he thinks sandblasting is tough, he should try sandblasting a foreman&#x27;s attitude off a hull.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/sponge-best/">Sponge Best.</a></h3><p>Why did the blaster figure out of all the blasting materials he liked sponge the best? Because sponges soak up all the mess, and he figured if he blasted with them long enough, even the foreman might finally disappear.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/something-salty/">Something Salty.</a></h3><p>Why did the blaster like blasting with salt? Because he wanted to season the hull and finally give the foreman something salty to complain about.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/soft-landing/">Soft Landing.</a></h3><p>Why did the painter leave lint all in the paint job? He figured if he left the lint in, the foreman would finally have something soft to land on for once.</p></div>
+  <div class="joke"><h3><a href="/music/jokes/job-site/fluent-sand/">Fluent Sand.</a></h3><p>Why the blaster no speak English? Because his hose speaks fluent sand, and the foreman still can&#x27;t understand a word of it.</p></div>
+  <h2>The albums</h2>
+  <a class="doorbtn dark" href="/music/jokes/yo-mama/">&#129315; THE YO MAMA ALBUM</a>
+  <a class="doorbtn dark" href="/music/jokes/job-site/">&#128296; THE JOB SITE ALBUM</a>
+  <a class="doorbtn dark" href="/music/jokes/daddy-jokes/">&#128104; THE DADDY JOKES ALBUM</a>
+  <a class="doorbtn orange" href="/music/jokes/">&#128514; ALL THE JOKE ALBUMS</a>
+  <p class="note">Free means free &mdash; the music door asks for nothing. Tap a card over there and the joke tells itself out loud.</p>
+  <p class="foot">DD Music is Destin&#x27;s free music door at Dismukes Recruiting &mdash; Morristown, Tennessee.<br>
+  <a href="/music/">Open the music door</a> &middot; <a href="/music/jokes/">Every joke album</a> &middot; <a href="/">Dismukes Recruiting home</a></p>
+</main>
+</div>
+</body>
+</html>
