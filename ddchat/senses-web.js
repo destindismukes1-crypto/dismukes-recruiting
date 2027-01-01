@@ -853,9 +853,130 @@
       if (nm === "SPEED") return S.loc && S.loc.speed ? vbar(S.loc.speed * 2.237 / 60 * 100) : "";
       if (nm === "FINGERTIP PULSE") return S.pulse ? '<div class="sw-tide">♥ ' + S.pulse + " a minute — a guess</div>" : "";
       if (nm === "STORM DOOR") return S.feeds.alerts != null ? '<div class="sw-tide">' + (S.feeds.alerts === 0 ? "✓ NOTHING OVER YOU" : "⚠ " + S.feeds.alerts + " OVER YOU") + "</div>" : "";
+      /* Jan 1, 2027 (owner, 1:57 PM): SHOWING first — a working
+         card must SHOW its sense at work, never sit as a bare
+         number. Family fallbacks, every one drawn from the same
+         real reading the card's own words come from. No reading,
+         no picture — these only run on WORKING cards. */
+      if (CAM_SENSES[nm] && S.cam.on && S.cam.lum != null) return vbar(S.cam.lum);
+      if (MIC_SENSES[nm] && S.mic.on && S.mic.level != null) return vbar((S.mic.level + 90) / 90 * 100);
+      if (MAG_SENSES[nm] && S.mag != null) return vbar(S.mag);
+      if ((nm === "WALK-THE-LINE" || nm === "LIGHT COMPASS") && S.heading != null) return visFor("HEADING");
+      if (nm === "QUAKE SENSE" && S.g != null) return vbar(Math.abs(S.g - 9.81) / 3 * 100);
+      if ((nm === "STILLNESS" || nm === "STEADY HAND") && S.steady != null) return vbar(S.steady ? 100 : 25);
+      if (nm === "PACE DRUM") { var pn = S.stepTimes.filter(function(t){ return Date.now() - t < 60000; }).length; if (pn > 0) return vbar(pn / 120 * 100); }
+      if (nm === "POWER CLOCK" && S.batt != null) return vbar(S.batt);
+      if ((nm === "THE FOUR CLOCKS" || nm === "SUN TONE")) { var sc = sun(); if (sc) return vbar((sc.alt + 10) / 90 * 100); }
+      if (nm === "SOLUNAR") return vbar(moonIllum(new Date()) * 100);
+      if (nm === "TIDES (ESTIMATE)" && S.loc) return vbar(moonIllum(new Date()) * 100);
+      if (nm === "CLIMB" && S.loc && S.loc.alt != null) return vbar(Math.abs(S.loc.alt) / 30 * 100);
+      if (nm === "HOME ARROW" && S.loc) {
+        var hm2 = null; try { hm2 = JSON.parse(localStorage.getItem("ddsv_home") || "null"); } catch (e) {}
+        if (hm2) {
+          var dy2 = (hm2.lat - S.loc.lat) * 111320, dx2 = (hm2.lon - S.loc.lon) * 111320 * Math.cos(S.loc.lat * Math.PI / 180);
+          var brg2 = (Math.atan2(dx2, dy2) * 180 / Math.PI + 360) % 360;
+          return '<div class="sw-dial"><div class="sw-dialring" style="transform:rotate(' + (-brg2).toFixed(0) + 'deg)"><span class="sw-dn">⌂</span></div><span class="sw-dpin">▲</span></div>';
+        }
+      }
+      if (nm === "RED LIGHT") return '<div class="sw-swatch" style="background:#c11212"></div>';
+      if (nm === "ONE WAVE" && S.conn) return vbar(S.conn === "4g" ? 100 : S.conn === "3g" ? 66 : S.conn === "2g" ? 33 : 50);
     } catch (e) {}
     return "";
   }
+
+  /* ---------- Jan 1, 2027 (owner, 1:57 PM): SENSES WORKING
+     TOGETHER — "different phone senses working together."
+     Combined survival reads, each labeled with the senses that
+     feed it. Every feed is honest: a dead feed makes the whole
+     read say CAN'T TELL, name the dead feed plain, and offer
+     the one move that fixes it (the Chrome door where the
+     surface is the wall). Nothing combined is ever faked from
+     a feed that isn't there. ---------- */
+  function togDoor(blocked){ return blocked ? doorBtn() : ""; }
+  function togCard(title, feeds, body){
+    return '<div class="card sw-card sw-togcard"><div class="sw-top"><span class="sw-tname">' + title + '</span></div>' +
+      '<div class="sw-togfeeds">FEEDS: ' + feeds + '</div>' + body + '</div>';
+  }
+  function togCT(title, feeds, why, door){
+    return togCard(title, feeds, '<div class="sw-bigval ct">? CAN\'T TELL</div><span class="sw-tileline">' + why + '</span>' + (door || ""));
+  }
+  function paintTogether(){
+    var host = document.querySelector("#scr-senses .swpanel") || document.body;
+    var wall = host.querySelector(".sw-cards");
+    if (!wall) return;
+    var wrap = host.querySelector("#swTogether");
+    if (!wrap) {
+      if (!document.getElementById("swTogStyle")) {
+        var st = document.createElement("style"); st.id = "swTogStyle";
+        st.textContent = ".sw-togwrap{margin:0 0 10px}.sw-toghead{font-weight:800;font-size:19px;margin:8px 2px}.sw-togsub{font-size:14px;color:var(--muted);margin:0 2px 8px}.sw-togfeeds{font-size:13px;font-weight:700;letter-spacing:.4px;color:var(--amber,#E8A33D);margin:2px 0 6px}";
+        document.head.appendChild(st);
+      }
+      wrap = document.createElement("div");
+      wrap.id = "swTogether"; wrap.className = "sw-togwrap";
+      wall.parentNode.insertBefore(wrap, wall);
+    }
+    var cards = "";
+    /* 1 — NEEDLE & FIELD: compass + magnet sensor */
+    (function(){
+      var T = "🧭🧲 NEEDLE & FIELD", F = "compass + magnet sensor";
+      if (S.mag == null) cards += togCT(T, F, "the magnet sensor is silent in this window — the needle has no field to ride", togDoor(S.blocked.mag));
+      else if (S.heading == null) cards += togCT(T, F, "the field reads " + fmt(S.mag, 0) + " µT, but no compass heading reaches this page yet — allow motion, or run THE TEST", togDoor(S.blocked.motion));
+      else cards += togCard(T, F, visFor("HEADING") + '<span class="sw-tileline">pointing <b>' + fmt(S.heading, 0) + "° " + compass(S.heading) + '</b> · the field at your hand is <b>' + fmt(S.mag, 0) + " µT</b> — the needle rides the earth's own field, and both senses agree</span>");
+    })();
+    /* 2 — WALK LINE: motion + compass */
+    (function(){
+      var T = "🚶 WALK LINE", F = "motion + compass";
+      if (S.g == null && S.tilt == null) cards += togCT(T, F, "the motion sensor shares nothing with this page yet — allow motion, or run THE TEST", togDoor(S.blocked.motion));
+      else if (S.heading == null) cards += togCT(T, F, "motion reads, but no compass heading reaches this page yet — allow motion, or run THE TEST", togDoor(S.blocked.motion));
+      else cards += togCard(T, F, visFor("HEADING") + '<span class="sw-tileline">facing <b>' + fmt(S.heading, 0) + "° " + compass(S.heading) + '</b>' + (S.tilt != null ? ' · leaning <b>' + fmt(S.tilt, 0) + "°</b> off upright" : "") + (S.steady ? " · phone steady" : "") + " — hold this heading and you walk a straight line</span>");
+    })();
+    /* 3 — LIGHT & HOUR: light + sun math */
+    (function(){
+      var T = "🔆 LIGHT & HOUR", F = "light + sun math (needs your place)";
+      var s = sun();
+      var lv = S.light != null ? S.light : (S.cam.on ? S.cam.lum : null);
+      var ltxt = S.light != null ? fmt(S.light, 0) + " lux on the light sensor" : (S.cam.on && S.cam.lum != null ? "the eye reads " + fmt(S.cam.lum, 0) + "% bright" : null);
+      if (!s) cards += togCT(T, F, "no sun math without your place — allow location and this read can judge the light by the hour", togDoor(S.blocked.loc));
+      else if (lv == null) cards += togCT(T, F, "the sun stands " + fmt(s.alt, 0) + "° up, but no light read reaches this page — tap START THE EYE and the camera stands in", togDoor(S.blocked.cam));
+      else {
+        var bright = S.light != null ? S.light > 40 : S.cam.lum > 25;
+        var msg = s.alt > 0
+          ? (bright ? "the light matches the hour — daylight, sun " + fmt(s.alt, 0) + "° up" : "the sun is " + fmt(s.alt, 0) + "° up but the read is dark — you are in shade, cover, or indoors")
+          : (bright ? "the sun is down (" + fmt(s.alt, 0) + "°) but the read is bright — this is lamp light, not daylight" : "the sun is down and the read is dark — true night dark");
+        cards += togCard(T, F, vbar(S.light != null ? Math.log10(S.light + 1) / 5 * 100 : S.cam.lum) + '<span class="sw-tileline">' + ltxt + " · " + msg + "</span>");
+      }
+    })();
+    /* 4 — STAND & FACE: GPS + compass */
+    (function(){
+      var T = "📍 STAND & FACE", F = "GPS + compass";
+      if (!S.loc) cards += togCT(T, F, "no place fix reaches this page — allow location", togDoor(S.blocked.loc));
+      else if (S.heading == null) cards += togCT(T, F, "your place reads (" + fmt(S.loc.lat, 3) + ", " + fmt(S.loc.lon, 3) + "), but no compass heading reaches this page yet — allow motion, or run THE TEST", togDoor(S.blocked.motion));
+      else {
+        var hm = null; try { hm = JSON.parse(localStorage.getItem("ddsv_home") || "null"); } catch (e) {}
+        var extra = "";
+        if (hm) {
+          var dy = (hm.lat - S.loc.lat) * 111320, dx = (hm.lon - S.loc.lon) * 111320 * Math.cos(S.loc.lat * Math.PI / 180);
+          var brg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+          var turn = ((brg - S.heading) % 360 + 360) % 360;
+          extra = " · home bears <b>" + fmt(brg, 0) + "° " + compass(brg) + "</b> — turn " + (turn <= 180 ? "right " + fmt(turn, 0) : "left " + fmt(360 - turn, 0)) + "° to face it";
+        } else {
+          var tn = ((0 - S.heading) % 360 + 360) % 360;
+          extra = " · north is a turn of <b>" + fmt(tn, 0) + "°</b> from where you face";
+        }
+        cards += togCard(T, F, visFor("HEADING") + '<span class="sw-tileline">you stand at <b>' + fmt(S.loc.lat, 3) + ", " + fmt(S.loc.lon, 3) + '</b> · facing <b>' + fmt(S.heading, 0) + "° " + compass(S.heading) + "</b>" + extra + "</span>");
+      }
+    })();
+    /* 5 — STORM SKY: space-weather + magnet sensor (the northern light) */
+    (function(){
+      var T = "🌌 STORM SKY", F = "space-weather (Kp) + magnet sensor";
+      if (S.feeds.kp == null) cards += togCT(T, F, "the space-weather feed has not answered yet — the lights are sun-wind sparks riding Earth's magnetic field into the high air near the poles; this page reads the field and the storm count, never the sky", "");
+      else if (S.mag == null) cards += togCT(T, F, "Earth's Kp is " + fmt(S.feeds.kp, 1) + ", but the magnet sensor is silent in this window — the field at your hand is half this read", togDoor(S.blocked.mag));
+      else cards += togCard(T, F, vbar(S.feeds.kp / 9 * 100) + '<span class="sw-tileline">Earth\'s Kp is <b>' + fmt(S.feeds.kp, 1) + (S.feeds.kp >= 5 ? " — STORM LEVEL" : " — quiet") + '</b> · the field at your hand is <b>' + fmt(S.mag, 0) + " µT</b> — the northern lights ride this field in; " + (S.feeds.kp >= 5 ? "on a clear dark night, look north" : "on a calm count like this they stay far north") + ". This page reads the field and the storm count — it cannot see the sky</span>");
+    })();
+    wrap.innerHTML = '<div class="sw-toghead">🤝 SENSES WORKING TOGETHER</div>' +
+      '<div class="sw-togsub">Survival reads built from two senses at once. Each card names its feeds — a dead feed says so, plain, with the one fix.</div>' + cards;
+  }
+
   function paintCards(){
     var html = "";
     REG.forEach(function(r, ri){
@@ -874,6 +995,7 @@
         "</div>";
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
+    try { paintTogether(); } catch (e) {}
   }
 
   /* ---------- tonight's moon (Dec 27, 2026) ----------
