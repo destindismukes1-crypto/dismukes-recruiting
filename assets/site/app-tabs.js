@@ -872,6 +872,7 @@
     if (!t) { t = "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem("ddRideTab", t); }
     return t; } catch (e) { return "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); } })();
   var mrYielded = false;
+  var mrLastClaim = 0; /* stamp of the last deliberate play (mrDoPlay) — mrSave's foreign-claim guard reads it */
   function mrPeek() {
     try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; }
   }
@@ -893,6 +894,32 @@
       if (patch && patch.openNP) {
         mrState = Object.assign({}, mrState, patch, { at: Date.now() });
         try { localStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
+      }
+      return;
+    }
+    /* TAKEOVER FIX (Dec 31, third cut — trap-proven, rig probe9):
+       never stomp a live foreign claim. The kill chain: a survivor
+       tab's deliberate play claimed the note and sounded; the dying
+       owner's pagehide save landed AFTER the claim, re-owning the
+       note with a fresh heartbeat; the survivor's own tick then read
+       its sounding song as foreign and paused it — and no watch was
+       left to re-adopt, so the page sat HELD forever and even the
+       tap rescue refused (yielded). Rule (mirrors the door's
+       rideWrite): if the stored note now belongs to another tab
+       with a fresh heartbeat, it is not ours to write — unless this
+       save IS the deliberate reclaim (mrDoPlay stamped mrLastClaim
+       within the gesture window). A sounding page with no fresh
+       gesture goes quiet instead of fighting the claim; a silent
+       page writes nothing. */
+    var stored = mrPeek();
+    if (stored && stored.tab && stored.tab !== MR_TAB && stored.hb && (Date.now() - stored.hb) < 10000
+        && (Date.now() - mrLastClaim) > 1500) {
+      var soundingNow = mrIsYt(mrState.track) ? !!(mrPlaying && mrYt && mrYtReady)
+        : !!(mrAudio && !mrAudio.paused);
+      if (soundingNow) {
+        if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); }
+        else if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+        mrPlaying = false; mrFace();
       }
       return;
     }
@@ -983,11 +1010,28 @@
         if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); }
         else if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
         mrPlaying = false; mrFace();
+        mrArmWatch(); /* TAKEOVER FIX (third cut): a tick-yield must arm the stale-heartbeat watch too — yielding used to be a dead end: no watch, rescue refused while yielded, HELD forever after the claimant died */
         return;
       }
       if (mrIsYt(mrState.track)) { if (mrPlaying) mrSave({ pos: mrPos(), playing: true }); }
       else if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true });
       if (mrPlaying) mrPosState();
+    }, 2000);
+  }
+  /* TAKEOVER FIX (third cut): the stale-heartbeat watch, factored
+     out of the mount path so a tick-yield can arm it too. While
+     yielded: if the ride is cleared, the card goes away; when the
+     owner's heartbeat goes stale (owner tab gone), adopt the ride
+     — still HELD until a tap, because this page earned no autoplay
+     trust either; the tap rescue then claims it for real. */
+  var mrWatch = null;
+  function mrArmWatch() {
+    if (mrWatch || !mrCard) return;
+    mrWatch = setInterval(function () {
+      var s = mrPeek();
+      if (!s || !s.track) { if (mrCard) mrCard.hidden = true; mrState = null; clearInterval(mrWatch); mrWatch = null; return; }
+      if (!mrForeign(s)) { mrYielded = false; mrState = mrRead(); clearInterval(mrWatch); mrWatch = null; if (mrState) mrBuild(); return; }
+      if (mrState && !!s.playing !== !!mrState.playing) { mrState = s; mrBuild(); }
     }, 2000);
   }
   function mrEst() {
@@ -1143,6 +1187,15 @@
   function mrDoPlay() {
     if (!mrState) return;
     mrYielded = false; /* a deliberate play is a takeover: the save below claims the note */
+    mrLastClaim = Date.now(); /* the claim is deliberate: mrSave's foreign-claim guard lets this write stand */
+    /* TAKEOVER FIX (third cut): claim with the note's CURRENT state,
+       not this page's mount-time snapshot — a held page's snapshot
+       froze the song's place where it was when the page loaded
+       (probe9: claimed at pos 10.4 while the note's true place was
+       42.5). If the stored note is not already ours, re-read it
+       before the claim writes. */
+    var pk = mrPeek();
+    if (pk && pk.track && pk.tab !== MR_TAB) { var fresh = mrRead(); if (fresh) { mrState = fresh; mrBuild(); } }
     mrSave({ playing: true });
     if (mrIsYt(mrState.track)) {
       if (mrYt && mrYtReady) { try { mrYt.playVideo(); } catch (e) {} }
@@ -1151,7 +1204,15 @@
     }
     var a = mrAudioEl();
     if (a.paused) {
-      if (!a.src) { mrAudioStart(); return; }
+      /* TAKEOVER FIX (third cut): if the element still carries a
+         DIFFERENT song than the (just refreshed) note — the owner
+         advanced the queue while this page sat held — start it
+         through the full start path instead of playing the stale
+         file under the new song's name. */
+      var wantU = "", haveU = "";
+      try { wantU = new URL(mrState.track.url, location.href).href; } catch (e) { wantU = mrState.track.url || ""; }
+      try { haveU = new URL(a.getAttribute("src") || "", location.href).href; } catch (e) { haveU = a.getAttribute("src") || ""; }
+      if (!a.src || (haveU && wantU && haveU !== wantU)) { mrAudioStart(); return; }
       var p = a.play();
       if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }).catch(function () { mrFace(); });
       else { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }
@@ -1263,19 +1324,14 @@
        rescue: only while the note says the song should be sounding
        and it isn't. */
     window.addEventListener("pageshow", rescue);
+    /* FREEZE/THAW FIX (third cut): a thawed page fires no pageshow
+       and, in several browsers, no visibilitychange — the lifecycle
+       'resume' event is the thaw signal. Same guard as every
+       rescue: only a held song whose note still says playing
+       comes back. */
+    document.addEventListener("resume", function () { rescue(); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) rescue(); });
-    if (mrYielded) {
-      /* Watch the owner's heartbeat: if the ride is cleared, the
-         card goes away; when the heartbeat goes stale (owner tab
-         gone), adopt the ride — still HELD until a tap, because
-         this page's own load earned no autoplay trust either. */
-      var mrWatch = setInterval(function () {
-        var s = mrPeek();
-        if (!s || !s.track) { if (mrCard) mrCard.hidden = true; mrState = null; clearInterval(mrWatch); return; }
-        if (!mrForeign(s)) { mrYielded = false; mrState = mrRead(); clearInterval(mrWatch); if (mrState) mrBuild(); return; }
-        if (!!s.playing !== !!mrState.playing) { mrState = s; mrBuild(); }
-      }, 2000);
-    }
+    if (mrYielded) mrArmWatch();
     mrBuild();
     mrStart();
   }

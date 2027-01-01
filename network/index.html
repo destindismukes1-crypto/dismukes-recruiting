@@ -11372,6 +11372,8 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123105);</script>
    if(!t){ t="t"+Math.random().toString(36).slice(2,10)+Date.now().toString(36); sessionStorage.setItem("ddRideTab",t); }
    return t; }catch(e){ return "t"+Math.random().toString(36).slice(2,10)+Date.now().toString(36); } })();
  var yielded=false;
+ var lastClaim=0; /* stamp of the last deliberate play (doPlay) — save()'s foreign-claim guard reads it */
+ var watchTimer=null; /* the stale-heartbeat watch (armWatch) — armed at mount AND on any tick-yield */
  var booted=false; /* this page's element came from the head boot */
  function peek(){ try{ return JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){ return null; } }
  function foreign(s){ return !!(s&&s.tab&&s.tab!==TABID&&s.hb&&(Date.now()-s.hb)<10000); }
@@ -11383,6 +11385,27 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123105);</script>
    if(yielded){ /* not my note: only the door-trip flag may be
       written, and it keeps the owner's stamps */
      if(patch&&patch.openNP){ state=Object.assign({},state,patch,{at:Date.now()}); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} } return; }
+   /* TAKEOVER FIX (Dec 31, third cut — trap-proven, rig probe9;
+      mirrors the shell): never stomp a live foreign claim. A dying
+      owner's pagehide save landing after a survivor's claim used to
+      re-own the note with a fresh heartbeat, and the survivor's
+      tick then paused its own sounding song as "foreign", with no
+      watch left to re-adopt. If the stored note now belongs to
+      another tab with a fresh heartbeat, it is not ours to write —
+      unless this save IS the deliberate reclaim (doPlay stamped
+      lastClaim inside the gesture window). A sounding page with no
+      fresh gesture goes quiet; a silent page writes nothing. */
+   var stored=peek();
+   if(stored&&stored.tab&&stored.tab!==TABID&&stored.hb&&(Date.now()-stored.hb)<10000
+       &&(Date.now()-lastClaim)>1500){
+     var soundingNow=isYt(state.track)?!!(playing&&yt&&ytReady):!!(audio&&!audio.paused);
+     if(soundingNow){
+       if(isYt(state.track)){ if(yt&&ytReady){ try{ yt.pauseVideo(); }catch(e){} } if(anchor)anchorSync(false); }
+       else if(audio){ try{ audio.pause(); }catch(e){} }
+       playing=false; face();
+     }
+     return;
+   }
    state=Object.assign({},state,patch||{},{at:Date.now(),tab:TABID,hb:Date.now()}); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
  function seat(){ var bar=document.getElementById("ddTopBar"); var h=bar?Math.round(bar.getBoundingClientRect().height):102; if(card&&h>40&&h<220)card.style.top=(h+6)+"px"; }
  function face(){ if(!card||!state)return; var play=card.querySelector(".dd-mcard-play");
@@ -11431,10 +11454,21 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123105);</script>
      yielded=true; if(tick){clearInterval(tick);tick=null;}
      if(isYt(state.track)){ if(yt&&ytReady){ try{ yt.pauseVideo(); }catch(e){} } if(anchor)anchorSync(false); }
      else if(audio){ try{ audio.pause(); }catch(e){} }
-     playing=false; face(); return; }
+     playing=false; face(); armWatch(); return; }
    if(isYt(state.track)){ if(playing)save({pos:pos(),playing:true}); }
    else if(audio&&!audio.paused)save({pos:audio.currentTime||0,playing:true});
    if(playing)posState(); },2000); }
+ /* TAKEOVER FIX (third cut; mirrors the shell): the stale-heartbeat
+    watch, factored out of the mount path so a tick-yield can arm it
+    too — yielding used to be a dead end (no watch, rescue refused
+    while yielded, HELD forever after the claimant died). While
+    yielded: ride cleared -> card away; heartbeat stale -> adopt,
+    still HELD until a tap claims it for real. */
+ function armWatch(){ if(watchTimer||!card)return;
+   watchTimer=setInterval(function(){ var s=peek();
+     if(!s||!s.track){ if(card)card.hidden=true; state=null; clearInterval(watchTimer); watchTimer=null; return; }
+     if(!foreign(s)){ yielded=false; state=read(); clearInterval(watchTimer); watchTimer=null; if(state)build(); return; }
+     if(state&&!!s.playing!==!!state.playing){ state=s; build(); } },2000); }
  function est(){ if(!state)return 0; var t=state.pos||0; /* LATENCY PASS (Dec 31): advance only while the heartbeat is fresh (~2 s tick while sounding); once stale the song stopped at the last reported place — adding the dead interval invented ~4.6 s on takeover. */ if(state.playing&&state.at&&state.hb&&(Date.now()-state.hb)<=4000)t+=(Date.now()-state.at)/1000; return t; }
  function audioEl(){ if(!audio){ var boot=window.__ddRideBoot;
    var bOk=false; if(boot&&boot.audio&&state&&state.track){ try{ bOk=new URL(boot.url,location.href).href===new URL(state.track.url,location.href).href; }catch(e){ bOk=boot.url===state.track.url; } } /* BG-PLAY PASS, SECOND CUT (Dec 31): resolved-URL comparison — the same song can be spelled absolute on one page and root-relative on another, and a strict === once made the door kill a good boot and reload the file (trap-proven) */
@@ -11495,10 +11529,19 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123105);</script>
  function start(){ if(!state||yielded)return; /* a live tab owns the ride: stay held, hands off */
    if(isYt(state.track)){ if(audio){ try{ audio.pause(); }catch(e){} } ytStart(); }
    else{ if(yt&&ytReady){ try{ yt.pauseVideo(); }catch(e){} } if(anchor)anchorSync(false); audioStart(); } }
- function doPlay(){ if(!state)return; yielded=false; /* a deliberate play is a takeover: the save claims the note */ save({playing:true});
+ function doPlay(){ if(!state)return; yielded=false; /* a deliberate play is a takeover: the save claims the note */
+   lastClaim=Date.now(); /* the claim is deliberate: save()'s foreign-claim guard lets this write stand */
+   /* TAKEOVER FIX (third cut): claim with the note's CURRENT state,
+      not this page's mount-time snapshot (probe9: a held page
+      claimed at pos 10.4 while the note's true place was 42.5). */
+   var pk=peek(); if(pk&&pk.track&&pk.tab!==TABID){ var fresh=read(); if(fresh){ state=fresh; build(); } }
+   save({playing:true});
    if(isYt(state.track)){ if(yt&&ytReady){ try{ yt.playVideo(); }catch(e){} } else ytStart(); return; }
    var a=audioEl();
-   if(a.paused){ if(!a.src){ audioStart(); return; }
+   if(a.paused){ var wantU="",haveU="";
+     try{ wantU=new URL(state.track.url,location.href).href; }catch(e){ wantU=state.track.url||""; }
+     try{ haveU=new URL(a.getAttribute("src")||"",location.href).href; }catch(e){ haveU=a.getAttribute("src")||""; }
+     if(!a.src||(haveU&&wantU&&haveU!==wantU)){ audioStart(); return; }
      var p=a.play();
      if(p&&p.then)p.then(function(){ playing=true; face(); tickStart(); posState(); }).catch(function(){ face(); });
      else{ playing=true; face(); tickStart(); posState(); } } }
@@ -11552,16 +11595,19 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123105);</script>
  window.addEventListener("pointerdown",rescue,true);
  window.addEventListener("keydown",rescue,true);
  window.addEventListener("pageshow",rescue);
+ /* FREEZE/THAW FIX (third cut; mirrors the shell): a thawed page
+    fires no pageshow and, in several browsers, no visibilitychange
+    — the lifecycle 'resume' event is the thaw signal. Same guard
+    as every rescue: only a held song whose note still says
+    playing comes back. */
+ document.addEventListener("resume",function(){ rescue(); });
  document.addEventListener("visibilitychange",function(){ if(!document.hidden)rescue(); });
  if(yielded){
    /* Watch the owner's heartbeat: if the ride is cleared, the
       card goes away; when the heartbeat goes stale (owner tab
       gone), adopt the ride — still HELD until a tap, because
       this page's own load earned no autoplay trust either. */
-   var watch=setInterval(function(){ var s=peek();
-     if(!s||!s.track){ if(card)card.hidden=true; state=null; clearInterval(watch); return; }
-     if(!foreign(s)){ yielded=false; state=read(); clearInterval(watch); if(state)build(); return; }
-     if(!!s.playing!==!!state.playing){ state=s; build(); } },2000); }
+   armWatch(); }
  build(); start();
 })();
 
