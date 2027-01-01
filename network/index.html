@@ -1462,6 +1462,94 @@ body #appTabs{height:86px}
 </head>
 <body class="easy-board" data-auth="checking" data-tab="feed">
 <main class="wrap">
+<!-- Jan 1, 2027 MUSIC HUNT FIX 1 — ONE SEAT (the owner's law: the
+     now-playing piece sits at the top, in the first black line the
+     page controls, at the RIGHT end, on EVERY page including the
+     Feed). This page used to wear its own separate music card
+     seated top-LEFT under #ddTopBar — the piece the owner watched
+     drop below the bar in the Feed. That playing seat is
+     REPLACED: while a song plays, the card's face is hidden and
+     this pill is the page's music face (the ride copy's seat at
+     the end of this file now serves only the paused state, as
+     the homepage's card does). In its place stands the
+     homepage's own #ddNowPlaying pill, copied seat-for-seat: in
+     the flow, sticky, directly above the top bar, its pill
+     (🎵 + title + ⏸/▶) hugging the RIGHT end. It exists only
+     while music plays. Same wiring as the homepage's: the pill
+     mirrors the ride's own note (localStorage ddMusicRide) and
+     its button presses the ride card's own play/pause button, so
+     a pause here is the ride's deliberate pause and no watchdog
+     resurrects it. The card itself stays in the page as the
+     ride's engine and the pill's control surface — only its old
+     face and seat are gone. -->
+<style>
+  :root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px))}
+  #ddNowPlaying{position:sticky;top:0;z-index:9002;height:var(--ddnp-h);box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;box-shadow:0 2px 0 rgba(57,255,20,.55);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:flex-end}
+  #ddNowPlaying[hidden]{display:none}
+  #ddNowPlaying .ddnp-pill{display:flex;align-items:center;gap:7px;height:100%;max-width:92vw;padding:env(safe-area-inset-top,0px) 8px 0 12px;box-sizing:border-box;cursor:pointer}
+  #ddNowPlaying .ddnp-note{font-size:14px;line-height:1}
+  #ddNowPlaying .ddnp-title{color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  #ddNowPlaying .ddnp-btn{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid #000;background:#39FF14;color:#000;font-size:13px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:flex;align-items:center;justify-content:center}
+  #ddNowPlaying.held{box-shadow:0 2px 0 rgba(255,106,0,.8)}
+  #ddNowPlaying.held .ddnp-btn{background:#FF6A00}
+  body.dd-np-on #ddTopBar{top:var(--ddnp-h)}
+  body.dd-np-on #ddMusicCard{display:none!important}
+  @media (max-width:560px){#ddNowPlaying .ddnp-title{max-width:38vw}}
+</style>
+<div id="ddNowPlaying" hidden role="region" aria-label="Now playing">
+  <div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player">
+    <span class="ddnp-note" aria-hidden="true">🎵</span>
+    <span class="ddnp-title" id="ddnpTitle"></span>
+    <button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button>
+  </div>
+</div>
+<script>
+(function () {
+  var bar = document.getElementById("ddNowPlaying");
+  if (!bar) return;
+  var title = document.getElementById("ddnpTitle");
+  var btn = document.getElementById("ddnpToggle");
+  var KEY = "ddMusicRide";
+  function read() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function sounding() {
+    var a = document.getElementById("ddMusicRideAudio");
+    if (a) return !a.paused && !a.ended;
+    var an = document.getElementById("ddMusicRideAnchor");
+    if (an) return !an.paused && !an.ended;
+    return null; /* engine not on this page yet — trust the note's intent */
+  }
+  function sync() {
+    var s = read();
+    var show = !!(s && s.track && (s.track.url || (s.track.engine === "yt" && s.track.id)) && s.playing);
+    if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
+    if (!show) {
+      if (!bar.hidden) { bar.hidden = true; document.body.classList.remove("dd-np-on"); }
+      return;
+    }
+    var t = s.track;
+    title.textContent = (t.title || "Song") + (t.artist ? " — " + t.artist : "");
+    var snd = sounding();
+    var held = (snd === false);
+    btn.textContent = held ? "▶" : "⏸";
+    btn.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song"));
+    bar.classList.toggle("held", held);
+    if (bar.hidden) { bar.hidden = false; document.body.classList.add("dd-np-on"); }
+  }
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var play = document.querySelector("#ddMusicCard .dd-mcard-play");
+    if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
+    else location.href = "/music/";
+  });
+  document.getElementById("ddnpPill").addEventListener("click", function (e) {
+    if (e.target === btn) return;
+    location.href = "/music/";
+  });
+  window.addEventListener("storage", function (e) { if (e.key === KEY) sync(); });
+  setInterval(sync, 1000);
+  sync();
+})();
+</script>
 <div id="ddTopBar"><button id="bellBtn" type="button" data-app-tab="bell" aria-pressed="false" aria-label="Notifications"><span aria-hidden="true">🔔</span><span id="noticeBadge" hidden></span></button><a class="worldTop" href="../globe/?door=1" aria-label="World — open the globe. Drag it to spin it."><span class="worldTopBall" aria-hidden="true">🌍</span><span class="worldTopLab" aria-hidden="true">WORLD</span></a><img class="dd-top-logo" src="../assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-wordmark" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="../assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></div><button id="toolsBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><button id="ddMessagesTopBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Messages — two ways to chat"><span aria-hidden="true">✉️</span><small>Messages</small></button><button id="ddPeopleTopBtn" type="button" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></button><button id="menuBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Menu">☰</button></div>
 <div id="ddOfflineBar" role="status" aria-live="polite" hidden></div>
 <p class="brand">DISMUKES RECRUITING</p>
@@ -11567,6 +11655,17 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123106);</script>
    }
    state=Object.assign({},state,patch||{},{at:Date.now(),tab:TABID,hb:Date.now()}); try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch(e){} }
  function seat(){ var bar=document.getElementById("ddTopBar"); var h=bar?Math.round(bar.getBoundingClientRect().height):102; if(card&&h>40&&h<220)card.style.top=(h+6)+"px"; }
+ /* Jan 1, 2027 MUSIC HUNT FIX 1 — seat discipline, mirroring the
+    homepage exactly: while a song plays, the #ddNowPlaying pill
+    at the top of this page is the seat and the card's face is
+    hidden (the body.dd-np-on rule in the pill's style block) —
+    the card is then only the ride's engine and the pill's
+    control surface. The card's own seat under the bar now
+    serves ONLY the paused state (a song he stopped, whose face
+    is the resume control), exactly as the homepage's card
+    serves its paused state under the shell. The old behavior —
+    the card as the page's playing face, dropping below the
+    bar in the Feed — is what the pill replaced. */
  function face(){ if(!card||!state)return; var play=card.querySelector(".dd-mcard-play");
    play.textContent=playing?"⏸":"▶";
    play.setAttribute("aria-label",(playing?"Pause: ":"Play: ")+(state.track.title||"song"));

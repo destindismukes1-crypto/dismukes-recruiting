@@ -1,4 +1,100 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html><html lang="en"><head>
+<script>
+/* Dec 31, 2026 PHONE-VERDICT FIX — THE RIDE STARTS IN THE HEAD.
+   The owner's phone overruled every rig pass: the song still
+   stopped and stuttered on page changes. Measured cause (rig,
+   phone-realistic throttling, real bar taps): the ride code lived
+   at the END of the pages — the network's copy sits at byte
+   ~872,000 of its 889,000 — so on every hop the audio element was
+   only created after the whole heavy page had downloaded and
+   parsed, and the song's file only started fetching after that:
+   door->network measured 9.7 s of silence, door->home 2.9 s.
+   This boot runs on the first bytes of <head>: if the ride note
+   says a song should be sounding, it creates the very element the
+   page's own piece will use (id ddMusicRideAudio), starts the file
+   loading at once, seeks to the song's place and tries to play —
+   while the page is still arriving. The page's piece then ADOPTS
+   this element instead of starting a second one. Rules kept:
+   intent only (the note's playing flag is the only word — a
+   deliberate pause is never resurrected), a live foreign tab's
+   ride is left alone, a note older than 30 minutes is dead,
+   YouTube-shelf songs are not this element's business (their
+   hidden streamer handles them, as before). It also registers
+   the service worker early, so the worker's fresh-page rule is
+   already standing on the next hop. */
+(function(){try{
+  if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("/sw.js"); }catch(e){} }
+  if(window.__ddRideBoot)return;
+  var s=JSON.parse(localStorage.getItem("ddMusicRide")||"null");
+  if(!s||!s.track||!s.playing||!s.track.url)return;
+  if(s.at&&(Date.now()-s.at)>30*60*1000)return;
+  var tab=null; try{ tab=sessionStorage.getItem("ddRideTab"); }catch(e){}
+  if(s.tab&&s.hb&&(Date.now()-s.hb)<10000&&(!tab||s.tab!==tab))return;
+  var a=document.createElement("audio");
+  a.id="ddMusicRideAudio"; a.preload="auto"; a.src=s.track.url;
+  /* LATENCY PASS (Dec 31): the element goes INTO the page right
+     here, synchronously — it used to stay detached until the
+     page's own piece adopted it at the end of the page, so on a
+     heavy page nothing existed (and nothing could be found or
+     heard) for seconds. In the document from the first bytes,
+     the file starts loading while the page is still arriving. */
+  (document.head||document.documentElement).appendChild(a);
+  var B=window.__ddRideBoot={audio:a,url:s.track.url,blocked:false,
+    kill:function(){ try{ a.pause(); a.removeAttribute("src"); a.load(); }catch(e){} if(window.__ddRideBoot===B)window.__ddRideBoot=null; }};
+  /* BG-PLAY PASS (Dec 31, 2026): THE SHADE CARD FROM THE FIRST
+     BYTES. The boot starts the song before any page code runs,
+     but it registered no media session \u2014 until the page's own
+     piece arrived (seconds later on the heavy pages) the phone's
+     pull-down shade had no card for a song already sounding, and
+     the tab read as a plain page, not a player. The boot now
+     registers the session itself: the note's title/artist/art,
+     and play/pause handlers with the ride's intent semantics \u2014
+     a shade pause is a DELIBERATE pause, so it writes
+     playing:false to the note (anything less and every page
+     would resurrect a song he stopped from the shade); a shade
+     play claims the ride. The page's own piece replaces these
+     handlers wholesale when it adopts the element. */
+  if("mediaSession" in navigator){ try{
+    var art=[]; if(s.track.art)art.push({src:s.track.art});
+    art.push({src:location.origin+"/assets/site/cowboy-icon-192.png",sizes:"192x192",type:"image/png"});
+    art.push({src:location.origin+"/assets/site/cowboy-icon-512.png",sizes:"512x512",type:"image/png"});
+    navigator.mediaSession.metadata=new MediaMetadata({title:s.track.title||"DD Music",artist:s.track.artist||"",album:"DD Music",artwork:art});
+    var noteW=function(patch){ try{ var n=JSON.parse(localStorage.getItem("ddMusicRide")||"null"); if(!n)return;
+      for(var k in patch)n[k]=patch[k]; n.at=Date.now(); localStorage.setItem("ddMusicRide",JSON.stringify(n)); }catch(e){} };
+    navigator.mediaSession.setActionHandler("play",function(){ noteW({playing:true}); var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); });
+    navigator.mediaSession.setActionHandler("pause",function(){ noteW({playing:false,pos:a.currentTime||0}); try{ a.pause(); }catch(e){} });
+    var psSync=function(){ try{ navigator.mediaSession.playbackState=a.paused?"paused":"playing"; }catch(e){} };
+    a.addEventListener("playing",psSync); a.addEventListener("pause",psSync);
+  }catch(e){} }
+  /* LATENCY PASS (Dec 31): guess the song's place ONLY while the
+     owner's heartbeat is fresh (it advances every ~2 s while the
+     song sounds). Once the heartbeat is stale the song stopped
+     where the note last said it was — adding the dead minutes on
+     top invented seconds of song nobody heard (the takeover
+     landed ~4.6 s past the true place). */
+  var est=s.pos||0; if(s.at&&s.hb&&(Date.now()-s.hb)<=4000)est+=(Date.now()-s.at)/1000;
+  /* \u00a711.5 BOOT SEEK FIX (Jan 1, 2027): the seek used to live
+     INSIDE the one-shot go() \u2014 when the 1,500 ms timer beat the
+     file's metadata (the normal case with a slow song on a phone),
+     duration was still NaN, the seek was silently skipped, the done
+     flag ate the later loadedmetadata, and the song sounded from
+     position 0 (owner, live: "Music played. Back to the same place
+     it was."). The seek is now its own idempotent step: it lands
+     the moment the duration is known \u2014 from go, from
+     loadedmetadata, from canplay \u2014 before any audible data can
+     flow, and never twice. */
+  var sought=false;
+  var doSeek=function(){ if(sought)return;
+    try{ if(a.duration&&isFinite(a.duration)&&est<a.duration-0.5){ a.currentTime=Math.max(0,est); sought=true; } }catch(e){} };
+  var done=false;
+  var go=function(){ doSeek(); if(done)return; done=true;
+    var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); };
+  a.addEventListener("loadedmetadata",go);
+  a.addEventListener("loadedmetadata",doSeek);
+  a.addEventListener("canplay",doSeek);
+  setTimeout(go,1500);
+}catch(e){}})();
+</script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Join — DD Trade Network + DD Chat | Dismukes Recruiting</title>
 <meta name="description" content="One door in. Join the DD Trade Network free — workers and companies — and get DD Chat, Destin's own crew chat. Workers free, always. Everybody gets in and everybody gets connected.">
 <link rel="canonical" href="https://dismukesrecruiting.com/join/">

@@ -1397,6 +1397,91 @@
     if (mrYielded) mrArmWatch();
     mrBuild();
     mrStart();
+    mrPillMount();
+  }
+
+  /* Jan 1, 2027 MUSIC HUNT FIX — ONE SEAT EVERYWHERE (the owner's
+     law: the now-playing piece sits at the top, in the first black
+     line the page controls, at the RIGHT end, on EVERY page). The
+     homepage got that seat as its own static #ddNowPlaying pill,
+     but every other shell page kept the old separate card seated
+     top-LEFT under the top shell — in the Feed most of all, where
+     the piece dropped below the bar (the owner's live report).
+     The ride now builds the SAME pill on every page it mounts on:
+     same markup, same CSS, same wiring as the homepage's — the
+     pill mirrors the ride note, its button presses this page's
+     own ride-card play button (a pause here is the ride's
+     deliberate pause), and while the pill stands the card's face
+     is hidden, exactly as on the homepage. A page that already
+     carries its own #ddNowPlaying (the homepage) is left alone. */
+  function mrPillMount() {
+    if (document.getElementById("ddNowPlaying")) return;
+    if (!document.getElementById("ddNpStyle")) {
+      var st = document.createElement("style");
+      st.id = "ddNpStyle";
+      st.textContent = ":root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px))}"
+        + "#ddNowPlaying{position:sticky;top:0;z-index:9002;height:var(--ddnp-h);box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;box-shadow:0 2px 0 rgba(57,255,20,.55);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:flex-end}"
+        + "#ddNowPlaying[hidden]{display:none}"
+        + "#ddNowPlaying .ddnp-pill{display:flex;align-items:center;gap:7px;height:100%;max-width:92vw;padding:env(safe-area-inset-top,0px) 8px 0 12px;box-sizing:border-box;cursor:pointer}"
+        + "#ddNowPlaying .ddnp-note{font-size:14px;line-height:1}"
+        + "#ddNowPlaying .ddnp-title{color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}"
+        + "#ddNowPlaying .ddnp-btn{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid #000;background:#39FF14;color:#000;font-size:13px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:flex;align-items:center;justify-content:center}"
+        + "#ddNowPlaying.held{box-shadow:0 2px 0 rgba(255,106,0,.8)}"
+        + "#ddNowPlaying.held .ddnp-btn{background:#FF6A00}"
+        + "body.dd-np-on #ddTopShell{top:var(--ddnp-h)}"
+        + "body.dd-np-on #ddMusicCard{display:none!important}"
+        + "@media (max-width:560px){#ddNowPlaying .ddnp-title{max-width:38vw}}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var bar = document.createElement("div");
+    bar.id = "ddNowPlaying";
+    bar.hidden = true;
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", "Now playing");
+    bar.innerHTML = '<div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player"><span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-title" id="ddnpTitle"></span><button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button></div>';
+    var shell = document.getElementById("ddTopShell");
+    if (shell && shell.parentNode) shell.parentNode.insertBefore(bar, shell);
+    else if (document.body) document.body.insertBefore(bar, document.body.firstChild);
+    var title = bar.querySelector("#ddnpTitle");
+    var btn = bar.querySelector("#ddnpToggle");
+    function read() { try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; } }
+    function sounding() {
+      var a = document.getElementById("ddMusicRideAudio");
+      if (a) return !a.paused && !a.ended;
+      var an = document.getElementById("ddMusicRideAnchor");
+      if (an) return !an.paused && !an.ended;
+      return null; /* engine not sounding here — trust the note's intent */
+    }
+    function sync() {
+      var s = read();
+      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track)) && s.playing);
+      if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
+      if (!show) {
+        if (!bar.hidden) { bar.hidden = true; document.body.classList.remove("dd-np-on"); }
+        return;
+      }
+      var t = s.track;
+      title.textContent = (t.title || "Song") + (t.artist ? " — " + t.artist : "");
+      var snd = sounding();
+      var held = (snd === false);
+      btn.textContent = held ? "▶" : "⏸";
+      btn.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song"));
+      bar.classList.toggle("held", held);
+      if (bar.hidden) { bar.hidden = false; document.body.classList.add("dd-np-on"); }
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var play = document.querySelector("#ddMusicCard .dd-mcard-play");
+      if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
+      else location.href = "/music/";
+    });
+    bar.querySelector("#ddnpPill").addEventListener("click", function (e) {
+      if (e.target === btn) return;
+      location.href = "/music/";
+    });
+    window.addEventListener("storage", function (e) { if (e.key === MR_KEY) sync(); });
+    setInterval(sync, 1000);
+    sync();
   }
 
   /* Dec 31, 2026 BAR INVARIANT (Destin, live call): "The bottom bar
@@ -1419,7 +1504,19 @@
 
   function mount() {
     rideMount();
-    if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
+    if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) {
+      /* Jan 1, 2027 MUSIC HUNT FIX: pages that carry their own
+         static shell (the homepage, the games hub) used to return
+         here BEFORE the music ride ever mounted — no card, no
+         engine, and the homepage's own now-playing pill pressed a
+         play button that did not exist on the page, so its tap
+         fell back to leaving for the music door instead of
+         pausing the song in place. The ride mounts on these
+         pages too (it still excludes the music door itself,
+         which wears its own player). */
+      musicRideMount();
+      return;
+    }
     ensureShellCss();
     mountBar();
     mountTopShell();
@@ -1441,4 +1538,13 @@
     });
   }
   mount();
+  /* Jan 1, 2027 MUSIC HUNT FIX: a page opened BEFORE the music
+     started (no ride note at mount, so no card and no pill) used
+     to stay music-less for its whole visit even while a song
+     played in another tab. When the ride note lands, mount the
+     ride here too — the mount guards (existing card, the music
+     door itself) keep it to one ride per page. */
+  window.addEventListener("storage", function (e) {
+    if (e.key === MR_KEY && !document.getElementById("ddMusicCard")) musicRideMount();
+  });
 })();
