@@ -690,8 +690,14 @@
   }
 
   setAll(".sw-run", function(b){ b.addEventListener("click", runTest); });
-  setAll(".sw-mic", function(b){ b.addEventListener("click", function(){ if (typeof buzz === "function") buzz(); micStart(); setTimeout(function(){ if (tested) paintTest(); }, 1200); }); });
-  setAll(".sw-cam", function(b){ b.addEventListener("click", function(){ if (typeof buzz === "function") buzz(); camStart(b.closest(".swpanel")); setTimeout(function(){ if (tested) paintTest(); }, 1500); }); });
+  /* Dec 31, 2026 fix: one repaint after a START tap wasn't
+     enough — the mic/camera state lands after the stream opens
+     and the first reading settles, so the rows sat on their old
+     "tap START" words for up to the 8-second cycle and the room
+     felt dead. A short repaint train now follows each start. */
+  function repaintTrain(){ [1200, 3000, 5500].forEach(function(ms){ setTimeout(function(){ if (tested) paintTest(); }, ms); }); }
+  setAll(".sw-mic", function(b){ b.addEventListener("click", function(){ if (typeof buzz === "function") buzz(); micStart(); repaintTrain(); }); });
+  setAll(".sw-cam", function(b){ b.addEventListener("click", function(){ if (typeof buzz === "function") buzz(); camStart(b.closest(".swpanel")); repaintTrain(); }); });
   setAll(".sw-read", function(b){ b.addEventListener("click", function(){
     if (typeof buzz === "function") buzz();
     if (typeof speak === "function") speak("D D Senses. Every sense in one room. Tap Run the Test and every sense reports plain: working, with its live value — or can't tell, with the reason. Start Listening opens the ear. Start the Eye opens the camera.");
@@ -854,6 +860,21 @@
      the eye, the red light lights. Returns true when the tap
      was the doing itself (no read-aloud over it). */
   function senseTap(nm){
+    /* Dec 31, 2026 fix (iPhone): the motion family (gravity,
+       heading, tilt, steps…) can only start after the browser's
+       own permission ask, and the ask needs a tap. Until tonight
+       only RUN THE TEST and the STEPS row ever asked — a person
+       tapping the HEADING or GRAVITY card on an iPhone just heard
+       "can't tell" forever and the senses looked dead. Now any
+       motion-family tap asks (the tap is the gesture), and the
+       room repaints as the first readings land. */
+    var MOTION_TAP = { "GRAVITY": 1, "QUAKE SENSE": 1, "STILLNESS": 1, "STEADY HAND": 1, "STEPS & PACE": 1, "PACE DRUM": 1, "PLUMB TRUE": 1, "HEADING": 1, "THE HORIZON": 1, "LIGHT COMPASS": 1, "WALK-THE-LINE": 1 };
+    if (MOTION_TAP[nm] && S.heading == null && S.tilt == null) {
+      var asked = false;
+      if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) { try { DeviceOrientationEvent.requestPermission().catch(function(){}); asked = true; } catch (e) {} }
+      if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { DeviceMotionEvent.requestPermission().catch(function(){}); asked = true; } catch (e) {} }
+      if (asked) repaintTrain();
+    }
     if (nm === "SIGNAL SONG") { var c = navigator.connection; if (!c) return false; var b = barsOf(c); for (var i = 0; i < b; i++) tone(300 + i * 120 + (c.downlink || 0) * 8, i * 0.22, 0.2); return true; }
     if (nm === "SIGNAL TOUCH") { if (navigator.vibrate && navigator.connection) { var n = barsOf(navigator.connection), p = []; for (var j = 0; j < n; j++){ p.push(90, 70); } navigator.vibrate(p); return true; } return false; }
     if (nm === "FIELD TONE") { if (S.mag != null) { tone(140 + S.mag * 4, 0, 0.7); return true; } return false; }
@@ -896,7 +917,7 @@
     var panel = b.closest ? b.closest(".swpanel") : null;
     if (b.getAttribute("data-start") === "mic") micStart();
     else if (b.getAttribute("data-start") === "cam") camStart(panel);
-    setTimeout(function(){ if (tested) paintTest(); }, 1500);
+    repaintTrain();
   });
 
   /* slot 98: THE TEST runs itself when a senses room opens —

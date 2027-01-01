@@ -1176,6 +1176,39 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       </div>
       <div style="font-weight:900;font-size:21px" id="sigWord">READING THE SIGNAL…</div>
       <div class="sub" id="sigLine" style="text-align:left">One moment.</div>
+      <!-- Dec 31, 2026 (Destin, live call): "It just shows you
+           like a four bar signal. Let it show the signal around.
+           The numbers, how good of a signal it's getting. A
+           diagram, a diagram, a graph." The readout below shows
+           (1) the phone's own reported numbers where the browser
+           shares them, and (2) numbers THIS PAGE measures itself
+           — it times real downloads, live, and draws the graph
+           from those timings. What no web page can read (the
+           carrier's radio strength in dBm) is named plain, never
+           faked. -->
+      <div id="sigReadout" style="margin-top:12px;border-top:1px solid var(--line,#2a332c);padding-top:10px">
+        <div style="font-weight:900;font-size:17px">🔢 THE NUMBERS</div>
+        <div id="sigNums" class="sub" style="text-align:left;margin-top:4px">Reading…</div>
+        <div style="font-weight:900;font-size:17px;margin-top:12px">📈 MEASURED LIVE BY THIS PAGE</div>
+        <div class="sub" style="text-align:left">This page times real downloads from this site, over and over while you watch. Nothing here is guessed.</div>
+        <div style="display:flex;gap:10px;margin-top:8px;text-align:center">
+          <div style="flex:1;background:var(--card2);border-radius:12px;padding:10px 4px">
+            <div class="sub">ANSWER TIME</div>
+            <div id="sigLat" style="font-weight:900;font-size:24px">—</div>
+          </div>
+          <div style="flex:1;background:var(--card2);border-radius:12px;padding:10px 4px">
+            <div class="sub">DOWNLOAD SPEED</div>
+            <div id="sigSpd" style="font-weight:900;font-size:24px">—</div>
+          </div>
+          <div style="flex:1;background:var(--card2);border-radius:12px;padding:10px 4px">
+            <div class="sub">HOW GOOD</div>
+            <div id="sigQual" style="font-weight:900;font-size:24px">—</div>
+          </div>
+        </div>
+        <canvas id="sigGraph" width="640" height="220" style="width:100%;height:auto;display:block;margin-top:10px;background:var(--card2);border-radius:12px"></canvas>
+        <div class="sub" id="sigGraphLine" style="text-align:left">The graph draws itself from the live timings — green bars are answer times, the white line is download speed.</div>
+        <div class="sub" style="text-align:left;margin-top:8px">One honest limit: your carrier's radio strength — the dBm number behind the phone's own bars — can't be read by ANY web page. No page can show it, so this one doesn't pretend. Everything above is your phone's own report or a timing this page really just made.</div>
+      </div>
     </div>
     <script>
     (function(){
@@ -1215,6 +1248,121 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       window.addEventListener("online", paint);
       window.addEventListener("offline", paint);
       document.addEventListener("visibilitychange", function(){ if (!document.hidden) paint(); });
+
+      /* ---- Dec 31, 2026: THE READOUT — numbers + live graph.
+         Two honest sources only: the phone's own connection
+         report (navigator.connection, where the browser shares
+         it), and timings this page makes itself against this
+         site (a 49-byte file for answer time, the 176 KB DD
+         face picture for download speed). Samples are kept and
+         graphed as they really land. ---- */
+      var numsEl = document.getElementById("sigNums");
+      var latEl = document.getElementById("sigLat"), spdEl = document.getElementById("sigSpd"),
+          qualEl = document.getElementById("sigQual"), gLine = document.getElementById("sigGraphLine");
+      var graph = document.getElementById("sigGraph");
+      var samples = []; /* {t, lat (ms|null), spd (Mb/s|null)} */
+      function cantTell(what){ return what + ": CAN'T TELL — this browser won't share it"; }
+      function paintNums(){
+        if (!numsEl) return;
+        var c = navigator.connection || null, out = [];
+        if (!navigator.onLine) out.push("This phone is OFFLINE right now — no signal of any kind.");
+        if (c) {
+          var t = (c.type || "").toLowerCase();
+          out.push("Kind of connection: " + (t === "wifi" ? "WI-FI" : t === "cellular" ? "PHONE DATA" : t === "ethernet" ? "WIRED" : t ? t.toUpperCase() : (c.effectiveType ? "the browser won't name it" : "CAN'T TELL — this browser won't share it")));
+          out.push(c.effectiveType ? "Speed class the phone reports: " + c.effectiveType.toUpperCase() : cantTell("Speed class"));
+          out.push(typeof c.downlink === "number" && c.downlink > 0 ? "Top download the phone reports: about " + c.downlink + " Mb/s" : cantTell("Phone-reported download"));
+          out.push(typeof c.rtt === "number" && c.rtt > 0 ? "Answer time the phone reports: about " + c.rtt + " ms" : cantTell("Phone-reported answer time"));
+          if (typeof c.downlinkMax === "number" && isFinite(c.downlinkMax) && c.downlinkMax > 0) out.push("Best this connection could ever do: about " + c.downlinkMax + " Mb/s");
+        } else {
+          out.push("This browser won't share its connection report at all — no kind, no class, no phone-side numbers. That's the browser's lock, not a broken signal. The live timings below are how this page still tells you the truth.");
+        }
+        numsEl.innerHTML = out.map(function(s){ return "<div>" + s + "</div>"; }).join("");
+      }
+      function quality(lat, spd){
+        if (lat == null && spd == null) return null;
+        var score = 0, judged = 0;
+        if (lat != null) { judged++; score += lat <= 100 ? 3 : lat <= 250 ? 2 : lat <= 600 ? 1 : 0; }
+        if (spd != null) { judged++; score += spd >= 5 ? 3 : spd >= 1.5 ? 2 : spd >= 0.4 ? 1 : 0; }
+        var avg = score / judged;
+        return avg >= 2.5 ? "STRONG" : avg >= 1.5 ? "GOOD" : avg >= 0.5 ? "FAIR" : "WEAK";
+      }
+      function drawGraph(){
+        if (!graph || !graph.getContext) return;
+        var x = graph.getContext("2d"), W = graph.width, H = graph.height;
+        x.clearRect(0, 0, W, H);
+        if (!samples.length) return;
+        var maxLat = 100, maxSpd = 1;
+        samples.forEach(function(s){ if (s.lat != null) maxLat = Math.max(maxLat, s.lat); if (s.spd != null) maxSpd = Math.max(maxSpd, s.spd); });
+        var n = samples.length, bw = W / 24;
+        samples.forEach(function(s, i){
+          var bx = (i - (n - 24)) * bw; if (n < 24) bx = i * bw;
+          if (s.lat != null) {
+            var h = Math.max(3, (s.lat / maxLat) * (H - 30));
+            x.fillStyle = s.lat <= 250 ? "#39FF14" : s.lat <= 600 ? "#FFC93C" : "#E8572A";
+            x.fillRect(bx + 2, H - h, bw - 4, h);
+          }
+        });
+        x.strokeStyle = "#FFFFFF"; x.lineWidth = 3; x.beginPath();
+        var started = false;
+        samples.forEach(function(s, i){
+          var bx = (i - (n - 24)) * bw; if (n < 24) bx = i * bw;
+          if (s.spd == null) { started = false; return; }
+          var y = H - 6 - (s.spd / maxSpd) * (H - 36);
+          if (!started) { x.moveTo(bx + bw / 2, y); started = true; } else x.lineTo(bx + bw / 2, y);
+        });
+        x.stroke();
+        x.fillStyle = "#FFFFFF"; x.font = "bold 17px Arial";
+        x.fillText("answer time up to " + Math.round(maxLat) + " ms · speed up to " + (Math.round(maxSpd * 10) / 10) + " Mb/s", 8, 20);
+      }
+      function paintMeasured(){
+        var last = samples[samples.length - 1];
+        if (!last) return;
+        if (latEl) latEl.textContent = last.lat != null ? Math.round(last.lat) + " ms" : "—";
+        if (spdEl) spdEl.textContent = last.spd != null ? (Math.round(last.spd * 10) / 10) + " Mb/s" : "—";
+        var q = quality(last.lat, last.spd);
+        if (qualEl) qualEl.textContent = q || "—";
+        if (gLine) gLine.textContent = "Last timing just now: " +
+          (last.lat != null ? "the site answered in " + Math.round(last.lat) + " ms" : "the answer-time timing didn't land") +
+          (last.spd != null ? " · a real picture download ran at " + (Math.round(last.spd * 10) / 10) + " Mb/s" : " · the speed timing didn't land") +
+          ". The graph below is every timing since you opened this room.";
+        drawGraph();
+      }
+      function timedFetch(url, timeoutMs){
+        return new Promise(function(resolve){
+          var ctl = ("AbortController" in window) ? new AbortController() : null;
+          var to = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, timeoutMs) : null;
+          var t0 = performance.now();
+          fetch(url, { cache: "no-store", signal: ctl ? ctl.signal : undefined }).then(function(r){
+            return r.arrayBuffer().then(function(buf){
+              if (to) clearTimeout(to);
+              resolve({ ms: performance.now() - t0, bytes: buf.byteLength, ok: r.ok });
+            });
+          }).catch(function(){ if (to) clearTimeout(to); resolve(null); });
+        });
+      }
+      var sampling = false;
+      function sample(){
+        if (sampling || document.hidden) return;
+        var room = document.getElementById("scr-waves");
+        if (!room || !room.classList.contains("on")) return;
+        sampling = true;
+        timedFetch("/version.json?sigcb=" + Date.now(), 6000).then(function(lat){
+          return timedFetch("/ddchat/dd-face.png?sigcb=" + Date.now(), 12000).then(function(spd){
+            samples.push({
+              t: Date.now(),
+              lat: lat && lat.ok ? lat.ms : null,
+              spd: spd && spd.ok && spd.ms > 0 ? (spd.bytes * 8) / (spd.ms / 1000) / 1000000 : null
+            });
+            if (samples.length > 24) samples.shift();
+            sampling = false;
+            paintNums(); paintMeasured();
+          });
+        });
+      }
+      paintNums();
+      setInterval(sample, 4000);
+      document.addEventListener("visibilitychange", function(){ if (!document.hidden) { paintNums(); sample(); } });
+      if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", paintNums);
     })();
     </script>
     <div class="card"><div class="howtext">
@@ -5507,7 +5655,7 @@ function ddBridgeApplyPhoto(){
 
 boot();
 </script>
-<script src="senses-web.js?v=20261229-web6"></script>
+<script src="senses-web.js?v=20261231-web7"></script>
 <script src="sv-tools.js?v=20261229-sv3"></script>
 <script>
 /* Dec 27, 2026: if the senses engine itself could not load, the
@@ -5664,10 +5812,23 @@ setTimeout(function(){
   function tiltStart(){
     bz();
     tiltSeen = false;
+    /* Dec 31, 2026 fix: on iPhone the browser locks tilt behind
+       its own permission ask — the old code saw the lock and
+       gave up ("this game does not chase it"), so the game was
+       dead on every iPhone. The START tap IS the gesture the
+       ask needs: ask, and play on a yes. */
     if (typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) {
-      $("tiltFace").textContent = "CAN'T TELL — this browser locks tilt behind its own ask, and this game does not chase it.";
+      DeviceOrientationEvent.requestPermission().then(function(res){
+        if (res === "granted") tiltGo();
+        else $("tiltFace").textContent = "CAN'T TELL — the phone said no to tilt. Allow motion for this page, then tap START again.";
+      }).catch(function(){
+        $("tiltFace").textContent = "CAN'T TELL — the tilt ask didn't go through. Tap START again.";
+      });
       return;
     }
+    tiltGo();
+  }
+  function tiltGo(){
     window.addEventListener("deviceorientation", onTilt);
     $("tiltStart").textContent = "🎈 LISTENING TO THE TILT…";
     say("Tilt game started. Tip the phone and watch the balloon. Lay it flat to win.");
