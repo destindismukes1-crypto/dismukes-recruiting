@@ -22,7 +22,7 @@
 // no network at all. Only requests the player itself makes are
 // stored (nothing is pre-downloaded), and a failed cache write
 // never blocks the song: it falls through to the network.)
-var DD_AUDIO_CACHE = "dd-audio-v20261231-jobgo5";
+var DD_AUDIO_CACHE = "dd-audio-v20270101-greet1";
 /* Offline-downloads completion (Jan 1, 2027): the MUSIC DOOR's own
    shell gets a cache of its own, so a phone that saved songs can
    reload /music/ with the towers down and play them from IndexedDB.

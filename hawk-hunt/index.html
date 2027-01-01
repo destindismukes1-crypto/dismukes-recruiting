@@ -892,6 +892,29 @@
     if (b) b.textContent = text;
   }
 
+  /* ---- boot greeting (Jan 1, 2027, owner's yes): the game speaks
+     its name once when it opens — "Welcome to DD Go Job." Browsers
+     hold audio until the first tap, so the greeting tries at boot
+     and, if the phone holds it, lands on the first tap anywhere —
+     once, never twice, and never faked. */
+  var welcomeDone = false, welcomeBusy = false;
+  function tryWelcome() {
+    if (welcomeDone || welcomeBusy || !voiceOn) return;
+    welcomeBusy = true;
+    try {
+      if (clipAudio) { clipAudio.pause(); }
+      clipAudio = new Audio("/ddchat/voice/hunt-welcome-ddgojob.mp3");
+      var p = clipAudio.play();
+      if (p && p.then) {
+        p.then(function () {
+          welcomeDone = true; welcomeBusy = false;
+          window.removeEventListener("pointerdown", tryWelcome, true);
+        }).catch(function () { welcomeBusy = false; });
+      } else { welcomeDone = true; welcomeBusy = false; }
+    } catch (e) { welcomeBusy = false; }
+  }
+  window.addEventListener("pointerdown", tryWelcome, true);
+
   function persist() { HH.saveState(store, state); renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail(); renderParty(); }
   function setStatus(t) { $("huntStatus").textContent = t; }
 
@@ -1995,6 +2018,7 @@
 
   renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();
   parkCast();
+  tryWelcome();
   cameraOnLoad();
 })();
 </script>
