@@ -20,6 +20,11 @@ window.DD_LIBRARY={
    "name": "DD'S VOICE"
   },
   {
+   "key": "songjokes",
+   "icon": "🎵",
+   "name": "SONG JOKES"
+  },
+  {
    "key": "verses",
    "icon": "✝️",
    "name": "VERSES"
@@ -1093,6 +1098,60 @@ window.DD_LIBRARY={
    "artist": "DD reads the Word",
    "shelf": "verses",
    "url": "/assets/audio/verse-31.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-01",
+   "title": "The Blaster",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-01-blaster.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-02",
+   "title": "The Painter",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-02-painter.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-03",
+   "title": "The Welder",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-03-welder.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-04",
+   "title": "The Helper",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-04-helper.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-05",
+   "title": "The Foreman",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-05-foreman.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-06",
+   "title": "The Inspector",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-06-inspector.mp3",
    "art": "/assets/site/dd-logo.webp"
   }
  ]
