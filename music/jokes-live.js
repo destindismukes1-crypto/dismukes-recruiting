@@ -6,16 +6,30 @@
    joke and it saves; a JOKE OF THE DAY seat up top for the
    morning drive.
 
+   THE SHARED SHELF (owner's order, Jan 1, 2027 ~5:45 AM:
+   "Well, put that son of a bitch fuck there."): the albums are
+   now wired to the site's own Supabase back door — table
+   public.jokes_shared + storage bucket "jokes-audio", made by
+   migration 202701010114_jokes_shared_shelf.sql. Signed-in
+   members can drop a typed joke or a recorded joke into any
+   album, and EVERYBODY in the room can read and play what
+   everybody dropped, newest first, right beside the seeded 23.
+
    HONEST ROADS, stated plain in the room copy too:
-   - The seeded albums are READ cards tonight: tap a joke, the
+   - Until that migration is switched on in the dashboard, the
+     probe below finds no table and the shared lane stays in
+     its honest dormant state: jokes save ON THIS PHONE ONLY
+     and the room says so on its face. Nothing is faked.
+   - If a shared upload ever fails, the joke saves on this
+     phone instead and the page says "saved on this phone" —
+     it never pretends a failed upload posted.
+   - Guests can read and play everything; dropping a joke
+     takes a sign-in, and the panel says so plainly.
+   - The seeded albums are still READ cards: tap a joke, the
      stage shows the setup, one more tap deals the punchline.
      DD's voice clips land on these seats as he records them
      (his 13 DD joke clips already live on the DD'S VOICE
      shelf). No robot voice, no fake audio, ever.
-   - Open Mic jokes are REAL recordings in the teller's own
-     voice, saved ON THIS PHONE ONLY (IndexedDB) and played
-     back right here. No shared/public save exists yet, and
-     the room says so on its face.
    - This module never touches the music player, the ride
      note, or the continuity engine. It only adds its own
      section under the shelves. */
@@ -58,6 +72,9 @@ var ALBUMS=[
    {t:"Raised in a Barn",s:"My daddy could hear a screen door slam from three rooms away:",p:"'Were you raised in a barn?' Sir… you built the barn."}
   ]}
 ];
+var ALBUM_BY_KEY={};
+ALBUMS.forEach(function(a){ ALBUM_BY_KEY[a.key]=a; });
+ALBUM_BY_KEY.openmic={key:"openmic",icon:"🎤",name:"OPEN MIC",grad:"linear-gradient(135deg,#3a2b00,#FFEA00 60%,#39FF14)"};
 
 /* ---------- styles (own jk- names; the shelf frame classes are
    the room's own, reused so the albums sit like shelves) ---------- */
@@ -69,6 +86,7 @@ css.textContent=
 +".jkbody{padding:8px 10px 10px}"
 +".jktitle{font-weight:800;font-size:14.5px;line-height:1.25;margin:0 0 4px}"
 +".jktease{font-size:12.5px;color:#bbb;line-height:1.35;margin:0 0 8px;min-height:34px}"
++".jkby{font-size:11.5px;color:#8fd07a;line-height:1.3;margin:0 0 8px}"
 +".jkread{display:inline-block;background:#39FF14;color:#000;font-weight:800;font-size:13px;border-radius:999px;padding:7px 14px}"
 +".jkstage{background:#0d0d0d;border:2px solid #39FF14;border-radius:16px;padding:16px;margin:6px 0 4px;box-shadow:0 0 18px rgba(57,255,20,.18)}"
 +".jkkick{color:#39FF14;font-weight:800;font-size:12.5px;letter-spacing:.08em;margin:0 0 6px}"
@@ -80,10 +98,17 @@ css.textContent=
 +".jkdotd{background:linear-gradient(135deg,#122a08,#1d4d0e 55%,#39FF14);border-radius:16px;padding:16px;margin:10px 0 4px;color:#fff}"
 +".jkmicrec{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}"
 +".jkrecitem{background:#101010;border:2px solid #2c2c2c;border-radius:12px;padding:10px;margin:0 0 10px}"
-+".jkdel{background:#1c1c1c;color:#ff8080;border:2px solid #3a3a3a;border-radius:999px;font-weight:800;padding:8px 14px;cursor:pointer;font-family:inherit}";
++".jkdel{background:#1c1c1c;color:#ff8080;border:2px solid #3a3a3a;border-radius:999px;font-weight:800;padding:8px 14px;cursor:pointer;font-family:inherit}"
++".jkinput{display:block;width:100%;box-sizing:border-box;background:#161616;color:#fff;border:2px solid #3a3a3a;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;margin:0 0 8px}"
++".jkcrewlab{color:#39FF14;font-weight:800;font-size:12.5px;letter-spacing:.06em;margin:12px 0 6px}"
++".jksignin{display:inline-block;background:#39FF14;color:#000;font-weight:800;font-size:14px;border-radius:999px;padding:10px 18px;text-decoration:none}";
 document.head.appendChild(css);
 
 function el(tag,cls,text){var e=document.createElement(tag); if(cls)e.className=cls; if(text!=null)e.textContent=text; return e;}
+function fmtDate(ts){
+ var d=new Date(ts);
+ return d.toLocaleDateString()+" · "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+}
 
 /* ---------- the stage: where a tapped joke lands ---------- */
 var stage=el("div","jkstage"); stage.id="jkStage"; stage.style.display="none";
@@ -139,12 +164,16 @@ box.appendChild(dotd);
 
 box.appendChild(stage);
 
-/* ---------- the seeded album shelves ---------- */
+/* ---------- the seeded album shelves ----------
+   albumViews keeps a handle on each shelf so the shared layer
+   can hang crew drops on the same shelf: text jokes join the
+   card row, audio jokes land in the box under the row. */
+var albumViews={};
 ALBUMS.forEach(function(a){
  var wrap=el("div","shelfblock"); wrap.id="jokeshelf-"+a.key;
  var head=el("div","shelfheadrow");
  var h=el("h3","shelfhead");
- h.innerHTML=""; h.appendChild(document.createTextNode(a.icon+" "+a.name+" "));
+ h.appendChild(document.createTextNode(a.icon+" "+a.name+" "));
  var cnt=el("span","cnt",a.jokes.length+" jokes"); h.appendChild(cnt);
  head.appendChild(h);
  var start=el("button","shelfplay","▶ START"); start.type="button";
@@ -167,28 +196,157 @@ ALBUMS.forEach(function(a){
   row.appendChild(card);
  });
  wrap.appendChild(row);
+ var sharedBox=el("div"); sharedBox.id="jkshared-"+a.key;
+ wrap.appendChild(sharedBox);
+ albumViews[a.key]={album:a,wrap:wrap,row:row,cnt:cnt,sharedBox:sharedBox};
  box.appendChild(wrap);
 });
 
+/* ---------- DROP A TEXT JOKE — type one into any album ----------
+   Signed in + shared shelf on: it posts for everybody.
+   Anything else: it saves on this phone and says so. */
+var dropWrap=el("div","shelfblock"); dropWrap.id="jokeshelf-drop";
+var dHead=el("div","shelfheadrow");
+var dh=el("h3","shelfhead"); dh.appendChild(document.createTextNode("✍️ DROP A TEXT JOKE"));
+dHead.appendChild(dh); dropWrap.appendChild(dHead);
+var dropState=el("p","small","The shared shelf isn't switched on yet — typed jokes save on this phone till it opens.");
+dropWrap.appendChild(dropState);
+var dropGuest=el("p"); dropGuest.style.display="none";
+var dropSignin=el("a","jksignin","🔑 SIGN IN TO DROP A JOKE"); dropSignin.href="/network/";
+dropGuest.appendChild(dropSignin);
+dropGuest.appendChild(el("span","small"," — looking is free for everybody; dropping a joke takes a sign-in so the room knows who told it."));
+dropWrap.appendChild(dropGuest);
+var dropForm=el("div");
+var dropAlbumSel=document.createElement("select");
+dropAlbumSel.className="jkinput"; dropAlbumSel.setAttribute("aria-label","Pick the album");
+[["yomama","🤣 YO MAMA"],["jobsite","🔨 JOB SITE"],["daddy","👨 DADDY JOKES"],["openmic","🎤 OPEN MIC"]].forEach(function(o){
+ var op=document.createElement("option"); op.value=o[0]; op.textContent=o[1]; dropAlbumSel.appendChild(op);
+});
+dropForm.appendChild(dropAlbumSel);
+var dropTitle=document.createElement("input");
+dropTitle.className="jkinput"; dropTitle.type="text"; dropTitle.autocomplete="off";
+dropTitle.placeholder="Name your joke…"; dropTitle.setAttribute("aria-label","Name your joke");
+dropForm.appendChild(dropTitle);
+var dropSetup=document.createElement("input");
+dropSetup.className="jkinput"; dropSetup.type="text"; dropSetup.autocomplete="off";
+dropSetup.placeholder="The setup — the first part…"; dropSetup.setAttribute("aria-label","The setup");
+dropForm.appendChild(dropSetup);
+var dropPunch=document.createElement("input");
+dropPunch.className="jkinput"; dropPunch.type="text"; dropPunch.autocomplete="off";
+dropPunch.placeholder="The punchline — the part that lands…"; dropPunch.setAttribute("aria-label","The punchline");
+dropForm.appendChild(dropPunch);
+var dropRow=el("div","jkmicrec");
+var btnDrop=el("button","jkbtn","📣 DROP IT"); btnDrop.type="button";
+var dropMsg=el("span","small","");
+dropRow.appendChild(btnDrop); dropRow.appendChild(dropMsg);
+dropForm.appendChild(dropRow);
+dropWrap.appendChild(dropForm);
+var dropLocal=el("div"); dropWrap.appendChild(dropLocal);
+box.appendChild(dropWrap);
+
+/* on-this-phone text jokes (the honest fallback shelf) */
+var TDBN="dd-joke-text", tdb=null;
+function tidb(cb){
+ if(tdb){cb(tdb); return;}
+ var rq=indexedDB.open(TDBN,1);
+ rq.onupgradeneeded=function(){ rq.result.createObjectStore("jokes",{keyPath:"id",autoIncrement:true}); };
+ rq.onsuccess=function(){ tdb=rq.result; cb(tdb); };
+ rq.onerror=function(){ dropMsg.textContent="This phone wouldn't open its save box — that joke can't save here."; };
+}
+function renderLocalText(){
+ tidb(function(d){
+  var rq=d.transaction("jokes","readonly").objectStore("jokes").getAll();
+  rq.onsuccess=function(){
+   var items=rq.result||[];
+   dropLocal.innerHTML="";
+   if(!items.length)return;
+   dropLocal.appendChild(el("p","jkcrewlab","📱 ON THIS PHONE — only you see these"));
+   items.slice().reverse().forEach(function(it){
+    var a=ALBUM_BY_KEY[it.album]||ALBUM_BY_KEY.openmic;
+    var card=el("div","jkrecitem");
+    card.appendChild(el("p","jktitle",a.icon+" "+(it.title||"Untitled joke")));
+    card.appendChild(el("p","jktease",it.setup));
+    card.appendChild(el("p","small",a.name+" · "+fmtDate(it.ts)+" · saved on this phone"));
+    var del=el("button","jkdel","🗑 TAKE IT OUT"); del.type="button";
+    del.addEventListener("click",function(){
+     tidb(function(d2){
+      d2.transaction("jokes","readwrite").objectStore("jokes").delete(it.id);
+      setTimeout(renderLocalText,150);
+     });
+    });
+    card.appendChild(del);
+    dropLocal.appendChild(card);
+   });
+  };
+ });
+}
+function saveLocalText(title,album,setup,punch){
+ tidb(function(d){
+  d.transaction("jokes","readwrite").objectStore("jokes").add({title:title,album:album,setup:setup,punchline:punch,ts:Date.now()});
+  setTimeout(renderLocalText,150);
+ });
+}
+btnDrop.addEventListener("click",function(){
+ var title=(dropTitle.value||"").trim()||"Untitled joke";
+ var setup=(dropSetup.value||"").trim();
+ var punch=(dropPunch.value||"").trim();
+ var album=dropAlbumSel.value;
+ if(!setup||!punch){ dropMsg.textContent="It needs a setup AND a punchline — a joke with no landing doesn't fly."; return; }
+ if(jkOn&&jkSession){
+  btnDrop.disabled=true; dropMsg.textContent="Dropping it on the shared shelf…";
+  jkPostText(title,album,setup,punch).then(function(ok){
+   btnDrop.disabled=false;
+   if(ok){
+    dropTitle.value=""; dropSetup.value=""; dropPunch.value="";
+    dropMsg.textContent="Posted! “"+title+"” is on the shelf — everybody in the room can read it now.";
+    jkLoadShared();
+   }else{
+    saveLocalText(title,album,setup,punch);
+    dropMsg.textContent="The shared shelf hiccuped — saved on this phone instead. Only you can see it here.";
+   }
+  });
+ }else{
+  saveLocalText(title,album,setup,punch);
+  dropMsg.textContent=jkOn
+   ? "Saved on this phone — sign in and the next one goes up for everybody."
+   : "Saved on this phone — the shared shelf isn't switched on yet, so it waits here with you.";
+ }
+});
+
 /* ---------- OPEN MIC — the shared album anybody can tell into ----------
-   Real road tonight: the phone's own mic + IndexedDB on this
-   phone. Saved jokes play back right here. Nothing leaves the
-   phone; the section says so on its face. */
+   Signed in + shared shelf on: the recording posts to the album
+   you pick and everybody hears it. Anything else: it saves ON
+   THIS PHONE ONLY (IndexedDB) and plays right here — the shelf
+   says which road it took, every time. */
 var micWrap=el("div","shelfblock"); micWrap.id="jokeshelf-openmic";
 var mHead=el("div","shelfheadrow");
 var mh=el("h3","shelfhead"); mh.appendChild(document.createTextNode("🎤 OPEN MIC "));
 var mCnt=el("span","cnt","0 jokes"); mh.appendChild(mCnt);
 mHead.appendChild(mh); micWrap.appendChild(mHead);
-micWrap.appendChild(el("p","small","The shared album — anybody can step up and tell one. Record your joke right here, name it, and it saves into the album. Straight talk: tonight your jokes save ON THIS PHONE ONLY and play right here — nobody else can hear them yet. The shared shelf everybody hears is still being built; your jokes wait on this phone till it opens."));
+var micIntro=el("p","small","The shared album — anybody can step up and tell one. Record your joke right here, name it, and it saves into the album. Straight talk: tonight your jokes save ON THIS PHONE ONLY and play right here — nobody else can hear them yet. The shared shelf is built and waiting on its back door to be switched on; your jokes wait on this phone till it opens.");
+micWrap.appendChild(micIntro);
 var nameIn=document.createElement("input");
 nameIn.className="txt"; nameIn.type="text"; nameIn.autocomplete="off";
 nameIn.placeholder="Name your joke…"; nameIn.setAttribute("aria-label","Name your joke");
 micWrap.appendChild(nameIn);
+var micAlbumRow=el("p"); micAlbumRow.style.display="none";
+micAlbumRow.appendChild(el("span","small","Put it in: "));
+var micAlbumSel=document.createElement("select");
+micAlbumSel.className="jkinput"; micAlbumSel.style.display="inline-block"; micAlbumSel.style.width="auto";
+micAlbumSel.setAttribute("aria-label","Pick the album for this recording");
+[["openmic","🎤 OPEN MIC"],["yomama","🤣 YO MAMA"],["jobsite","🔨 JOB SITE"],["daddy","👨 DADDY JOKES"]].forEach(function(o){
+ var op=document.createElement("option"); op.value=o[0]; op.textContent=o[1]; micAlbumSel.appendChild(op);
+});
+micAlbumRow.appendChild(micAlbumSel);
+micWrap.appendChild(micAlbumRow);
 var recRow=el("div","jkmicrec");
 var btnRec=el("button","jkbtn","🎤 RECORD MY JOKE"); btnRec.type="button";
 var recState=el("span","small","Up to a minute. Tap record, tell it like you'd tell the crew.");
 recRow.appendChild(btnRec); recRow.appendChild(recState);
 micWrap.appendChild(recRow);
+var micShared=el("div"); micWrap.appendChild(micShared);
+var micLocalLab=el("p","jkcrewlab","📱 ON THIS PHONE"); micLocalLab.style.display="none";
+micWrap.appendChild(micLocalLab);
 var micList=el("div"); micWrap.appendChild(micList);
 box.appendChild(micWrap);
 
@@ -200,10 +358,6 @@ function idb(cb){
  rq.onsuccess=function(){ db=rq.result; cb(db); };
  rq.onerror=function(){ recState.textContent="This phone wouldn't open its save box — your joke can't save here."; };
 }
-function fmtDate(ts){
- var d=new Date(ts);
- return d.toLocaleDateString()+" · "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
-}
 function renderMic(){
  idb(function(d){
   var rq=d.transaction("jokes","readonly").objectStore("jokes").getAll();
@@ -211,6 +365,7 @@ function renderMic(){
    var items=rq.result||[];
    mCnt.textContent=items.length+" joke"+(items.length===1?"":"s");
    micList.innerHTML="";
+   micLocalLab.style.display=items.length?"":"none";
    if(!items.length){
     micList.appendChild(el("p","small","No jokes told yet on this phone. Be the first — the mic is warm."));
     return;
@@ -236,6 +391,13 @@ function renderMic(){
   };
  });
 }
+function saveLocalAudio(nm,blob){
+ idb(function(d){
+  d.transaction("jokes","readwrite").objectStore("jokes").add({name:nm,blob:blob,ts:Date.now()});
+  nameIn.value="";
+  setTimeout(renderMic,150);
+ });
+}
 function stopRec(saveIt){
  if(recTimer){clearInterval(recTimer); recTimer=null;}
  if(mediaRec&&mediaRec.state!=="inactive"){ mediaRec._save=saveIt; try{mediaRec.stop();}catch(e){} }
@@ -257,12 +419,25 @@ btnRec.addEventListener("click",function(){
    if(!mediaRec._save)return;
    var blob=new Blob(chunks,{type:mediaRec.mimeType||"audio/webm"});
    var nm=(nameIn.value||"").trim()||"Untitled joke";
-   idb(function(d){
-    d.transaction("jokes","readwrite").objectStore("jokes").add({name:nm,blob:blob,ts:Date.now()});
-    nameIn.value="";
-    recState.textContent="Saved! “"+nm+"” is in the album — on this phone, ready to play.";
-    setTimeout(renderMic,150);
-   });
+   var album=micAlbumSel.value||"openmic";
+   if(jkOn&&jkSession){
+    recState.textContent="Sending “"+nm+"” to the shared shelf…";
+    jkPostAudio(nm,album,blob).then(function(ok){
+     if(ok){
+      nameIn.value="";
+      recState.textContent="Posted! “"+nm+"” is on the shared shelf — everybody in the room can hear it.";
+      jkLoadShared();
+     }else{
+      saveLocalAudio(nm,blob);
+      recState.textContent="The shared shelf hiccuped — “"+nm+"” saved on this phone instead. Only you can hear it here.";
+     }
+    });
+   }else{
+    saveLocalAudio(nm,blob);
+    recState.textContent=jkOn
+     ? "Saved! “"+nm+"” is on this phone — sign in and the next one goes up for everybody."
+     : "Saved! “"+nm+"” is in the album — on this phone, ready to play.";
+   }
   };
   mediaRec.start();
   recSecs=0;
@@ -277,5 +452,190 @@ btnRec.addEventListener("click",function(){
   recState.textContent="The mic said no — no joke recorded. Check the phone's mic permission for this site and try again.";
  });
 });
+
+/* ---------- THE SHARED SHELF — Supabase rails ----------
+   Same house pattern as the voice notes on this page: a lazy
+   client on the site's own project, a probe, and an honest
+   dormant state until the back door (migration
+   202701010114_jokes_shared_shelf.sql) is switched on. The
+   session is the Trade Network's own — same origin, same
+   storage key — so whoever is signed in over there is signed
+   in here, and guests just look. */
+var jkDbInst=null, jkOn=false, jkSession=null, jkBooted=false, jkTries=0, jkRows=[];
+function jkClient(){
+ if(jkDbInst)return jkDbInst;
+ try{
+  if(window.vnDb){ jkDbInst=window.vnDb; return jkDbInst; }
+  if(window.supabase) jkDbInst=window.supabase.createClient(
+   "https://wwqorezsjerwpizvindp.supabase.co",
+   "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",
+   {auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+ }catch(e){}
+ return jkDbInst;
+}
+function jkAuthorName(){
+ var em="";
+ try{ em=(localStorage.getItem("dd-network-email")||"").trim(); }catch(e){}
+ if(em) return em.split("@")[0];
+ if(jkSession&&jkSession.user&&jkSession.user.email) return jkSession.user.email.split("@")[0];
+ return "Network member";
+}
+function jkMine(r){ return !!(jkSession&&jkSession.user&&r.author_id===jkSession.user.id); }
+function jkPublicUrl(path){
+ var c=jkClient(); if(!c)return "";
+ try{ var r=c.storage.from("jokes-audio").getPublicUrl(path); return (r&&r.data&&r.data.publicUrl)||""; }catch(e){ return ""; }
+}
+function jkPostText(title,album,setup,punch){
+ var c=jkClient(); if(!c||!jkSession)return Promise.resolve(false);
+ return c.from("jokes_shared").insert({
+  album:album, kind:"text", title:title, setup:setup, punchline:punch,
+  author_id:jkSession.user.id, author_name:jkAuthorName()
+ }).then(function(res){ return !res.error; }).catch(function(){ return false; });
+}
+function jkPostAudio(title,album,blob){
+ var c=jkClient(); if(!c||!jkSession)return Promise.resolve(false);
+ var uid=jkSession.user.id;
+ var type=blob.type||"audio/webm";
+ var ext=type.indexOf("mp4")>=0?"m4a":(type.indexOf("ogg")>=0?"ogg":"webm");
+ var uuid=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("j"+Date.now()+"-"+Math.floor(Math.random()*1e9));
+ var path=uid+"/"+uuid+"."+ext;
+ return c.storage.from("jokes-audio").upload(path,blob,{contentType:type,upsert:false})
+ .then(function(up){
+  if(up.error)throw up.error;
+  return c.from("jokes_shared").insert({
+   album:album, kind:"audio", title:title, audio_path:path,
+   author_id:uid, author_name:jkAuthorName()
+  }).then(function(res){
+   if(res.error){ try{ c.storage.from("jokes-audio").remove([path]); }catch(e){} throw res.error; }
+   return true;
+  });
+ }).catch(function(){ return false; });
+}
+function jkDeleteShared(r){
+ var c=jkClient(); if(!c)return;
+ c.from("jokes_shared").delete().eq("id",r.id).then(function(){
+  if(r.kind==="audio"&&r.audio_path){ try{ c.storage.from("jokes-audio").remove([r.audio_path]); }catch(e){} }
+  jkLoadShared();
+ }).catch(function(){});
+}
+function jkAudioItem(r){
+ var a=ALBUM_BY_KEY[r.album]||ALBUM_BY_KEY.openmic;
+ var card=el("div","jkrecitem");
+ card.appendChild(el("p","jktitle",a.icon+" "+(r.title||"Untitled joke")));
+ card.appendChild(el("p","small","told by "+(r.author_name||"Network member")+" · "+fmtDate(new Date(r.created_at).getTime())));
+ var au=document.createElement("audio");
+ au.controls=true; au.style.width="100%"; au.preload="metadata";
+ au.src=jkPublicUrl(r.audio_path);
+ card.appendChild(au);
+ if(jkMine(r)){
+  var del=el("button","jkdel","🗑 TAKE IT OUT"); del.type="button";
+  del.addEventListener("click",function(){ jkDeleteShared(r); });
+  card.appendChild(del);
+ }
+ return card;
+}
+function jkRenderShared(){
+ ALBUMS.forEach(function(a){
+  var v=albumViews[a.key];
+  var old=v.row.querySelectorAll(".jkshared-card");
+  for(var i=0;i<old.length;i++) old[i].remove();
+  v.sharedBox.innerHTML="";
+  var rows=jkRows.filter(function(r){ return r.album===a.key; });
+  var texts=rows.filter(function(r){ return r.kind==="text"; });
+  var audios=rows.filter(function(r){ return r.kind==="audio"; });
+  var stageAlbum={icon:a.icon,name:a.name+" · FROM THE CREW",grad:a.grad,
+   jokes:texts.map(function(r){ return {t:r.title||"Untitled joke",s:r.setup,p:r.punchline}; })};
+  texts.forEach(function(r,idx){
+   var card=el("div","jkcard jkshared-card");
+   card.setAttribute("role","button");
+   card.setAttribute("aria-label","Read the crew joke: "+(r.title||"Untitled joke"));
+   var cover=el("div","jkcover",a.icon); cover.style.background=a.grad;
+   var body=el("div","jkbody");
+   body.appendChild(el("p","jktitle",r.title||"Untitled joke"));
+   body.appendChild(el("p","jktease",r.setup));
+   body.appendChild(el("p","jkby","by "+(r.author_name||"Network member")));
+   body.appendChild(el("span","jkread","▶ READ IT"));
+   card.appendChild(cover); card.appendChild(body);
+   card.addEventListener("click",function(){ showJoke(stageAlbum,idx,true); });
+   if(jkMine(r)){
+    var del=el("button","jkdel","🗑"); del.type="button";
+    del.setAttribute("aria-label","Take out my joke: "+(r.title||"Untitled joke"));
+    del.addEventListener("click",function(ev){ ev.stopPropagation(); jkDeleteShared(r); });
+    card.appendChild(del);
+   }
+   v.row.appendChild(card);
+  });
+  if(audios.length){
+   v.sharedBox.appendChild(el("p","jkcrewlab","📣 FROM THE CREW — told out loud"));
+   audios.forEach(function(r){ v.sharedBox.appendChild(jkAudioItem(r)); });
+  }
+  v.cnt.textContent=a.jokes.length+" jokes"+(rows.length?" · "+rows.length+" from the crew":"");
+ });
+ /* open mic's shared side */
+ micShared.innerHTML="";
+ var om=jkRows.filter(function(r){ return r.album==="openmic"; });
+ if(om.length){
+  micShared.appendChild(el("p","jkcrewlab","🌎 FROM EVERYBODY — the shared shelf"));
+  om.forEach(function(r){
+   if(r.kind==="audio"){ micShared.appendChild(jkAudioItem(r)); return; }
+   var card=el("div","jkrecitem");
+   card.appendChild(el("p","jktitle","🎤 "+(r.title||"Untitled joke")));
+   card.appendChild(el("p","jksetup",r.setup));
+   var pu=el("p","jkpunch",r.punchline); pu.style.display="none";
+   var b=el("button","jkbtn","👊 DEAL THE PUNCHLINE"); b.type="button";
+   b.addEventListener("click",function(){ pu.style.display="block"; b.style.display="none"; });
+   card.appendChild(pu); card.appendChild(b);
+   card.appendChild(el("p","small","told by "+(r.author_name||"Network member")+" · "+fmtDate(new Date(r.created_at).getTime())));
+   if(jkMine(r)){
+    var del=el("button","jkdel","🗑 TAKE IT OUT"); del.type="button";
+    del.addEventListener("click",function(){ jkDeleteShared(r); });
+    card.appendChild(del);
+   }
+   micShared.appendChild(card);
+  });
+ }
+}
+function jkLoadShared(){
+ var c=jkClient(); if(!c||!jkOn)return;
+ c.from("jokes_shared").select("*").order("created_at",{ascending:false}).limit(200)
+ .then(function(res){ if(!res.error){ jkRows=res.data||[]; jkRenderShared(); } })
+ .catch(function(){});
+}
+function jkApplyState(){
+ if(!jkOn){
+  dropState.textContent="The shared shelf isn't switched on yet — typed jokes save on this phone till it opens.";
+  micIntro.textContent="The shared album — anybody can step up and tell one. Record your joke right here, name it, and it saves into the album. Straight talk: tonight your jokes save ON THIS PHONE ONLY and play right here — nobody else can hear them yet. The shared shelf is built and waiting on its back door to be switched on; your jokes wait on this phone till it opens.";
+  dropForm.style.display=""; dropGuest.style.display="none"; micAlbumRow.style.display="none";
+  return;
+ }
+ if(jkSession){
+  dropState.textContent="The shared shelf is OPEN — signed in as "+jkAuthorName()+". Your drop lands on its album for everybody.";
+  micIntro.textContent="The shared album — record one, name it, pick its album, and it lands on the shelf for everybody in the room. What you already told on this phone stays below, on this phone.";
+  dropForm.style.display=""; dropGuest.style.display="none"; micAlbumRow.style.display="";
+ }else{
+  dropState.textContent="The shared shelf is OPEN — everybody's drops are right on the albums below.";
+  micIntro.textContent="The shared album — everybody's jokes land here for the whole room, right below. Looking and listening are free; to drop one of your own, sign in on the Trade Network — until then, recordings save on this phone only.";
+  dropForm.style.display="none"; dropGuest.style.display=""; micAlbumRow.style.display="none";
+ }
+}
+function jkBoot(){
+ if(jkBooted)return;
+ var c=jkClient();
+ if(!c){ if(jkTries++<12)setTimeout(jkBoot,1200); return; }
+ jkBooted=true;
+ c.from("jokes_shared").select("id").limit(1).then(function(res){
+  if(res.error){ jkOn=false; jkApplyState(); return; }
+  jkOn=true;
+  c.auth.getSession().then(function(s){
+   jkSession=(s.data&&s.data.session)||null;
+   jkApplyState(); jkLoadShared();
+  }).catch(function(){ jkApplyState(); jkLoadShared(); });
+ }).catch(function(){ jkOn=false; jkApplyState(); });
+}
+document.addEventListener("DOMContentLoaded",jkBoot);
+window.addEventListener("load",jkBoot);
+setTimeout(jkBoot,2500);
+
 renderMic();
+renderLocalText();
 })();
