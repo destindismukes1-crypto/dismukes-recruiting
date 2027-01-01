@@ -19,19 +19,16 @@
   .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
   .card { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:22px 18px; margin:16px 0; text-align:center; }
   .card.b { border-color:#FF6A00; }
-  .bigtime { font-size: 64px; font-weight: bold; color:#39FF14; letter-spacing: 2px; margin: 6px 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(57,255,20,.45); }
-  .ampm { font-size: 30px; color:#FF6A00; }
+  .face { display:block; margin: 4px auto 0; width: min(78vw, 320px); height: auto; }
+  .face.small { width: min(52vw, 200px); }
+  .sayline { font-size: 30px; font-weight: bold; color:#39FF14; margin: 14px 0 0; }
   .tzline { font-size: 18px; color:#fff; margin: 8px 0 0; }
-  .dayline { font-size: 24px; color:#fff; margin: 10px 0 0; }
+  .dayline { font-size: 24px; color:#fff; margin: 8px 0 0; }
   .ddlabel { font-size: 17px; font-weight: bold; color:#FF6A00; letter-spacing:.5px; margin: 0; }
-  .ddtime { font-size: 38px; font-weight: bold; color:#fff; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
-  .ddday { font-size: 17px; color:#bbb; margin: 4px 0 0; }
-  .toggle { display:inline-block; margin-top:18px; font-family: inherit; font-size:18px; font-weight:bold; padding:12px 22px; border-radius:10px; border:2px solid #39FF14; background:#04140a; color:#39FF14; cursor:pointer; }
-  .toggle:active { filter:brightness(1.8); }
+  .ddday { font-size: 17px; color:#bbb; margin: 10px 0 0; }
   .note { text-align:center; color:#bbb; font-size:16px; margin: 18px 0 0; }
   .home { text-align:center; margin: 26px 0 0; }
   .home a { color:#39FF14; font-size:18px; font-weight:bold; }
-  @media (max-width: 480px) { .bigtime { font-size: 50px; } .ddtime { font-size: 32px; } }
 </style>
 </head>
 <body>
@@ -40,48 +37,69 @@
   <p class="byline">Dismukes Recruiting — the current time, live</p>
 
   <div class="card">
-    <div class="bigtime"><span id="bigTime">--:--:--</span> <span class="ampm" id="bigAmpm"></span></div>
+    <svg class="face" id="bigFace" viewBox="0 0 200 200" role="img" aria-label="A round clock showing your time">
+      <circle cx="100" cy="100" r="96" fill="#0d0d0d" stroke="#39FF14" stroke-width="3"/>
+      <g id="bigTicks"></g>
+      <text id="bigHourNum" x="100" y="100" text-anchor="middle" dominant-baseline="central"
+            font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="104"
+            fill="#39FF14" opacity="0.30">–</text>
+      <line id="bigHourHand" x1="100" y1="100" x2="100" y2="50" stroke="#39FF14" stroke-width="8" stroke-linecap="round"/>
+      <line id="bigMinHand" x1="100" y1="100" x2="100" y2="26" stroke="#FF6A00" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="7" fill="#fff" stroke="#000" stroke-width="2"/>
+    </svg>
+    <p class="sayline" id="sayLine">It's — o'clock</p>
     <p class="tzline" id="tzLine">Your time zone</p>
     <p class="dayline" id="dayLine">—</p>
-    <button class="toggle" id="fmtToggle" type="button">Switch to 24-hour</button>
   </div>
 
   <div class="card b">
     <p class="ddlabel">⏰ DD TIME — MORRISTOWN, TENNESSEE (EASTERN)</p>
-    <p class="ddtime"><span id="ddTime">--:--:--</span> <span class="ampm" id="ddAmpm" style="font-size:22px;"></span></p>
+    <svg class="face small" id="ddFace" viewBox="0 0 200 200" role="img" aria-label="A round clock showing DD time in Morristown, Tennessee">
+      <circle cx="100" cy="100" r="96" fill="#0d0d0d" stroke="#FF6A00" stroke-width="3"/>
+      <g id="ddTicks"></g>
+      <text id="ddHourNum" x="100" y="100" text-anchor="middle" dominant-baseline="central"
+            font-family="Georgia, 'Times New Roman', serif" font-weight="bold" font-size="104"
+            fill="#FF6A00" opacity="0.30">–</text>
+      <line id="ddHourHand" x1="100" y1="100" x2="100" y2="50" stroke="#39FF14" stroke-width="8" stroke-linecap="round"/>
+      <line id="ddMinHand" x1="100" y1="100" x2="100" y2="26" stroke="#FF6A00" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="7" fill="#fff" stroke="#000" stroke-width="2"/>
+    </svg>
     <p class="ddday" id="ddDay">—</p>
   </div>
 
-  <p class="note">This clock reads the time right off your own phone or computer, in your own time zone — and DD time is home time in Morristown, Tennessee, so you always know what time it is where DD is.</p>
+  <p class="note">This clock reads the time right off your own phone or computer, in your own time zone — and DD time is home time in Morristown, Tennessee, so you always know what time it is where DD is. The big number is the hour, the short hand points at the hour, and the long hand covers the minutes.</p>
   <p class="home"><a href="https://dismukesrecruiting.com/">← Back to Dismukes Recruiting</a></p>
 </div>
 <script>
 (function () {
-  var use24 = false;
-  var bigTime = document.getElementById('bigTime'),
-      bigAmpm = document.getElementById('bigAmpm'),
-      tzLine  = document.getElementById('tzLine'),
-      dayLine = document.getElementById('dayLine'),
-      ddTime  = document.getElementById('ddTime'),
-      ddAmpm  = document.getElementById('ddAmpm'),
-      ddDay   = document.getElementById('ddDay'),
-      toggle  = document.getElementById('fmtToggle');
+  var HOUR_WORDS = ['twelve','one','two','three','four','five','six','seven','eight','nine','ten','eleven'];
+
+  function makeTicks(g) {
+    var ns = 'http://www.w3.org/2000/svg';
+    for (var i = 0; i < 12; i++) {
+      var a = i * 30 * Math.PI / 180;
+      var c = document.createElementNS(ns, 'circle');
+      c.setAttribute('cx', 100 + 86 * Math.sin(a));
+      c.setAttribute('cy', 100 - 86 * Math.cos(a));
+      c.setAttribute('r', i % 3 === 0 ? 3.4 : 2);
+      c.setAttribute('fill', '#8a8a8a');
+      g.appendChild(c);
+    }
+  }
+  makeTicks(document.getElementById('bigTicks'));
+  makeTicks(document.getElementById('ddTicks'));
 
   var tzName = '';
   try { tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { tzName = ''; }
 
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
-
-  function parts(date, timeZone) {
-    var opts = { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: !use24 };
+  function hms(date, timeZone) {
+    var opts = { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' };
     if (timeZone) opts.timeZone = timeZone;
-    var fmt = new Intl.DateTimeFormat('en-US', opts);
-    var out = { h: '--', m: '--', s: '--', ap: '' };
-    fmt.formatToParts(date).forEach(function (p) {
-      if (p.type === 'hour') out.h = use24 ? pad(parseInt(p.value, 10)) : p.value;
-      if (p.type === 'minute') out.m = p.value;
-      if (p.type === 'second') out.s = p.value;
-      if (p.type === 'dayPeriod') out.ap = p.value;
+    var out = { h: 0, m: 0, s: 0 };
+    new Intl.DateTimeFormat('en-US', opts).formatToParts(date).forEach(function (p) {
+      if (p.type === 'hour') out.h = parseInt(p.value, 10) % 24;
+      if (p.type === 'minute') out.m = parseInt(p.value, 10);
+      if (p.type === 'second') out.s = parseInt(p.value, 10);
     });
     return out;
   }
@@ -104,31 +122,47 @@
     return new Intl.DateTimeFormat('en-US', opts).format(date);
   }
 
-  var lastSec = -1;
+  function draw(face, t) {
+    var minAngle = (t.m + t.s / 60) * 6;
+    var hourAngle = ((t.h % 12) + t.m / 60) * 30;
+    face.hourHand.setAttribute('transform', 'rotate(' + hourAngle + ' 100 100)');
+    face.minHand.setAttribute('transform', 'rotate(' + minAngle + ' 100 100)');
+    face.hourNum.textContent = (t.h % 12 === 0) ? '12' : String(t.h % 12);
+  }
+
+  var big = {
+    hourHand: document.getElementById('bigHourHand'),
+    minHand: document.getElementById('bigMinHand'),
+    hourNum: document.getElementById('bigHourNum')
+  };
+  var dd = {
+    hourHand: document.getElementById('ddHourHand'),
+    minHand: document.getElementById('ddMinHand'),
+    hourNum: document.getElementById('ddHourNum')
+  };
+  var sayLine = document.getElementById('sayLine'),
+      tzLine  = document.getElementById('tzLine'),
+      dayLine = document.getElementById('dayLine'),
+      ddDay   = document.getElementById('ddDay');
+
+  var lastSec = -1, lastHour = -1;
   function tick() {
     var now = new Date();
     if (now.getSeconds() === lastSec) return;
     lastSec = now.getSeconds();
 
-    var mine = parts(now, null);
-    bigTime.textContent = mine.h + ':' + mine.m + ':' + mine.s;
-    bigAmpm.textContent = use24 ? '' : mine.ap;
-    var tzShort = shortTz(now, null);
-    tzLine.textContent = 'Your time' + (tzName ? ' — ' + tzName.replace(/_/g, ' ') : '') + (tzShort ? ' (' + tzShort + ')' : '');
-    dayLine.textContent = dayString(now, null);
-
-    var dd = parts(now, 'America/New_York');
-    ddTime.textContent = dd.h + ':' + dd.m + ':' + dd.s;
-    ddAmpm.textContent = use24 ? '' : dd.ap;
-    ddDay.textContent = dayString(now, 'America/New_York');
+    var mine = hms(now, null);
+    draw(big, mine);
+    if (mine.h !== lastHour) {
+      lastHour = mine.h;
+      sayLine.textContent = "It's " + HOUR_WORDS[mine.h % 12] + " o'clock";
+      var tzShort = shortTz(now, null);
+      tzLine.textContent = 'Your time' + (tzName ? ' — ' + tzName.replace(/_/g, ' ') : '') + (tzShort ? ' (' + tzShort + ')' : '');
+      dayLine.textContent = dayString(now, null);
+      ddDay.textContent = dayString(now, 'America/New_York');
+    }
+    draw(dd, hms(now, 'America/New_York'));
   }
-
-  toggle.addEventListener('click', function () {
-    use24 = !use24;
-    toggle.textContent = use24 ? 'Switch to 12-hour' : 'Switch to 24-hour';
-    lastSec = -1;
-    tick();
-  });
 
   tick();
   setInterval(tick, 200);
