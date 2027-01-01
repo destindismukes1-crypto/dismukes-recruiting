@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DD Clock — What Time Is It Right Now? — Dismukes Recruiting</title>
+<meta name="description" content="Wondering what time is it? The DD Clock shows the current time right now, ticking every second in your own time zone, plus DD time back home in Morristown, Tennessee. A free online clock from Dismukes Recruiting — no sign-up, nothing saved.">
+<meta property="og:title" content="DD Clock — What Time Is It Right Now?">
+<meta property="og:description" content="The current time, live and ticking in your time zone — plus DD time in Morristown, Tennessee. Free online clock from Dismukes Recruiting.">
+<meta property="og:url" content="https://dismukesrecruiting.com/clock/">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
+<link rel="canonical" href="https://dismukesrecruiting.com/clock/">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { text-align:center; font-size: 40px; margin: 18px 0 2px; color:#39FF14; letter-spacing: 1px; }
+  .byline { text-align:center; color:#FF6A00; font-size: 19px; margin: 0 0 22px; font-weight: bold; }
+  .card { background:#0d0d0d; border:2px solid #39FF14; border-radius:12px; padding:22px 18px; margin:16px 0; text-align:center; }
+  .card.b { border-color:#FF6A00; }
+  .bigtime { font-size: 64px; font-weight: bold; color:#39FF14; letter-spacing: 2px; margin: 6px 0 0; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(57,255,20,.45); }
+  .ampm { font-size: 30px; color:#FF6A00; }
+  .tzline { font-size: 18px; color:#fff; margin: 8px 0 0; }
+  .dayline { font-size: 24px; color:#fff; margin: 10px 0 0; }
+  .ddlabel { font-size: 17px; font-weight: bold; color:#FF6A00; letter-spacing:.5px; margin: 0; }
+  .ddtime { font-size: 38px; font-weight: bold; color:#fff; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
+  .ddday { font-size: 17px; color:#bbb; margin: 4px 0 0; }
+  .toggle { display:inline-block; margin-top:18px; font-family: inherit; font-size:18px; font-weight:bold; padding:12px 22px; border-radius:10px; border:2px solid #39FF14; background:#04140a; color:#39FF14; cursor:pointer; }
+  .toggle:active { filter:brightness(1.8); }
+  .note { text-align:center; color:#bbb; font-size:16px; margin: 18px 0 0; }
+  .home { text-align:center; margin: 26px 0 0; }
+  .home a { color:#39FF14; font-size:18px; font-weight:bold; }
+  @media (max-width: 480px) { .bigtime { font-size: 50px; } .ddtime { font-size: 32px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🕰️ DD CLOCK</h1>
+  <p class="byline">Dismukes Recruiting — the current time, live</p>
+
+  <div class="card">
+    <div class="bigtime"><span id="bigTime">--:--:--</span> <span class="ampm" id="bigAmpm"></span></div>
+    <p class="tzline" id="tzLine">Your time zone</p>
+    <p class="dayline" id="dayLine">—</p>
+    <button class="toggle" id="fmtToggle" type="button">Switch to 24-hour</button>
+  </div>
+
+  <div class="card b">
+    <p class="ddlabel">⏰ DD TIME — MORRISTOWN, TENNESSEE (EASTERN)</p>
+    <p class="ddtime"><span id="ddTime">--:--:--</span> <span class="ampm" id="ddAmpm" style="font-size:22px;"></span></p>
+    <p class="ddday" id="ddDay">—</p>
+  </div>
+
+  <p class="note">This clock reads the time right off your own phone or computer, in your own time zone — and DD time is home time in Morristown, Tennessee, so you always know what time it is where DD is.</p>
+  <p class="home"><a href="https://dismukesrecruiting.com/">← Back to Dismukes Recruiting</a></p>
+</div>
+<script>
+(function () {
+  var use24 = false;
+  var bigTime = document.getElementById('bigTime'),
+      bigAmpm = document.getElementById('bigAmpm'),
+      tzLine  = document.getElementById('tzLine'),
+      dayLine = document.getElementById('dayLine'),
+      ddTime  = document.getElementById('ddTime'),
+      ddAmpm  = document.getElementById('ddAmpm'),
+      ddDay   = document.getElementById('ddDay'),
+      toggle  = document.getElementById('fmtToggle');
+
+  var tzName = '';
+  try { tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { tzName = ''; }
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function parts(date, timeZone) {
+    var opts = { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: !use24 };
+    if (timeZone) opts.timeZone = timeZone;
+    var fmt = new Intl.DateTimeFormat('en-US', opts);
+    var out = { h: '--', m: '--', s: '--', ap: '' };
+    fmt.formatToParts(date).forEach(function (p) {
+      if (p.type === 'hour') out.h = use24 ? pad(parseInt(p.value, 10)) : p.value;
+      if (p.type === 'minute') out.m = p.value;
+      if (p.type === 'second') out.s = p.value;
+      if (p.type === 'dayPeriod') out.ap = p.value;
+    });
+    return out;
+  }
+
+  function shortTz(date, timeZone) {
+    try {
+      var opts = { timeZoneName: 'short' };
+      if (timeZone) opts.timeZone = timeZone;
+      var partsArr = new Intl.DateTimeFormat('en-US', opts).formatToParts(date);
+      for (var i = 0; i < partsArr.length; i++) {
+        if (partsArr[i].type === 'timeZoneName') return partsArr[i].value;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function dayString(date, timeZone) {
+    var opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    if (timeZone) opts.timeZone = timeZone;
+    return new Intl.DateTimeFormat('en-US', opts).format(date);
+  }
+
+  var lastSec = -1;
+  function tick() {
+    var now = new Date();
+    if (now.getSeconds() === lastSec) return;
+    lastSec = now.getSeconds();
+
+    var mine = parts(now, null);
+    bigTime.textContent = mine.h + ':' + mine.m + ':' + mine.s;
+    bigAmpm.textContent = use24 ? '' : mine.ap;
+    var tzShort = shortTz(now, null);
+    tzLine.textContent = 'Your time' + (tzName ? ' — ' + tzName.replace(/_/g, ' ') : '') + (tzShort ? ' (' + tzShort + ')' : '');
+    dayLine.textContent = dayString(now, null);
+
+    var dd = parts(now, 'America/New_York');
+    ddTime.textContent = dd.h + ':' + dd.m + ':' + dd.s;
+    ddAmpm.textContent = use24 ? '' : dd.ap;
+    ddDay.textContent = dayString(now, 'America/New_York');
+  }
+
+  toggle.addEventListener('click', function () {
+    use24 = !use24;
+    toggle.textContent = use24 ? 'Switch to 12-hour' : 'Switch to 24-hour';
+    lastSec = -1;
+    tick();
+  });
+
+  tick();
+  setInterval(tick, 200);
+})();
+</script>
+</body>
+</html>
