@@ -939,6 +939,10 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
 .dotrow{display:flex;flex-wrap:wrap;gap:9px;margin:2px 0 12px;}
 .dotrow button{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.18);padding:0;flex:0 0 auto;}
 .dotrow button.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.6);}
+
+#ptDoing{margin:0 0 10px}
+#ptDoing video,#ptDoing img{width:100%;border-radius:12px;display:block;background:#000}
+#ptDoingCap{font-size:.85em;line-height:1.35;opacity:.9;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -1471,10 +1475,10 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <p class="sub">Four doors. Every table rides inside this page — tap a table, then tap anything in it to read its card.</p>
       <button class="btn" id="tablesReadBtn">🔊 READ IT TO ME</button>
       <div class="wallhead">🎬 THE TABLES MOVIE</div>
-      <video id="tablesMovie" controls playsinline preload="none" poster="/assets/site/tables-movie-poster.jpg" style="display:block;width:100%;border-radius:16px;border:2px solid var(--card2);background:#000">
-        <source src="/assets/site/tables-movie.mp4" type="video/mp4">
+      <video id="tablesMovie" controls playsinline preload="none" poster="/assets/site/tables-movie-poster.jpg?v=20270101-doing1" style="display:block;width:100%;border-radius:16px;border:2px solid var(--card2);background:#000">
+        <source src="/assets/site/tables-movie.mp4?v=20270101-doing1" type="video/mp4">
       </video>
-      <p class="sub">The whole Tables room in one movie — what the tables are, how you sit down at one, and how its card comes up. Tap play; it plays with sound.</p>
+      <p class="sub">No tour, no screens — watch the elements DO their work: burning, bursting, glowing, splitting, pulling. Every scene is real footage or a real photo, credited right in the movie, and every one carries its survival read. Tap play; it plays with sound.</p>
       <div class="wallhead">🦅 THE SENSES LIVE IN THEIR OWN DOOR</div>
       <div class="tiles2">
         <button class="wtile" id="tablesSensesDoor"><span class="wic">🦅</span><span class="wname">DD SENSES</span><span class="wsub">The live playground — the test, the games, the room that reads this phone. One tap to the SENSES door.</span></button>
@@ -1496,7 +1500,7 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <p class="sub" style="font-weight:700;color:var(--green-bright)">↔ SLIDE THE TABLE SIDEWAYS — all 118 elements are here. Tap one to read its card.</p>
       <div class="ptwrap"><div class="ptgrid" id="ptGrid"></div></div>
       <p class="srcline" id="ptLegend"></p>
-      <div class="tcard" id="ptCard"><button class="cardx hidden" id="ptCardX" type="button" aria-label="Close the card">✕</button><span id="ptCardTxt">Tap an element on the table to read its card.</span></div>
+      <div class="tcard" id="ptCard"><button class="cardx hidden" id="ptCardX" type="button" aria-label="Close the card">✕</button><div id="ptDoing" class="hidden"><video id="ptDoingVid" muted loop playsinline preload="none"></video><img id="ptDoingImg" class="hidden" alt="The element at work, in a real photo"><p id="ptDoingCap"></p></div><span id="ptCardTxt">Tap an element on the table to read its card.</span></div>
       <button class="btn green hidden" id="ptSingsBtn">🎵 WHERE IT SINGS — OPEN THE SPECTRUM TABLE THERE</button>
     </div>
 
@@ -6366,12 +6370,58 @@ function ddBridgeApplyPhoto(){
     if (D.sings[i]) s += "\n" + D.sings[i];
     return s;
   }
+  /* Jan 1, 2027 — SEE THEM DOING: for the elements we hold honest
+     footage/photos of (real demonstrations, credited on the card),
+     the card shows the element AT WORK — a short muted loop or the
+     real photo. Everything credited; nothing faked, nothing rendered
+     passed off as real. */
+  var PT_DOING = {
+    "H":  {v:"doing-h.mp4",  cap:"A hydrogen balloon meets a spark — it detonates. (Real footage: Maxim Bilovitskiy \u00b7 CC BY-SA 4.0 \u00b7 Wikimedia Commons)"},
+    "He": {img:"doing-he.jpg", cap:"Helium glowing gold in its discharge tube. (Real photo: Alchemist-hp \u00b7 GFDL 1.2 \u00b7 Wikimedia Commons)"},
+    "Ne": {img:"doing-ne.jpg", cap:"Neon glowing orange-red in its tube — the sign gas, live. (Real photo: Alchemist-hp \u00b7 GFDL 1.2 \u00b7 Wikimedia Commons)"},
+    "Na": {v:"doing-na.mp4", cap:"Sodium on water — it darts and fizzes, and the dye shows the caustic trail it leaves. (Real footage: W. Oelen \u00b7 CC BY-SA 3.0 \u00b7 Wikimedia Commons)"},
+    "Mg": {v:"doing-mg.mp4", cap:"Magnesium burning in pure oxygen — too bright to stare at. (Real footage: Deni Ingilizovski \u00b7 CC BY-SA 4.0 \u00b7 Wikimedia Commons)"},
+    "Al": {v:"doing-fe.mp4", cap:"Thermite — aluminum steals the oxygen out of rust and liquid iron pours out. (Real footage: Bilovitskiy \u00b7 CC BY 4.0 \u00b7 Wikimedia Commons)"},
+    "K":  {v:"doing-k.mp4",  cap:"Potassium hits water and bursts into flame. (Real footage: Maxim Bilovitskiy \u00b7 CC BY-SA 4.0 \u00b7 Wikimedia Commons)"},
+    "Fe": {v:"doing-fe.mp4", cap:"Thermite — rust and aluminum pour out liquid iron. This is how rail steel gets welded. (Real footage: Bilovitskiy \u00b7 CC BY 4.0 \u00b7 Wikimedia Commons)"},
+    "Cu": {v:"doing-cu.mp4", cap:"Copper leaving the blue water and plating onto the electrode, live. (Real footage: NCSSM \u00b7 CC BY 3.0 \u00b7 Wikimedia Commons)"},
+    "O":  {v:"doing-o.mp4",  cap:"Current splitting water — oxygen bubbles off one plate, hydrogen off the other. (Real footage: Chen et al. \u00b7 CC BY 4.0 \u00b7 Wikimedia Commons)"},
+    "Ar": {img:"doing-ar.jpg", cap:"Argon glowing violet in its discharge tube. (Real photo: Alchemist-hp \u00b7 GFDL 1.2 \u00b7 Wikimedia Commons)"},
+    "Kr": {img:"doing-kr.jpg", cap:"Krypton glowing pale blue-white in its discharge tube. (Real photo: Alchemist-hp \u00b7 GFDL 1.2 \u00b7 Wikimedia Commons)"},
+    "Xe": {img:"doing-xe.jpg", cap:"Xenon flashing blue-white in its tube — the headlight gas. (Real photo: Alchemist-hp \u00b7 Free Art License \u00b7 Wikimedia Commons)"},
+    "Ce": {v:"doing-ce.mp4", cap:"Ferrocerium — cerium's spark alloy — throwing burning sparks. Your fire steel is this. (Real footage: Skatebiker \u00b7 Public domain \u00b7 Wikimedia Commons)"}
+  };
+  function ptHideDoing(){
+    var vid = $("ptDoingVid");
+    try { vid.pause(); } catch(e) {}
+    vid.removeAttribute("src");
+    $("ptDoingImg").removeAttribute("src");
+    $("ptDoing").classList.add("hidden");
+  }
+  function ptShowDoing(sym){
+    var d = PT_DOING[sym], box = $("ptDoing"), vid = $("ptDoingVid"), img = $("ptDoingImg");
+    if (!d) { ptHideDoing(); return; }
+    $("ptDoingCap").textContent = d.cap;
+    if (d.v) {
+      img.classList.add("hidden"); img.removeAttribute("src");
+      vid.classList.remove("hidden");
+      vid.src = "/assets/site/" + d.v + "?v=20270101-doing1";
+      var p = vid.play(); if (p && p.catch) p.catch(function(){});
+    } else {
+      try { vid.pause(); } catch(e) {}
+      vid.classList.add("hidden"); vid.removeAttribute("src");
+      img.src = "/assets/site/" + d.img + "?v=20270101-doing1";
+      img.classList.remove("hidden");
+    }
+    box.classList.remove("hidden");
+  }
   function ptPick(i){
     buzz();
     ptPicked = i;
     document.querySelectorAll(".ptcell").forEach(function(c){ c.classList.toggle("sel", parseInt(c.getAttribute("data-el"), 10) === i); });
     var txt = (i === 5) ? (D.carbonFeatured + "\n\n" + ptCard(i)) : ptCard(i);
     $("ptCardTxt").textContent = txt;
+    ptShowDoing(D.symbols[i]);
     $("ptCard").classList.add("hasx");
     $("ptCardX").classList.remove("hidden");
     flashCard($("ptCard"));
@@ -6384,6 +6434,7 @@ function ddBridgeApplyPhoto(){
     ptPicked = -1;
     document.querySelectorAll(".ptcell.sel").forEach(function(c){ c.classList.remove("sel"); });
     $("ptCardTxt").textContent = "Tap an element on the table to read its card.";
+    ptHideDoing();
     $("ptCard").classList.remove("hasx");
     $("ptCardX").classList.add("hidden");
     $("ptSingsBtn").classList.add("hidden");
