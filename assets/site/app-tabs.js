@@ -1406,50 +1406,55 @@
     mrPillMount();
   }
 
-  /* Jan 1, 2027 MUSIC HUNT FIX — ONE SEAT EVERYWHERE (the owner's
-     law: the now-playing piece sits at the top, in the first black
-     line the page controls, at the RIGHT end, on EVERY page). The
-     homepage got that seat as its own static #ddNowPlaying pill,
-     but every other shell page kept the old separate card seated
-     top-LEFT under the top shell — in the Feed most of all, where
-     the piece dropped below the bar (the owner's live report).
-     The ride now builds the SAME pill on every page it mounts on:
-     same markup, same CSS, same wiring as the homepage's — the
-     pill mirrors the ride note, its button presses this page's
-     own ride-card play button (a pause here is the ride's
-     deliberate pause), and while the pill stands the card's face
-     is hidden, exactly as on the homepage. A page that already
-     carries its own #ddNowPlaying (the homepage) is left alone. */
+  /* Jan 1, 2027 ~2:45 PM — THE MUSIC SQUARE (the owner's order,
+     live call): "Put the top bar back where it's at and just put
+     the damn music square icon on the bottom left of the top bar…
+     like below the top bar itself, like we had it at first."
+     SEAT CORRECTED the same call (~2:59 PM): the square goes at
+     "the very very very very top right of the screen" — flush in
+     the top-right corner, locked there. That word supersedes
+     the bottom-left seat in the lines above.
+     The full-width now-playing strip this function used to build
+     is GONE, and with it the body.dd-np-on offset that dropped the
+     top shell a strip-height down the page (the owner's 2:43 PM
+     screenshot: bar floated low, dead gap above it, a merch line
+     swallowed behind it). The shell keeps top:0 in EVERY state —
+     flush, no gap, nothing covered. In the strip's place the ride
+     builds ONE SQUARE pinned flush in the TOP-RIGHT corner of
+     the screen, at the very top: it stands while a song is
+     on the ride (playing or paused), same seat on every page; one
+     tap plays/pauses right there (it presses this page's own
+     ride-card play button, so a pause here is the ride's
+     deliberate pause), a double-tap goes back to the music room,
+     and the glyph always tells the truth (⏸ green while
+     sounding, ▶ orange while held). The corner seat is pure
+     CSS — no measuring, no moving parts. The card's face stays
+     hidden — the square is
+     the only face. A page that already carries its own
+     #ddNowPlaying (the homepage, the network) is left alone. */
   function mrPillMount() {
     if (document.getElementById("ddNowPlaying")) return;
     if (!document.getElementById("ddNpStyle")) {
       var st = document.createElement("style");
       st.id = "ddNpStyle";
-      st.textContent = ":root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px))}"
-        + "#ddNowPlaying{position:sticky;top:0;z-index:9002;height:var(--ddnp-h);box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;box-shadow:0 2px 0 rgba(57,255,20,.55);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:flex-end}"
+      st.textContent = "#ddNowPlaying{position:fixed;right:0;top:0;z-index:9002;width:54px;height:54px;box-sizing:border-box;border-radius:0 0 0 16px;background:rgba(0,0,0,.96);border:2px solid #39FF14;border-top:none;border-right:none;box-shadow:0 4px 14px rgba(0,0,0,.65);font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;-webkit-tap-highlight-color:transparent}"
         + "#ddNowPlaying[hidden]{display:none}"
-        + "#ddNowPlaying .ddnp-pill{display:flex;align-items:center;gap:7px;height:100%;max-width:92vw;padding:env(safe-area-inset-top,0px) 8px 0 12px;box-sizing:border-box;cursor:pointer}"
-        + "#ddNowPlaying .ddnp-note{font-size:14px;line-height:1}"
-        + "#ddNowPlaying .ddnp-title{color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}"
-        + "#ddNowPlaying .ddnp-btn{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid #000;background:#39FF14;color:#000;font-size:13px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:flex;align-items:center;justify-content:center}"
-        + "#ddNowPlaying.held{box-shadow:0 2px 0 rgba(255,106,0,.8)}"
-        + "#ddNowPlaying.held .ddnp-btn{background:#FF6A00}"
-        + "body.dd-np-on #ddTopShell{top:var(--ddnp-h)}"
-        + "#ddMusicCard{display:none!important} /* ONE-SEAT (Jan 1): the card face never shows — the pill in the top bar is the only face, in both states */"
-        + "@media (max-width:560px){#ddNowPlaying .ddnp-title{max-width:38vw}}";
+        + "#ddNowPlaying .ddnp-note{font-size:19px;line-height:1}"
+        + "#ddNowPlaying .ddnp-state{font-size:12px;line-height:1;font-weight:900;color:#39FF14}"
+        + "#ddNowPlaying.held{border-color:#FF6A00}"
+        + "#ddNowPlaying.held .ddnp-state{color:#FF6A00}"
+        + "#ddMusicCard{display:none!important} /* the card face never shows — the square is the only face, in both states */";
       (document.head || document.documentElement).appendChild(st);
     }
     var bar = document.createElement("div");
     bar.id = "ddNowPlaying";
     bar.hidden = true;
-    bar.setAttribute("role", "region");
-    bar.setAttribute("aria-label", "Now playing");
-    bar.innerHTML = '<div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player"><span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-title" id="ddnpTitle"></span><button type="button" class="ddnp-btn" id="ddnpPrev" aria-label="Previous song">⏮</button><button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button><button type="button" class="ddnp-btn" id="ddnpNext" aria-label="Next song">⏭</button></div>';
-    var shell = document.getElementById("ddTopShell");
-    if (shell && shell.parentNode) shell.parentNode.insertBefore(bar, shell);
-    else if (document.body) document.body.insertBefore(bar, document.body.firstChild);
-    var title = bar.querySelector("#ddnpTitle");
-    var btn = bar.querySelector("#ddnpToggle");
+    bar.setAttribute("role", "button");
+    bar.setAttribute("tabindex", "0");
+    bar.setAttribute("aria-label", "Music player");
+    bar.innerHTML = '<span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-state" id="ddnpState" aria-hidden="true">▶</span>';
+    document.body.appendChild(bar);
+    var stateEl = bar.querySelector("#ddnpState");
     function read() { try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; } }
     function sounding() {
       var a = document.getElementById("ddMusicRideAudio");
@@ -1460,34 +1465,33 @@
     }
     function sync() {
       var s = read();
-      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track))); /* ONE-SEAT (Jan 1): the pill shows while a song is on the ride, playing OR paused — it never trades seats with the card */
+      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track))); /* the square stands while a song is on the ride, playing OR paused — one seat, both states */
       if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
-      if (!show) {
-        if (!bar.hidden) { bar.hidden = true; document.body.classList.remove("dd-np-on"); }
-        return;
-      }
+      if (!show) { if (!bar.hidden) bar.hidden = true; return; }
       var t = s.track;
-      title.textContent = (t.title || "Song") + (t.artist ? " — " + t.artist : "");
       var snd = sounding();
       var held = (snd === false) || (snd === null && !(s && s.playing));
-      btn.textContent = held ? "▶" : "⏸";
-      btn.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song"));
+      stateEl.textContent = held ? "▶" : "⏸";
       bar.classList.toggle("held", held);
-      if (bar.hidden) { bar.hidden = false; document.body.classList.add("dd-np-on"); }
+      bar.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song") + (t.artist ? " — " + t.artist : "") + ". Double-tap to open the music room.");
+      if (bar.hidden) bar.hidden = false;
     }
-    btn.addEventListener("click", function (e) {
-      e.stopPropagation();
+    function togglePlay() {
       var play = document.querySelector("#ddMusicCard .dd-mcard-play");
-      if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
-      else location.href = "/music/";
+      if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); return; }
+      var a = document.getElementById("ddMusicRideAudio") || document.getElementById("ddMusicRideAnchor");
+      if (a) {
+        if (a.paused) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+        else { try { a.pause(); } catch (e) {} }
+        setTimeout(sync, 150); setTimeout(sync, 700);
+      }
+    }
+    var tapTimer = null;
+    bar.addEventListener("click", function () {
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; location.href = "/music/"; return; }
+      tapTimer = setTimeout(function () { tapTimer = null; togglePlay(); }, 280);
     });
-    var prevB = document.getElementById("ddnpPrev"), nextB = document.getElementById("ddnpNext");
-    if (prevB) prevB.addEventListener("click", function (e) { e.stopPropagation(); var b = document.querySelector("#ddMusicCard .dd-mcard-prev"); if (b) { b.click(); setTimeout(sync, 150); setTimeout(sync, 700); } });
-    if (nextB) nextB.addEventListener("click", function (e) { e.stopPropagation(); var b = document.querySelector("#ddMusicCard .dd-mcard-next"); if (b) { b.click(); setTimeout(sync, 150); setTimeout(sync, 700); } });
-    bar.querySelector("#ddnpPill").addEventListener("click", function (e) {
-      if (e.target && e.target.closest && e.target.closest(".ddnp-btn")) return;
-      location.href = "/music/";
-    });
+    bar.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePlay(); } });
     window.addEventListener("storage", function (e) { if (e.key === MR_KEY) sync(); });
     setInterval(sync, 1000);
     sync();
