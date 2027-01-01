@@ -34,9 +34,22 @@
   if(s.tab&&s.hb&&(Date.now()-s.hb)<10000&&(!tab||s.tab!==tab))return;
   var a=document.createElement("audio");
   a.id="ddMusicRideAudio"; a.preload="auto"; a.src=s.track.url;
+  /* LATENCY PASS (Dec 31): the element goes INTO the page right
+     here, synchronously — it used to stay detached until the
+     page's own piece adopted it at the end of the page, so on a
+     heavy page nothing existed (and nothing could be found or
+     heard) for seconds. In the document from the first bytes,
+     the file starts loading while the page is still arriving. */
+  (document.head||document.documentElement).appendChild(a);
   var B=window.__ddRideBoot={audio:a,url:s.track.url,blocked:false,
     kill:function(){ try{ a.pause(); a.removeAttribute("src"); a.load(); }catch(e){} if(window.__ddRideBoot===B)window.__ddRideBoot=null; }};
-  var est=s.pos||0; if(s.at)est+=(Date.now()-s.at)/1000;
+  /* LATENCY PASS (Dec 31): guess the song's place ONLY while the
+     owner's heartbeat is fresh (it advances every ~2 s while the
+     song sounds). Once the heartbeat is stale the song stopped
+     where the note last said it was — adding the dead minutes on
+     top invented seconds of song nobody heard (the takeover
+     landed ~4.6 s past the true place). */
+  var est=s.pos||0; if(s.at&&s.hb&&(Date.now()-s.hb)<=4000)est+=(Date.now()-s.at)/1000;
   var done=false;
   var go=function(){ if(done)return; done=true;
     try{ if(a.duration&&est<a.duration-0.5)a.currentTime=Math.max(0,est); }catch(e){}
@@ -11286,7 +11299,7 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
    if(isYt(state.track)){ if(playing)save({pos:pos(),playing:true}); }
    else if(audio&&!audio.paused)save({pos:audio.currentTime||0,playing:true});
    if(playing)posState(); },2000); }
- function est(){ if(!state)return 0; var t=state.pos||0; if(state.playing&&state.at)t+=(Date.now()-state.at)/1000; return t; }
+ function est(){ if(!state)return 0; var t=state.pos||0; /* LATENCY PASS (Dec 31): advance only while the heartbeat is fresh (~2 s tick while sounding); once stale the song stopped at the last reported place — adding the dead interval invented ~4.6 s on takeover. */ if(state.playing&&state.at&&state.hb&&(Date.now()-state.hb)<=4000)t+=(Date.now()-state.at)/1000; return t; }
  function audioEl(){ if(!audio){ var boot=window.__ddRideBoot;
    if(boot&&boot.audio&&state&&boot.url===state.track.url){ audio=boot.audio; booted=true; window.__ddRideBoot=null; }
    else{ audio=document.createElement("audio"); audio.id="ddMusicRideAudio"; audio.preload="auto"; }

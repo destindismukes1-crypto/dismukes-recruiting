@@ -32,7 +32,7 @@
      if the site has moved on, it reloads ONCE per build (guard in
      sessionStorage) and the fresh page arrives with fresh code.
      Checked on load and whenever the page comes back to view. */
-  var DD_SHELL_BUILD = "20261231-phoneverdict";
+  var DD_SHELL_BUILD = "20261231-latency1";
   (function () {
     try {
       if (!("fetch" in window)) return;
@@ -993,7 +993,14 @@
   function mrEst() {
     if (!mrState) return 0;
     var t = mrState.pos || 0;
-    if (mrState.playing && mrState.at) t += (Date.now() - mrState.at) / 1000;
+    /* LATENCY PASS (Dec 31): advance the estimate ONLY while the
+       owner's heartbeat is fresh — the tick refreshes it every
+       ~2 s while the song sounds, so a fresh heartbeat means the
+       song really was moving until ~now. Once the heartbeat is
+       stale the song stopped at the last reported place; adding
+       the whole dead interval on top invented seconds nobody
+       heard (a fresh tab's takeover landed ~4.6 s past true). */
+    if (mrState.playing && mrState.at && mrState.hb && (Date.now() - mrState.hb) <= 4000) t += (Date.now() - mrState.at) / 1000;
     return t;
   }
   function mrAudioEl() {

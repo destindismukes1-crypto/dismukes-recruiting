@@ -1,15 +1,66 @@
-// Dismukes Recruiting — install helper only. Build 2026-12-27-versionwatch
-// (rolled 2026-12-31 phoneverdict: bytes changed so browsers pick up
-// this worker on the next visit; behavior is identical).
-// (bytes changed so browsers pick up this worker on the next visit;
-// behavior is identical). NO caching at all:
+// Dismukes Recruiting — install helper + music file cache. Build 2026-12-31-latency1
+// (rolled 2026-12-31 latency pass: pages are STILL never cached —
 // every page, sign-in, and API call goes to the network fresh, so
-// nothing stale can ever be served. This worker only answers a
-// page navigation when the phone is offline, with a plain note.
+// nothing stale can ever be served, and a navigation answered by
+// this worker only happens when the phone is offline, with a plain
+// note. What changed: SONG FILES are cached, runtime-only. The
+// music ride re-fetched a ~4-5 MB song from the network on every
+// page hop, tab discard and takeover, which measured 2-9 s of
+// silence per hop on the owner's phone. Now the first play of a
+// song also leaves a copy in the dd-audio cache, and every later
+// play of that same file is served from the phone's own disk —
+// no network at all. Only requests the player itself makes are
+// stored (nothing is pre-downloaded), and a failed cache write
+// never blocks the song: it falls through to the network.)
+var DD_AUDIO_CACHE = "dd-audio-v20261231-latency1";
 self.addEventListener("install", function () { self.skipWaiting(); });
-self.addEventListener("activate", function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener("activate", function (e) {
+  e.waitUntil(
+    caches.keys().then(function (names) {
+      return Promise.all(names.map(function (n) {
+        if (n.indexOf("dd-audio-") === 0 && n !== DD_AUDIO_CACHE) return caches.delete(n);
+        return null;
+      }));
+    }).then(function () { return self.clients.claim(); })
+  );
+});
+function ddIsAudio(r) {
+  if (r.method !== "GET") return false;
+  if (r.destination === "audio") return true;
+  try { return /\.(mp3|m4a|aac|ogg|oga|wav|flac)$/i.test(new URL(r.url).pathname); }
+  catch (e) { return false; }
+}
+function ddAudioFetch(e) {
+  var r = e.request, url = r.url;
+  return caches.open(DD_AUDIO_CACHE).then(function (cache) {
+    return cache.match(url).then(function (hit) {
+      if (hit) return hit;
+      var ranged = !!r.headers.get("range");
+      return fetch(r).then(function (resp) {
+        if (!ranged && resp && (resp.status === 200 || resp.type === "opaque")) {
+          /* a whole file came back: keep a copy for the next hop */
+          var copy = resp.clone();
+          e.waitUntil(cache.put(url, copy).catch(function () {}));
+        } else if (resp) {
+          /* the player asked for a slice, or the answer is a
+             partial: never store a slice as if it were the song.
+             Fetch the whole file in the background and store that. */
+          e.waitUntil(fetch(url).then(function (full) {
+            if (full && (full.status === 200 || full.type === "opaque"))
+              return cache.put(url, full).catch(function () {});
+          }).catch(function () {}));
+        }
+        return resp;
+      });
+    });
+  }).catch(function () { return fetch(r); });
+}
 self.addEventListener("fetch", function (e) {
   var r = e.request;
+  if (r.method === "GET" && r.mode !== "navigate" && ddIsAudio(r)) {
+    e.respondWith(ddAudioFetch(e));
+    return;
+  }
   if (r.method !== "GET" || r.mode !== "navigate") return;
   /* cache:"reload" matters: the host answers pages with
      Cache-Control: max-age=600, so without this the browser may

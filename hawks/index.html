@@ -34,9 +34,22 @@
   if(s.tab&&s.hb&&(Date.now()-s.hb)<10000&&(!tab||s.tab!==tab))return;
   var a=document.createElement("audio");
   a.id="ddMusicRideAudio"; a.preload="auto"; a.src=s.track.url;
+  /* LATENCY PASS (Dec 31): the element goes INTO the page right
+     here, synchronously — it used to stay detached until the
+     page's own piece adopted it at the end of the page, so on a
+     heavy page nothing existed (and nothing could be found or
+     heard) for seconds. In the document from the first bytes,
+     the file starts loading while the page is still arriving. */
+  (document.head||document.documentElement).appendChild(a);
   var B=window.__ddRideBoot={audio:a,url:s.track.url,blocked:false,
     kill:function(){ try{ a.pause(); a.removeAttribute("src"); a.load(); }catch(e){} if(window.__ddRideBoot===B)window.__ddRideBoot=null; }};
-  var est=s.pos||0; if(s.at)est+=(Date.now()-s.at)/1000;
+  /* LATENCY PASS (Dec 31): guess the song's place ONLY while the
+     owner's heartbeat is fresh (it advances every ~2 s while the
+     song sounds). Once the heartbeat is stale the song stopped
+     where the note last said it was — adding the dead minutes on
+     top invented seconds of song nobody heard (the takeover
+     landed ~4.6 s past the true place). */
+  var est=s.pos||0; if(s.at&&s.hb&&(Date.now()-s.hb)<=4000)est+=(Date.now()-s.at)/1000;
   var done=false;
   var go=function(){ if(done)return; done=true;
     try{ if(a.duration&&est<a.duration-0.5)a.currentTime=Math.max(0,est); }catch(e){}
@@ -87,7 +100,7 @@
 <script data-goatcounter="https://dismukesrecruiting.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
 <body class="easy-board">
-<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-phoneverdict"></script>
+<script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-latency1"></script>
 <div class="wrap">
   <h1>🦅 THE HAWK SHELF</h1>
   <p class="byline">Every Hawk in one place — by Dismukes Recruiting</p>
