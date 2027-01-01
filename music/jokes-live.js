@@ -136,7 +136,10 @@ var ALBUMS=[
    {t:"Realize to Be One",s:"When did the painter and the blaster realize to be one?",p:"When they both got covered in the same dust and couldn't tell who was painting and who was blasting anymore.",a:"album-jobsite-61.mp3"},
    {t:"Fire Watch, Hole Watch",s:"Why did fire watch and hole watch start an argument?",p:"The fire watch said he was hot stuff, and the hole watch said he was deeper, and they argued until the foreman told them both to cool it.",a:"album-jobsite-62.mp3"},
    {t:"Skinny and Fat",s:"Why did the skinny blaster always get into it with the fatter blaster?",p:"Because the skinny one kept saying he could fit through the hole faster, and the fatter one said he'd just blast a bigger hole.",a:"album-jobsite-63.mp3"},
-   {t:"Buried Paycheck",s:"What did the blaster find in the pile of sand?",p:"He dug up the foreman's paycheck, buried in the sand because even the sand didn't want to pay him.",a:"album-jobsite-64.mp3"}
+   {t:"Buried Paycheck",s:"What did the blaster find in the pile of sand?",p:"He dug up the foreman's paycheck, buried in the sand because even the sand didn't want to pay him.",a:"album-jobsite-64.mp3"},
+   {t:"Painter and Welder",s:"Why did the painter and the welder figure out they liked each other?",p:"Because the welder finally found someone who could cover up his sparks, and the painter found someone who could heat things up without ruining the paint.",a:"album-jobsite-65.mp3"},
+   {t:"Every Break Room",s:"Once those guys hear a blaster joke on break,",p:"they're passing it around faster than the foreman passes out overtime.",a:"album-jobsite-66.mp3"},
+   {t:"Dismukes Out of Nowhere",s:"Why do people see Dismukes come out of nowhere?",p:"Because the foreman blinked and suddenly there was a whole recruiting company standing where the paint fumes were.",a:"album-jobsite-67.mp3"}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
