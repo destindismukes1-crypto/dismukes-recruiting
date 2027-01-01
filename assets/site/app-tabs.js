@@ -1372,7 +1372,17 @@
         if (!n || !n.playing || mrForeign(n)) return;
         if (mrIsYt(n.track) || mrPlaying) return;
         var nt = (n.queue && n.queue.length) ? n.queue[Math.min(Math.max(0, n.qi || 0), n.queue.length - 1)] : n.track;
-        if (!nt || mrIsYt(nt) || !nt.url || !mrState.track || nt.url !== mrState.track.url) return;
+        if (!nt || mrIsYt(nt) || !nt.url || !mrState.track) return;
+        /* same-song test, §8 rules: the note's track snap and its
+           queue snaps spell one song two ways (absolute vs
+           root-relative URL — the trap that once made the door
+           kill a good boot, and that muzzled this watchdog's first
+           cut: rig probe showed ZERO play() calls in 9 s because
+           the raw strings never matched). Same song = same engine
+           + id (the door's own test), or the same RESOLVED url. */
+        var sameSong = (nt.engine === mrState.track.engine && String(nt.id) === String(mrState.track.id));
+        if (!sameSong) { try { sameSong = new URL(nt.url, location.href).href === new URL(mrState.track.url, location.href).href; } catch (e) {} }
+        if (!sameSong) return;
         if (!mrAudio || !mrAudio.paused) return;
         rescue();
       } catch (e) {}

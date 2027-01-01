@@ -11625,7 +11625,16 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123106);</script>
    if(!n||!n.playing||foreign(n))return;
    if(isYt(n.track)||playing)return;
    var nt=(n.queue&&n.queue.length)?n.queue[Math.min(Math.max(0,n.qi||0),n.queue.length-1)]:n.track;
-   if(!nt||isYt(nt)||!nt.url||!state.track||nt.url!==state.track.url)return;
+   if(!nt||isYt(nt)||!nt.url||!state.track)return;
+   /* same-song test, §8 rules: the note's track snap and its
+      queue snaps spell one song two ways (absolute vs
+      root-relative URL) — never compare raw URL strings (the
+      first cut of this watchdog did, and a rig probe caught it
+      making ZERO play() calls in 9 s). Same song = same engine
+      + id (the door's own test), or the same RESOLVED url. */
+   var sameSong=(nt.engine===state.track.engine&&String(nt.id)===String(state.track.id));
+   if(!sameSong){ try{ sameSong=new URL(nt.url,location.href).href===new URL(state.track.url,location.href).href; }catch(e){} }
+   if(!sameSong)return;
    if(!audio||!audio.paused)return;
    rescue();
  }catch(e){} },2500);
