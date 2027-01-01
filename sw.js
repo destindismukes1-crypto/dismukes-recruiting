@@ -119,7 +119,13 @@ function ddAudioFetch(e) {
    wins; the copy is only the towers-down fallback), and Job Go
    map tiles get a cache of their own for the home-turf save.
    The music shell above and the audio road are untouched. */
-var DD_SHELL_CACHE = "dd-shell-v20270101-td1";
+/* Jan 1, 2027 ~10:21 AM bar build: the name bumped td1 -> bar1
+   so every phone drops the pre-bar /ddchat/ shell copy — the
+   activate sweep below deletes dd-shell-* names that are not
+   this one, and the new cache refills from the new bytes. The
+   lane stays network-first; the cache is still only the
+   towers-down fallback. */
+var DD_SHELL_CACHE = "dd-shell-v20270101-bar1";
 var DD_TILE_CACHE = "dd-tiles-v1";
 
 function ddLanePath(p) {
