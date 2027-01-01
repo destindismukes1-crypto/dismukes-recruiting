@@ -3275,7 +3275,14 @@ function loadAccounts(){
   var st = $("accountsStatus"), list = $("accountsList");
   st.textContent = "Getting every account…"; list.innerHTML = "";
   apiAccountsOwner().then(function(res){
-    if (res.status >= 200 && res.status < 300 && Array.isArray(res.data)) { paintAccounts(res.data, true); return; }
+    if (res.status >= 200 && res.status < 300 && Array.isArray(res.data)) {
+      if (res.data.length) { paintAccounts(res.data, true); return; }
+      /* The owner door answered but EMPTY (owner gate keyed to
+         an old session id after a move — migration 118 fixes
+         the server side). An owner must never be painted zero
+         while the directory can name everybody: fall back. */
+      loadAccountsDirectory(); return;
+    }
     if (res.status === 404) { loadAccountsDirectory(); return; }
     st.textContent = "Could not get the accounts. " + errText(res);
   }).catch(function(){ loadAccountsDirectory(); });
