@@ -235,8 +235,8 @@
      the source credit, floating over the stage. */
   /* Dec 31, 2026: diveTell is a solid card in the doors dock now
      (moved by script), never a translucent strip over the ball. */
-  #diveTell { position:relative; z-index:1; width:auto; max-height:24vh; overflow-y:auto;
-    margin:0; padding:9px 12px; text-align:left;
+  #diveTell { position:relative; z-index:1; width:auto; max-height:15vh; overflow-y:auto;
+    margin:0; padding:7px 10px; text-align:left;
     background:#020804; color:#fff; border:2px solid #39FF14; border-radius:12px;
     font-family:Arial,Helvetica,sans-serif; font-size:14.5px; line-height:1.45; }
   #diveTell[hidden] { display:none !important; }
@@ -343,17 +343,17 @@
      is the doors strip's worst-case height (2x2 buttons + journey line
      at its longest) plus the planet road's seat below it. */
   html.door .ballstage { width:100vw; margin:calc(46px + env(safe-area-inset-top)) 0 0;
-    height:calc(100svh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom)); height:calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom));
+    height:calc(100svh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom)); height:calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom));
     display:flex; align-items:center; justify-content:center; }
   html.door .globe-wrap { flex:0 0 auto;
-    width:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom)));
-    height:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom))); }
+    width:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom)));
+    height:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom))); }
   html.door .eightball { flex:0 0 auto;
-    width:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom)));
-    height:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom))); }
+    width:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom)));
+    height:min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom))); }
   html.door #ringCv { left:50%; top:50%; right:auto; bottom:auto; transform:translate(-50%,-50%);
-    width:calc(min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom))) * 1.26);
-    height:calc(min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - var(--cardh,0px) - env(safe-area-inset-bottom))) * 1.26); }
+    width:calc(min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom))) * 1.26);
+    height:calc(min(100vw, calc(100dvh - 46px - env(safe-area-inset-top) - 257px - env(safe-area-inset-bottom))) * 1.26); }
   html.door #doorPills { display:flex; position:fixed; left:0; right:0; z-index:9700;
     bottom:0; padding:0 8px calc(10px + env(safe-area-inset-bottom)); gap:6px;
     justify-content:space-between; pointer-events:none;
@@ -737,7 +737,7 @@
      solid backing, whole inside the screen, ball stays clean. */
   #worldLine { display:none; }
   #worldLine.on { display:block; position:relative; z-index:1;
-    margin:0; max-height:24vh; overflow-y:auto; background:#020804; border:2px solid #39FF14; border-radius:12px; padding:9px 12px;
+    margin:0; max-height:15vh; overflow-y:auto; background:#020804; border:2px solid #39FF14; border-radius:12px; padding:7px 10px;
     color:#eaffea; font-family:Georgia,serif; font-weight:700; font-size:14.5px; text-align:left; line-height:1.45; }
   #worldDoors > #fillState { grid-column:1 / -1; flex:0 1 auto; order:-4; justify-self:center; margin:0 auto; }
   #worldDoors > #worldLine { grid-column:1 / -1; flex:1 1 100%; order:-3; }
@@ -2880,7 +2880,9 @@ function showStreetPhoto(){
   img.onerror=function(){ if(img.getAttribute("src")!==r.imageProcUrl) img.src=r.imageProcUrl; };
   img.src=r.imageLthUrl||r.imageProcUrl;
   var when=svWhen(r.shotDate), face=svCompass(r.heading);
-  $("streetMeta").textContent="You are standing on the street — picture "+(streetIdx+1)+" of "+streetPhotos.length+" near this spot"+
+  var dist=parseFloat(r.distance);
+  var far=(!isNaN(dist) && dist>=1000) ? " · 📍 this picture is "+(dist/1000).toFixed(1)+" km from this spot" : "";   /* Jan 1, 2027: a far-off picture is never passed off as right here — its distance is printed */
+  $("streetMeta").textContent="You are standing on the street — picture "+(streetIdx+1)+" of "+streetPhotos.length+" near this spot"+far+
     (when?" · shot "+when:"")+(face?" · looking "+face:"")+
     " · Photo: KartaView (OpenStreetCam) contributor, CC BY-SA";
   $("streetPrev").disabled=streetIdx<=0;
@@ -2903,20 +2905,29 @@ $("streetClose").onclick=function(){ closeStreetView(false); };
 $("streetBack").onclick=function(){ closeStreetView(true); speakLine("Back to the sky — the whole ball again."); };
 $("streetPrev").onclick=function(){ if(streetIdx>0){ streetIdx--; showStreetPhoto(); } };
 $("streetNext").onclick=function(){ if(streetIdx<streetPhotos.length-1){ streetIdx++; showStreetPhoto(); } };
+/* Jan 1, 2027: the search widens before it gives up — 500 m,
+   then 1500 m, then 2500 m. Only a full sweep of empty shelves
+   earns the honest "No street picture here yet." A shelf error
+   is not an empty shelf: it keeps its own line below. */
+var SV_RADII=[500,1500,2500];
 function openStreetDrop(lat,lon,fromPin){
   streetBusy=true;
   diveTell("🤠 Dropping you to the street — looking for a street picture at this spot…","street");
-  fetch("https://api.kartaview.org/2.0/photo/?lat="+encodeURIComponent(lat)+"&lng="+encodeURIComponent(lon)+"&radius=500")
+  svFetchRadius(lat,lon,fromPin,0);
+}
+function svFetchRadius(lat,lon,fromPin,idx){
+  fetch("https://api.kartaview.org/2.0/photo/?lat="+encodeURIComponent(lat)+"&lng="+encodeURIComponent(lon)+"&radius="+SV_RADII[idx])
     .then(function(r){ return r.json(); })
     .then(function(d){
-      streetBusy=false;
-      if(streetOpen) return;
-      if(!diveOn && !fromPin) return;   /* a pin tap (the place card's DROP IN) may land before the dive settles */
+      if(streetOpen){ streetBusy=false; return; }
+      if(!diveOn && !fromPin){ streetBusy=false; return; }   /* a pin tap (the place card's DROP IN) may land before the dive settles */
       var recs=(d && d.result && d.result.data)||[];
       var seen={}, photos=[];
       recs.forEach(function(r){
         if(r && r.id && !seen[r.id] && (r.imageLthUrl || r.imageProcUrl)){ seen[r.id]=1; photos.push(r); }
       });
+      if(!photos.length && idx<SV_RADII.length-1){ svFetchRadius(lat,lon,fromPin,idx+1); return; }   /* widen the search before saying none */
+      streetBusy=false;
       photos.sort(function(a,b){ return (parseFloat(a.distance)||0)-(parseFloat(b.distance)||0); });
       streetPhotos=photos.slice(0,20); streetIdx=0;
       if(!streetPhotos.length){
@@ -3204,11 +3215,15 @@ function diveSnapshot(mos){
   try{ mos.data=mos.ctx.getImageData(0,0,mos.w,mos.h).data; }catch(e){ mos.data=null; mos.dataDead=true; }
 }
 function diveVerdict(mos){
+  if(!mos) return;
   if(mos.gen!==diveGen) return;
   if(mos.loaded+mos.dead<mos.total) return;
+  if(mos.verdictDone) return;   /* Jan 1, 2027: one verdict per mosaic — late tile callbacks can't re-fire it or repeat the spoken line */
+  mos.verdictDone=true;
   mos.building=false;
   diveSnapshot(mos);
   if(!diveOn) return;
+  if(diveTellKind==="street") return;   /* Jan 1, 2027: the street drop owns the card for this spot — the tile verdict must not stomp its answer */
   if(mos.total>0 && mos.loaded===0){
     var msg="CAN'T TELL \u2014 no map pictures could load for this spot from any open library (OpenStreetMap, Esri street map). Check the connection. The ball itself is still true.";
     diveTell(msg,"verdict"); speakLine(msg);
