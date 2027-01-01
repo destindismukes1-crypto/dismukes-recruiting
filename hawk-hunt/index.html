@@ -225,7 +225,8 @@
      on his own ground shadow, the middle of the screen left clear. */
   #worldView.cam-full #ddCompanion { left:0; right:0; bottom:2px; gap:0; max-width:100%; width:100%; padding:0 12px; box-sizing:border-box; }
   #worldView.cam-full #ddCompanion .ddfig { height:52vh; height:52dvh; margin-left:0; }
-  #worldView.cam-full #buddyDogImg { width:17vh; width:17dvh; margin-left:auto; }
+  /* the dog's seat (owner, Jan 1, 2027 ~3:30 PM): right by the player's feet — low, beside him, left edge at screen center so his body sits just right of the feet on the same ground line. NOT pushed to the far-right edge (the old margin-left:auto seat). */
+  #worldView.cam-full #buddyDogImg { position:absolute; left:50%; bottom:0; width:17vh; width:17dvh; margin:0; }
   #worldView.cam-full #buddyDogImg::after { content:""; position:absolute; left:50%; bottom:-5px; transform:translateX(-50%); width:118%; height:20px; z-index:-1; pointer-events:none; background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 68%); }
   #worldView.cam-full #castShadow { width:30vh; width:30dvh; height:30px; bottom:-4px; }
   #worldView.cam-full #ddBubble { position:absolute; left:14px; bottom:calc(52vh + 12px); bottom:calc(52dvh + 12px); margin:0; max-width:190px; }
@@ -1739,26 +1740,53 @@
      eye height, talking; pan right and he leaves it; tilt the phone
      down and his face slides up out of the top while his feet and
      the ground stay — exactly like filming a real man beside you.
-     The dog rides the same ground math (ahead of you, low) and the
-     dot trail's sheet shifts with tilt: the whole ground plane obeys
-     the camera. Heading comes from the phone's own orientation
-     stream (the same events onOrient reads), falling back to the
-     GPS course. No heading yet → no shift; DD keeps his seat. ---- */
-  var DD_HOME_DEG = 16, DOG_HOME_DEG = 16, FOCAL_PX = 338;
-  var worldAnchor = { set: false, ddBearing: 0, dogBearing: 0, baseBeta: null, heading: null, beta: null };
+     The dog rides the same ground math (low, right by the player's
+     feet) and the dot trail's sheet shifts with tilt: the whole
+     ground plane obeys the camera.
+     HEADING RULE (fix, Jan 1, 2027 ~3:30 PM — the owner's phone put
+     DD front-and-center, "in the front still"): the anchor bearing
+     is captured ONCE, so it must be captured from the SAME stream
+     that drives the projection — the phone's orientation events,
+     and nothing else. The old code fell back to the GPS fix heading
+     and the GPS course when the orientation stream had not spoken
+     yet; those live in the true-north / direction-of-travel frame
+     while orientation alpha lives in the device frame, so a bearing
+     captured from GPS and then driven by orientation carried a
+     constant offset — on the owner's phone ≈ +16°, which put DD
+     dead ahead and threw the dog off his feet seat. GPS headings
+     NEVER enter this projection now (the guidance/dots path keeps
+     its own heading logic, untouched). No orientation heading yet
+     → no shift at all: DD holds his CSS seat (left, eye height)
+     and the dog holds his feet seat from the very first frame. A
+     frozen stream (alpha pinned, e.g. 0 in a viewer with no
+     compass) holds those same seats — degraded honestly, never
+     centered. When the true-north deviceorientationabsolute
+     stream shows up after a plain-stream capture, the anchor
+     re-captures in the new frame so nobody jumps seats. ---- */
+  var DD_HOME_DEG = 16, DOG_HOME_DEG = 10, FOCAL_PX = 338;
+  var worldAnchor = { set: false, ddBearing: 0, dogBearing: 0, baseBeta: null, heading: null, beta: null, absSeen: false, absHeading: null, plainHeading: null };
   function worldHeadingNow() {
-    if (worldAnchor.heading !== null) return worldAnchor.heading;
-    if (compassHeading !== null && compassHeading !== undefined && !isNaN(compassHeading)) return compassHeading;
-    if (lastFix && lastFix.heading !== null && lastFix.heading !== undefined && !isNaN(lastFix.heading)) return lastFix.heading;
-    if (lastCourse !== null && lastCourse !== undefined && !isNaN(lastCourse)) return lastCourse;
+    if (worldAnchor.heading !== null && worldAnchor.heading !== undefined && !isNaN(worldAnchor.heading)) return worldAnchor.heading;
     return null;
   }
-  window.addEventListener("deviceorientation", function (e) {
+  function waOnOrient(e, isAbs) {
     var h = (e.webkitCompassHeading !== undefined && e.webkitCompassHeading !== null) ? e.webkitCompassHeading : (e.alpha !== null && e.alpha !== undefined ? 360 - e.alpha : null);
-    if (h !== null && !isNaN(h)) worldAnchor.heading = h;
     if (e.beta !== null && e.beta !== undefined && !isNaN(e.beta)) worldAnchor.beta = e.beta;
+    if (h !== null && !isNaN(h)) {
+      h = ((h % 360) + 360) % 360;
+      if (isAbs) {
+        if (!worldAnchor.absSeen) { worldAnchor.absSeen = true; worldAnchor.set = false; }
+        worldAnchor.absHeading = h;
+        worldAnchor.heading = h;
+      } else if (!worldAnchor.absSeen) {
+        worldAnchor.plainHeading = h;
+        worldAnchor.heading = h;
+      }
+    }
     worldPlace();
-  }, true);
+  }
+  window.addEventListener("deviceorientation", function (e) { waOnOrient(e, false); }, true);
+  window.addEventListener("deviceorientationabsolute", function (e) { waOnOrient(e, true); }, true);
   function worldPlace() {
     var wv = $("worldView"); if (!wv) return;
     var fig = $("ddFigImg"), dog = $("buddyDogImg"), sh = $("castShadow"), bub = $("ddBubble"), svg = $("pathSvg");
@@ -1790,11 +1818,19 @@
     var dogCx = Math.abs(relDog) > 60 ? (relDog < 0 ? -420 : vw + 420) : vw / 2 + Math.tan(relDog * Math.PI / 180) * FOCAL_PX;
     var tilt = 0;
     if (worldAnchor.beta !== null && worldAnchor.baseBeta !== null) tilt = Math.max(-470, Math.min(240, Math.round((worldAnchor.beta - worldAnchor.baseBeta) * 15)));
-    var figT = Math.round(ddCx - fig.offsetWidth / 2 - 12) + "px " + tilt + "px";
-    if (fig) fig.style.translate = figT;
+    /* until the figure's clip has real width, a translate computed
+       from offsetWidth 0 would shove DD toward the middle — hold the
+       CSS seat instead; the next 300 ms tick picks it up loaded. */
+    if (fig && fig.offsetWidth >= 20) {
+      var figT = Math.round(ddCx - fig.offsetWidth / 2 - 12) + "px " + tilt + "px";
+      fig.style.translate = figT;
+      if (bub) bub.style.translate = figT;
+    }
     if (sh) sh.style.translate = Math.round(ddCx - sh.offsetWidth / 2) + "px " + tilt + "px";
-    if (bub) bub.style.translate = figT;
-    if (dog) dog.style.translate = Math.round(dogCx - dog.offsetWidth / 2 - (vw - 12 - dog.offsetWidth)) + "px " + tilt + "px";
+    /* the dog's layout seat in cam-full is left:50% (his feet seat,
+       below); the projection shifts him from THAT seat, not from
+       the old margin-left:auto right-edge seat. */
+    if (dog) dog.style.translate = Math.round(dogCx - dog.offsetWidth / 2 - vw / 2) + "px " + tilt + "px";
     if (svg) svg.style.translate = "0px " + tilt + "px";
   }
   setInterval(worldPlace, 300);
@@ -2334,6 +2370,10 @@
     clearFail();
     startCamera();
     speedWatch.reset(); lastFix = null; lastBand = null; lastDist = null; fetchCenter = null; framedOnce = false; skipKey = null; lastCourse = null;
+    /* every hunt re-proves its world anchor from the orientation
+       stream alone — no bearing captured in an earlier hunt (or in
+       the camera pre-arm) carries into this one. */
+    if (typeof worldAnchor !== "undefined") { worldAnchor.set = false; worldAnchor.heading = null; worldAnchor.plainHeading = null; worldAnchor.absHeading = null; worldAnchor.absSeen = false; worldAnchor.beta = null; worldAnchor.baseBeta = null; }
     playClip("hunt-start.mp3");
     ddSay("Alright — we're hunting. Walk toward a sign, and I'll call you in.");
     setStatus("🦅 The hunt is on. Finding real places near you…");
