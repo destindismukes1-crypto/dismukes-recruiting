@@ -50,9 +50,12 @@
   #worldView.cam-on #followBtn { display:none !important; }
   #pathSvg { position:absolute; left:0; right:0; bottom:0; height:54%; width:100%; display:none; z-index:820; pointer-events:none; }
   #pathSvg.on { display:block; }
-  #pathLine { fill:none; stroke:#2ea6ff; stroke-width:2.4; stroke-linecap:round; stroke-dasharray:5 3; animation:hhMarch 1s linear infinite; }
-  #pathGlow { fill:none; stroke:rgba(46,166,255,.35); stroke-width:5.5; stroke-linecap:round; }
-  @keyframes hhMarch { to { stroke-dashoffset:-8; } }
+  /* buddies build: the line is BOLD now (owner, Dec 31: it read FADED on
+     his phone) — the old line was 2.4 wide and DASHED (half of it gaps)
+     over a 35% glow. Now: a solid full-strength core, no dashes, no fade,
+     over a wide dark under-stroke so it stays readable on a bright feed. */
+  #pathLine { fill:none; stroke:#38b6ff; stroke-width:5; stroke-linecap:round; }
+  #pathGlow { fill:none; stroke:rgba(2,24,54,.62); stroke-width:10.5; stroke-linecap:round; }
   #dirArrow { position:absolute; top:10px; right:10px; z-index:860; width:76px; text-align:center; background:rgba(5,12,5,.92); border:2px solid #2ea6ff; border-radius:12px; padding:6px 4px; }
   #dirArrowGlyph { font-size:30px; color:#2ea6ff; line-height:1.1; display:inline-block; }
   #dirArrowTxt { font-size:12.5px; color:#cfe8ff; font-weight:bold; line-height:1.25; }
@@ -89,6 +92,49 @@
   #ddCompanion { position:absolute; left:6px; bottom:6px; z-index:800; display:none; align-items:flex-end; gap:6px; pointer-events:none; max-width:82%; }
   #ddCompanion .ddfig { height:118px; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,.8)); }
   #ddBubble { background:rgba(5,12,5,.94); border:2px solid #39FF14; border-radius:12px; padding:7px 10px; font-size:13.5px; line-height:1.35; color:#eaffea; max-width:185px; margin-bottom:30px; }
+  /* ---- buddies build: the dog walks beside little DD; the hawk guides ----
+     Walk/idle is driven by the REAL fix stream (see setBuddyWalk): a fix
+     that stepped is walking, a fix that didn't move is idle. No fake
+     motion, no audio. The pair lives inside #ddCompanion, so it inherits
+     every show/hide the hunt already does (never over ask/denied states,
+     never over the catch stage, never over the controls). */
+  #buddyDog { width:74px; height:52px; display:block; flex:0 0 auto; filter:drop-shadow(0 3px 6px rgba(0,0,0,.8)); }
+  #ddCompanion .ddfig { animation:hhIdle 3.2s ease-in-out infinite; transform-origin:50% 100%; }
+  #buddyDog .dogbody { animation:hhIdle 2.6s ease-in-out infinite; transform-origin:50% 100%; }
+  @keyframes hhIdle { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-1.5px); } }
+  #ddCompanion.walking .ddfig { animation:hhStride .44s ease-in-out infinite; }
+  #ddCompanion.walking #buddyDog .dogbody { animation:hhStride .36s ease-in-out infinite; }
+  @keyframes hhStride { 0%,100% { transform:translateY(0) rotate(-1.2deg); } 50% { transform:translateY(-4px) rotate(1.2deg); } }
+  #buddyDog .legA, #buddyDog .legB { transform-box:fill-box; transform-origin:50% 0; }
+  #ddCompanion.walking #buddyDog .legA { animation:hhLegs .36s ease-in-out infinite; }
+  #ddCompanion.walking #buddyDog .legB { animation:hhLegs .36s ease-in-out infinite reverse; }
+  @keyframes hhLegs { 0%,100% { transform:rotate(16deg); } 50% { transform:rotate(-16deg); } }
+  #buddyDog .tail { transform-box:fill-box; transform-origin:0 100%; animation:hhWag 1.6s ease-in-out infinite; }
+  @keyframes hhWag { 0%,100% { transform:rotate(0deg); } 50% { transform:rotate(9deg); } }
+  /* the guide hawk: top band only, camera view only, never over the EXIT
+     pill (z 895) or the direction arrow (z 860). It reads the SAME
+     bearing as the line and the arrow (see setGuide) — with no heading
+     known it soars in a circle instead of pointing anywhere false. */
+  /* top:64px seats the flight band just under the EXIT pill and the
+     arrow chip — at 390px wide those two plus the minimap cover the
+     whole y<55 strip, and a hawk crossing there would spend its flight
+     hidden behind them; at 64px it crosses open feed, passing behind
+     only the minimap's corner on the far left. */
+  #hawkGuide { position:absolute; top:64px; left:0; width:84px; z-index:815; display:none; pointer-events:none; filter:drop-shadow(0 2px 5px rgba(0,0,0,.7)); }
+  #hawkGuide svg { display:block; width:100%; height:37px; }
+  #worldView.cam-on #hawkGuide.on { display:block; }
+  #hawkGuide .wingL, #hawkGuide .wingR { transform-box:fill-box; }
+  #hawkGuide .wingL { transform-origin:100% 85%; animation:hhFlap .62s ease-in-out infinite; }
+  #hawkGuide .wingR { transform-origin:0 85%; animation:hhFlap .62s ease-in-out infinite; }
+  @keyframes hhFlap { 0%,100% { transform:rotate(14deg); } 50% { transform:rotate(-20deg); } }
+  #hawkGuide.fly { animation:hhCross 8s linear infinite; }
+  @keyframes hhCross { from { transform:translateX(-95px); } to { transform:translateX(100vw); } }
+  #hawkGuide.fly.left { animation-direction:reverse; }
+  #hawkGuide.fly.left .hawkin { transform:scaleX(-1); }
+  #hawkGuide.circle { left:50%; margin-left:-42px; animation:hhCircle 9s ease-in-out infinite; }
+  #hawkGuide.circle .wingL, #hawkGuide.circle .wingR { animation-duration:1.5s; }
+  @keyframes hhCircle { 0%,100% { transform:translate(0,-4px); } 25% { transform:translate(26px,3px); } 50% { transform:translate(0,8px); } 75% { transform:translate(-26px,3px); } }
+  @media (max-width:560px){ #buddyDog{width:60px;height:42px;} #hawkGuide{width:70px;} #hawkGuide svg{height:31px;} #hawkGuide.circle{margin-left:-35px;} }
   #partyRow { position:absolute; left:6px; top:6px; z-index:845; display:flex; flex-direction:column; gap:6px; }
   #worldView.cam-on #partyRow { left:auto; right:10px; top:104px; align-items:flex-end; }
   .party-chip { display:flex; align-items:center; gap:7px; background:rgba(5,12,5,.93); border:2px solid #FFD21F; border-radius:999px; padding:3px 12px 3px 4px; font-size:13.5px; font-weight:bold; color:#fff; width:max-content; max-width:250px; }
@@ -197,11 +243,12 @@
         <button type="button" id="followBtn">🎯 FOLLOW ME</button>
       </div>
       <svg id="pathSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="pathGlow" d=""></path><path id="pathLine" d=""></path></svg>
+      <div id="hawkGuide" aria-hidden="true"><div class="hawkin"><svg viewBox="0 -8 120 52" width="100%" height="auto"><path class="wingL" d="M52 20 Q36 2 18 0 Q28 12 34 20 Z" fill="#26262e"/><path d="M6 22 L22 19 L22 27 L6 28 Z" fill="#2b2b33"/><ellipse cx="58" cy="24" rx="36" ry="6" fill="#33333d"/><path class="wingR" d="M60 20 Q66 0 90 -6 Q92 8 84 20 Z" fill="#3d3d49"/><circle cx="95" cy="21" r="6" fill="#33333d"/><path d="M100 19 L111 22 L100 25 Z" fill="#FFD21F"/></svg></div></div>
       <div id="dirArrow" style="display:none"><div id="dirArrowGlyph">➤</div><div id="dirArrowTxt"></div></div>
       <button type="button" id="camFullBtn">⛶ FULL SCREEN CAMERA</button>
       <button type="button" id="camExitBtn">✖ EXIT CAMERA</button>
       <div id="partyRow"></div>
-      <div id="ddCompanion"><img class="ddfig" src="/assets/site/outfit-cowboy.webp" alt="DD"><div id="ddBubble">Let's hunt.</div></div>
+      <div id="ddCompanion"><svg id="buddyDog" viewBox="0 0 100 70" aria-hidden="true"><g class="dogbody"><path class="tail" d="M16 28 Q4 22 6 10" fill="none" stroke="#8a4f1d" stroke-width="5" stroke-linecap="round"/><rect class="legA" x="24" y="40" width="5" height="21" rx="2" fill="#8a4f1d"/><rect class="legB" x="33" y="40" width="5" height="21" rx="2" fill="#7a4419"/><rect class="legB" x="58" y="40" width="5" height="21" rx="2" fill="#7a4419"/><rect class="legA" x="67" y="40" width="5" height="21" rx="2" fill="#8a4f1d"/><ellipse cx="46" cy="32" rx="30" ry="14" fill="#b06a2c"/><path d="M69 21 L74 34" stroke="#FF6A00" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="22" r="12" fill="#b06a2c"/><ellipse cx="90" cy="27" rx="8" ry="5" fill="#c07c38"/><path d="M74 13 Q65 15 68 26 Q74 27 78 20 Z" fill="#8a4f1d"/><circle cx="84" cy="20" r="1.8" fill="#20140a"/><circle cx="97" cy="26" r="2.4" fill="#20140a"/></g></svg><img class="ddfig" src="/assets/site/outfit-cowboy.webp" alt="DD"><div id="ddBubble">Let's hunt.</div></div>
       <div id="camNote" style="display:none"></div>
       <div id="catchStage">
         <div id="catchHawk"><img id="catchArt" src="/assets/site/hub/hawk.jpg" alt="A Hawk"></div>
@@ -1143,16 +1190,38 @@
     document.body.classList.remove("cam-full-lock");
     if (map) setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
   }
+  /* ---- buddies build: the guide hawk + the walking pair ---------------
+     The hawk reads the SAME bearing updateGuidance computes for the line
+     and the arrow — one bearing, three renderings; no second bearing is
+     ever computed. rel === null (no heading known) → the hawk soars in a
+     circle instead of pointing anywhere the game doesn't know. */
+  function setGuide(mode, rel) {
+    var h = $("hawkGuide"); if (!h) return;
+    if (mode === "off") { h.className = ""; return; }
+    if (mode === "fly" && rel !== null && rel !== undefined && !isNaN(rel)) {
+      h.className = "on fly" + (rel < -12 ? " left" : "");
+    } else {
+      h.className = "on circle";
+    }
+  }
+  /* walk/idle for little DD + the dog, driven by the REAL fix stream:
+     a fix that stepped (or reports walking speed) is walking; a fix that
+     didn't move is idle. No fake motion. */
+  function setBuddyWalk(w) {
+    var c = $("ddCompanion"); if (!c) return;
+    if (w) c.classList.add("walking"); else c.classList.remove("walking");
+  }
+
   /* the blue line + the arrow: drawn from REAL bearing + REAL heading.
      No heading available → the line runs straight and the chip names the
      compass direction instead of pretending to know which way you face. */
   function updateGuidance() {
     var svg = $("pathSvg"), arrow = $("dirArrow");
-    if (!camOn || !lastFix || $("catchStage").style.display === "block") { svg.classList.remove("on"); arrow.style.display = "none"; return; }
+    if (!camOn || !lastFix || $("catchStage").style.display === "block") { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("off", null); return; }
     var near = nearestTarget();
-    if (!near) { svg.classList.remove("on"); arrow.style.display = "none"; return; }
+    if (!near) { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("circle", null); return; }
     var band = HH.bandFor(near.d);
-    if (band === "catch") { svg.classList.remove("on"); arrow.style.display = "none"; return; }
+    if (band === "catch") { svg.classList.remove("on"); arrow.style.display = "none"; setGuide("off", null); return; }
     var brg = bearingDeg(lastFix.lat, lastFix.lon, near.t.lat, near.t.lon);
     var heading = (compassHeading !== null && compassHeading !== undefined) ? compassHeading :
       ((lastFix.heading !== null && lastFix.heading !== undefined) ? lastFix.heading : lastCourse);
@@ -1174,6 +1243,7 @@
       glyph.style.transform = "rotate(" + (rel - 90) + "deg)";
       txt.textContent = Math.abs(rel) > 150 ? "Turn around" : "This way";
     }
+    setGuide("fly", rel);
   }
 
   var BAND_CLIP = { sign: "hunt-sign.mp3", warm: "hunt-warm.mp3", warmer: "hunt-warmer.mp3", "catch": "hunt-catch.mp3" };
@@ -1300,8 +1370,9 @@
       if (locked) { playClip("hunt-locked.mp3"); ddSay("Too fast — the hunt is paused. Park up, and we hunt on foot."); }
       else { playClip("hunt-resume.mp3"); ddSay("That's better. We're hunting again."); }
     }
-    if (locked) { lastFix = fix; drawYou(fix.lat, fix.lon, fix.heading); return; }
+    if (locked) { setBuddyWalk(false); lastFix = fix; drawYou(fix.lat, fix.lon, fix.heading); return; }
 
+    if (lastFix) setBuddyWalk(HH.havM(lastFix.lat, lastFix.lon, fix.lat, fix.lon) >= 2.5 || (fix.speed !== null && fix.speed >= 0.5));
     if (lastFix && fetchCenter) {
       var step = HH.havM(lastFix.lat, lastFix.lon, fix.lat, fix.lon);
       var dt = (fix.t - lastFix.t) / 1000;

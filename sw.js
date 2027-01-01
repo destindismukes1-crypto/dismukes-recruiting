@@ -1,4 +1,9 @@
-// Dismukes Recruiting — install helper + music file cache. Build 2026-12-31-jobgo4
+// Dismukes Recruiting — install helper + music file cache. Build 2026-12-31-jobgo5
+// (rolled 2026-12-31 Job Go buddies build: guide hawk flying the same
+// bearing as the line and arrow, the dog walking beside little DD on the
+// real fix stream, and the blue line gone BOLD — solid, thick, dark-
+// under-stroked — after the owner read it as faded on his phone. A
+// byte-changed worker so every phone picks up the fresh build.)
 // (rolled 2026-12-31 Job Go fix 4: a byte-changed worker so every phone
 // picks up the fresh-page worker on its next visit — the worker update
 // check is byte-for-byte, and this roll is how a phone holding any
@@ -17,7 +22,7 @@
 // no network at all. Only requests the player itself makes are
 // stored (nothing is pre-downloaded), and a failed cache write
 // never blocks the song: it falls through to the network.)
-var DD_AUDIO_CACHE = "dd-audio-v20261231-jobgo4";
+var DD_AUDIO_CACHE = "dd-audio-v20261231-jobgo5";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(
