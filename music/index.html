@@ -1497,7 +1497,7 @@ $("btnReq").addEventListener("click",function(){
  .catch(function(){ st.textContent="That ask didn't send — the lane hiccuped. Try once more in a bit."; });
 });
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 /* ================= VOICE NOTES (Supabase rails; Destin approves) =================
@@ -1506,10 +1506,28 @@ $("btnReq").addEventListener("click",function(){
    and this block stays in its honest "not switched on yet" state —
    nothing is faked with phone-local storage. */
 var vnDb=null, vnSession=null, vnOn=false, vnRec=null, vnChunks=[], vnBlob=null, vnT0=0, vnTimerInt=null;
-try{ if(window.supabase) vnDb=window.supabase.createClient(
+/* DOOR-WEIGHT CUT (Dec 31, third cut): the Supabase CDN script above
+   is DEFERRED now. It used to sit synchronous mid-door, and every
+   byte below it — the ride block and the player included — waited
+   on a third-party fetch before the parser could move. The client
+   is therefore made lazily by vnMakeClient(), and the two probes
+   that used to fire at parse time (vnInit / crewInit) are run by
+   vnBoot() once the deferred library has landed
+   (DOMContentLoaded / load). Behaviour is unchanged: until the
+   client exists, vnOn stays false and the voice-note lane keeps
+   its honest "not switched on yet" state; every other vnDb use
+   sits behind a user tap or behind vnOn. */
+function vnMakeClient(){ if(vnDb) return vnDb;
+  try{ if(window.supabase) vnDb=window.supabase.createClient(
   "https://wwqorezsjerwpizvindp.supabase.co",
   "sb_publishable_vuMAOZ29DTrQnrQDf9cIhQ_HROeipKu",
   {auth:{flowType:"implicit", persistSession:true, autoRefreshToken:true, detectSessionInUrl:false}}); }catch(e){}
+  return vnDb; }
+function vnBoot(){ if(!vnMakeClient()) return;
+  if(!window.__vnInitDone){ window.__vnInitDone=true; try{ vnInit(); }catch(e){} }
+  if(typeof crewInit==="function" && !window.__crewInitDone){ window.__crewInitDone=true; try{ crewInit(); }catch(e){} } }
+document.addEventListener("DOMContentLoaded",vnBoot);
+window.addEventListener("load",vnBoot);
 function vnKey(){ return current?trackKey(current):""; }
 function vnRender(notes){
  var box=$("vnList"); box.innerHTML="";
@@ -1549,7 +1567,7 @@ function vnLoad(){
 }
 var _upm2=updatePlayMeta;
 updatePlayMeta=function(t){ _upm2(t); vnLoad(); };
-(function vnInit(){
+function vnInit(){
  if(!vnDb) return;
  vnDb.from("music_voice_notes_public").select("note_id").limit(1).then(function(res){
    if(res.error) return; /* migration not applied yet — stay dormant + honest */
@@ -1560,7 +1578,7 @@ updatePlayMeta=function(t){ _upm2(t); vnLoad(); };
      vnLoad();
    }).catch(function(){ vnLoad(); });
  }).catch(function(){});
-})();
+}
 $("vnRecBtn").addEventListener("click",function(){
  var st=$("vnStatus");
  if(vnRec && vnRec.state==="recording"){ vnRec.stop(); return; }
@@ -1713,13 +1731,13 @@ function enhanceShareButtons(){
    b.addEventListener("click",function(){ sharePlaylist(i); });
    card.appendChild(b); });
 }
-(function crewInit(){
+function crewInit(){
  if(!vnDb) return;
  vnDb.from("music_shared_playlists_public").select("share_id").limit(1).then(function(res){
    if(res.error) return;
    crewOn=true; $("crewOff").style.display="none"; loadCrew(); enhanceShareButtons();
  }).catch(function(){});
-})();
+}
 
 /* ----- Dedications: to a person, not the world (migration 202612310108) ----- */
 var vnMode="note", dedOn=false;
