@@ -538,8 +538,15 @@
     }
   });
 
-  /* Public handle so in-page "The Song" sections can start the player */
+  /* Public handle so in-page "The Song" sections can start the player.
+     Dec 31, 2026 (Destin, live call): toggle + isPlaying added for the
+     hero's ONE plain ▶/⏸ toggle — the only song button left on the
+     homepage. It drives toggleSong(), the same toggle the praying-
+     hands buttons use, so the hero button can never disagree with
+     the player. */
   window.DDSong = {
+    toggle: function () { toggleSong(); },
+    isPlaying: function () { return isPlayingNow(); },
     play: function () {
       showResume(false);
       if (player && playerReady) { player.playVideo(); saveState({ playing: true }); setPending(true); armMiniWatchdog(); }

@@ -6873,7 +6873,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !overlay.hidden) closeTakeover(); });
   })();
 </script>
-<script src="assets/site/home-song.js?v=20261217-home1" defer></script>
+<script src="assets/site/home-song.js?v=20261231-hero1" defer></script>
 <script>
 /* Dec 24, 2026 (Destin): the song's play control works the SAME player
    as the praying-hands button home-song.js builds (one song, one
@@ -6882,12 +6882,23 @@
    Dec 31, 2026 (Destin, live call): that control is now the ONE plain
    ▶/⏸ toggle beside Hero DD — the strip's ▶ Start / Tap to repeat /
    ▶ PLAY THE SONG buttons all came down, and this toggle is the only
-   song button left on the page. It shows the bare symbol only. */
+   song button left on the page. It shows the bare symbol only. It
+   drives the player through window.DDSong.toggle() — the same
+   toggleSong() the praying-hands buttons use — because the homepage
+   carries no #dd-song-headbtn to proxy to (home-song.js keeps the
+   banner hands off this page on purpose, Dec 24). */
 (function () {
   var btn = document.getElementById("ddSongBarBtn");
   if (!btn) return;
   function head() { return document.getElementById("dd-song-headbtn"); }
-  function playing() { var h = head(); return !!(h && h.textContent.indexOf("⏸") > -1); }
+  function playing() {
+    /* The homepage never gets a #dd-song-headbtn (home-song.js keeps
+       the banner hands off this page by design), so the real state
+       comes from the player's own handle; the headbtn read is the
+       fallback for any page that does carry one. */
+    if (window.DDSong && DDSong.isPlaying) return !!DDSong.isPlaying();
+    var h = head(); return !!(h && h.textContent.indexOf("⏸") > -1);
+  }
   function sync() {
     var on = playing();
     btn.innerHTML = on ? "⏸" : "&#9654;";
@@ -6896,11 +6907,14 @@
     btn.title = on ? "Pause the song" : "Play the song";
   }
   btn.addEventListener("click", function () {
-    var h = head();
-    if (!h) { var t = document.getElementById("the-song"); if (t) t.scrollIntoView({ behavior: "smooth" }); return; }
     if (!playing() && window.speechSynthesis) { try { window.speechSynthesis.cancel(); } catch (e) {} }
-    h.click();
-    setTimeout(sync, 60); setTimeout(sync, 600);
+    if (window.DDSong && DDSong.toggle) { DDSong.toggle(); }
+    else {
+      var h = head();
+      if (h) h.click();
+      else { var t = document.getElementById("the-song"); if (t) t.scrollIntoView({ behavior: "smooth" }); return; }
+    }
+    setTimeout(sync, 60); setTimeout(sync, 600); setTimeout(sync, 1800);
   });
   if (window.speechSynthesis && !window.__ddSongVoiceGuard) {
     window.__ddSongVoiceGuard = true;
