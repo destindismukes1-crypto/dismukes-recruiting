@@ -954,7 +954,13 @@
      living player, not a bare registration. */
   function mrArtwork(t) {
     var list = [];
-    if (t.art) list.push({ src: t.art });
+    /* Cast art (Jan 1, 2027): a track whose only art is the shared DD
+       logo placeholder — or no art at all — rides with the cast
+       picture (him + Cowboy DD + the dog) on the shade card; a
+       track's own artwork still leads. Same rule as the music
+       page's doorArtwork. */
+    if (t.art && t.art !== "/assets/site/dd-logo.webp") list.push({ src: t.art });
+    else list.push({ src: location.origin + "/assets/site/dd-cast-1024.jpg", sizes: "1024x1024", type: "image/jpeg" });
     list.push({ src: location.origin + "/assets/site/cowboy-icon-192.png", sizes: "192x192", type: "image/png" });
     list.push({ src: location.origin + "/assets/site/cowboy-icon-512.png", sizes: "512x512", type: "image/png" });
     return list;
