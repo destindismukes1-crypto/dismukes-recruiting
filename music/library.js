@@ -1153,6 +1153,78 @@ window.DD_LIBRARY={
    "shelf": "songjokes",
    "url": "/assets/audio/songjoke-06-inspector.mp3",
    "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-07",
+   "title": "Hose or Hose",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-07-hose-or-hose.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-08",
+   "title": "The Dead Man",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-08-the-dead-man.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-09",
+   "title": "The Rainbow",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-09-the-rainbow.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-10",
+   "title": "Paid Vacation",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-10-paid-vacation.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-11",
+   "title": "The Long Lunch Line",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-11-the-long-lunch-line.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-12",
+   "title": "Grease Pencil Gold",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-12-grease-pencil-gold.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-13",
+   "title": "Hood Up, Coffee Check",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-13-hood-up-coffee-check.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "songjoke-14",
+   "title": "Watch Himself Work",
+   "artist": "DD",
+   "shelf": "songjokes",
+   "url": "/assets/audio/songjoke-14-watch-himself-work.mp3",
+   "art": "/assets/site/dd-logo.webp"
   }
  ]
 };
