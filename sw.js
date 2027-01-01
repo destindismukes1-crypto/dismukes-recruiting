@@ -75,6 +75,8 @@ self.addEventListener("activate", function (e) {
       return Promise.all(names.map(function (n) {
         if (n.indexOf("dd-audio-") === 0 && n !== DD_AUDIO_CACHE) return caches.delete(n);
         if (n.indexOf("dd-music-shell-") === 0 && n !== DD_MUSIC_SHELL_CACHE) return caches.delete(n);
+        if (n.indexOf("dd-shell-") === 0 && n !== DD_SHELL_CACHE) return caches.delete(n);
+        if (n.indexOf("dd-tiles-") === 0 && n !== DD_TILE_CACHE) return caches.delete(n);
         return null;
       }));
     }).then(function () { return self.clients.claim(); })
@@ -111,12 +113,106 @@ function ddAudioFetch(e) {
     });
   }).catch(function () { return fetch(r); });
 }
+/* Towers-down stack (Jan 1, 2027): three doors — Survival in
+   DD Chat, the Network profile + DD Chat code, and DD Job Go —
+   keep their shells on the phone (network-first: signal always
+   wins; the copy is only the towers-down fallback), and Job Go
+   map tiles get a cache of their own for the home-turf save.
+   The music shell above and the audio road are untouched. */
+var DD_SHELL_CACHE = "dd-shell-v20270101-td1";
+var DD_TILE_CACHE = "dd-tiles-v1";
+
+function ddLanePath(p) {
+  if (!p) return false;
+  p = p.replace(/index\.html$/, "");
+  return p === "/ddchat/" || p === "/network/" || p === "/hawk-hunt/";
+}
+function ddShellWorthy(r) {
+  var u;
+  try { u = new URL(r.url); } catch (e) { return false; }
+  if ((u.hostname === "cdn.jsdelivr.net" && u.pathname.indexOf("/npm/@supabase/supabase-js@2") === 0) ||
+      (u.hostname === "unpkg.com" && u.pathname.indexOf("/@supabase/supabase-js@2") === 0)) {
+    /* The sign-in library the Network door is built on: same public
+       bytes for everyone, and without it the Network page cannot
+       even open its own code offline — its script stops at the
+       door. Network-first keeps the copy fresh on every signal. */
+    return true;
+  }
+  if (u.hostname === "unpkg.com" && u.pathname.indexOf("/leaflet@1.9.4/dist/") === 0) {
+    /* The Leaflet library files ride on view, whoever asked: they
+       are the same public bytes for every door that uses them
+       (the hunt, DD Earth), and the shell that loads the hunt can
+       report the root page as a script's referrer — gating these
+       on the referrer left the hunt with no map offline. */
+    return true;
+  }
+  if (u.origin !== self.location.origin) return false;
+  if (u.pathname.indexOf("/music/") === 0) return false; /* the music lane is its own crew's */
+  if (r.mode === "navigate") return ddLanePath(u.pathname);
+  try { return ddLanePath(new URL(r.referrer).pathname); } catch (e) { return false; }
+}
+function ddShellFetch(e) {
+  var r = e.request;
+  var fresh = r.mode === "navigate" ? fetch(new Request(r.url, { cache: "reload" })) : fetch(r);
+  return fresh.then(function (resp) {
+    if (resp && (resp.status === 200 || resp.type === "opaque")) {
+      var copy = resp.clone();
+      e.waitUntil(caches.open(DD_SHELL_CACHE).then(function (c) { return c.put(r.url, copy); }).catch(function () {}));
+    }
+    return resp;
+  }).catch(function () {
+    return caches.open(DD_SHELL_CACHE).then(function (c) {
+      return c.match(r.url, { ignoreSearch: r.mode === "navigate" });
+    }).then(function (hit) {
+      if (hit) return hit;
+      if (r.mode === "navigate") return ddOfflinePage();
+      return new Response("", { status: 504, statusText: "offline" });
+    });
+  });
+}
+function ddOfflinePage() {
+  return new Response(
+    "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">" +
+    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+    "<title>Dismukes Recruiting</title></head>" +
+    "<body style=\"background:#000;color:#fff;font-family:Arial,sans-serif;padding:28px\">" +
+    "<h1 style=\"color:#39FF14\">No signal right now.</h1>" +
+    "<p style=\"font-size:19px\">Dismukes Recruiting needs internet so jobs, profiles, and your sign-in are always fresh. Get a signal, then tap below.</p>" +
+    "<p><a href=\"/\" style=\"display:block;text-align:center;background:#39FF14;color:#000;font-weight:800;font-size:20px;padding:18px;border-radius:12px;text-decoration:none\">TRY AGAIN</a></p>" +
+    "</body></html>",
+    { headers: { "Content-Type": "text/html; charset=UTF-8" } }
+  );
+}
+var DD_TILE_BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+function ddTileFetch(e) {
+  var r = e.request;
+  return caches.open(DD_TILE_CACHE).then(function (cache) {
+    return cache.match(r.url).then(function (hit) {
+      if (hit) return hit;
+      return fetch(r).then(function (resp) {
+        if (resp && (resp.status === 200 || resp.type === "opaque")) {
+          var copy = resp.clone();
+          e.waitUntil(cache.put(r.url, copy).catch(function () {}));
+        }
+        return resp;
+      }).catch(function () {
+        /* No tile and no signal: hand Leaflet a clear tile so the
+           map stays clean and the hunt's own layers carry on. */
+        var bin = atob(DD_TILE_BLANK), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return new Response(arr, { headers: { "Content-Type": "image/png" } });
+      });
+    });
+  }).catch(function () { return fetch(r); });
+}
+
 self.addEventListener("fetch", function (e) {
   var r = e.request;
   if (r.method === "GET" && ddIsMusicShell(r)) {
     e.respondWith(ddMusicShellFetch(e));
     return;
   }
+  if (r.method === "GET" && ddShellWorthy(r)) return;
   if (r.method === "GET" && r.mode !== "navigate" && ddIsAudio(r)) {
     e.respondWith(ddAudioFetch(e));
     return;
@@ -171,4 +267,14 @@ self.addEventListener("notificationclick", function (e) {
     }
     return clients.openWindow("/network/");
   }));
+});
+
+self.addEventListener("fetch", function (e) {
+  var r = e.request;
+  if (r.method !== "GET") return;
+  if (ddIsAudio(r)) return; /* the audio road above answers first, unchanged */
+  var u;
+  try { u = new URL(r.url); } catch (err) { return; }
+  if (u.hostname === "tile.openstreetmap.org") { e.respondWith(ddTileFetch(e)); return; }
+  if (ddShellWorthy(r)) { e.respondWith(ddShellFetch(e)); return; }
 });

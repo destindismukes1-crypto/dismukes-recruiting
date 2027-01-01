@@ -4624,13 +4624,23 @@ function publicProblem(){
  var bad=CONTACT_BAD;
  for(var i=0;i<fields.length;i++) if(bad.test(v(fields[i][0]))) return fields[i][1];
  return null;}
-async function loadMine(){var r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();
- if(r.error){myProfile=null;el("formStatus").className="status error";el("formStatus").textContent="Your profile could not load: "+ddPlainError(r.error);mineLoaded=true;return null;}
+async function loadMine(){var r=null;try{r=await db.from("network_profiles").select("*").eq("owner_id",user.id).maybeSingle();}catch(e){r={data:null,error:e};}
+ /* Jan 1, 2027 TOWERS-DOWN (Destin): his own profile basics and his
+    DD Chat code must read with NO signal. Every good load leaves a
+    copy of HIS OWN profile on THIS phone only (dd-mine-offline);
+    when the network can't answer, that copy stands in — plainly
+    labeled — so his profile and his code still show. Nothing of
+    anybody else's is ever kept. */
+ var offlineSaved=false;
+ if(r.error){var st=null;try{st=JSON.parse(localStorage.getItem("dd-mine-offline")||"null");}catch(e){}
+  if(st&&st.p){r={data:st.p,error:null};offlineSaved=true;}
+  else{myProfile=null;el("formStatus").className="status error";el("formStatus").textContent="Your profile could not load: "+ddPlainError(r.error);mineLoaded=true;return null;}}
  if(!r.data){myProfile=null;mineLoaded=true;return null;} var p=r.data; myProfile=p; mineLoaded=true; pick(p.kind);
+ if(!offlineSaved){try{localStorage.setItem("dd-mine-offline",JSON.stringify({at:Date.now(),p:p}));}catch(e){}}
  el("name").value=p.display_name||"";el("trade").value=p.trade||"";el("place").value=p.place==="Not listed"?"":p.place||"";
  el("travel").value=p.travel||"";el("years").value=p.years==null?"":p.years;el("certs").value=p.certs||"";
  el("skills").value=p.skills||"";el("looking").value=p.looking||"";el("contact").value=p.private_contact||"";
- el("formStatus").textContent=p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.";return p;}
+ el("formStatus").textContent=offlineSaved?"\uD83D\uDCF4 No signal right now \u2014 this is your profile as saved on this phone. Your DD Chat code below is yours and it is real. Changes wait for a signal.":(p.is_public?"Your profile is published. Change anything and tap Publish again.":"Your profile is private.");return p;}
 
 /* Dec 17: honest private profile score + real Ready streak, own Me
    only. Real filled fields only; no ranking, badge, punishment, or

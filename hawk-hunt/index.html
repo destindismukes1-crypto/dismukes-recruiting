@@ -391,6 +391,12 @@
     </div>
     <p class="status" id="huntStatus">The hunt is asleep. Tap START when you're ready to walk.</p>
     <button type="button" class="bigbtn orange" id="failBtn" style="display:none"></button>
+    <div id="hometurfBox" style="margin-top:14px;border-top:1px solid #2b2b33;padding-top:12px">
+      <p style="margin:0 0 8px"><strong>🗺️ No signal out there?</strong> Save the map around you to this phone while you still have bars — about a mile and a half out, street-close — and the hunt map will still draw when the towers are down. Your GPS keeps working off the satellites.</p>
+      <button type="button" class="bigbtn outline" id="hometurfBtn">💾 SAVE THIS AREA TO MY PHONE</button>
+      <p class="status" id="hometurfLine"></p>
+      <button type="button" class="bigbtn outline" id="hometurfClear" style="display:none">🗑 TAKE THE SAVED MAP OFF THIS PHONE</button>
+    </div>
     <div id="lockBar"><span class="big">🚗 TOO FAST — THE HUNT IS PAUSED</span><br>You're moving at driving speed. Pull over and park — the hunt picks back up when you're on foot.</div>
   </div>
 
@@ -1971,5 +1977,125 @@
 <!-- dd-fullscreen:v1 -->
 <script src="../assets/dd-fullscreen.js?v=2027010101"></script>
 <script>window.DDFullscreen&&DDFullscreen.init({"orientation": "portrait", "buttons": ["#startBtn"]});</script>
+
+<script>
+/* ============ 2027-01-01 TOWERS-DOWN: HOME-TURF SAVE (Destin) ============
+   While he has bars, one tap pulls the map tiles around where he
+   stands — the zooms the hunt actually walks at — into the phone's
+   own tile cache (dd-tiles-v1, the same cache the site worker
+   serves from). Towers down, the hunt map still draws out here:
+   GPS rides satellites, the map rides this phone. */
+(function () {
+  var btn = document.getElementById("hometurfBtn");
+  if (!btn) return;
+  var line = document.getElementById("hometurfLine");
+  var clearBtn = document.getElementById("hometurfClear");
+  var CACHE = "dd-tiles-v1", KEY = "dd_hometurf_v1";
+  var PLAN = [ { z: 14, r: 2200 }, { z: 15, r: 1600 }, { z: 16, r: 1200 }, { z: 17, r: 750 } ];
+  var saving = false;
+
+  function rec() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+  function paint() {
+    var r = rec();
+    if (!("caches" in window)) {
+      line.textContent = "This browser can't hold a map on the phone — the hunt map needs a signal in this one.";
+      btn.style.display = "none"; clearBtn.style.display = "none"; return;
+    }
+    if (r && r.tiles > 0) {
+      var when = "";
+      try { when = " Saved " + new Date(r.at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) + "."; } catch (e) {}
+      line.textContent = "✅ THIS AREA IS ON YOUR PHONE — " + r.tiles + " pieces of map around where you saved it." + when + " Out there with no signal, this ground still draws.";
+      btn.textContent = "💾 SAVE THIS AREA AGAIN (UPDATE IT)";
+      clearBtn.style.display = "";
+    } else {
+      line.textContent = "Nothing saved yet. One tap while you have bars, and this ground is on your phone for good.";
+      clearBtn.style.display = "none";
+    }
+  }
+  function lon2x(lon, z) { return Math.floor((lon + 180) / 360 * Math.pow(2, z)); }
+  function lat2y(lat, z) {
+    var r = lat * Math.PI / 180;
+    return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z));
+  }
+  function tileList(lat, lon) {
+    var urls = [], seen = {};
+    PLAN.forEach(function (p) {
+      var dLat = p.r / 111320;
+      var dLon = p.r / (111320 * Math.cos(lat * Math.PI / 180));
+      var x0 = lon2x(lon - dLon, p.z), x1 = lon2x(lon + dLon, p.z);
+      var y0 = lat2y(lat + dLat, p.z), y1 = lat2y(lat - dLat, p.z);
+      var max = Math.pow(2, p.z) - 1;
+      for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) {
+        if (y < 0 || y > max) continue;
+        var xx = ((x % (max + 1)) + (max + 1)) % (max + 1);
+        var u = "https://tile.openstreetmap.org/" + p.z + "/" + xx + "/" + y + ".png";
+        if (!seen[u]) { seen[u] = 1; urls.push(u); }
+      }
+    });
+    return urls;
+  }
+  btn.addEventListener("click", function () {
+    if (saving) return;
+    if (!("caches" in window)) { paint(); return; }
+    if (!navigator.geolocation) { line.textContent = "This phone has no location road — the map save can't tell where you stand."; return; }
+    saving = true; btn.disabled = true;
+    line.textContent = "📍 Finding where you stand…";
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      var urls = tileList(lat, lon);
+      var total = urls.length, done = 0, failed = 0, next = 0;
+      line.textContent = "💾 Saving the map around you… 0 of " + total + " pieces.";
+      caches.open(CACHE).then(function (cache) {
+        function worker() {
+          if (next >= total) {
+            if (done + failed >= total) {
+              saving = false; btn.disabled = false;
+              if (done > 0) {
+                try { localStorage.setItem(KEY, JSON.stringify({ lat: lat, lon: lon, at: Date.now(), tiles: done })); } catch (e) {}
+              }
+              if (failed === 0) {
+                line.textContent = "✅ THIS AREA IS ON YOUR PHONE — " + done + " pieces of map. Towers down, this ground still draws.";
+              } else if (done > 0) {
+                line.textContent = "⚠️ Most of this area is on your phone — " + done + " of " + total + " pieces made it, " + failed + " didn't. Tap again with a better signal to finish it.";
+              } else {
+                line.textContent = "The map didn't save — no pieces made it. Check your signal and tap again.";
+              }
+              paint();
+              if (failed === 0 && done > 0) line.textContent = "✅ THIS AREA IS ON YOUR PHONE — " + done + " pieces of map. Towers down, this ground still draws.";
+            }
+            return;
+          }
+          var u = urls[next++];
+          fetch(u, { mode: "cors" }).then(function (resp) {
+            if (resp && resp.status === 200) return cache.put(u, resp).then(function () { done++; }, function () { failed++; });
+            failed++;
+          }).catch(function () { failed++; }).then(function () {
+            var n = done + failed;
+            if (n % 6 === 0 || n === total) line.textContent = "💾 Saving the map around you… " + n + " of " + total + " pieces.";
+            worker();
+          });
+        }
+        for (var i = 0; i < 6; i++) worker();
+      }).catch(function () {
+        saving = false; btn.disabled = false;
+        line.textContent = "This phone wouldn't hold the map — its storage said no. Free up some room and tap again.";
+      });
+    }, function () {
+      saving = false; btn.disabled = false;
+      line.textContent = "The save needs your location — tap again and tap Allow when the phone asks, so it knows which ground to save.";
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  });
+  clearBtn.addEventListener("click", function () {
+    if (saving) return;
+    caches.delete(CACHE).then(function () {
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      btn.textContent = "💾 SAVE THIS AREA TO MY PHONE";
+      paint();
+      line.textContent = "The saved map is off this phone. Save it again any time you have bars.";
+    }).catch(function () { line.textContent = "That didn't clear — try once more."; });
+  });
+  paint();
+})();
+</script>
 </body>
 </html>
