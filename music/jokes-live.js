@@ -25,11 +25,17 @@
      it never pretends a failed upload posted.
    - Guests can read and play everything; dropping a joke
      takes a sign-in, and the panel says so plainly.
-   - The seeded albums are still READ cards: tap a joke, the
-     stage shows the setup, one more tap deals the punchline.
-     DD's voice clips land on these seats as he records them
-     (his 13 DD joke clips already live on the DD'S VOICE
-     shelf). No robot voice, no fake audio, ever.
+   - The seeded albums TALK (owner's order, Jan 1, 2027
+     ~7:54 AM: "That bitch better fucking talk it... We're
+     playing it."): every seeded joke carries a clip in DD's
+     own voice (the ddchat-voice-build pipeline, voice
+     avocado_v2:vd2_r8_rep5k_2749_v068_28k_g5k — the same
+     voice as his 13 DD joke clips on the DD'S VOICE shelf),
+     hosted at /assets/audio/album-<album>-<nn>.mp3, setup
+     then a beat then the punchline. Every card's main act
+     is its big PLAY THE JOKE button; the stage and the Joke
+     of the Day talk too. The words stay on the cards for
+     folks who read. No robot voice, no fake audio, ever.
    - This module never touches the music player, the ride
      note, or the continuity engine. It only adds its own
      section under the shelves. */
@@ -41,57 +47,57 @@ if(!box)return;
 var ALBUMS=[
  {key:"yomama",icon:"🤣",name:"YO MAMA",grad:"linear-gradient(135deg,#3b1054,#B537F2 60%,#FF2E9E)",tag:"The first album he named. All love — mama jokes told the way the crew tells them.",
   jokes:[
-   {t:"The Job Box",s:"Yo mama's lunchbox is so big,",p:"the crew thought it was the job box — the foreman tried to lock it up at quitting time."},
-   {t:"Per Diem Leftovers",s:"Yo mama packs a lunch so big,",p:"she needs a per diem just for the leftovers."},
-   {t:"Checked Bag",s:"Yo mama's purse is so big,",p:"the airport made her check it as a carry-on AND a personal item."},
-   {t:"Two at a Time",s:"Yo mama is so strong,",p:"she carries the scaffold boards two at a time and asks who left the rest laying there."},
-   {t:"Sunday Gravy",s:"Yo mama's Sunday gravy is so good,",p:"the preacher ended service early, talking about an 'appointment.'"},
-   {t:"The Negotiator",s:"Yo mama is so thrifty,",p:"she once talked a man down on a FREE sample."},
-   {t:"Full Charge",s:"Yo mama's phone battery lasts longer",p:"than a Monday morning safety meeting — and that's saying something."},
-   {t:"Raised Right",s:"Yo mama raised you so right,",p:"even the scale-house lady waves you through with a smile."},
-   {t:"Early Bird",s:"Yo mama gets up so early,",p:"the rooster files a noise complaint."},
-   {t:"Group Chat",s:"Yo mama's group chat is so big,",p:"the whole crew got the message before the foreman even sent it."},
-   {t:"Church Fan",s:"Yo mama's church fan moves so much air,",p:"the choir asks her to sit in the back so the candles stay lit."},
-   {t:"Double Recipe",s:"Yo mama never follows the recipe —",p:"she doubles it, feeds the whole street, and still sends you home with a plate."},
-   {t:"The Belt Lesson",s:"Yo mama could snatch that belt so fast,",p:"the sound showed up about two seconds after the lesson did."},
-   {t:"Front Porch News",s:"Yo mama knows everything that happens on this street",p:"before it happens — the evening news calls HER for updates."}
+   {t:"The Job Box",s:"Yo mama's lunchbox is so big,",p:"the crew thought it was the job box — the foreman tried to lock it up at quitting time.",a:"album-yomama-01.mp3"},
+   {t:"Per Diem Leftovers",s:"Yo mama packs a lunch so big,",p:"she needs a per diem just for the leftovers.",a:"album-yomama-02.mp3"},
+   {t:"Checked Bag",s:"Yo mama's purse is so big,",p:"the airport made her check it as a carry-on AND a personal item.",a:"album-yomama-03.mp3"},
+   {t:"Two at a Time",s:"Yo mama is so strong,",p:"she carries the scaffold boards two at a time and asks who left the rest laying there.",a:"album-yomama-04.mp3"},
+   {t:"Sunday Gravy",s:"Yo mama's Sunday gravy is so good,",p:"the preacher ended service early, talking about an 'appointment.'",a:"album-yomama-05.mp3"},
+   {t:"The Negotiator",s:"Yo mama is so thrifty,",p:"she once talked a man down on a FREE sample.",a:"album-yomama-06.mp3"},
+   {t:"Full Charge",s:"Yo mama's phone battery lasts longer",p:"than a Monday morning safety meeting — and that's saying something.",a:"album-yomama-07.mp3"},
+   {t:"Raised Right",s:"Yo mama raised you so right,",p:"even the scale-house lady waves you through with a smile.",a:"album-yomama-08.mp3"},
+   {t:"Early Bird",s:"Yo mama gets up so early,",p:"the rooster files a noise complaint.",a:"album-yomama-09.mp3"},
+   {t:"Group Chat",s:"Yo mama's group chat is so big,",p:"the whole crew got the message before the foreman even sent it.",a:"album-yomama-10.mp3"},
+   {t:"Church Fan",s:"Yo mama's church fan moves so much air,",p:"the choir asks her to sit in the back so the candles stay lit.",a:"album-yomama-11.mp3"},
+   {t:"Double Recipe",s:"Yo mama never follows the recipe —",p:"she doubles it, feeds the whole street, and still sends you home with a plate.",a:"album-yomama-12.mp3"},
+   {t:"The Belt Lesson",s:"Yo mama could snatch that belt so fast,",p:"the sound showed up about two seconds after the lesson did.",a:"album-yomama-13.mp3"},
+   {t:"Front Porch News",s:"Yo mama knows everything that happens on this street",p:"before it happens — the evening news calls HER for updates.",a:"album-yomama-14.mp3"}
   ]},
  {key:"jobsite",icon:"🔨",name:"JOB SITE",grad:"linear-gradient(135deg,#4a1c00,#FF6A00 60%,#FFEA00)",tag:"Toolbox-talk humor. If you've worn the boots, you've lived every one of these.",
   jokes:[
-   {t:"Watch Himself Work",s:"Why did the painter bring a mirror to the job site?",p:"So he could watch himself work for once — the foreman does it all day."},
-   {t:"We're a Family Here",s:"The boss said, 'We're a family here.'",p:"Funny — my family never charged me for gloves."},
-   {t:"Heavy Metal",s:"What's a welder's favorite kind of music?",p:"Heavy metal. It's the only thing that sparks joy."},
-   {t:"Expired",s:"Safety said my harness was expired.",p:"I said, 'So is my patience — but we both keep showing up.'"},
-   {t:"Every Level",s:"Why did the scaffold builder get promoted?",p:"He rose to every level."},
-   {t:"Vending Machine Kitchen",s:"Per diem is the company's way of saying:",p:"'We know that motel kitchen is a vending machine. Good luck.'"},
-   {t:"How You Know It's Monday",s:"How do you know it's Monday on the job site?",p:"The coffee's weak, the crane's late, and the porta-john is already full."},
-   {t:"More Birthdays",s:"My hard hat has seen more birthdays",p:"than my supervisor has seen job sites."},
-   {t:"Paint Chips",s:"The old hand grabbed the greenhorn's wrist and said, 'Son, rule number one out here:'",p:"'We blast the paint chips OFF the steel. We do not eat 'em. That's a whole different snack.'"},
-   {t:"Under Pressure",s:"Why does the blast pot never complain about the work?",p:"It spends all day under pressure and still shows up tomorrow. It fits right in with this crew."},
-   {t:"Sweet Talk",s:"Why does the blaster talk sweet to his nozzle every morning?",p:"Because a plugged nozzle is the only thing on this site that can stop him mid-sentence."},
-   {t:"A Little Thin",s:"The coating inspector measured my paint three times and said, 'It's a little thin.'",p:"I said, 'So's my paycheck — but you don't see me writing IT up.'"},
-   {t:"Per Diem Math",s:"What's per diem math?",p:"The company sends grocery money, and somehow the gas-station hot dog still counts as a food group."},
-   {t:"Bucket of Steam",s:"They sent the new guy to the supply trailer for a bucket of steam.",p:"He's been gone two hours. At this point we're not sure if he's lost or just smarter than us."},
-   {t:"Two-Tone Custom",s:"The painter oversprayed the foreman's brand-new white truck.",p:"The foreman called it vandalism. The painter called it a two-tone custom job and asked where to send the invoice."},
-   {t:"Respirator Tan",s:"You can spot a painter at the grocery store easy.",p:"He's the one with a perfect tan line where the respirator sits — raccoon in reverse."},
-   {t:"Safety-Meeting Bingo",s:"We played safety-meeting bingo at the toolbox talk this morning.",p:"I won on 'back in my day' before the coffee even got cold."},
-   {t:"Scaffold Weather Report",s:"How do you know the wind's too high for the scaffold?",p:"When the seagulls are walking to work instead of flying, it's time to come down."}
+   {t:"Watch Himself Work",s:"Why did the painter bring a mirror to the job site?",p:"So he could watch himself work for once — the foreman does it all day.",a:"album-jobsite-01.mp3"},
+   {t:"We're a Family Here",s:"The boss said, 'We're a family here.'",p:"Funny — my family never charged me for gloves.",a:"album-jobsite-02.mp3"},
+   {t:"Heavy Metal",s:"What's a welder's favorite kind of music?",p:"Heavy metal. It's the only thing that sparks joy.",a:"album-jobsite-03.mp3"},
+   {t:"Expired",s:"Safety said my harness was expired.",p:"I said, 'So is my patience — but we both keep showing up.'",a:"album-jobsite-04.mp3"},
+   {t:"Every Level",s:"Why did the scaffold builder get promoted?",p:"He rose to every level.",a:"album-jobsite-05.mp3"},
+   {t:"Vending Machine Kitchen",s:"Per diem is the company's way of saying:",p:"'We know that motel kitchen is a vending machine. Good luck.'",a:"album-jobsite-06.mp3"},
+   {t:"How You Know It's Monday",s:"How do you know it's Monday on the job site?",p:"The coffee's weak, the crane's late, and the porta-john is already full.",a:"album-jobsite-07.mp3"},
+   {t:"More Birthdays",s:"My hard hat has seen more birthdays",p:"than my supervisor has seen job sites.",a:"album-jobsite-08.mp3"},
+   {t:"Paint Chips",s:"The old hand grabbed the greenhorn's wrist and said, 'Son, rule number one out here:'",p:"'We blast the paint chips OFF the steel. We do not eat 'em. That's a whole different snack.'",a:"album-jobsite-09.mp3"},
+   {t:"Under Pressure",s:"Why does the blast pot never complain about the work?",p:"It spends all day under pressure and still shows up tomorrow. It fits right in with this crew.",a:"album-jobsite-10.mp3"},
+   {t:"Sweet Talk",s:"Why does the blaster talk sweet to his nozzle every morning?",p:"Because a plugged nozzle is the only thing on this site that can stop him mid-sentence.",a:"album-jobsite-11.mp3"},
+   {t:"A Little Thin",s:"The coating inspector measured my paint three times and said, 'It's a little thin.'",p:"I said, 'So's my paycheck — but you don't see me writing IT up.'",a:"album-jobsite-12.mp3"},
+   {t:"Per Diem Math",s:"What's per diem math?",p:"The company sends grocery money, and somehow the gas-station hot dog still counts as a food group.",a:"album-jobsite-13.mp3"},
+   {t:"Bucket of Steam",s:"They sent the new guy to the supply trailer for a bucket of steam.",p:"He's been gone two hours. At this point we're not sure if he's lost or just smarter than us.",a:"album-jobsite-14.mp3"},
+   {t:"Two-Tone Custom",s:"The painter oversprayed the foreman's brand-new white truck.",p:"The foreman called it vandalism. The painter called it a two-tone custom job and asked where to send the invoice.",a:"album-jobsite-15.mp3"},
+   {t:"Respirator Tan",s:"You can spot a painter at the grocery store easy.",p:"He's the one with a perfect tan line where the respirator sits — raccoon in reverse.",a:"album-jobsite-16.mp3"},
+   {t:"Safety-Meeting Bingo",s:"We played safety-meeting bingo at the toolbox talk this morning.",p:"I won on 'back in my day' before the coffee even got cold.",a:"album-jobsite-17.mp3"},
+   {t:"Scaffold Weather Report",s:"How do you know the wind's too high for the scaffold?",p:"When the seagulls are walking to work instead of flying, it's time to come down.",a:"album-jobsite-18.mp3"}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
-   {t:"Money Trees",s:"My daddy said money doesn't grow on trees.",p:"Then he planted a garden and charged the neighbors for tomatoes."},
-   {t:"Duct Tape and a Look",s:"My daddy could fix anything with duct tape and a look.",p:"The look did most of the work."},
-   {t:"Resting His Eyes",s:"My daddy said, 'I'm not sleeping, I'm resting my eyes.'",p:"He was snoring in surround sound."},
-   {t:"Two Settings",s:"My daddy's grill had two settings: raw and charcoal.",p:"We ate a lot of charcoal and called it flavor."},
-   {t:"Never Needed GPS",s:"My daddy never needed a GPS.",p:"He'd rather be lost for two hours than wrong for two seconds."},
-   {t:"Ask Your Mother",s:"My daddy said, 'Ask your mother.' Mama said, 'Ask your father.'",p:"I'm grown now and the question is STILL open."},
-   {t:"Raised in a Barn",s:"My daddy could hear a screen door slam from three rooms away:",p:"'Were you raised in a barn?' Sir… you built the barn."},
-   {t:"The Ladder Speech",s:"My daddy gave me a whole speech about ladder safety.",p:"He said it was a step-by-step talk, and he wasn't going to rung it by me twice."},
-   {t:"Punchline Savings",s:"I told my daddy I opened a bank account for my jokes.",p:"He said, 'Good — those punchlines need all the interest they can get.'"},
-   {t:"The Thermostat Treaty",s:"In my daddy's house, the thermostat was guarded better than the good snacks.",p:"You could touch it — once. Then you lived outside with the dog, who also touched it once."},
-   {t:"Half Off",s:"My daddy loves a sale so much,",p:"he bought shoes two sizes too small because they were half off. Said his feet would grow into the savings."},
-   {t:"Precision Instrument",s:"My daddy called the TV remote a precision instrument.",p:"Then he fixed the TV by smacking it. Precision, apparently, is all in the wrist."},
-   {t:"The Growing Fish",s:"Every fish my daddy ever caught grows two inches a year.",p:"By now that minnow needs its own zip code."}
+   {t:"Money Trees",s:"My daddy said money doesn't grow on trees.",p:"Then he planted a garden and charged the neighbors for tomatoes.",a:"album-daddy-01.mp3"},
+   {t:"Duct Tape and a Look",s:"My daddy could fix anything with duct tape and a look.",p:"The look did most of the work.",a:"album-daddy-02.mp3"},
+   {t:"Resting His Eyes",s:"My daddy said, 'I'm not sleeping, I'm resting my eyes.'",p:"He was snoring in surround sound.",a:"album-daddy-03.mp3"},
+   {t:"Two Settings",s:"My daddy's grill had two settings: raw and charcoal.",p:"We ate a lot of charcoal and called it flavor.",a:"album-daddy-04.mp3"},
+   {t:"Never Needed GPS",s:"My daddy never needed a GPS.",p:"He'd rather be lost for two hours than wrong for two seconds.",a:"album-daddy-05.mp3"},
+   {t:"Ask Your Mother",s:"My daddy said, 'Ask your mother.' Mama said, 'Ask your father.'",p:"I'm grown now and the question is STILL open.",a:"album-daddy-06.mp3"},
+   {t:"Raised in a Barn",s:"My daddy could hear a screen door slam from three rooms away:",p:"'Were you raised in a barn?' Sir… you built the barn.",a:"album-daddy-07.mp3"},
+   {t:"The Ladder Speech",s:"My daddy gave me a whole speech about ladder safety.",p:"He said it was a step-by-step talk, and he wasn't going to rung it by me twice.",a:"album-daddy-08.mp3"},
+   {t:"Punchline Savings",s:"I told my daddy I opened a bank account for my jokes.",p:"He said, 'Good — those punchlines need all the interest they can get.'",a:"album-daddy-09.mp3"},
+   {t:"The Thermostat Treaty",s:"In my daddy's house, the thermostat was guarded better than the good snacks.",p:"You could touch it — once. Then you lived outside with the dog, who also touched it once.",a:"album-daddy-10.mp3"},
+   {t:"Half Off",s:"My daddy loves a sale so much,",p:"he bought shoes two sizes too small because they were half off. Said his feet would grow into the savings.",a:"album-daddy-11.mp3"},
+   {t:"Precision Instrument",s:"My daddy called the TV remote a precision instrument.",p:"Then he fixed the TV by smacking it. Precision, apparently, is all in the wrist.",a:"album-daddy-12.mp3"},
+   {t:"The Growing Fish",s:"Every fish my daddy ever caught grows two inches a year.",p:"By now that minnow needs its own zip code.",a:"album-daddy-13.mp3"}
   ]}
 ];
 var ALBUM_BY_KEY={};
@@ -110,6 +116,9 @@ css.textContent=
 +".jktease{font-size:12.5px;color:#bbb;line-height:1.35;margin:0 0 8px;min-height:34px}"
 +".jkby{font-size:11.5px;color:#8fd07a;line-height:1.3;margin:0 0 8px}"
 +".jkread{display:inline-block;background:#39FF14;color:#000;font-weight:800;font-size:13px;border-radius:999px;padding:7px 14px}"
++".jkplay{display:block;width:100%;background:#39FF14;color:#000;font-weight:900;font-size:15.5px;border:0;border-radius:10px;padding:13px 8px;cursor:pointer;font-family:inherit}"
++".jkplay.playing{background:#FF6A00}"
++".jkplay:active{transform:translateY(2px)}"
 +".jkstage{background:#0d0d0d;border:2px solid #39FF14;border-radius:16px;padding:16px;margin:6px 0 4px;box-shadow:0 0 18px rgba(57,255,20,.18)}"
 +".jkkick{color:#39FF14;font-weight:800;font-size:12.5px;letter-spacing:.08em;margin:0 0 6px}"
 +".jksetup{font-size:20px;font-weight:800;line-height:1.35;margin:0 0 8px}"
@@ -132,13 +141,52 @@ function fmtDate(ts){
  return d.toLocaleDateString()+" · "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
 }
 
+/* ---------- DD'S VOICE — the seeded jokes play out loud ----------
+   One module-owned audio element for every seeded clip (the same
+   road the Open Mic recordings play on). Pressing play on the
+   joke that is already sounding pauses it; pressing a different
+   joke hands the voice over. The button that owns the sound
+   wears the PAUSE face; when the clip ends, its face resets. */
+var jkAudio=null, jkCurSrc=null, jkCurBtn=null;
+function jkBtnFace(btn,state){
+ if(!btn)return;
+ if(state==="playing"){ btn.textContent="⏸ PAUSE THE JOKE"; btn.classList.add("playing"); }
+ else{ btn.textContent="▶ PLAY THE JOKE"; btn.classList.remove("playing"); }
+}
+function jkPlayClip(albumKey,idx,btn){
+ var a=ALBUM_BY_KEY[albumKey]; if(!a)return;
+ var j=a.jokes[idx]; if(!j||!j.a)return;
+ var src="/assets/audio/"+j.a;
+ if(!jkAudio){
+  jkAudio=new Audio(); jkAudio.preload="auto";
+  jkAudio.addEventListener("ended",function(){ if(jkCurBtn)jkBtnFace(jkCurBtn,""); jkCurBtn=null; jkCurSrc=null; });
+  jkAudio.addEventListener("pause",function(){ if(jkCurBtn&&jkAudio&&jkAudio.currentTime>0&&!jkAudio.ended)jkBtnFace(jkCurBtn,""); });
+ }
+ if(jkCurSrc===src&&!jkAudio.paused){
+  if(jkCurBtn&&jkCurBtn!==btn)jkBtnFace(jkCurBtn,"");
+  jkAudio.pause(); jkBtnFace(btn,""); jkCurBtn=btn; return;
+ }
+ if(jkCurBtn&&jkCurBtn!==btn)jkBtnFace(jkCurBtn,"");
+ if(jkCurSrc!==src){ jkAudio.src=src; jkCurSrc=src; }
+ jkCurBtn=btn; jkBtnFace(btn,"playing");
+ var pr=jkAudio.play();
+ if(pr&&pr.catch)pr.catch(function(){ jkBtnFace(btn,""); });
+}
+window.__jkPlayClip=jkPlayClip;
+window.__jkAudioState=function(){ return jkAudio?{src:jkCurSrc,ct:jkAudio.currentTime,dur:jkAudio.duration,paused:jkAudio.paused,rs:jkAudio.readyState}:null; };
+
 /* ---------- the stage: where a tapped joke lands ---------- */
 var stage=el("div","jkstage"); stage.id="jkStage"; stage.style.display="none";
 var stKick=el("p","jkkick"), stSetup=el("p","jksetup"), stPunch=el("p","jkpunch");
 var stBtns=el("div");
+var btnPlay2=el("button","jkbtn","▶ PLAY THE JOKE"); btnPlay2.type="button"; btnPlay2.style.marginRight="8px";
 var btnPunch=el("button","jkbtn","👊 DEAL THE PUNCHLINE"); btnPunch.type="button";
 var btnNext=el("button","jkbtn ghost","⏭ NEXT JOKE"); btnNext.type="button"; btnNext.style.marginLeft="8px";
-stBtns.appendChild(btnPunch); stBtns.appendChild(btnNext);
+stBtns.appendChild(btnPlay2); stBtns.appendChild(btnPunch); stBtns.appendChild(btnNext);
+btnPlay2.addEventListener("click",function(){
+ if(!cur.album||!cur.album.key)return;
+ jkPlayClip(cur.album.key,cur.idx,btnPlay2);
+});
 stage.appendChild(stKick); stage.appendChild(stSetup); stage.appendChild(stPunch); stage.appendChild(stBtns);
 var cur={album:null,idx:0};
 function showJoke(album,idx,scroll){
@@ -147,6 +195,10 @@ function showJoke(album,idx,scroll){
  stage.style.display="block";
  stKick.textContent=album.icon+" "+album.name+" · JOKE "+(idx+1)+" OF "+album.jokes.length;
  stSetup.textContent=j.s;
+ var stSrc=(album.key&&j.a)?("/assets/audio/"+j.a):null;
+ btnPlay2.style.display=stSrc?"":"none";
+ if(stSrc&&jkAudio&&jkCurSrc===stSrc&&!jkAudio.paused){ jkBtnFace(btnPlay2,"playing"); jkCurBtn=btnPlay2; }
+ else jkBtnFace(btnPlay2,"");
  stPunch.textContent=""; stPunch.style.display="none";
  btnPunch.style.display=""; btnPunch.textContent="👊 DEAL THE PUNCHLINE";
  btnNext.textContent=(idx+1<album.jokes.length)?"⏭ NEXT JOKE":"⏭ BACK TO THE TOP";
@@ -166,7 +218,7 @@ btnNext.addEventListener("click",function(){
 
 /* ---------- section head ---------- */
 var h2=el("h2",null,"😂 The joke albums"); h2.id="jokesH";
-var intro=el("p","small","Comedy sits on the shelves right beside the songs — every kind of joke gets its own album. Tap a joke and it lands on the stage: read the setup, then deal the punchline. The seeded albums are read cards tonight — DD's voice clips land on these very seats as he records them, same as the 13 DD joke clips already riding the DD'S VOICE shelf. No robot voices here, ever.");
+var intro=el("p","small","Comedy sits on the shelves right beside the songs — every kind of joke gets its own album. And every joke TALKS: press ▶ PLAY THE JOKE and DD tells it out loud — setup, a beat, then the punchline — in his own voice, same as the 13 DD joke clips riding the DD'S VOICE shelf. Tap a card and the joke lands on the stage too, words and all. No robot voices here, ever — that's DD or it's nobody.");
 box.appendChild(h2); box.appendChild(intro);
 
 /* ---------- JOKE OF THE DAY (deterministic by date) ---------- */
@@ -178,9 +230,11 @@ var dotd=el("div","jkdotd");
 dotd.appendChild(el("p","jkkick","☀️ JOKE OF THE DAY · "+today.album.icon+" "+today.album.name));
 var dSetup=el("p","jksetup",today.joke.s);
 var dPunch=el("p","jkpunch",today.joke.p); dPunch.style.display="none";
+var dPlay=el("button","jkbtn","▶ PLAY THE JOKE"); dPlay.type="button"; dPlay.style.marginRight="8px";
+dPlay.addEventListener("click",function(){ jkPlayClip(today.album.key,today.album.jokes.indexOf(today.joke),dPlay); });
 var dBtn=el("button","jkbtn","👊 DEAL THE PUNCHLINE"); dBtn.type="button";
 dBtn.addEventListener("click",function(){ dPunch.style.display="block"; dBtn.style.display="none"; });
-dotd.appendChild(dSetup); dotd.appendChild(dPunch); dotd.appendChild(dBtn);
+dotd.appendChild(dSetup); dotd.appendChild(dPunch); dotd.appendChild(dPlay); dotd.appendChild(dBtn);
 dotd.appendChild(el("p","small","One fresh joke every morning — this morning on your way to work: tell your boss this one. Come back tomorrow, it's a different one."));
 box.appendChild(dotd);
 
@@ -206,15 +260,19 @@ ALBUMS.forEach(function(a){
  wrap.appendChild(el("p","small",a.tag));
  var row=el("div","shelfrow");
  a.jokes.forEach(function(j,idx){
-  var card=el("button","jkcard"); card.type="button";
-  card.setAttribute("aria-label","Read the joke: "+j.t);
+  var card=el("div","jkcard"); card.setAttribute("role","button"); card.setAttribute("tabindex","0");
+  card.setAttribute("aria-label","Joke: "+j.t+" — press play to hear DD tell it, or tap for the stage");
   var cover=el("div","jkcover",a.icon); cover.style.background=a.grad;
   var body=el("div","jkbody");
   body.appendChild(el("p","jktitle",j.t));
   body.appendChild(el("p","jktease",j.s));
-  body.appendChild(el("span","jkread","▶ READ IT"));
+  var play=el("button","jkplay","▶ PLAY THE JOKE"); play.type="button";
+  play.setAttribute("aria-label","Play the joke out loud in DD's voice: "+j.t);
+  play.addEventListener("click",function(ev){ ev.stopPropagation(); jkPlayClip(a.key,idx,play); });
+  body.appendChild(play);
   card.appendChild(cover); card.appendChild(body);
   card.addEventListener("click",function(){ showJoke(a,idx,true); });
+  card.addEventListener("keydown",function(ev){ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); showJoke(a,idx,true); } });
   row.appendChild(card);
  });
  wrap.appendChild(row);
