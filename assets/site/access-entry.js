@@ -239,3 +239,19 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
+
+/* Jan 1, 2027 — VISIT CITY LOGGER loader. Pulls in the shared visit
+   beacon (/assets/site/visit-log.js) once per page so visits record
+   their city beside GoatCounter. The beacon guards itself against
+   double-firing on pages that load more than one shared file.
+   Fails silent: a blocked or missing beacon changes nothing. */
+(function () {
+  try {
+    if (window.__ddVisitLogLoaded) return;
+    window.__ddVisitLogLoaded = true;
+    var s = document.createElement("script");
+    s.src = "/assets/site/visit-log.js?v=20270101-1";
+    s.async = true;
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();
