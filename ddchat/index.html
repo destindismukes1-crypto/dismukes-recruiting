@@ -1075,6 +1075,28 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
      conversation screen the second bar rides under the top bar,
      so the pill parks under BOTH. Runs inside sync() (every
      second), on resize, and once right now. */
+  /* Jan 1, 2027 — CONVERSATION-BAR FIX (full-audit recheck):
+     the math above parked the pill at the conversation bar's
+     STUCK bottom (sticky top 64 + height 72 = 136), but at
+     rest the bar actually RENDERS lower — measured live at
+     112→184 (it sits in flow below the top bar AND this pill,
+     with the screen's own spacing on top) — so the pill at
+     136→170 crossed its middle and BACK/name/CALL/VIDEO
+     ghosted through. syncTop now measures the bar's real
+     rendered geometry in BOTH states and parks below the
+     lower of them: (a) the stuck bottom (computed sticky
+     top + height), and (b) the rest bottom — the bar's
+     natural document bottom, read two ways (rendered rect +
+     scroll, and the offset chain) while the bar is in
+     natural flow, and latched at the largest value seen so
+     a mid-scroll read can never drop the pill back into the
+     bar. While the page scrolls the bar only ever moves UP
+     from its rest seat toward its stuck seat, so parking
+     under the rest bottom clears it at every scroll
+     position. Main screens are untouched: no conversation
+     bar visible there, the pill still parks at the top
+     bar's measured height. */
+  var cbRestBottom = 0;
   function syncTop() {
     var h = 0;
     var tb = document.querySelector("header.topbar");
@@ -1083,6 +1105,17 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
     if (cb && cb.offsetParent !== null) {
       var ct = parseFloat(window.getComputedStyle(cb).top) || h;
       h = Math.max(h, ct + cb.offsetHeight);
+      var r = cb.getBoundingClientRect();
+      if (r.top > ct + 0.5) {
+        /* the bar is in natural flow (not pinned): where it
+           renders now IS its rest seat — measure its bottom */
+        var docBottom = r.bottom + (window.scrollY || window.pageYOffset || 0);
+        var natTop = 0, n = cb;
+        while (n) { natTop += n.offsetTop || 0; n = n.offsetParent; }
+        docBottom = Math.max(docBottom, natTop + cb.offsetHeight);
+        if (docBottom > cbRestBottom) cbRestBottom = docBottom;
+      }
+      if (cbRestBottom > 0) h = Math.max(h, cbRestBottom);
     }
     if (h > 0) bar.style.top = h + "px";
   }
