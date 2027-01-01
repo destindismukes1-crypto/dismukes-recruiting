@@ -1339,6 +1339,44 @@
        every rescue: only a held song whose note still says
        playing comes back; a deliberate pause is never touched. */
     window.addEventListener("focus", function () { rescue(); });
+    /* FIFTH CUT (§11, Jan 1, 2027): the watchdog, ported from the
+       music door (fourth cut) to every shell page — the games hub
+       above all. §10's rig found the hole by name: coming BACK
+       from DD Job Go to the hub sat silent past the whole watch
+       window, because the hub had the event rescues above but no
+       watchdog, and a back-return can arrive carrying no event
+       the rescues answer and no activation the first play()
+       attempt can spend. Every 2.5 s, while this page is on
+       screen, re-read the note fresh — if the intent still says
+       the song should be sounding, no live foreign tab owns the
+       ride, the note's current track is the native track this
+       page is holding, and the element sits paused, run the same
+       rescue the taps and return events use. It needs no event,
+       no tap and no thaw signal: it is the floor under all the
+       handlers above, so whichever way the phone brings this
+       page back, a held song is retried within one tick — and a
+       retry that lands the moment the browser grants the page
+       any activation at all. The discipline is the claim's own:
+       a deliberate pause lives in the note as playing:false and
+       is never touched; a live foreign owner's ride is never
+       stolen (a yielded page leaves re-adoption to mrArmWatch,
+       exactly as before); a note that has moved on to another
+       track is left to the event rescues and the tap. The
+       YouTube engine stays out — its iframe takes the event
+       rescues above, not a timer (the door's rule). */
+    setInterval(function () {
+      try {
+        if (document.hidden) return;
+        if (!mrState || mrYielded) return;
+        var n = mrPeek();
+        if (!n || !n.playing || mrForeign(n)) return;
+        if (mrIsYt(n.track) || mrPlaying) return;
+        var nt = (n.queue && n.queue.length) ? n.queue[Math.min(Math.max(0, n.qi || 0), n.queue.length - 1)] : n.track;
+        if (!nt || mrIsYt(nt) || !nt.url || !mrState.track || nt.url !== mrState.track.url) return;
+        if (!mrAudio || !mrAudio.paused) return;
+        rescue();
+      } catch (e) {}
+    }, 2500);
     if (mrYielded) mrArmWatch();
     mrBuild();
     mrStart();
