@@ -898,7 +898,7 @@
       '<div class="sw-togfeeds">FEEDS: ' + feeds + '</div>' + body + '</div>';
   }
   function togCT(title, feeds, why, door){
-    return togCard(title, feeds, '<div class="sw-bigval ct">? CAN\'T TELL</div><span class="sw-tileline">' + why + '</span>' + (door || ""));
+    return togCard(title, feeds, '<div class="sw-bigval ct">? CAN\'T TELL</div><div style="opacity:.5">' + vbar(0) + '</div><span class="sw-tileline">' + why + '</span>' + (door || ""));
   }
   function paintTogether(){
     var host = document.querySelector("#scr-senses .swpanel") || document.body;
@@ -977,6 +977,45 @@
       '<div class="sw-togsub">Survival reads built from two senses at once. Each card names its feeds — a dead feed says so, plain, with the one fix.</div>' + cards;
   }
 
+
+  /* ---------- Jan 1, 2027 (owner, 3:23 PM): EVERY SENSE A TOOL
+     YOU CAN SEE. A CAN'T TELL card still wears its instrument —
+     the same dial/gauge, at rest — never an empty box. And the
+     wall's instruments re-read every second in place, so a live
+     sense is SEEN moving between full repaints. ---------- */
+  var REGMAP = {}; REG.forEach(function(r){ REGMAP[r[0]] = r[1]; });
+  function restVis(nm){
+    var inner;
+    if (nm === "HEADING" || nm === "LIGHT COMPASS" || nm === "WALK-THE-LINE" || nm === "HOME ARROW") {
+      inner = '<div class="sw-dial"><div class="sw-dialring"><span class="sw-dn">N</span><span class="sw-de">E</span><span class="sw-ds">S</span><span class="sw-dwest">W</span></div><span class="sw-dpin">▲</span></div>';
+    } else if (nm === "RED LIGHT") {
+      inner = '<div class="sw-swatch" style="background:#5a0d0d"></div>';
+    } else if (nm === "COLOR OF THE DAY") {
+      inner = '<div class="sw-swatch" style="background:#2a332c"></div>';
+    } else {
+      inner = vbar(0);
+    }
+    return '<div style="opacity:.5">' + inner + '</div>';
+  }
+  setInterval(function(){
+    try {
+      document.querySelectorAll(".sw-card[data-nm]").forEach(function(card){
+        var nm = card.getAttribute("data-nm"), fn = REGMAP[nm]; if (!fn) return;
+        var slot = card.querySelector(".sw-vizslot"); if (!slot) return;
+        var res; try { res = fn(); } catch (e) { return; }
+        var want = (res[0] === W) ? tileVis(nm) : restVis(nm);
+        if (slot.getAttribute("data-h") !== want) { slot.innerHTML = want; slot.setAttribute("data-h", want); }
+        if (res[0] === W) {
+          var bv = card.querySelector(".sw-bigval");
+          if (bv && !bv.classList.contains("ct")) {
+            var sv2 = null; try { sv2 = SHORTVAL[nm] ? SHORTVAL[nm]() : null; } catch (e) {}
+            if (sv2 != null && bv.textContent !== sv2) bv.textContent = sv2;
+          }
+        }
+      });
+    } catch (e) {}
+  }, 1000);
+
   function paintCards(){
     var html = "";
     REG.forEach(function(r, ri){
@@ -984,12 +1023,12 @@
       var nm = r[0], working = res[0] === W;
       var sv = null; try { sv = SHORTVAL[nm] ? SHORTVAL[nm]() : null; } catch (e) { sv = null; }
       var kind = working ? "" : startKind(nm, res[1]);
-      html += '<div class="card sw-card sw-face2 sw-tile">' +
+      html += '<div class="card sw-card sw-face2 sw-tile" data-nm="' + nm + '">' +
         '<div class="sw-top"><span class="sw-pic">' + picFor(nm) + '</span><span class="sw-tname">' + nm + '</span>' +
         '<button class="sw-sharebtn sw-tileshare" type="button" data-share-test="' + ri + '">📤</button></div>' +
         (working
-          ? (sv != null ? '<div class="sw-bigval">' + sv + "</div>" : "") + tileVis(nm) + '<span class="sw-tileline">' + res[1] + "</span>"
-          : '<div class="sw-bigval ct">? CAN\'T TELL</div><span class="sw-tileline">' + res[1] + "</span>") +
+          ? (sv != null ? '<div class="sw-bigval">' + sv + "</div>" : "") + '<div class="sw-vizslot">' + tileVis(nm) + "</div>" + '<span class="sw-tileline">' + res[1] + "</span>"
+          : '<div class="sw-bigval ct">? CAN\'T TELL</div><div class="sw-vizslot">' + restVis(nm) + '</div><span class="sw-tileline">' + res[1] + "</span>") +
         startBtn(kind) + (working ? "" : doorFor(nm)) +
         (TEACH[nm] ? '<span class="sw-teach">' + TEACH[nm] + "</span>" : "") +
         "</div>";
