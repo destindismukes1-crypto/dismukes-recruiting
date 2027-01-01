@@ -123,6 +123,11 @@
   .companion { position: absolute; z-index: 4; pointer-events: none; transition: all 1.5s cubic-bezier(.22,.9,.32,1); filter: drop-shadow(0 4px 8px rgba(0,0,0,.7)); }
   #parrotFly { width: 76px; right: 10px; top: 58px; transform: translate(-88vw, -40vh) rotate(10deg); }
   #parrotFly.in { transform: translate(0, 0) rotate(0deg); }
+  #parrotFly img { display: block; width: 100%; height: auto; }
+  #parrotFly img.pPerch { display: none; }
+  #parrotFly.landed img.pFly { display: none; }
+  #parrotFly.landed img.pPerch { display: block; }
+  #jokeParrot img { display: block; width: 100%; height: auto; }
 
   /* ---- THE HAWK FLIES OUTSIDE (Addition #6 cast law) ----
      The hawk never rides in the cabin on the GPS. He flies
@@ -245,18 +250,20 @@
 
   /* ============ THE DOG (Addition #9) ============
      Down on the ground in the camera view, walking with you on
-     walking routes. He is a PHOTO now (buddy-dog.webp — the
-     same brown dog, orange collar, as DD Go Job). A photo
-     can't step its legs, so the whole dog rides the walk bob
-     at a real dog's pace over his own ground shadow. When you
-     stop, the bob stops and he stands and waits — the photo
-     is a standing dog; he stands, he doesn't fold into a sit.
+     walking routes. VIDEO REFERENCE (Jan 1, 2027): he is two
+     looping clips now (animated WebP in the img seat) — a real
+     walk cycle (buddy-dog-walk.webp) and a sitting/waiting clip
+     (buddy-dog-sit.webp), built from real reference video of a
+     real dog walking (REPORT-LOOK.md). The .sit class swaps the
+     clips: a walking route shows the gait, a stop shows the sit.
      On drive routes he stays home: no dog runs at road speed. */
   #dogWalk { display: none; position: fixed; left: 4%; bottom: 23%; width: 142px; z-index: 13; pointer-events: none; }
   #dogWalk.show { display: block; }
   #dogWalk::after { content: ""; position: absolute; left: 5%; right: 5%; bottom: -7px; height: 13px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 68%); }
-  #dogWalk img { filter: drop-shadow(0 10px 10px rgba(0,0,0,.45)); animation: dogBob .95s ease-in-out infinite; }
-  #dogWalk.sit img { animation-play-state: paused; }
+  #dogWalk img { filter: drop-shadow(0 10px 10px rgba(0,0,0,.45)); display: none; }
+  #dogWalk img.dogW { display: block; }
+  #dogWalk.sit img.dogW { display: none; }
+  #dogWalk.sit img.dogS { display: block; }
   @keyframes dogBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.4px); } }
 
   /* ============ COWBOY DD, HYPED (Addition #9) ============
@@ -516,9 +523,13 @@ function playSeq(files){
    and he is never redrawn and called a photo. */
 var HAWK_PHOTO = '<img src="/assets/site/buddy-hawk.webp" alt="" draggable="false" style="width:100%;height:auto;display:block;">';
 var PARROT_PHOTO = '<img src="/assets/site/buddy-parrot.webp" alt="" draggable="false" style="width:100%;height:auto;display:block;">';
+var HAWK_SOAR = '<img src="/assets/site/buddy-hawk-soar.webp" alt="" draggable="false" style="width:100%;height:auto;display:block;">';
+var PARROT_FLY = '<img class="pFly" src="/assets/site/buddy-parrot-flight.webp" alt="" draggable="false">';
+var PARROT_PERCH = '<img class="pPerch" src="/assets/site/buddy-parrot-perch.webp" alt="" draggable="false">';
+var PARROT_TALK = '<img src="/assets/site/buddy-parrot-perch.webp" alt="" draggable="false">';
 $("brandHawk").innerHTML = HAWK_PHOTO;
-$("hawkSky").innerHTML = HAWK_PHOTO;
-$("parrotFly").innerHTML = PARROT_PHOTO;
+$("hawkSky").innerHTML = HAWK_SOAR;
+$("parrotFly").innerHTML = PARROT_FLY + PARROT_PERCH;
 
 /* ============ the camera — the screen itself ============ */
 var mainStream = null;
@@ -1533,6 +1544,7 @@ function recOpenPanel(){
   recReset();
   startRecCam();
   setTimeout(function(){ $("parrotFly").classList.add("in"); }, 60);
+  setTimeout(function(){ $("parrotFly").classList.add("landed"); }, 1750);
   setTimeout(function(){ parrotSay("Parrot here, riding your shoulder. Show the road what's going on.", "rr-parrot-open.mp3"); }, 1750);
   paintCowboy();
   setTimeout(function(){ if (recFacing === "user") maybeAutoInvite(); }, 2100);
@@ -1556,6 +1568,7 @@ function recClosePanel(){
   stopStream(recStream); recStream = null;
   $("recPanel").classList.remove("open");
   $("parrotFly").classList.remove("in");
+  $("parrotFly").classList.remove("landed");
   stopVoiceBits();
   startMainCamera();
 }
@@ -1907,7 +1920,7 @@ var JOKE_FILES = [];
     for (var i = 1; i <= pair[1]; i++) JOKE_FILES.push("/assets/audio/album-" + pair[0] + "-" + (i < 10 ? "0" : "") + i + ".mp3");
   });
 })();
-$("jokeParrot").innerHTML = PARROT_PHOTO;
+$("jokeParrot").innerHTML = PARROT_TALK;
 var jokeIdx = 0;
 try { jokeIdx = parseInt(localStorage.getItem("ddgps-joke-idx") || "0", 10) || 0; } catch (e) {}
 var jokeAudio = null;
@@ -1941,7 +1954,8 @@ $("jokeOff").addEventListener("click", closeJokes);
    stands still and waits with you on the start view. He
    stays home on drive routes — no dog runs at road speed. */
 var DOG_PHOTO = '<img src="/assets/site/buddy-dog.webp" alt="" draggable="false" style="width:100%;height:auto;display:block;">';
-$("dogWalk").innerHTML = DOG_PHOTO;
+var DOG_CLIPS = '<img class="dogW" src="/assets/site/buddy-dog-walk.webp" alt="" draggable="false"><img class="dogS" src="/assets/site/buddy-dog-sit.webp" alt="" draggable="false">';
+$("dogWalk").innerHTML = DOG_CLIPS;
 var dogLastMoveAt = 0, dogLastLat = null, dogLastLon = null;
 function paintDog(){
   var el = $("dogWalk");
