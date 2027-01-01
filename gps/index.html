@@ -149,6 +149,29 @@
   #failText { font-size: 21px; font-weight: bold; line-height: 1.35; margin: 4px 0 14px; }
   #failBtn2 { margin-top: 9px; }
   .leaflet-control-attribution { font-size: 9px !important; }
+
+  /* ============ THE OPENING SCENE — Cowboy DD in the backseat ============
+     DD GPS says hello in person: when the page opens, Cowboy DD
+     pops up in the backseat and delivers the invitation himself,
+     with the home door right there with him. Start/stopped side
+     only — he clears off the second a route starts. */
+  #introScene { display: none; position: fixed; left: 0; right: 0; bottom: 0; height: 54vh; z-index: 55; pointer-events: none; }
+  #introScene.show { display: block; }
+  #introCowboy { position: absolute; left: 50%; bottom: 52px; transform: translateX(-50%); height: 76%; pointer-events: auto; cursor: pointer; filter: drop-shadow(0 8px 16px rgba(0,0,0,.8)); animation: introUp 1.1s cubic-bezier(.22,.9,.32,1); }
+  @keyframes introUp { from { transform: translateX(-50%) translateY(60%); opacity: 0; } to { transform: translateX(-50%) translateY(0); opacity: 1; } }
+  #introBubble { position: absolute; top: 2px; left: 12px; right: 54px; background: rgba(8,20,8,.94); border: 2px solid #FFD21F; color: #fff; border-radius: 12px; font-size: 16.5px; line-height: 1.35; padding: 10px 13px; }
+  #introDoor { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; background: #14532d; color: #fff; border: 2px solid #39FF14; border-radius: 12px; font-size: 17px; font-weight: bold; padding: 12px 18px; text-decoration: none; white-space: nowrap; pointer-events: auto; box-shadow: 0 4px 14px rgba(0,0,0,.65); }
+  #introClose { position: absolute; top: 2px; right: 10px; z-index: 2; background: rgba(0,0,0,.8); color: #fff; border: 2px solid #39FF14; border-radius: 50%; width: 44px; height: 44px; font-size: 18px; pointer-events: auto; }
+
+  /* ============ THE PARROT'S JOKE STAGE (stopped side only) ============ */
+  #jokesBtn { flex: 1; background: rgba(5,10,5,.92); color: #FFD21F; border: 2px solid #FFD21F; border-radius: 12px; font-size: 17px; font-weight: bold; padding: 14px 8px; min-height: 56px; }
+  #jokeStage { position: fixed; left: 10px; bottom: calc(168px + env(safe-area-inset-bottom)); z-index: 55; width: 216px; transform: translateX(-125%); transition: transform 1.2s cubic-bezier(.22,.9,.32,1); text-align: center; }
+  #jokeStage.in { transform: translateX(0); }
+  #jokeParrot { width: 84px; margin: 0 auto; filter: drop-shadow(0 4px 8px rgba(0,0,0,.7)); }
+  #jokeBubble { background: rgba(8,20,8,.94); border: 2px solid #FFD21F; color: #fff; border-radius: 12px; font-size: 15px; line-height: 1.3; padding: 8px 10px; margin-top: 4px; }
+  #jokeBtns { display: flex; gap: 6px; margin-top: 6px; }
+  #jokeNext { flex: 1; background: #14532d; color: #fff; border: 2px solid #39FF14; border-radius: 10px; font-size: 14.5px; font-weight: bold; padding: 10px 6px; min-height: 44px; }
+  #jokeOff { background: #000; color: #fff; border: 2px solid #39FF14; border-radius: 10px; font-size: 15px; padding: 10px 12px; min-height: 44px; }
 </style>
 </head>
 <body>
@@ -208,6 +231,7 @@
   <div class="picklist startOnly" id="nearList" style="background:rgba(6,17,7,.95);"></div>
   <div id="actionRow">
     <button type="button" id="reportBtn">🎥 ROAD REPORT</button>
+    <button type="button" id="jokesBtn" class="startOnly">🤣 JOKES</button>
     <button type="button" id="reportsBtn">🚨 REPORTS</button>
   </div>
   <a id="homeDoor" class="startOnly" href="https://dismukesrecruiting.com">🏠 DISMUKES RECRUITING</a>
@@ -253,6 +277,22 @@
   <p id="failText"></p>
   <button type="button" class="bigbtn orange" id="failBtn"></button>
   <button type="button" class="bigbtn outline" id="failBtn2"></button>
+</div>
+
+<div id="introScene" aria-label="Cowboy DD says hello">
+  <div id="introBubble">"Hey, come see. Come to Dismukes Recruiting — we got something for all y'all. Meanwhile, let the hawk keep y'all safe on y'all's route. Have a nice one."</div>
+  <button type="button" id="introClose" aria-label="Send Cowboy DD off">✕</button>
+  <img id="introCowboy" src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD in the backseat — tap him to hear the invitation again">
+  <a id="introDoor" href="https://dismukesrecruiting.com">🏠 DISMUKES RECRUITING</a>
+</div>
+
+<div id="jokeStage" aria-label="The parrot tells the jokes">
+  <div id="jokeParrot" aria-hidden="true"></div>
+  <div id="jokeBubble">🤣 The parrot tells DD's jokes…</div>
+  <div id="jokeBtns">
+    <button type="button" id="jokeNext">⏭ NEXT JOKE</button>
+    <button type="button" id="jokeOff" aria-label="Send the parrot off">✕</button>
+  </div>
 </div>
 
 <script src="/assets/leaflet/leaflet.js"></script>
@@ -738,6 +778,8 @@ function startGuidance(route, dest){
     totalDist: route.distance || 0
   };
   document.body.classList.add("driving");
+  hideIntro();
+  closeJokes();
   $("promptBar").classList.add("on");
   promptShow("", "You're on your way", "to " + dest.label.split(",").slice(0, 2).join(","));
   $("promptArrowGlyph").textContent = arrowFor(steps[0] && steps[0].st);
@@ -1123,6 +1165,8 @@ function parrotSay(line, clip){
 }
 function recOpenPanel(){
   $("recPanel").classList.add("open");
+  hideIntro();
+  closeJokes();
   /* One camera at a time on most phones: the road camera rests
      while the report camera works, and comes back on close. */
   stopStream(mainStream); mainStream = null;
@@ -1132,20 +1176,14 @@ function recOpenPanel(){
   setTimeout(function(){ $("hawkFly").classList.add("in"); $("parrotFly").classList.add("in"); }, 60);
   setTimeout(function(){ parrotSay("Parrot here, riding your shoulder. Show the road what's going on.", "rr-parrot-open.mp3"); }, 1750);
   paintCowboy();
-  setTimeout(function(){
-    if (recFacing === "user" && !cowboySaid) {
-      cowboySaid = true;
-      try { sessionStorage.setItem("ddgps-cowboy-said", "1"); } catch (e) {}
-      playClip("rr-cowboy-invite.mp3");
-    }
-  }, 2100);
+  setTimeout(function(){ if (recFacing === "user") maybeAutoInvite(); }, 2100);
 }
 function paintCowboy(){
   var front = recFacing === "user";
   $("cowboySeat").classList.toggle("show", front);
   $("cowboyDoor").classList.toggle("show", front);
 }
-$("cowboySeat").addEventListener("click", function(){ playClip("rr-cowboy-invite.mp3"); });
+$("cowboySeat").addEventListener("click", function(){ playInvite(); });
 function startRecCam(){
   stopStream(recStream); recStream = null;
   startCam($("recView"), recFacing).then(function(s){ recStream = s; $("recStatus").textContent = ""; })
@@ -1221,11 +1259,7 @@ $("flipBtn").addEventListener("click", function(){
   if (recBlob) { recReset(); }
   startRecCam();
   paintCowboy();
-  if (recFacing === "user" && !cowboySaid) {
-    cowboySaid = true;
-    try { sessionStorage.setItem("ddgps-cowboy-said", "1"); } catch (e) {}
-    setTimeout(function(){ playClip("rr-cowboy-invite.mp3"); }, 700);
-  }
+  if (recFacing === "user") setTimeout(maybeAutoInvite, 700);
 });
 $("kindRow").addEventListener("click", function(e){
   var b = e.target.closest ? e.target.closest("[data-kind]") : null;
@@ -1312,6 +1346,93 @@ $("recPost").addEventListener("click", function(){
   if (rrSession) go();
   else c.auth.getSession().then(function(s){ rrSession = (s && s.data && s.data.session) || null; go(); }).catch(go);
 });
+
+/* ============ COWBOY DD'S INVITATION — one voice, two scenes ============
+   The line is his (Addition #4's exact script), recorded in the
+   house voice. It auto-plays ONCE per session — at whichever
+   scene reaches you first, the opening backseat or the front
+   camera — and a tap on Cowboy DD himself always replays it.
+   If the browser holds the sound until a first touch, the first
+   touch anywhere delivers it. */
+var inviteAudio = null;
+function playInvite(){
+  return new Promise(function(res){
+    if (!soundOn) return res(false);
+    if (inviteAudio) { try { inviteAudio.pause(); } catch (e) {} }
+    var a = new Audio(VOICE + "rr-cowboy-invite.mp3");
+    inviteAudio = a;
+    var settled = false;
+    var ok = function(){ if (!settled) { settled = true; res(true); } };
+    var no = function(){ if (!settled) { settled = true; res(false); } };
+    a.addEventListener("playing", ok);
+    a.addEventListener("error", no);
+    setTimeout(no, 1200);
+    var p = a.play(); if (p && p.catch) p.catch(no);
+  });
+}
+var inviteArmed = false;
+function armInviteOnTap(){
+  if (inviteArmed || cowboySaid) return;
+  inviteArmed = true;
+  document.addEventListener("pointerdown", function h(){
+    document.removeEventListener("pointerdown", h);
+    inviteArmed = false;
+    maybeAutoInvite();
+  });
+}
+function maybeAutoInvite(){
+  if (cowboySaid) return;
+  playInvite().then(function(started){
+    if (started) { cowboySaid = true; try { sessionStorage.setItem("ddgps-cowboy-said", "1"); } catch (e) {} }
+    else armInviteOnTap();
+  });
+}
+
+/* ============ THE OPENING SCENE ============ */
+function showIntro(){ $("introScene").classList.add("show"); }
+function hideIntro(){ $("introScene").classList.remove("show"); }
+$("introClose").addEventListener("click", hideIntro);
+$("introCowboy").addEventListener("click", function(){ playInvite(); });
+showIntro();
+maybeAutoInvite();
+setTimeout(function(){ hideIntro(); }, 30000);
+
+/* ============ THE PARROT'S JOKES — DD's own clips, parrot tells them ============
+   The 45 voiced jokes from the music room's shelves — the same
+   audio files, no re-recording. The parrot flies in on the
+   stopped side only, tells one out loud, and NEXT steps through.
+   The driving prompt never shares the screen with a joke. */
+var JOKE_FILES = [];
+(function(){
+  [["yomama", 14], ["jobsite", 18], ["daddy", 13]].forEach(function(pair){
+    for (var i = 1; i <= pair[1]; i++) JOKE_FILES.push("/assets/audio/album-" + pair[0] + "-" + (i < 10 ? "0" : "") + i + ".mp3");
+  });
+})();
+$("jokeParrot").innerHTML = PARROT_SVG;
+var jokeIdx = 0;
+try { jokeIdx = parseInt(localStorage.getItem("ddgps-joke-idx") || "0", 10) || 0; } catch (e) {}
+var jokeAudio = null;
+function jokePlay(){
+  if (jokeAudio) { try { jokeAudio.pause(); } catch (e) {} jokeAudio = null; }
+  var n = (jokeIdx % JOKE_FILES.length) + 1;
+  if (!soundOn) { $("jokeBubble").textContent = "🔇 Sound is off — tap 🔊 SOUND ON up top and the parrot will tell it out loud."; return; }
+  $("jokeBubble").textContent = "🤣 Joke " + n + " of " + JOKE_FILES.length + " — the parrot's telling it…";
+  jokeAudio = new Audio(JOKE_FILES[jokeIdx % JOKE_FILES.length]);
+  var p = jokeAudio.play(); if (p && p.catch) p.catch(function(){});
+  jokeIdx++;
+  try { localStorage.setItem("ddgps-joke-idx", String(jokeIdx)); } catch (e) {}
+}
+function openJokes(){
+  $("jokeStage").classList.add("in");
+  jokePlay();
+}
+function closeJokes(){
+  $("jokeStage").classList.remove("in");
+  if (jokeAudio) { try { jokeAudio.pause(); } catch (e) {} jokeAudio = null; }
+}
+$("jokesBtn").addEventListener("click", openJokes);
+$("jokeNext").addEventListener("click", jokePlay);
+$("jokeOff").addEventListener("click", closeJokes);
 
 /* ============ open the doors ============ */
 startMainCamera();
