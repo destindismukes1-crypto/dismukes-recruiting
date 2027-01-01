@@ -162,6 +162,16 @@
   #camStage { margin:8px 0 2px; }
   #camDoorBtn { width:100%; margin:8px 0 4px; }
   #camDoorWait { text-align:center; margin:8px 0 2px; }
+  /* ---- terms card (owner order, Jan 1 2027): PLAY opens this card
+     first; the ACCEPT tap is the gesture that starts the camera, full
+     screen and the hunt. Decline closes it and nothing starts. ---- */
+  #termsCard { position:fixed; inset:0; z-index:100000; display:none; align-items:center; justify-content:center; background:rgba(2,8,4,.85); padding:18px; }
+  #termsCard.open { display:flex; }
+  #termsCard .tc-in { background:#0a0f0a; border:3px solid #39FF14; border-radius:16px; max-width:430px; width:100%; padding:20px 18px; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.8); }
+  #termsCard h2 { margin:2px 0 10px; }
+  #termsCard p { line-height:1.5; margin:8px 0; text-align:left; }
+  #termsAccept { width:100%; margin-top:12px; }
+  #termsDecline { width:100%; margin-top:10px; }
   /* ---- fix 3: the camera is the WHOLE screen (owner, Dec 31: "the whole
      camera. Not a little piece.") — when the camera opens, the world view
      leaves the page and fills the phone edge to edge; the game's own
@@ -329,7 +339,17 @@
   <div id="camStage">
     <div id="camPreNote" style="display:none"></div>
     <button type="button" class="bigbtn" id="camDoorBtn" style="display:none">📷 TAP — GO IN THE CAMERA</button>
-    <p class="status" id="camDoorWait">📷 Opening your camera…</p>
+    <p class="status" id="camDoorWait" style="display:none">📷 Opening your camera…</p>
+  </div>
+  <div id="termsCard" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
+    <div class="tc-in">
+      <h2 id="termsTitle">🦅 BEFORE YOU HUNT</h2>
+      <p>DD Job Go plays through your <strong>camera</strong> — you walk in the real world and hunt on your phone.</p>
+      <p>Your camera picture stays on this phone. The game does <strong>not</strong> record it and does <strong>not</strong> send it anywhere.</p>
+      <p>The game also uses your <strong>location</strong> to find the hunt near you.</p>
+      <button type="button" class="bigbtn" id="termsAccept">✅ I ACCEPT — START THE HUNT</button>
+      <button type="button" class="bigbtn outline" id="termsDecline">Not now</button>
+    </div>
   </div>
   <div id="huntMapBox" style="display:none">
     <div id="worldView">
@@ -371,7 +391,7 @@
 
   <div class="card">
     <h2>🥾 Start the hunt</h2>
-    <p>The camera opens first — <strong>you hunt through your camera</strong>. Tap START, allow location, and walk: the world in front of you is the game screen, the blue line on the ground points your way, DD rides with you, and the little map in the corner keeps the wide view.</p>
+    <p>The camera opens first — <strong>you hunt through your camera</strong>. Tap START, accept the terms card, allow location, and walk: the world in front of you is the game screen, the blue line on the ground points your way, DD rides with you, and the little map in the corner keeps the wide view.</p>
     <button type="button" class="bigbtn" id="startBtn">🦅 START THE HUNT</button>
     <div class="btnrow">
       <button type="button" class="bigbtn outline" id="soundBtn">🔊 SOUND: ON</button>
@@ -1162,6 +1182,10 @@
     ddSay(CAM_SAYS[kind] || CAM_SAYS.error);
   }
   /* ---- camera-first: the load flow ------------------------------------
+     RETIRED Jan 1, 2027 (owner order): the terms card replaced this
+     load flow — nothing asks for the camera before the player accepts
+     the terms (see openTermsCard). Kept only as a backstop/history;
+     cameraOnLoad is no longer called at load.
      Opening the game asks for the camera right away. Already granted →
      the stream opens on load and the player lands straight in the camera
      (and if location is already granted too, the hunt starts itself).
@@ -1793,7 +1817,33 @@
     setStatus("The hunt is asleep. Your Roost, Eggs, your Hawk and your Trail are saved on this phone.");
     ddSay("Hunt's resting. Everything you found is saved right here.");
   }
-  $("startBtn").addEventListener("click", startHunt);
+  /* ---- terms card: the door in (owner order, Jan 1 2027 ~5:50 AM) ----
+     PLAY no longer starts anything on its own. PLAY opens the terms
+     card; the ACCEPT tap is the one gesture that starts everything —
+     camera, full screen, DD's hunt-start clip — all inside startHunt.
+     Decline closes the card and nothing starts: no camera ask has
+     fired, no error, no loop. The old load-time camera ask
+     (cameraOnLoad) is retired below: nothing asks for the camera
+     before the player has accepted the terms. */
+  function openTermsCard() {
+    if (hunting) return;
+    var c = $("termsCard"); if (c) c.classList.add("open");
+  }
+  function closeTermsCard() {
+    var c = $("termsCard"); if (c) c.classList.remove("open");
+  }
+  function acceptTerms() {
+    closeTermsCard();
+    if (window.DDFullscreen && DDFullscreen.engage) { try { DDFullscreen.engage("portrait"); } catch (e) {} }
+    startHunt();
+  }
+  function declineTerms() {
+    closeTermsCard();
+    setStatus("No problem — the hunt's asleep. Tap START when you're ready.");
+  }
+  $("startBtn").addEventListener("click", openTermsCard);
+  $("termsAccept").addEventListener("click", acceptTerms);
+  $("termsDecline").addEventListener("click", declineTerms);
   $("camDoorBtn").addEventListener("click", camDoorTap);
   $("camExitBtn").addEventListener("click", exitCamFull);
   $("camFullBtn").addEventListener("click", enterCamFull);
@@ -1810,21 +1860,24 @@
   });
 
   renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();
-  cameraOnLoad();
+  /* Terms-card flow (owner order, Jan 1 2027): NO camera ask on load.
+     The terms card is the door in — see openTermsCard above. The start
+     screen just sits quiet: no door button, no "opening" line. */
+  camDoorWait(false); camDoorBtn(false);
 })();
 </script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});</script>
 <!-- NO access-entry.js on this page (owner ruling, Jan 1 2027): Job Go
-     runs its OWN permission flow — camera already granted means the
-     drop opens in silence, and the only ask ever fired here is the
-     browser's own camera prompt at the moment of use. The site-wide
-     entry asker ALSO asked mic, location and notifications on this
-     page's entry (and again on the first tap) even with the camera
-     already granted — exactly the re-asking the owner banned ("it
-     should already have the permission from the phone"). The game's
-     own point-of-use asks stay as the backstop. Do not re-add it. -->
+     runs its OWN flow — the terms card is the door in (owner order,
+     Jan 1 2027 ~5:50 AM): PLAY opens the card, and the ACCEPT tap is
+     the gesture that starts the camera, full screen and the hunt. The
+     browser's own camera prompt may still follow that tap — that one
+     is the browser's. Nothing asks for the camera on page load. The
+     site-wide entry asker ALSO asked mic, location and notifications
+     on this page's entry (and again on the first tap) — exactly the
+     re-asking the owner banned. Do not re-add it. -->
 <!-- dd-fullscreen:v1 -->
 <script src="../assets/dd-fullscreen.js?v=2027010101"></script>
-<script>window.DDFullscreen&&DDFullscreen.init({"orientation": "portrait", "buttons": ["#startBtn"]});</script>
+<script>window.DDFullscreen&&DDFullscreen.init({"orientation": "portrait", "buttons": ["#startBtn", "#termsAccept"]});</script>
 </body>
 </html>
