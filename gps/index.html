@@ -686,25 +686,18 @@ function playClip(file){
     var done = false;
     var finish = function(){ if (!done) { done = true; res(); } };
     a.addEventListener("ended", finish);
-    a.addEventListener("error", finish);           /* clip missing → degrade to phone voice, never hang */
+    a.addEventListener("error", finish);           /* clip missing → degrade to silence, never hang */
     setTimeout(finish, 5000);
     var p = a.play(); if (p && p.catch) p.catch(finish);
   });
 }
 function sayPhone(text){
-  return new Promise(function(res){
-    if (navMuted || !("speechSynthesis" in window) || !text) return res();
-    var done = false;
-    var finish = function(){ if (!done) { done = true; res(); } };
-    lastSpeechAt = Date.now();
-    try {
-      var u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.0;
-      u.onend = finish; u.onerror = finish;
-      setTimeout(finish, 6000);
-      speechSynthesis.speak(u);
-    } catch (e) { finish(); }
-  });
+  /* Dec 31 (owner order): the phone's built-in robot voice is ripped
+     out of this whole site — DD's recorded clips are the only voice.
+     The street name used to be read by the robot voice; now that part
+     is silent (the name still shows on the nav banner), and DD's
+     clips still speak every fixed word around it. Never a fake. */
+  return Promise.resolve();
 }
 function playSeq(items){
   var chain = Promise.resolve();
@@ -714,7 +707,8 @@ function playSeq(items){
   return chain;
 }
 /* Build the spoken plan for one OSRM step. Fixed words = DD clips;
-   ONLY the street name goes to the phone's built-in voice. */
+   the street name rides along in the plan but stays silent since
+   Dec 31 — DD's voice is the only voice (see sayPhone). */
 function stepVoice(st, distClip){
   var name = (st.name && st.name !== "-") ? st.name : "";
   var mod = (st.maneuver && st.maneuver.modifier) || "";
@@ -955,7 +949,6 @@ function endNav(){
   document.body.classList.remove("navon");
   $("recenterChip").classList.remove("show");
   $("markerPanel").style.display = "none";
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
   $("navbanner").style.display = "none";
   setTimeout(function(){ try { map.invalidateSize(); } catch (e) {} }, 80);
 }
@@ -976,7 +969,6 @@ $("recenterChip").addEventListener("click", function(){
 $("muteBtn").addEventListener("click", function(){
   navMuted = !navMuted;
   this.textContent = navMuted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
-  if (navMuted && "speechSynthesis" in window) speechSynthesis.cancel();
 });
 
 /* ============ Phase 2 — by name, jokes, and Cowboy DD himself ============

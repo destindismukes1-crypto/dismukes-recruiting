@@ -342,34 +342,16 @@
     document.getElementById("mbResults").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  /* ---------- read the matches to me (man's voice only, same rule as the house) ---------- */
-  function manVoice() {
-    if (!window.speechSynthesis) return null;
-    var vs = speechSynthesis.getVoices() || [];
-    var male = /\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
-    var en = vs.filter(function (x) { return /^en/i.test(x.lang || ""); });
-    return en.filter(function (x) { return male.test(x.name || ""); })[0] || null;
-  }
+  /* ---------- read the matches to me ----------
+     Dec 31 (owner order): the phone's robot voice is ripped out of
+     this whole site — DD's voice is the only voice. He has not
+     recorded the matches, and no clip can read a fresh match list,
+     so the matches stay in words. The button stays honest. */
   var readStop = document.getElementById("mbReadStop");
-  readStop.addEventListener("click", function () { if (window.speechSynthesis) speechSynthesis.cancel(); sayM("Stopped."); readStop.hidden = true; });
+  readStop.addEventListener("click", function () { sayM("Stopped."); readStop.hidden = true; });
   document.getElementById("mbRead").addEventListener("click", function () {
-    if (!window.speechSynthesis) { sayM("This phone browser cannot read out loud.", true); return; }
-    var voice = manVoice();
-    if (!voice) { sayM("No man's voice found on this phone yet, so I will not use the wrong voice. Add a man's English voice in your phone speech settings, then tap again.", true); return; }
-    var list = currentMatches();
-    var text = matchSentence(list);
-    list.forEach(function (p) {
-      text += " " + p.display_name + ". " + (p.trade || "") + ". " + (p.place || "") + (p.years != null && p.years !== "" ? ". " + p.years + " years." : ".") + (p.resume_on_file ? " Resume on file." : "");
-    });
-    var u = new SpeechSynthesisUtterance(text);
-    u.voice = voice; u.lang = voice.lang; u.rate = 1;
-    u.onend = function () { sayM("Done reading."); readStop.hidden = true; };
-    u.onerror = function () { sayM("The reading stopped. Tap READ THE MATCHES again.", true); readStop.hidden = true; };
-    speechSynthesis.cancel(); readStop.hidden = false;
-    sayM("Reading in " + voice.name + " — tap STOP READING any time.");
-    speechSynthesis.speak(u);
+    sayM("DD's voice is the only voice on this site, and he hasn't recorded the matches — so the matches stay in words for now.");
   });
-  if (window.speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = function () {};
 
   /* ---------- company picks: the crew-order inbox behind the key ----------
      Dec 29, 2026 (Destin): a company's pick — trade, how many, where,

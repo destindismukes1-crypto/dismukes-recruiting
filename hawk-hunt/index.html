@@ -758,7 +758,12 @@
   var state = HH.loadState(store);
 
   /* ---- DD's voice ---- */
-  var voiceOn = true, clipAudio = null, speaking = null;
+  /* Dec 31 (owner order): DD's recorded clips are the ONLY voice in
+     this game. The phone's built-in robot voice that used to read the
+     bubble text out loud is ripped out — the words still show in DD's
+     bubble, and lines with a recorded clip still play DD's voice
+     through playClip. Lines with no clip stay silent, never faked. */
+  var voiceOn = true, clipAudio = null;
   function playClip(file) {
     if (!voiceOn || !file) return;
     try {
@@ -770,20 +775,7 @@
   function ddSay(text) {
     var b = $("ddBubble");
     if (b) b.textContent = text;
-    if (!voiceOn || !("speechSynthesis" in window)) return;
-    try {
-      if (speaking) speechSynthesis.cancel();
-      var u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.02; u.pitch = 0.82;
-      var vs = speechSynthesis.getVoices();
-      for (var i = 0; i < vs.length; i++) {
-        if (/en[-_]US/i.test(vs[i].lang) && /male|david|daniel|guy|christopher/i.test(vs[i].name)) { u.voice = vs[i]; break; }
-      }
-      speaking = u;
-      speechSynthesis.speak(u);
-    } catch (e) {}
   }
-  if ("speechSynthesis" in window) { try { speechSynthesis.getVoices(); } catch (e) {} }
 
   function persist() { HH.saveState(store, state); renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail(); renderParty(); }
   function setStatus(t) { $("huntStatus").textContent = t; }
@@ -1718,7 +1710,7 @@
   $("soundBtn").addEventListener("click", function () {
     voiceOn = !voiceOn;
     this.textContent = voiceOn ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
-    if (!voiceOn) { if (clipAudio) clipAudio.pause(); if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+    if (!voiceOn) { if (clipAudio) clipAudio.pause(); }
   });
 
   renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();

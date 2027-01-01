@@ -9636,12 +9636,13 @@ function ddLightOverlay(){
  document.body.appendChild(ov);
  el("lsBack").onclick=function(){ddLightDismiss();};
  el("lsRead").onclick=function(){
-  var st=el("lsMean");
-  if(!window.speechSynthesis){st.textContent=DD_LIGHT_MEAN[ov.dataset.color||"green"]+" — this phone browser cannot read out loud.";return;}
-  var voice=ddManVoice();
-  if(!voice){el("lsWords").textContent="No man's voice found on this phone yet, so I will not use the wrong voice. The light says: "+DD_LIGHT_MEAN[ov.dataset.color||"green"];return;}
-  var u=new SpeechSynthesisUtterance((DD_LIGHT_MEAN[ov.dataset.color||"green"]+" "+(ov.dataset.words||"")).trim());
-  u.voice=voice;u.lang=voice.lang;u.rate=1;speechSynthesis.cancel();speechSynthesis.speak(u);};
+  /* Dec 31 (owner order): the phone's robot voice is ripped out of
+     this site — DD's voice is the only voice here, and he has not
+     recorded the lights yet, so the light stays in words. */
+  var words=(ov.dataset.words||"").trim();
+  var w=el("lsWords");
+  w.textContent="DD's voice is the only voice on this site, and he hasn't recorded the lights yet — so this one stays in words. The light says: "+DD_LIGHT_MEAN[ov.dataset.color||"green"]+(words?" "+words:"");
+  w.style.display="";};
  return ov;}
 var ddLightCurrent=null;
 function ddLightShow(sig){
@@ -9657,7 +9658,6 @@ function ddLightShow(sig){
 async function ddLightDismiss(){
  var ov=el("lightOverlay");if(!ov)return;
  ov.hidden=true;document.body.style.overflow="";
- if(window.speechSynthesis)try{speechSynthesis.cancel();}catch(e){}
  var sig=ddLightCurrent;ddLightCurrent=null;ddLightBusy=false;
  if(sig&&user){try{await db.rpc("light_signal_mark_seen",{p_signal:sig.signal_id});}catch(e){}}
  ddLightCheck();}
@@ -9777,28 +9777,13 @@ el("pdGo").onclick=function(){
  function m(x){return "$"+x.toFixed(2);}
  el("pdOut").textContent="Per diem total: "+m(total)+" · Room: "+m(room)+" · Food: "+m(food)+" · Travel: "+m(tr)+" · "+(keep>=0?"You keep about "+m(keep)+".":"That runs "+m(-keep)+" short — the room and food eat the per diem.");};
 var ddReadOn=false;
-function ddManVoice(){if(!window.speechSynthesis)return null;
- var vs=speechSynthesis.getVoices()||[];
- var male=/\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
- var en=vs.filter(function(x){return /^en/i.test(x.lang||"");});
- return en.filter(function(x){return male.test(x.name||"");})[0]||null;}
-el("readStop").onclick=function(){ddReadOn=false;if(window.speechSynthesis)speechSynthesis.cancel();el("readStatus").textContent="Stopped.";};
+/* Dec 31 (owner order): the phone's robot voice is ripped out of this
+   site — DD's voice is the only voice here. He has not recorded the
+   feed, and no clip can read words members just wrote, so the feed
+   stays in words. The buttons stay honest about that. */
+el("readStop").onclick=function(){ddReadOn=false;el("readStatus").textContent="Stopped.";};
 el("readGo").onclick=function(){
- var st=el("readStatus");
- if(!window.speechSynthesis){st.textContent="This phone browser cannot read out loud.";return;}
- var voice=ddManVoice();
- if(!voice){st.textContent="No man's voice found on this phone yet, so I will not use the wrong voice. Add a man's English voice in your phone speech settings, then tap again.";return;}
- var parts=[];
- [].forEach.call(document.querySelectorAll("#storiesRow .story-name"),function(x){parts.push(x.textContent);});
- var feed=el("feedList")||el("feedCard");
- var text=("DD Trade Network. Stories: "+parts.join(", ")+". Feed. "+(feed?feed.innerText:"")).replace(/\s+/g," ").slice(0,6000);
- speechSynthesis.cancel();ddReadOn=true;
- var u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;u.rate=1;
- u.onend=function(){if(ddReadOn)st.textContent="Done reading.";ddReadOn=false;};
- u.onerror=function(){st.textContent="The reading stopped. Tap READ THE FEED TO ME again.";ddReadOn=false;};
- st.textContent="Reading in "+voice.name+" — tap STOP READING any time.";
- speechSynthesis.speak(u);};
-if(window.speechSynthesis&&speechSynthesis.onvoiceschanged!==undefined)speechSynthesis.onvoiceschanged=function(){};
+ el("readStatus").textContent="DD's voice is the only voice on this site, and he hasn't recorded the feed — so the feed stays in words for now.";};
 /* Local Before/After slider: object URLs only, never uploaded. */
 (function(){var urls={before:"",after:""};
 function say(m){el("baSliderStatus").textContent=m;}

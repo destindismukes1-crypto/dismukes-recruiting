@@ -263,30 +263,17 @@
     note.textContent = files.length ? files.length + " page(s) on this phone, for your own eyes while you answer. Nothing was uploaded." : "";
   });
 
-  /* ---------- read it to me (man's voice only, same rule as the network) ---------- */
-  function manVoice() {
-    if (!window.speechSynthesis) return null;
-    var vs = speechSynthesis.getVoices() || [];
-    var male = /\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
-    var en = vs.filter(function (x) { return /^en/i.test(x.lang || ""); });
-    return en.filter(function (x) { return male.test(x.name || ""); })[0] || null;
-  }
+  /* ---------- read it to me ----------
+     Dec 31 (owner order): the phone's robot voice is ripped out of
+     this whole site — DD's voice is the only voice. He has not
+     recorded the Looker, and no clip can read a fresh look, so the
+     look stays in words. The button stays honest about that. */
   var readStatus = document.getElementById("dlReadStatus"), readStop = document.getElementById("dlReadStop");
-  readStop.addEventListener("click", function () { if (window.speechSynthesis) speechSynthesis.cancel(); readStatus.textContent = "Stopped."; readStop.hidden = true; });
+  readStop.addEventListener("click", function () { readStatus.textContent = "Stopped."; readStop.hidden = true; });
   document.getElementById("dlRead").addEventListener("click", function () {
-    if (!window.speechSynthesis) { readStatus.textContent = "This phone browser cannot read out loud."; return; }
-    var voice = manVoice();
-    if (!voice) { readStatus.textContent = "No man's voice found on this phone yet, so I will not use the wrong voice. Add a man's English voice in your phone speech settings, then tap again."; return; }
     if (!Object.keys(answers).length) { readStatus.textContent = "Answer a few questions first — then the Looker has something to read."; return; }
-    var u = new SpeechSynthesisUtterance(lookText().replace(/\n+/g, ". "));
-    u.voice = voice; u.lang = voice.lang; u.rate = 1;
-    u.onend = function () { readStatus.textContent = "Done reading."; readStop.hidden = true; };
-    u.onerror = function () { readStatus.textContent = "The reading stopped. Tap READ IT TO ME again."; readStop.hidden = true; };
-    speechSynthesis.cancel(); readStop.hidden = false;
-    readStatus.textContent = "Reading in " + voice.name + " — tap STOP READING any time.";
-    speechSynthesis.speak(u);
+    readStatus.textContent = "DD's voice is the only voice on this site, and he hasn't recorded the Looker — so the look stays in words for now.";
   });
-  if (window.speechSynthesis && speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = function () {};
 
   /* ---------- send to Destin (Formspree road — answers only, never the photo) ---------- */
   document.getElementById("dlSend").addEventListener("click", function () {

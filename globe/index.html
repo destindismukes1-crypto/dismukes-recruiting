@@ -3524,19 +3524,13 @@ var PANEL_LABEL="MORE ABOUT THESE LOOKS";
 $("barLayers").textContent="\u24D8 MORE";
 $("barLayers").setAttribute("aria-label","More about these looks — open the looks detail panel");
 $("panelTitle").textContent=PANEL_LABEL;
-/* Dec 24, 2026 fix run (Destin's standing order): MAN'S VOICE ONLY —
-   the same strict picker the network uses. If no man's voice can be
-   named on this device, the line stays TEXT ONLY (every spoken line is
-   also shown on screen) — never a default or female fallback. The old
-   pickers spoke with the browser default whenever the voice list was
-   still empty; that hole is closed here. */
-function ddMaleVoice(){
-  if(!window.speechSynthesis) return null;
-  var vs=window.speechSynthesis.getVoices()||[];
-  var male=/\b(david|daniel|james|john|mike|michael|mark|paul|george|ryan|brian|eric|christopher|guy|andrew|thomas|fred|alex|aaron|arthur|gordon|male|man)\b/i;
-  var en=vs.filter(function(x){return /^en/i.test(x.lang||"");});
-  return en.filter(function(x){return male.test(x.name||"");})[0]||null;
-}
+/* Dec 31, 2026 (owner order): the phone's built-in robot voice is
+   ripped out of this whole site — DD's recorded voice is the only
+   voice. This page's spoken lines were the phone's robot voice, so
+   they are silent now: every line still shows on screen as text,
+   exactly as it always did alongside the speech, and the speech
+   queue below still runs — it just speaks nothing. The Dec 24
+   man's-voice picker is gone with the robot voice it picked from. */
 /* Dec 24, 2026 (Destin, absolute, live call): "I want the
    song when you play it don't stop when you hit a fucking
    shooting star or nothing. That bitch keeps playing."
@@ -3591,18 +3585,11 @@ window.__ddWorldTest={
   endSong:function(){ songState="idle"; paintSongBtn(); pumpSpeech(); }
 };
 function doSpeakLine(text, done){
-  try{
-    if(!("speechSynthesis" in window)){ if(done)done(); return; }
-    signSpeaking=false;   /* slot 86: any other spoken line takes the voice — the sign satellite's reading is over */
-    var voice=ddMaleVoice();
-    if(!voice){ if(done)done(); return; }   /* man's voice only — no match, no voice; the words stay on screen */
-    var u=new SpeechSynthesisUtterance(text);
-    u.voice=voice; u.lang=voice.lang;
-    if(done){ u.onend=done; u.onerror=done; }
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
-  }catch(e){ if(done)done(); }
+  /* silent since Dec 31 — DD's voice only on this site, and this
+     page has no DD clips; the words stay on screen */
+  signSpeaking=false;
+  if(done)done();
 }
-if("speechSynthesis" in window){ try{ window.speechSynthesis.getVoices(); }catch(e){} }
 /* ================= SLOT 86: THE IN-PLACE RULE =================
    Destin, frustrated: "When you click MORE, when you click the
    stuff for the planet, it straights you off to other stuff. It
@@ -4613,24 +4600,15 @@ function speakSignInfo(text){
   queueSpeech({kind:"sign", text:text});
 }
 function doSpeakSign(text, done){
-  try{
-    if(!("speechSynthesis" in window)){ if(done)done(); return; }
-    var u=new SpeechSynthesisUtterance(text);
-    var voice=ddMaleVoice();
-    if(!voice){ if(done)done(); return; }   /* man's voice only — never a default/female fallback; the telling stays on screen */
-    u.voice=voice; u.lang=voice.lang;
-    window.speechSynthesis.cancel();
-    if(panelSpeaking){ panelSpeaking=false; var pb=$("panelSpeak"); if(pb) pb.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; }
-    signSpeaking=true;
-    u.onend=function(){ signSpeaking=false; paintSignSat(); armSignCardFade(8000); if(done)done(); };
-    u.onerror=function(){ signSpeaking=false; paintSignSat(); if(done)done(); };
-    window.speechSynthesis.speak(u);
-    paintSignSat();
-  }catch(e){ signSpeaking=false; if(done)done(); }
+  /* silent since Dec 31 — DD's voice only on this site; the telling
+     stays on the sign card on screen */
+  if(panelSpeaking){ panelSpeaking=false; var pb=$("panelSpeak"); if(pb) pb.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; }
+  signSpeaking=false;
+  armSignCardFade(8000);
+  if(done)done();
 }
 function stopSignSpeech(){
   speechQ=speechQ.filter(function(it){ return it.kind!=="sign"; });   /* a stopped telling leaves the queue too */
-  try{ window.speechSynthesis.cancel(); }catch(e){}
   signSpeaking=false; paintSignSat();
   if(speechGuard){ clearTimeout(speechGuard); speechGuard=null; }
   speechBusy=false; pumpSpeech();
@@ -4902,26 +4880,16 @@ function speakLong(text,btn){
   queueSpeech({kind:"long", text:text, btn:btn});
 }
 function doSpeakLong(text,btn,done){
-  try{
-    if(!("speechSynthesis" in window)){ if(done)done(); return; }
-    var voice=ddMaleVoice();
-    if(!voice){ if(done)done(); return; }   /* man's voice only — never a default/female fallback; the panel stays on screen */
-    signSpeaking=false;   /* slot 86: the panel speaker takes the voice — the sign reading is over */
-    window.speechSynthesis.cancel();
-    var chunks=[], rest=text;
-    while(rest.length>260){ var cut=rest.lastIndexOf(".",260); if(cut<80) cut=260; chunks.push(rest.slice(0,cut+1)); rest=rest.slice(cut+1).trim(); }
-    if(rest) chunks.push(rest);
-    panelSpeaking=true; if(btn) btn.textContent="■ STOP READING";
-    chunks.forEach(function(c,idx){
-      var u=new SpeechSynthesisUtterance(c); if(voice) u.voice=voice;
-      if(idx===chunks.length-1) u.onend=function(){ panelSpeaking=false; if(btn) btn.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; if(done)done(); };
-      window.speechSynthesis.speak(u);
-    });
-    if(!chunks.length && done) done();
-  }catch(e){ panelSpeaking=false; if(done)done(); }
+  /* silent since Dec 31 — DD's voice only on this site, and no DD
+     clip can read a whole panel; the panel stays on screen, and
+     the button says so plain instead of pretending to read */
+  signSpeaking=false;
+  panelSpeaking=false;
+  if(btn){ btn.textContent="DD'S VOICE ONLY — THE PANEL STAYS IN WORDS"; setTimeout(function(){ btn.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; },2600); }
+  if(done)done();
 }
 $("panelSpeak").onclick=function(){
-  if(panelSpeaking){ try{ window.speechSynthesis.cancel(); }catch(e){} panelSpeaking=false; this.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; speechQ=speechQ.filter(function(it){ return it.kind!=="long"; }); if(speechGuard){ clearTimeout(speechGuard); speechGuard=null; } speechBusy=false; pumpSpeech(); return; }
+  if(panelSpeaking){ panelSpeaking=false; this.textContent="🔊 SPEAKER — READ THIS PANEL TO ME"; speechQ=speechQ.filter(function(it){ return it.kind!=="long"; }); if(speechGuard){ clearTimeout(speechGuard); speechGuard=null; } speechBusy=false; pumpSpeech(); return; }
   var parts=[];
   parts.push($("panelTitle").textContent);
   var pc=$("panelCompass"); if(pc&&pc.textContent) parts.push(pc.textContent);
