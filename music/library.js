@@ -25,6 +25,11 @@ window.DD_LIBRARY={
    "name": "SONG JOKES"
   },
   {
+   "key": "rapbattles",
+   "icon": "🥊",
+   "name": "TRADE RAP BATTLES"
+  },
+  {
    "key": "verses",
    "icon": "✝️",
    "name": "VERSES"
@@ -1224,6 +1229,33 @@ window.DD_LIBRARY={
    "artist": "DD",
    "shelf": "songjokes",
    "url": "/assets/audio/songjoke-14-watch-himself-work.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "rapbattle-01",
+   "title": "Painter vs Blaster",
+   "artist": "DD",
+   "shelf": "rapbattles",
+   "url": "/assets/audio/rapbattle-01-painter-vs-blaster.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "rapbattle-02",
+   "title": "Welder vs Fitter",
+   "artist": "DD",
+   "shelf": "rapbattles",
+   "url": "/assets/audio/rapbattle-02-welder-vs-fitter.mp3",
+   "art": "/assets/site/dd-logo.webp"
+  },
+  {
+   "engine": "native",
+   "id": "rapbattle-03",
+   "title": "Foreman vs the Crew",
+   "artist": "DD",
+   "shelf": "rapbattles",
+   "url": "/assets/audio/rapbattle-03-foreman-vs-the-crew.mp3",
    "art": "/assets/site/dd-logo.webp"
   }
  ]
