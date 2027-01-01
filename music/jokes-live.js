@@ -119,7 +119,9 @@ var ALBUMS=[
    {t:"Something Salty",s:"Why did the blaster like blasting with salt?",p:"Because he wanted to season the hull and finally give the foreman something salty to complain about.",a:"album-jobsite-44.mp3"},
    {t:"Nail It Down",s:"Why did the carpenter and the blaster never connect?",p:"Because the carpenter kept trying to nail it down, and the blaster just wanted to blow it all apart.",a:"album-jobsite-45.mp3"},
    {t:"Soft Landing",s:"Why did the painter leave lint all in the paint job?",p:"He figured if he left the lint in, the foreman would finally have something soft to land on for once.",a:"album-jobsite-46.mp3"},
-   {t:"Fluent Sand",s:"Why the blaster no speak English?",p:"Because his hose speaks fluent sand, and the foreman still can't understand a word of it.",a:"album-jobsite-47.mp3"}
+   {t:"Fluent Sand",s:"Why the blaster no speak English?",p:"Because his hose speaks fluent sand, and the foreman still can't understand a word of it.",a:"album-jobsite-47.mp3"},
+   {t:"Become Friends",s:"When did the painter and the blaster become friends?",p:"Only after the blaster stopped sanding off the painter's fresh coat, and the painter promised not to paint the blaster's respirator shut.",a:"album-jobsite-48.mp3"},
+   {t:"Next Career Path",s:"What's the blaster's next career path?",p:"Now let's move on to the next career.",a:"album-jobsite-49.mp3"}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
