@@ -53,6 +53,26 @@
     document.head.appendChild(st);
   } catch(e){}
 
+  /* ---------- CPU mercy (Jan 1, 2027 — TABLES TAP FIX) ----------
+     The demo animations below used to repaint forever, even with
+     their table scrolled far off screen — three endless paint
+     loops taxing the same weak processor that has to answer a
+     man's taps. Now a loop only paints while its own canvas is
+     actually on screen; off screen it sleeps and checks back a
+     few times a second. Same pictures, same motion — the loops
+     just stop eating taps they are not part of. */
+  var tlWatch = (function(){
+    if (!("IntersectionObserver" in window)) return function(){ return true; };
+    var seen = new Map();
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ seen.set(e.target, e.isIntersecting); });
+    }, { rootMargin: "60px" });
+    return function(elm){
+      if (!seen.has(elm)) { seen.set(elm, false); io.observe(elm); }
+      return !!seen.get(elm);
+    };
+  })();
+
   /* ================= PERIODIC TABLE =================
      Shows how the table works three ways:
      1) FAMILY LIGHT-UP — tap a family, its members stay lit
@@ -178,6 +198,7 @@
                       7: ["senses", "👁️ SEE THIS ONE LIVE — the SENSES room's sight door reads the light falling on this phone right now."] };
       var spBand = -1, spPhase = 0;
       function spDraw(){
+        if (!tlWatch(spCv)) { setTimeout(function(){ requestAnimationFrame(spDraw); }, 350); return; }
         var ctx = spCv.getContext("2d"); if (!ctx) return;
         ctx.clearRect(0, 0, 340, 120);
         ctx.strokeStyle = "rgba(255,255,255,.25)";
@@ -461,6 +482,7 @@
       windBox.appendChild(wRow);
       windBox.appendChild(wRead);
       (function wDraw(){
+        if (!tlWatch(wCv)) { setTimeout(function(){ requestAnimationFrame(wDraw); }, 350); return; }
         var ctx = wCv.getContext("2d");
         if (ctx) {
           wT += 0.03 + wNum * 0.012;
@@ -715,6 +737,7 @@
       qBox.appendChild(qRowF);
       qBox.appendChild(qRead);
       (function qDraw(){
+        if (!tlWatch(qCv)) { setTimeout(function(){ requestAnimationFrame(qDraw); }, 350); return; }
         var ctx = qCv.getContext("2d");
         if (ctx) {
           var now = performance.now();

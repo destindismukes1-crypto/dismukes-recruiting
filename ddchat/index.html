@@ -619,6 +619,19 @@ body:not(.signedin) .ddhs-strip{display:none!important}
 .ptblank{height:78px;}
 .tcard{background:var(--panel);border:2px solid var(--card2);border-radius:16px;padding:16px;
   font-size:17px;line-height:1.55;white-space:pre-wrap;margin:12px 0;}
+/* Jan 1, 2027 — TABLES TAP FIX: every table card carries its own
+   big ✕ CLOSE, and a fresh pick PULSES the card so the answer is
+   seen even with the sound off. The page itself never scrolls on
+   a pick — a man's place is never yanked out from under his
+   finger (that yank is what ate the next tap). */
+.tcard{position:relative;}
+.tcard.hasx{padding-right:58px;}
+.cardx{position:absolute;top:6px;right:6px;width:44px;height:44px;border-radius:50%;
+  border:2px solid var(--card2);background:#26302A;color:var(--light);font-size:19px;
+  font-weight:900;line-height:1;cursor:pointer;z-index:2;padding:0;}
+@keyframes cardflash{0%{box-shadow:0 0 0 0 rgba(57,255,20,0);}
+  25%{box-shadow:0 0 0 4px var(--green-bright);}100%{box-shadow:0 0 0 0 rgba(57,255,20,0);}}
+.tcard.flash{animation:cardflash .7s ease;}
 .trow{display:flex;gap:12px;padding:12px 4px;border-bottom:1px solid rgba(255,255,255,.08);font-size:16.5px;line-height:1.45;}
 .trow .tk{flex:0 0 118px;font-weight:800;color:var(--green-bright);}
 .trow .tv{flex:1;min-width:0;}
@@ -1457,6 +1470,11 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <h1 class="big">🧮 The Tables</h1>
       <p class="sub">Four doors. Every table rides inside this page — tap a table, then tap anything in it to read its card.</p>
       <button class="btn" id="tablesReadBtn">🔊 READ IT TO ME</button>
+      <div class="wallhead">🎬 THE TABLES MOVIE</div>
+      <video id="tablesMovie" controls playsinline preload="none" poster="/assets/site/tables-movie-poster.jpg" style="display:block;width:100%;border-radius:16px;border:2px solid var(--card2);background:#000">
+        <source src="/assets/site/tables-movie.mp4" type="video/mp4">
+      </video>
+      <p class="sub">The whole Tables room in one movie — what the tables are, how you sit down at one, and how its card comes up. Tap play; it plays with sound.</p>
       <div class="wallhead">🦅 THE SENSES LIVE IN THEIR OWN DOOR</div>
       <div class="tiles2">
         <button class="wtile" id="tablesSensesDoor"><span class="wic">🦅</span><span class="wname">DD SENSES</span><span class="wsub">The live playground — the test, the games, the room that reads this phone. One tap to the SENSES door.</span></button>
@@ -1478,7 +1496,7 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <p class="sub" style="font-weight:700;color:var(--green-bright)">↔ SLIDE THE TABLE SIDEWAYS — all 118 elements are here. Tap one to read its card.</p>
       <div class="ptwrap"><div class="ptgrid" id="ptGrid"></div></div>
       <p class="srcline" id="ptLegend"></p>
-      <div class="tcard" id="ptCard">Tap an element on the table to read its card.</div>
+      <div class="tcard" id="ptCard"><button class="cardx hidden" id="ptCardX" type="button" aria-label="Close the card">✕</button><span id="ptCardTxt">Tap an element on the table to read its card.</span></div>
       <button class="btn green hidden" id="ptSingsBtn">🎵 WHERE IT SINGS — OPEN THE SPECTRUM TABLE THERE</button>
     </div>
 
@@ -1486,7 +1504,7 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <button class="backbtn" data-tback="hub">← BACK TO THE TABLES</button>
       <h1 class="big">🌈 The Spectrum Table</h1>
       <p class="sub" id="spFace"></p>
-      <div class="tcard" id="spCard">Tap a band — its card opens right under it.</div>
+      <div class="tcard" id="spCard"><button class="cardx hidden" id="spCardX" type="button" aria-label="Close the card">✕</button><span id="spCardTxt">Tap a band — its card opens right under it.</span></div>
       <div id="spBands"></div>
       <p class="sub" id="spWonder"></p>
     </div>
@@ -6272,6 +6290,19 @@ function ddBridgeApplyPhoto(){
   }
 
   /* ---------- tables panels ---------- */
+  /* Jan 1, 2027 — TABLES TAP FIX: a pick answers IN PLACE. The
+     card pulses green so the answer is seen even with the sound
+     off, and the page NEVER scrolls on a pick — the old
+     scrollIntoView yank moved the room out from under the man's
+     finger mid-tap, and on a slow phone the next tap landed on a
+     moving page and died. Doors and back buttons still walk the
+     page (that is their job); picks do not. */
+  function flashCard(c){
+    if (!c) return;
+    c.classList.remove("flash");
+    void c.offsetWidth; /* restart the pulse even on a re-tap */
+    c.classList.add("flash");
+  }
   var TPANELS = ["tp-hub", "tp-periodic", "tp-spectrum", "tp-combine", "tp-shelf", "tp-shelftable"];
   function tShowPanel(id){
     /* slot 97: NOTHING FOLDED — every tables panel stands open on
@@ -6340,12 +6371,24 @@ function ddBridgeApplyPhoto(){
     ptPicked = i;
     document.querySelectorAll(".ptcell").forEach(function(c){ c.classList.toggle("sel", parseInt(c.getAttribute("data-el"), 10) === i); });
     var txt = (i === 5) ? (D.carbonFeatured + "\n\n" + ptCard(i)) : ptCard(i);
-    $("ptCard").textContent = txt;
-    try { $("ptCard").scrollIntoView({ block: "nearest" }); } catch(e){}
+    $("ptCardTxt").textContent = txt;
+    $("ptCard").classList.add("hasx");
+    $("ptCardX").classList.remove("hidden");
+    flashCard($("ptCard"));
     $("ptSingsBtn").classList.toggle("hidden", !(D.singsBand[i] >= 0));
     speak(txt);
   }
   $("ptCarbonBtn").addEventListener("click", function(){ ptPick(5); });
+  $("ptCardX").addEventListener("click", function(){
+    buzz();
+    ptPicked = -1;
+    document.querySelectorAll(".ptcell.sel").forEach(function(c){ c.classList.remove("sel"); });
+    $("ptCardTxt").textContent = "Tap an element on the table to read its card.";
+    $("ptCard").classList.remove("hasx");
+    $("ptCardX").classList.add("hidden");
+    $("ptSingsBtn").classList.add("hidden");
+    stopSpeak();
+  });
   $("ptSingsBtn").addEventListener("click", function(){
     buzz();
     if (ptPicked >= 0 && D.singsBand[ptPicked] >= 0) { tShowPanel("tp-spectrum"); spPick(D.singsBand[ptPicked]); }
@@ -6422,13 +6465,24 @@ function ddBridgeApplyPhoto(){
     var s = SP_NAMES[i] + "\n" + SP_RANGES[i] + "\n" + SP_RIDES[i];
     if (SP_NOTES[i]) s += "\n" + SP_NOTES[i];
     var card = $("spCard");
-    card.textContent = s;
+    $("spCardTxt").textContent = s;
+    card.classList.add("hasx");
+    $("spCardX").classList.remove("hidden");
     /* The card opens where the tap happened — directly
        under the tapped row, never at the page's far end. */
     if (!row) row = document.querySelector('.bandrow[data-band="' + i + '"]');
     if (row && row.parentNode) row.parentNode.insertBefore(card, row.nextSibling);
+    flashCard(card);
     speak(s);
   }
+  $("spCardX").addEventListener("click", function(){
+    buzz();
+    document.querySelectorAll(".bandrow.sel").forEach(function(b){ b.classList.remove("sel"); });
+    $("spCardTxt").textContent = "Tap a band — its card opens right under it.";
+    $("spCard").classList.remove("hasx");
+    $("spCardX").classList.add("hidden");
+    stopSpeak();
+  });
 
   /* ---------- table × combine (the app's CombineTableMath logic, ported) ---------- */
   var CB_NO_CARD = "NO CARD FOR THIS PAIR — the lab knows, this phone doesn't guess.";
@@ -6518,10 +6572,14 @@ function ddBridgeApplyPhoto(){
     var old = grid.querySelector(".tilecard");
     if (old) old.parentNode.removeChild(old);
     var c = document.createElement("div");
-    c.className = "tcard tilecard"; c.textContent = text;
+    c.className = "tcard tilecard hasx"; c.textContent = text;
+    var x = document.createElement("button");
+    x.className = "cardx"; x.type = "button"; x.setAttribute("aria-label", "Close the card"); x.textContent = "✕";
+    x.addEventListener("click", function(){ buzz(); if (c.parentNode) c.parentNode.removeChild(c); stopSpeak(); });
+    c.appendChild(x);
     grid.insertBefore(c, tile.nextSibling);
     speak(text);
-    try { c.scrollIntoView({ block: "nearest" }); } catch(e){}
+    flashCard(c);
   }
   function shelfSection(meta, inner){
     return '<div id="shelf-sec-' + meta.key + '"><div class="wallhead">' + meta.title + '</div>' + inner + "</div>";
@@ -6957,7 +7015,7 @@ boot();
 </script>
 <script src="senses-web.js?v=20270101-web9"></script>
 <script src="sv-tools.js?v=20270101-sv4"></script>
-<script src="tables-live.js?v=20270101-tl1"></script>
+<script src="tables-live.js?v=20270101-tl2"></script>
 <script>
 /* Dec 27, 2026: if the senses engine itself could not load, the
    room must say so in plain words — never sit on "has not run yet"
