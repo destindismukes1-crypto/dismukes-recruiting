@@ -99,8 +99,11 @@ header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;g
    is gathered on picture tiles. */
 .toolsbtn{margin-left:2px;background:rgba(0,0,0,.28);color:#fff;border-radius:16px;
   padding:5px 12px 6px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1;}
-.toolsbtn svg{width:31px;height:31px;}
-.toolsbtn span{font-size:11px;font-weight:800;letter-spacing:.6px;}
+/* Jan 1, 2027 ~2:22 AM (Destin): the tools button is the
+   wrench emoji alone now — no word, no drawn mark. This
+   size is the emoji's; the old svg/span rules are gone
+   with the artwork they sized. */
+.toolsbtn{font-size:25px;}
 .toolsbtn:active{transform:scale(.96);}
 a.wtile{text-decoration:none;}
 
@@ -182,7 +185,14 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    scrolls away down a long conversation, leaving no way back
    on screen. This bar sticks under the top bar, thumb-sized,
    always there while the chat is open. */
-.chatbackbar{position:sticky;top:66px;z-index:25;background:var(--dark);padding:6px 0 8px;}
+/* The 66px below is only the pre-script fallback: the real
+   offset is MEASURED off the app top bar at runtime
+   (fitChatBar, in the chat bindings) — the top bar is
+   taller than 66px (73px in the plain rig, more under
+   bigger layouts), and every unmeasured pixel slid this
+   bar under the top bar (z 30 over this bar's 25) and
+   swallowed the call buttons on the owner's phone. */
+.chatbackbar{position:sticky;top:66px;z-index:25;background:var(--dark);padding:6px 8px 8px;margin:0 -8px;}
 /* Dec 31, 2026 ~9:53 PM (Destin, live call): "When you go to
    the chat to text and call, I want it the top bar — the call
    button and the video call button on the top bar." The bar
@@ -190,8 +200,24 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    itself, WhatsApp-style. Before, CALL/VIDEO sat on a second
    row under a full-width BACK button; the top row a person
    looks at carried no call buttons at all. */
-.chatbackbar{display:flex;gap:6px;align-items:center;}
+.chatbackbar{display:flex;gap:3px;align-items:center;}
 .chatbackbar .callrow{display:contents;}
+/* Jan 1, 2027 ~2:28 AM: the conversation NAME rides the
+   bar's middle (his walked order — picture, tools, name,
+   call, video call). It takes whatever room the buttons
+   leave and ellipsizes on long names, like every chat
+   app; the buttons never give up their words for it. */
+.chatbackbar .cname{flex:1 1 auto;min-width:0;font-size:15px;font-weight:800;color:var(--light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* Jan 1, 2027 ~2:29 AM (Destin): "Fucking put a
+   notification button in." The bell sits at the right
+   end of the MAIN top bar (see the note on the button
+   itself — the conversation bar measurably has no room
+   for it). Its badge carries the REAL count of waiting
+   messages — the same math as the dots on the people
+   list (refreshBell, in the chat bindings) — and hides
+   at zero. No number is ever invented. */
+#chatBellBtn{position:relative;flex:0 0 auto;margin-left:auto;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:16px;padding:8px 11px;font-size:20px;line-height:1;cursor:pointer;color:#fff;}
+.bellbadge{position:absolute;top:3px;right:3px;min-width:19px;height:19px;border-radius:10px;background:var(--red);color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;}
 /* Jan 1, 2027 ~2:05 AM (Destin, live call, HIS PHONE'S
    VERDICT): the build before this one put the person's
    circle picture and a TOOLS button in the conversation
@@ -213,14 +239,14 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    that height, so the composer's world below is exactly
    where it was (the Dec 28 collision class does not
    return — no new sticky element, no taller bar). */
-.chatbackbar .avatar.small{flex:0 0 auto;}
-#chatToolsBtn{flex:0 0 auto;margin-left:0;padding:5px 8px 6px;}
+.chatbackbar .avatar.small{flex:0 0 auto;width:40px;height:40px;font-size:17px;}
+#chatToolsBtn{flex:0 0 auto;margin-left:0;padding:5px 5px 6px;font-size:21px;}
 /* Dec 28, 2026: ONE back button per room (his no-doubles law).
    The thread head carried its own small BACK beside the big
    top BACK bar from 2706 — the head one is retired; the bar
    is the way back, big enough for any thumb. */
 #chatBack{display:none}
-#chatBackTop{width:auto;flex:0 1 auto;min-width:0;min-height:58px;font-size:15px;font-weight:800;padding:10px 8px;text-align:center;background:var(--card2);white-space:nowrap;border-radius:16px;}
+#chatBackTop{width:auto;flex:0 0 auto;min-width:0;min-height:58px;font-size:13px;font-weight:800;padding:10px 6px;text-align:center;background:var(--card2);white-space:nowrap;border-radius:16px;}
 .backbtn{background:var(--card2);font-size:17px;font-weight:700;padding:11px 15px;}
 /* v3.1 — the CALL button fix. On Destin's phone the old shared
    .backbtn padding left the label squeezed: the letters were
@@ -239,8 +265,8 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    row beside BACK and carry their words — 📞 CALL and
    🎥 VIDEO — so nobody has to guess what they are. Same
    minimum height, same flex centring, room in the line. */
-#callBtn,#videoBtn{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
-  min-height:58px;padding:6px 7px;font-size:16px;font-weight:800;letter-spacing:.02em;line-height:1.15;
+#callBtn,#videoBtn{flex:0 0 auto;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;
+  min-height:58px;padding:6px 5px;font-size:14px;font-weight:800;letter-spacing:0;line-height:1.15;
   border-radius:16px;border:1px solid var(--line);cursor:pointer;white-space:nowrap;}
 /* Jan 1, 2027 (Destin, live call): "a video chat and the
    call button go up there on the RIGHT HAND side." BACK
@@ -252,7 +278,10 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    note above), so the two buttons split what the row
    leaves them, evenly — words whole, never clipped
    (rig-checked: scrollWidth never beats clientWidth). */
-#callBtn{margin-left:auto;background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
+/* Jan 1 ~2:28 AM: the auto margin came off CALL — the
+   name's flex growth now does the pushing, so the name
+   owns the middle and the pair lands on the right. */
+#callBtn{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;}
 #videoBtn{background:var(--card2);color:var(--light);}
 #msgs{display:flex;flex-direction:column;gap:9px;padding:4px 0 12px;}
 .bubble{max-width:82%;padding:12px 15px;border-radius:20px;font-size:18.5px;word-wrap:break-word;overflow-wrap:anywhere;}
@@ -809,10 +838,25 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
        in the bottom bar. Picture first, one short word
        under it. The bar stays clean: profile icon,
        DD CHAT, TOOLS — nothing else. -->
-  <button class="toolsbtn" id="toolsBtn" type="button" aria-label="Open all the tools">
-    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M35 13 L21 27" stroke-width="2.8"/><path d="M35 13 L40.5 7.5" stroke-width="3.6"/><path d="M19.8 28.2 L17.2 30.8" stroke-width="4.5"/><path d="M16 32 L8.5 39.5" stroke-width="8.5"/></svg>
-    <span>TOOLS</span>
-  </button>
+  <!-- Jan 1, 2027 ~2:22 AM (Destin, live call) SUPERSEDES
+       the screwdriver-and-word design above: "It should
+       just be the fucking emoji... Put this one as a
+       wrench emoji." The button is now the wrench emoji
+       alone — no word on it. Same button, same panel. The
+       conversation bar's tools button matches it exactly. -->
+  <button class="toolsbtn" id="toolsBtn" type="button" aria-label="Open all the tools">🔧</button>
+  <!-- Jan 1, 2027 ~2:29 AM (Destin): "Fucking put a
+       notification button in." The bell was first built
+       into the conversation bar's right end — and the rig
+       PROVED the width cannot carry it there: at 390px
+       the conversation bar with the bell in it crushed
+       BACK to 29px and starved the name to 19px (report
+       has the numbers). So the bell sits here, at the
+       right end of the main top bar — the bar that never
+       leaves the screen on ANY DD Chat screen, this chat
+       included — with its real waiting-message badge
+       (refreshBell). One bell, one door. -->
+  <button id="chatBellBtn" type="button" aria-label="Notifications">🔔<span class="bellbadge hidden" id="chatBellBadge"></span></button>
 </header>
 
 <main>
@@ -996,7 +1040,16 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
          chatAvatar, callBtn/videoBtn → startCall); the head
          keeps only the name and the share code, so nothing is
          doubled. -->
-    <div class="chatbackbar"><button class="backbtn" id="chatBackTop" aria-label="Back to my people">← BACK</button><div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div><button class="toolsbtn" id="chatToolsBtn" type="button" aria-label="Open all the tools"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M35 13 L21 27" stroke-width="2.8"/><path d="M35 13 L40.5 7.5" stroke-width="3.6"/><path d="M19.8 28.2 L17.2 30.8" stroke-width="4.5"/><path d="M16 32 L8.5 39.5" stroke-width="8.5"/></svg><span>TOOLS</span></button><button id="callBtn" aria-label="Voice call">📞 CALL</button><button id="videoBtn" aria-label="Video call">🎥 VIDEO</button></div>
+    <!-- Jan 1, 2027 ~2:28 AM (Destin, live call) — the bar's
+         final order, walked left to right in his words:
+         "The profile picture, the tools. And then DD Chat,
+         and then call, and then the video call." So: the
+         person's circle, the 🔧 wrench, the conversation
+         name in the middle, CALL, VIDEO CALL. BACK rides
+         slim at the far left (arrow + word, small) so the
+         way back never leaves the bar without crowding his
+         five. The share code stays in the head below. -->
+    <div class="chatbackbar"><button class="backbtn" id="chatBackTop" aria-label="Back to my people">← BACK</button><div class="avatar small" id="chatAvatar"><span class="ainitial">?</span><img class="apic" alt=""></div><button class="toolsbtn" id="chatToolsBtn" type="button" aria-label="Open all the tools">🔧</button><div class="cname" id="chatName">Chat</div><button id="callBtn" aria-label="Voice call">📞 CALL</button><button id="videoBtn" aria-label="Video call">🎥 VIDEO</button></div>
     <!-- Dec 27, 2026 geometry fix (stamp 2026122708): everything
          under the BACK bar rides in .chatbody. The composer's sticky
          containing block is its nearest block ancestor — as a direct
@@ -1016,13 +1069,14 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <!-- Jan 1, 2027 ~2:05 AM: the person's circle picture
            and the TOOLS button MOVED up into the sticky top
            bar (see the chatbackbar note) — his phone failed
-           them down here where they scroll away. This head
-           keeps the name and the share code only. The hidden
+           them down here where they scroll away. ~2:28 AM
+           the NAME moved up into the bar too (his walked
+           order: picture, tools, DD Chat, call, video call).
+           This head keeps the share code only. The hidden
            #chatBack stays in the DOM: leaveChat is bound to
            it, and the bar's #chatBackTop is the one visible
            way back (one back door, his no-doubles law). -->
       <div style="flex:1;min-width:0">
-        <div class="cname" id="chatName">Chat</div>
         <div class="ccode" id="chatCode"></div>
       </div>
       <!-- Dec 29, 2026 (Destin): "It don't need nothing but the
@@ -3055,6 +3109,7 @@ function renderPeople(){
     wrap.appendChild(b);
     applyAvatar(b.querySelector(".avatar"), p.id, p.display_name);
   });
+  refreshBell();
 }
 function loadPeople(){
   maybeFlyHawk();
@@ -3199,6 +3254,7 @@ function markChatSeen(){
   if (!state.chatWith || !state.chatMsgs.length) return;
   var mx = state.chatMsgs[state.chatMsgs.length - 1].id;
   if (mx > (state.seenBy[state.chatWith.id] || 0)) { state.seenBy[state.chatWith.id] = mx; saveSeen(); }
+  refreshBell();
 }
 function openChat(p){
   state.chatWith = p; state.profiles[p.id] = p;
@@ -3336,6 +3392,72 @@ $("photoFull").addEventListener("click", function(e){ if (e.target === this) thi
 function leaveChat(){ buzz(); stopSpeak(); state.chatWith = null; show("home"); loadPeople(); }
 $("chatBack").addEventListener("click", leaveChat);
 $("chatBackTop").addEventListener("click", leaveChat);
+/* Jan 1, 2027 ~2:22 AM (Destin, live call): "I don't see
+   call and video call on the top bar." Diagnosis (rig,
+   results-diag-oldbuild): the conversation bar sticks at
+   a hardcoded top:66px, but the app top bar it must sit
+   under is 73px tall even in the plain rig — its height
+   is driven by its own contents and grows with layout
+   and theme choices — and the top bar outranks this bar
+   (z 30 over 25). So the stuck conversation bar slides
+   UNDER the top bar by the difference; in the rig the
+   buttons peeked out by a single pixel of luck, and on
+   the owner's phone the row went under altogether —
+   while the circle + tools in the scrolling head (which
+   he confirmed seeing) stayed visible. No more magic
+   number: the offset is measured from the real top bar,
+   and re-measured whenever anything that can resize the
+   top bar changes (theme/layout classes, the bar picture,
+   window size, late fonts). */
+/* Jan 1, 2027 ~2:29 AM (Destin): "Fucking put a
+   notification button in." The bell's badge counts the
+   waiting messages with the EXACT math the people list
+   dots use (renderPeople: incoming, newer than what he
+   has seen, call-signal bodies excluded) — summed over
+   everybody. Zero hides the badge. Tapping the bell
+   takes the same road as the TALK seat: home, where the
+   waiting conversations wear their dots. Honest limit:
+   calls ring live through the call engine and are never
+   stored as a count anywhere in this app, so the badge
+   counts messages only — no number is invented for
+   calls. */
+function refreshBell(){
+  var badge = $("chatBellBadge");
+  if (!badge) return;
+  var total = 0;
+  try {
+    var me = uid();
+    (state.contacts || []).forEach(function(p){
+      var seen = state.seenBy[p.id] || 0;
+      (state.allMsgs || []).forEach(function(m){
+        if (m.sender_id === p.id && m.recipient_id === me && m.id > seen && !isCallB(m.body)) total++;
+      });
+    });
+  } catch(e){}
+  badge.textContent = total > 99 ? "99+" : String(total);
+  badge.classList.toggle("hidden", total === 0);
+}
+var bellBtn = $("chatBellBtn");
+if (bellBtn) bellBtn.addEventListener("click", function(){ buzz(); show("home"); loadPeople(); });
+refreshBell();
+function fitChatBar(){
+  var tb = document.querySelector("header.topbar");
+  var bar = document.querySelector(".chatbackbar");
+  if (!tb || !bar) return;
+  var h = tb.offsetHeight;
+  if (h > 0 && bar.style.top !== h + "px") bar.style.top = h + "px";
+}
+fitChatBar();
+window.addEventListener("resize", fitChatBar);
+window.addEventListener("load", fitChatBar);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitChatBar);
+(function watchTopbarSize(){
+  if (!window.MutationObserver) return;
+  var seen = new MutationObserver(fitChatBar);
+  [document.documentElement, document.body, document.querySelector("header.topbar")].forEach(function(el){
+    if (el) seen.observe(el, { attributes: true, attributeFilter: ["class", "style", "data-layout", "data-theme"] });
+  });
+})();
 
 /* send text */
 function doSend(){
