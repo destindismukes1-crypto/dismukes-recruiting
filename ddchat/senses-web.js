@@ -850,7 +850,7 @@
       if (nm === "NIGHT WATCH" || nm === "PROXIMITY") return S.cam.on && S.cam.lum != null ? vbar(S.cam.lum) : "";
       if (nm === "DARK HUNT") return S.cam.on && S.cam.lum != null ? vbar(100 - S.cam.lum) : "";
       if (nm === "SOUND MAP" || nm === "VOICE WEATHER" || nm === "SOUND INTO LIGHT") return S.mic.on && S.mic.level != null ? vbar((S.mic.level + 90) / 90 * 100) : "";
-      if (nm === "SPEED") return S.loc && S.loc.speed ? vbar(S.loc.speed * 2.237 / 60 * 100) : "";
+      if (nm === "SPEED") return S.loc ? vbar(S.loc.speed ? S.loc.speed * 2.237 / 60 * 100 : 0) : "";
       if (nm === "FINGERTIP PULSE") return S.pulse ? '<div class="sw-tide">♥ ' + S.pulse + " a minute — a guess</div>" : "";
       if (nm === "STORM DOOR") return S.feeds.alerts != null ? '<div class="sw-tide">' + (S.feeds.alerts === 0 ? "✓ NOTHING OVER YOU" : "⚠ " + S.feeds.alerts + " OVER YOU") + "</div>" : "";
       /* Jan 1, 2027 (owner, 1:57 PM): SHOWING first — a working
@@ -880,6 +880,14 @@
       }
       if (nm === "RED LIGHT") return '<div class="sw-swatch" style="background:#c11212"></div>';
       if (nm === "ONE WAVE" && S.conn) return vbar(S.conn === "4g" ? 100 : S.conn === "3g" ? 66 : S.conn === "2g" ? 33 : 50);
+      if (nm === "OVERHEAD NOW") { var so = sun(); if (so) return visFor("THE SUN"); }
+      if (nm === "POLARIS FINDER" && S.loc) return vbar(Math.abs(S.loc.lat) / 90 * 100);
+      if (nm === "SIGNAL SONG" || nm === "SIGNAL TOUCH") {
+        var cc = navigator.connection;
+        if (cc && cc.effectiveType) return vbar(cc.effectiveType === "4g" ? 100 : cc.effectiveType === "3g" ? 66 : cc.effectiveType === "2g" ? 33 : 50);
+        var mm = null; try { mm = sigMeasured(); } catch (e) {}
+        if (mm && mm.qual) return vbar(/STRONG/.test(mm.qual) ? 100 : /GOOD|FAIR/.test(mm.qual) ? 66 : /WEAK|POOR/.test(mm.qual) ? 33 : 50);
+      }
     } catch (e) {}
     return "";
   }
