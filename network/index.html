@@ -922,6 +922,11 @@ body.dd-sun .action-bar button{background:#fff;color:#000;border-color:#000}
 .dd-code-strip{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:14px;padding:8px 6px;border-radius:12px;box-sizing:border-box;font:800 13.5px/1.15 Arial,sans-serif;letter-spacing:.04em;border:2px solid #39FF14;background:#04140a;color:#39FF14;box-shadow:0 0 12px rgba(57,255,20,.40);text-shadow:0 0 8px rgba(57,255,20,.85);cursor:pointer}
 .dd-code-strip:active{filter:brightness(1.8)}
 .dd-code-strip img{height:30px;width:30px;object-fit:contain}
+.doc-row{display:flex;align-items:center;gap:10px;margin-top:10px;border-top:2px solid #333;padding:10px 0}
+.doc-row img{width:54px;height:54px;object-fit:cover;border-radius:8px;flex:none}
+.doc-row .doc-meta{flex:1;min-width:0}
+.doc-row .doc-meta strong{display:block;word-break:break-word}
+.doc-row .doc-meta p{margin:2px 0 0}
 .profile-tabs{background:#242424;border-radius:16px;padding:4px;gap:4px}
 .profile-tabs button{border:0;background:transparent;border-radius:12px;min-height:58px}
 .profile-tabs button[aria-pressed="true"]{background:var(--dd-green);color:#000}
@@ -3480,7 +3485,7 @@ function renderProfilePage(p){
      :'<span>🔥 Respect could not load</span>')
   +(d?'<span><strong>🏅 '+esc(d.count)+'</strong>Endorsements</span>'
      :'<span>🏅 Endorsements could not load</span>')
-  +'</div><div class="follow-panel" id="followPanel" hidden></div>'+workCardHtml(p)+certWalletHtml(p)
+  +'</div><div class="follow-panel" id="followPanel" hidden></div>'+tradePanelHtml(p)+basedTravelHtml(p)+workCardHtml(p)+certWalletHtml(p)
   +(own?'<button class="bigbtn" type="button" id="profileMyControls">🤠 EDIT / MY CONTROLS</button>'
        +'<p class="small">This is your page the way people see it. Your picture, wallpaper, Ready light, and every Me control are still under Me.</p>'
       :followBtn(p,true)
@@ -3501,6 +3506,7 @@ function renderProfilePage(p){
   +'<button class="btn" type="button" data-message-destin data-prefill="'+esc("Destin, about "+p.display_name+" — "+p.trade+": ")+'">✉️ MESSAGE DESTIN</button>'
   +'<a class="store-wide" href="../merch/">🛍️ STORE</a>'
   +'<a class="store-wide" href="../hawk-hunt/"><img class="play-dd" src="../assets/site/outfit-cowboy.webp" alt="Little DD">PLAY DD JOB GO</a>'
+  +'<a class="store-wide" href="../pay-calculator/">🧮 PAY CALCULATOR</a>'
   +'<div class="profile-tabs" role="group" aria-label="This page">'
   +[["posts","🕸️ POSTS"],["about","🧰 ABOUT"],["gallery","🖼️ GALLERY"]].map(function(t){
      return '<button type="button" data-profile-tab="'+t[0]+'" aria-pressed="'+(profilePageTab===t[0])+'">'+t[1]+'</button>';}).join("")
@@ -4907,6 +4913,119 @@ function ddChatCodeCardHtml(p){
   +'<p class="small" style="margin:10px 0 0">Your code is only on YOUR profile, and only you see it. Codes are for your own side — workers with workers, companies with companies. To reach the other side, go through Destin — the Match Board is the road.</p>'
   +'</div></div>';
 }
+/* Jan 1, 2027 profile placement pass (Destin's profile law:
+   everything on a profile in its right place, one glance tells a
+   company the whole story). Two story panels built ONLY from the
+   fields the person already filled in — trade, years, skills,
+   certs for the TRADE panel; place, travel, looking for the
+   BASED / TRAVEL panel. A panel with nothing in it does not show. */
+function storyRowsHtml(rows){
+ return rows.map(function(r){
+  return '<div class="about-row"><strong>'+r[0]+'</strong><p>'+esc(r[1])+'</p></div>';}).join("");}
+function tradePanelHtml(p){
+ var rows=[];
+ if(p.trade)rows.push(["TRADE",p.trade]);
+ if(p.years!=null&&p.years!=="")rows.push(["YEARS DOING IT",String(p.years)]);
+ if(p.skills)rows.push(["SKILLS",p.skills]);
+ if(p.certs)rows.push(["CERTIFICATIONS",p.certs]);
+ if(!rows.length)return "";
+ return '<div style="margin-top:14px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
+  +'<h3 style="margin:0 0 8px">🛠️ TRADE</h3>'+storyRowsHtml(rows)+'</div>';}
+function basedTravelHtml(p){
+ var place=safePlace(p.place);
+ var rows=[];
+ if(place.label)rows.push(["BASED",place.label]);
+ if(p.travel)rows.push(["TRAVEL",p.travel]);
+ if(p.looking)rows.push(["LOOKING FOR",p.looking]);
+ if(!rows.length)return "";
+ return '<div style="margin-top:14px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
+  +'<h3 style="margin:0 0 8px">📍 BASED / TRAVEL</h3>'+storyRowsHtml(rows)+'</div>';}
+/* Document Scanner: on this phone only. Pictures are shrunk by the
+   same makePicture the profile uses, then kept as blobs in this
+   browser's IndexedDB (database dd-doc-scanner, store docs).
+   Nothing is uploaded, nothing leaves the phone. */
+function docScannerHtml(){
+ return '<div style="margin-top:14px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
+  +'<h3 style="margin:0 0 8px">📄 DOCUMENT SCANNER</h3>'
+  +'<p style="margin:0 0 8px"><strong>Saved on this phone — only you see these.</strong></p>'
+  +'<p class="small" style="margin:0 0 8px">Scan a pay stub, a cert card, a license — it stays in this phone\'s document box. Nothing is uploaded. Clear this browser or lose this phone and they are gone, so keep your real papers too.</p>'
+  +'<input class="file-tap" id="docScanFile" type="file" accept="image/*">'
+  +'<label class="bigbtn" for="docScanFile" style="display:block;text-align:center;cursor:pointer">📄 SCAN A DOCUMENT</label>'
+  +'<p class="status" id="docScanStatus" role="status" aria-live="polite" style="margin:6px 0 0"></p>'
+  +'<div id="docScanList"></div>'
+  +'</div>';}
+function docDbOpen(){
+ return new Promise(function(resolve,reject){
+  var rq=indexedDB.open("dd-doc-scanner",1);
+  rq.onupgradeneeded=function(){rq.result.createObjectStore("docs",{keyPath:"id"});};
+  rq.onsuccess=function(){resolve(rq.result);};
+  rq.onerror=function(){reject(rq.error||new Error("This phone would not open the document box."));};});}
+async function docAll(){
+ var db=await docDbOpen();
+ return new Promise(function(resolve,reject){
+  var rq=db.transaction("docs","readonly").objectStore("docs").getAll();
+  rq.onsuccess=function(){resolve(rq.result||[]);};
+  rq.onerror=function(){reject(rq.error);};});}
+async function docPut(rec){
+ var db=await docDbOpen();
+ return new Promise(function(resolve,reject){
+  var rq=db.transaction("docs","readwrite").objectStore("docs").put(rec);
+  rq.onsuccess=function(){resolve();};
+  rq.onerror=function(){reject(rq.error);};});}
+async function docDel(id){
+ var db=await docDbOpen();
+ return new Promise(function(resolve,reject){
+  var rq=db.transaction("docs","readwrite").objectStore("docs").delete(id);
+  rq.onsuccess=function(){resolve();};
+  rq.onerror=function(){reject(rq.error);};});}
+var docUrls=[];
+async function renderDocScanner(){
+ var list=el("docScanList");if(!list)return;
+ docUrls.forEach(function(u){URL.revokeObjectURL(u);});docUrls=[];
+ var docs=[];
+ try{docs=await docAll();}
+ catch(e){list.innerHTML='<p class="small">This phone would not open the document box.</p>';return;}
+ docs.sort(function(a,b){return (b.added||0)-(a.added||0);});
+ if(!docs.length){
+  list.innerHTML='<p><strong>No documents saved yet.</strong> Scan a pay stub, a cert card — anything you want kept on this phone.</p>';return;}
+ list.innerHTML=docs.map(function(d){
+  var u=URL.createObjectURL(d.blob);docUrls.push(u);
+  return '<div class="doc-row"><img src="'+u+'" alt="">'
+   +'<div class="doc-meta"><strong>'+esc(d.name||"Document")+'</strong>'
+   +'<p class="small">'+esc(new Date(d.added||Date.now()).toLocaleString())+'</p></div>'
+   +'<button class="btn" type="button" data-doc-view="'+esc(d.id)+'" style="flex:none;width:auto;margin:0">👀 VIEW</button>'
+   +'<button class="btn" type="button" data-doc-del="'+esc(d.id)+'" style="flex:none;width:auto;margin:0">🗑️ DELETE</button></div>';}).join("");
+ [].forEach.call(list.querySelectorAll("[data-doc-view]"),function(b){
+  b.onclick=async function(){
+   var all=[];try{all=await docAll();}catch(e){}
+   var d=all.filter(function(x){return x.id===b.dataset.docView;})[0];if(!d)return;
+   var u=URL.createObjectURL(d.blob);docUrls.push(u);
+   el("galleryViewerBody").innerHTML='<h2>'+esc(d.name||"Document")+'</h2>'
+    +'<img class="viewer-img" src="'+u+'" alt="'+esc(d.name||"Document")+'">';
+   el("galleryViewer").hidden=false;};});
+ [].forEach.call(list.querySelectorAll("[data-doc-del]"),function(b){
+  b.onclick=async function(){
+   if(!confirm("Delete this document from this phone?"))return;
+   try{await docDel(b.dataset.docDel);}catch(e){}
+   renderDocScanner();};});}
+function bindDocScanner(){
+ var inp=el("docScanFile");if(!inp)return;
+ renderDocScanner();
+ inp.onchange=async function(){
+  var file=this.files&&this.files[0];this.value="";if(!file)return;
+  var st=el("docScanStatus");
+  if(st){st.className="status";st.textContent="Saving your document on this phone…";}
+  try{
+   var blob=await makePicture(file,"post");
+   var name=(file.name||"").replace(/\.[a-z0-9]+$/i,"").trim()||"Document";
+   await docPut({id:newUuid(),name:name.slice(0,80),added:Date.now(),blob:blob});
+   await renderDocScanner();
+   var ok=el("docScanStatus");
+   if(ok){ok.className="status";ok.textContent="✅ Saved on this phone only.";}
+  }catch(e){
+   var bad=el("docScanStatus");
+   if(bad){bad.className="status error";bad.textContent=plainError(e,"That document did not save.");}}};
+}
 function bindDdChatCodeCard(p){
  var strip=el("ddCodeStrip"),full=el("ddCodeFull");
  if(strip&&full)strip.onclick=function(){
@@ -4938,9 +5057,25 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
   ?'<input class="file-tap" id="avatarFile" type="file" accept="image/*">'
    +'<input class="file-tap" id="wallpaperFile" type="file" accept="image/*">'
    +profileTop(p,true)
-   +'<button class="bigbtn" type="button" id="shareMyProfileBtn" aria-expanded="false" style="background:#FF6A00">🎟️ SHARE MY PAGE</button>'
-   +'<div id="mySharePanel" hidden></div>'
-   +'<div style="margin-top:14px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
+   +((p.kind==="worker"||p.kind==="owner")
+     ?'<button class="bigbtn ready-btn" type="button" id="readyBtn" aria-pressed="'+!!p.ready_to_work+'">'
+      +(p.ready_to_work?"🟢 READY TO WORK — TAP TO TURN OFF":"🟢 READY TO WORK")+'</button>'
+      +'<p class="small">One tap puts a green light on your profile so companies see a real ready hand. Contact still only goes through Dismukes.</p>'
+      +'<p class="status" id="readyStatus" role="status" aria-live="polite"></p>':"")
+   +(p.kind==="company"
+     ?'<button class="bigbtn ready-btn" type="button" id="hiringBtn" aria-pressed="'+!!p.hiring_open+'">'
+      +(p.hiring_open?"🟢 HIRING — TAP TO TURN OFF":"🟢 HIRING LIGHT")+'</button>'
+      +'<p class="small">One tap lights a green HIRING light on your company profile and in your top bar, so workers see you are hiring. The light in your bar is a door — it takes you to Find a Crew. Contact still only goes through Dismukes.</p>'
+      +'<p class="status" id="hiringStatus" role="status" aria-live="polite"></p>':"")
+   +tradePanelHtml(p)+basedTravelHtml(p)
+   +workCardHtml(p)+certWalletHtml(p)
+   +ddChatCodeCardHtml(p)
+   +'<a class="bigbtn" href="../pay-calculator/" style="display:block;text-align:center;text-decoration:none">🧮 PAY CALCULATOR</a>'
+   +docScannerHtml()
+   +'<button class="dd-code-strip" type="button" id="bringCrewStrip" aria-expanded="false">'
+   +'<img src="../assets/site/outfit-cowboy.webp" alt="Cowboy DD">'
+   +'<span>🤲 BRING YOUR CREW</span><span id="bringCrewCaret">▾</span></button>'
+   +'<div id="bringCrewFull" hidden><div style="margin-top:8px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
    +'<h3 style="margin:0 0 8px">🤲 BRING YOUR CREW</h3>'
    +'<p style="margin:0 0 8px"><strong>Every hand who joins through your link lands on your crew list.</strong></p>'
    +'<p class="small" style="word-break:break-all;margin:0 0 8px">'+esc(ddMyInviteUrl())+'</p>'
@@ -4949,8 +5084,9 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
    +'<button class="btn" type="button" id="bringCrewCopy" style="flex:1 1 40%;width:auto;margin:0">🔗 COPY MY LINK</button>'
    +'</div>'
    +'<p class="status" id="bringCrewStatus" role="status" aria-live="polite" style="margin:6px 0 0"></p>'
-   +'</div>'
-   +ddChatCodeCardHtml(p)
+   +'</div></div>'
+   +'<button class="bigbtn" type="button" id="shareMyProfileBtn" aria-expanded="false" style="background:#FF6A00">🎟️ SHARE MY PAGE</button>'
+   +'<div id="mySharePanel" hidden></div>'
    +'<button class="bigbtn" type="button" id="changeProfileBtn">✏️ CHANGE MY PROFILE</button>'
    /* Dec 24, 2026 (Destin): Command Center is a BUTTON he taps to go
       look at it — directly under SHARE MY PAGE and CHANGE MY PROFILE,
@@ -4964,24 +5100,13 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
    +'<button class="clear" type="button" id="cancelPhotoBtn">CANCEL</button></div>'
    +(p.avatar_path?'<button class="clear" type="button" id="removeAvatarBtn">REMOVE PROFILE PICTURE</button>':"")
    +(p.wallpaper_path?'<button class="clear" type="button" id="removeWallpaperBtn">REMOVE WALLPAPER</button>':"")
-   +(p.looking?'<p>'+esc(p.looking)+'</p>':"")+workCardHtml(p)+certWalletHtml(p)
-   +((p.kind==="worker"||p.kind==="owner")
-     ?'<button class="bigbtn ready-btn" type="button" id="readyBtn" aria-pressed="'+!!p.ready_to_work+'">'
-      +(p.ready_to_work?"🟢 READY TO WORK — TAP TO TURN OFF":"🟢 READY TO WORK")+'</button>'
-      +'<p class="small">One tap puts a green light on your profile so companies see a real ready hand. Contact still only goes through Dismukes.</p>'
-      +'<p class="status" id="readyStatus" role="status" aria-live="polite"></p>':"")
-   +(p.kind==="company"
-     ?'<button class="bigbtn ready-btn" type="button" id="hiringBtn" aria-pressed="'+!!p.hiring_open+'">'
-      +(p.hiring_open?"🟢 HIRING — TAP TO TURN OFF":"🟢 HIRING LIGHT")+'</button>'
-      +'<p class="small">One tap lights a green HIRING light on your company profile and in your top bar, so workers see you are hiring. The light in your bar is a door — it takes you to Find a Crew. Contact still only goes through Dismukes.</p>'
-      +'<p class="status" id="hiringStatus" role="status" aria-live="polite"></p>':"")
    +(p.kind==="owner"?'<div id="crewInbox"><h3>🙋 Crew interest — Destin only</h3><p>Loading…</p></div>':"")
    +'<p class="status">'+(p.is_public?"\u2705 Published \u2014 this is your profile.":"Private \u2014 only you can see it.")+'</p>'
    +'<p class="small">No phone number, email, link, or social handle in a picture. The page shrinks it and takes the location out before saving.</p>'
    +(p.is_public?'<button class="bigbtn" type="button" data-go-profile="'+esc(p.profile_id)+'">👀 SEE MY PAGE</button>':"")
    +'<a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
- if(p){bindPhotoControls(p);bindMyProfileShare(p);bindProfileScore(p);bindDdChatCodeCard(p);} renderResume();
+ if(p){bindPhotoControls(p);bindMyProfileShare(p);bindProfileScore(p);bindDdChatCodeCard(p);bindDocScanner();} renderResume();
  el("profileFormHead").textContent=p?"✏️ Change my profile":"✏️ Make my profile";
  el("editShortcuts").hidden=!p; el("publishBtn").hidden=!(p&&!p.is_public);
  var er=el("editReadyBtn"); if(er)er.hidden=!(p&&(p.kind==="worker"||p.kind==="owner"));
@@ -10631,6 +10756,11 @@ document.addEventListener("click",function(e){
    phone, email, auth id or private contact, and nothing sends by
    itself. */
 function bindMyProfileShare(p){
+ var bStrip=el("bringCrewStrip"),bFull=el("bringCrewFull");
+ if(bStrip&&bFull)bStrip.onclick=function(){
+  bFull.hidden=!bFull.hidden;
+  bStrip.setAttribute("aria-expanded",String(!bFull.hidden));
+  var bCaret=el("bringCrewCaret");if(bCaret)bCaret.textContent=bFull.hidden?"▾":"▴";};
  var bcS=el("bringCrewShare"),bcC=el("bringCrewCopy"),bcSt=el("bringCrewStatus");
  if(bcS)bcS.onclick=function(){ddShareIt("Join DD Trade Network",DD_INVITE_WORDS,ddMyInviteUrl(),bcS,bcSt,true);};
  if(bcC)bcC.onclick=async function(){var ok=await ddCopyAny(ddMyInviteUrl());
