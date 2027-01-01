@@ -8855,10 +8855,9 @@ function ddPushKey(k){var pad="=".repeat((4-k.length%4)%4);
  var b=atob((k+pad).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);
  for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
 async function ddPushState(){ddPushNote();ddPushOn=false;
- if(DD_PUSH_PUBLIC_KEY&&user&&("serviceWorker" in navigator)
-  &&("PushManager" in window)&&("Notification" in window)&&Notification.permission==="granted"){
-  try{var reg=await navigator.serviceWorker.getRegistration("../");
-   var sub=reg&&await reg.pushManager.getSubscription();
+ if(DD_PUSH_PUBLIC_KEY&&user&&ddSwOK()&&ddPushMgrOK()&&ddNotifOK()&&Notification.permission==="granted"){
+  try{var reg=await ddWithTimeout(navigator.serviceWorker.getRegistration("../"),8000,"swregister");
+   var sub=reg&&await ddWithTimeout(reg.pushManager.getSubscription(),8000,"subscribe");
    ddPushOn=!!sub;ddPushSetFlag(ddPushOn);}catch(e){}}
  ddPushPaint();ddPushChain();}
 /* Jan 1, 2027 — the owner pressed TURN ON on his Android and it
@@ -8876,59 +8875,95 @@ var ddPushBusy=false;
 function ddErrWords(e){if(!e)return "unknown error";
  var w=(e.name?e.name+": ":"")+(e.message||String(e));
  return w.replace(/\s+/g," ").slice(0,140);}
+/* Jan 1, 2027, second fix — value checks, not "in" checks. Some app
+   viewers carry window.Notification / window.PushManager as present-
+   but-undefined: the old "in" checks waved the tap through and the
+   next line threw on Notification.permission. These ask whether the
+   thing is really there and callable. */
+function ddNotifOK(){try{return typeof Notification!=="undefined"&&!!Notification&&typeof Notification.requestPermission==="function"&&typeof Notification.permission==="string";}catch(e){return false;}}
+function ddPushMgrOK(){try{return typeof PushManager!=="undefined"&&!!PushManager;}catch(e){return false;}}
+function ddSwOK(){try{return "serviceWorker" in navigator&&!!navigator.serviceWorker&&typeof navigator.serviceWorker.register==="function";}catch(e){return false;}}
 function ddPushBlocker(){
  if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())return "iphone";
- if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+ if(!ddNotifOK()||!ddSwOK()||!ddPushMgrOK()){
   var ua=navigator.userAgent||"";
   if(/; wv\)/.test(ua)||/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(ua))return "inapp";
   return "nobrowser";}
  return "";}
 var DD_PUSH_DENIED_WORDS="This phone has DD notifications BLOCKED, so the ask can't even pop up — that is why the button looks like it does nothing. To unblock: open Chrome, tap the three-dot menu, then Settings, then Site settings, then Notifications, find dismukesrecruiting.com and set it to Allow. Also check the phone's own switch: Settings, Apps, Chrome (or the DD app), Notifications — it has to be on. Then come back here and tap TURN ON again.";
+/* Jan 1, 2027, second fix — the hang-proof handler. On the owner's
+   phone the tap did NOTHING: the old handler awaited steps that, in
+   an app's built-in viewer, can hang forever (the viewer never
+   answers the permission ask, or the buzz worker never registers).
+   The first await that never settles never reaches the finally, so
+   ddPushBusy stayed true and every later tap was silently swallowed
+   by the busy guard — a permanently dead button. Now: the tap paints
+   BEFORE anything that can throw or hang, every await races a
+   timeout that speaks in plain words and frees the button, a tap
+   while busy answers out loud instead of swallowing, and the
+   no-push roads walk the home-screen install (the DD app takes
+   everything the web takes, buzzes included), not just Chrome. */
+var DD_PUSH_IPHONE_WORDS="iPhone first: a browser tab can never be buzzed — Apple only delivers buzzes to the home-screen app. Tap Share, then “Add to Home Screen”, open DD from that icon, then tap this again.";
+var DD_PUSH_INAPP_WORDS="You're in an app's built-in viewer right now, and phone buzzes can't switch on inside it — that's why the tap does nothing here. Two roads that work: (1) Put DD on your home screen — tap the 📲 strip at the top of this page, or your browser menu, then “Add to Home screen” / “Install app” — then open DD from that icon and tap TURN ON. The home-screen app takes everything the web takes, buzzes included. (2) Or open dismukesrecruiting.com in Chrome, open the Bell, and tap TURN ON there. Either way the buzzes land on this same phone. The bell in here works either way.";
+var DD_PUSH_NOBROWSER_WORDS="This viewer can't do phone buzzes at all — there is no on-switch in here. Put DD on your home screen (the 📲 strip at the top of this page, or the browser menu → “Add to Home screen” / “Install app”), open it from that icon, and tap TURN ON — the home-screen app takes everything the web takes, buzzes included. Or open DD in Chrome on this phone and tap TURN ON there. The bell in here still works.";
+var ddPushRun=0,ddPushStep="";
+function ddWithTimeout(p,ms,step){return Promise.race([Promise.resolve(p),new Promise(function(_,rej){setTimeout(function(){var e=new Error("no answer");e.name="DDTimeout";e.ddStep=step;rej(e);},ms);})]);}
+function ddTimeoutWords(step){
+ if(step==="ask")return "Your phone never answered the ask — no yes, no no, it just hung, so nothing was turned on and the button is free again. If a little ask box is still open, answer it. If no box ever showed, the ask can't pop up where you are — an app's built-in viewer does that. Open DD from its home-screen icon, or open dismukesrecruiting.com in Chrome, and tap TURN ON there.";
+ if(step==="swregister")return "The buzz worker never started on this phone — that step hung, so nothing was turned on and the button is free again. That usually means you're inside an app's built-in viewer, where buzzes can't switch on. Put DD on your home screen (the 📲 strip at the top of this page), open it from that icon, or open dismukesrecruiting.com in Chrome, then tap TURN ON there.";
+ if(step==="subscribe")return "Your phone said yes, but the buzz sign-up never came back — it hung, so nothing claims to be on and the button is free again. Try once more; if it hangs again, open DD from its home-screen icon or in Chrome and tap TURN ON there.";
+ if(step==="save")return "The save never came back — it hung, so nothing claims to be on and the button is free again. Try again in a minute.";
+ return "One step never answered — it hung, so nothing claims to be on and the button is free again. Try again; if it keeps hanging, open DD from its home-screen icon or in Chrome.";}
 el("pushBtn").onclick=async function(){
- if(ddPushBusy)return;
+ if(ddPushBusy){ddPushSay("Still working on it — "+(ddPushStep||"getting started")+"… give it a few more seconds. If the words never change, that tap is stuck for good: close DD fully, reopen it, and tap again.");return;}
  if(!user)return ddPushSay("Sign in first.");
  if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("The bell in here still catches every like, tag, and follow.");
- var blocker=ddPushBlocker();
- if(blocker==="iphone")
-  return ddPushSay("iPhone first: add DD to your home screen, open it from that icon, then tap this again.");
- if(blocker==="inapp")
-  return ddPushSay("You're in an app's built-in viewer right now, and phone buzzes can't be set up inside it. Open dismukesrecruiting.com in Chrome on this phone, open the Bell, and tap TURN ON there — the buzzes still land on this phone. The bell in here works either way.");
- if(blocker==="nobrowser")
-  return ddPushSay("This browser cannot do phone notifications. Open DD in Chrome on this phone and tap TURN ON there. The bell in here still works.");
- ddPushBusy=true;
+ ddPushBusy=true;ddPushStep="getting started";
  ddPushSay("Working on it…");
+ var run=++ddPushRun;
  try{
-  var reg=await navigator.serviceWorker.register("../sw.js");
-  if(ddPushOn){var old=await reg.pushManager.getSubscription();
-   if(old){var del=await db.rpc("network_delete_push_subscription",{p_endpoint:old.endpoint});
+  var blocker="";try{blocker=ddPushBlocker();}catch(e){blocker="nobrowser";}
+  if(blocker==="iphone")return ddPushSay(DD_PUSH_IPHONE_WORDS);
+  if(blocker==="inapp")return ddPushSay(DD_PUSH_INAPP_WORDS);
+  if(blocker==="nobrowser")return ddPushSay(DD_PUSH_NOBROWSER_WORDS);
+  ddPushStep="starting the buzz worker";
+  var reg=await ddWithTimeout(navigator.serviceWorker.register("../sw.js"),12000,"swregister");
+  if(run!==ddPushRun)return;
+  if(ddPushOn){ddPushStep="turning buzzes off";
+   var old=await ddWithTimeout(reg.pushManager.getSubscription(),8000,"subscribe");
+   if(old){var del=await ddWithTimeout(db.rpc("network_delete_push_subscription",{p_endpoint:old.endpoint}),12000,"save");
     if(del.error){ddPushSay("It would not turn off just now, so nothing claims it is off. Try again in a minute.");return;}
     await old.unsubscribe();}
    ddPushOn=false;ddPushSetFlag(false);ddPushReveal=false;ddPushQuiet=false;ddPushPaint();
    ddPushSay("Phone notifications off. The bell in here still works.");return;}
   if(Notification.permission==="denied"){ddPushSay(DD_PUSH_DENIED_WORDS);return;}
-  ddPushSay("Asking your phone…");
-  var perm=await Notification.requestPermission();
+  ddPushStep="asking your phone";ddPushSay("Asking your phone…");
+  var perm=await ddWithTimeout(Notification.requestPermission(),45000,"ask");
+  if(run!==ddPushRun)return;
   if(perm==="denied"){ddPushSay(DD_PUSH_DENIED_WORDS);return;}
   if(perm!=="granted"){ddPushQuiet=true;ddPushReveal=false;ddPushPaint();
    ddPushSay("The ask closed without a yes — nothing was turned on. The bell in here still works. Tap again whenever you're ready.");return;}
-  ddPushSay("Your phone said yes — hooking up the buzz…");
+  ddPushStep="signing this phone up for buzzes";ddPushSay("Your phone said yes — hooking up the buzz…");
   var sub;
-  try{sub=await reg.pushManager.subscribe({userVisibleOnly:true,
-   applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)});}
-  catch(e){ddPushSay("Your phone said yes, but signing this phone up with the push service failed ("+ddErrWords(e)+"). Nothing is on yet. Try again in a minute; if it keeps failing, tell Destin this exact line.");return;}
+  try{sub=await ddWithTimeout(reg.pushManager.subscribe({userVisibleOnly:true,
+   applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)}),20000,"subscribe");}
+  catch(e){if(e&&e.name==="DDTimeout")throw e;
+   ddPushSay("Your phone said yes, but signing this phone up with the push service failed ("+ddErrWords(e)+"). Nothing is on yet. Try again in a minute; if it keeps failing, tell Destin this exact line.");return;}
   var j=sub.toJSON();
   if(!j||!j.keys||!j.keys.p256dh||!j.keys.auth){
    try{await sub.unsubscribe();}catch(e){}
    ddPushSay("The sign-up came back without its keys, so nothing was saved and nothing claims to be on. Try again in a minute.");return;}
-  ddPushSay("Saving this phone…");
-  var r=await db.rpc("network_save_push_subscription",
-   {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
+  ddPushStep="saving this phone";ddPushSay("Saving this phone…");
+  var r=await ddWithTimeout(db.rpc("network_save_push_subscription",
+   {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}),15000,"save");
   if(r.error){try{await sub.unsubscribe();}catch(e){}
    ddPushSay("Could not save it: "+ddPlainError(r.error)+" Nothing claims to be on.");return;}
   ddPushOn=true;ddPushSetFlag(true);ddPushQuiet=false;ddPushReveal=false;ddPushPaint();
   ddPushSay("✅ On for this phone — Destin's new posts, new work, and private messages or leads can buzz it now. To turn them off later: MENU, then Phone Notifications.");
- }catch(e){ddPushSay("It would not turn on here ("+ddErrWords(e)+"). The bell in here still works.");}
- finally{ddPushBusy=false;}};
+ }catch(e){
+  if(e&&e.name==="DDTimeout")ddPushSay(ddTimeoutWords(e.ddStep));
+  else ddPushSay("It would not turn on here ("+ddErrWords(e)+"). The bell in here still works.");}
+ finally{if(run===ddPushRun){ddPushBusy=false;ddPushStep="";}}};
 ddPushState();
 
 /* Jan 1, 2027 — TEST BUZZ + this-phone chain check. The test asks
@@ -8944,24 +8979,27 @@ ddPushState();
    so a buzz can never double up with the bell. */
 async function ddPushChain(){
  var t=el("testBuzzNote");if(!t)return;
- if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
-  t.textContent="This phone's browser cannot do phone notifications, so no buzz can reach it here. The bell in here still catches everything.";return;}
+ try{
+ if(!ddSwOK()||!ddPushMgrOK()||!ddNotifOK()){
+  t.textContent="This viewer can't take phone buzzes, so no buzz can be switched on in here. Put DD on your home screen (the 📲 strip at the top of this page) and open it from that icon — the home-screen app takes everything the web takes, buzzes included — or open DD in Chrome. The bell in here still catches everything.";return;}
  if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow()){
   t.textContent="iPhone: a browser tab can never be buzzed — Apple only delivers web buzzes to the home-screen app. Add DD to your home screen, open it from that icon, then turn notifications on. That is the only road Apple leaves open.";return;}
  if(Notification.permission==="denied"){
   t.textContent="This phone has DD notifications blocked, so no buzz can land and the TURN ON ask can't even pop up. Unblock in Chrome: three-dot menu, Settings, Site settings, Notifications, dismukesrecruiting.com → Allow. Or the phone's own switch: Settings, Apps, Chrome (or the DD app), Notifications → on. Nothing in here can flip that switch for you.";return;}
  if(Notification.permission!=="granted"){
   t.textContent="This phone has not said yes yet. Tap TURN ON PHONE NOTIFICATIONS above and say yes — that tap is the only place the ask ever happens.";return;}
- try{var reg=await navigator.serviceWorker.getRegistration("../");
-  var sub=reg&&await reg.pushManager.getSubscription();
+ try{var reg=await ddWithTimeout(navigator.serviceWorker.getRegistration("../"),8000,"swregister");
+  var sub=reg&&await ddWithTimeout(reg.pushManager.getSubscription(),8000,"subscribe");
   t.textContent=sub?"This phone said yes and its subscription is live on this phone. Send a test buzz and it should land within about a minute — that buzz is the proof.":"This phone said yes, but no subscription is live on it right now. Tap TURN ON PHONE NOTIFICATIONS above to finish the save.";}
- catch(e){t.textContent="Could not check this phone's subscription just now. The bell in here still works.";}}
+ catch(e){t.textContent="Could not check this phone's subscription just now. The bell in here still works.";}
+ }catch(e){try{t.textContent="Could not check this phone's buzz setup just now. The bell in here still works.";}catch(_){}}}
 el("testBuzzBtn").onclick=async function(){
  var t=el("testBuzzNote");if(!t)return;
  if(!user){t.textContent="Sign in first — the test buzz can only go to your own phone.";return;}
  if(!ddPushOn){ddPushChain();return;}
  t.textContent="Asking the network to buzz this phone…";
- var r=await db.rpc("network_request_test_push");
+ var r;try{r=await ddWithTimeout(db.rpc("network_request_test_push"),15000,"save");}
+ catch(e){t.textContent="The test ask never came back — it hung, so no test was queued. Try again in a minute.";return;}
  if(r.error){
   if((r.error.code||"")==="PGRST202"||/could not find the function/i.test(r.error.message||""))
    t.textContent="The test door is waiting on a one-time setup on our end — it is not on yet, and nothing here claims a test was sent. The buzzes themselves are already wired; this button lights up the day the setup lands.";
@@ -8987,8 +9025,8 @@ function ddBubbleMaybe(){
  var b=el("pushBubble");if(!b)return;
  var show=false;
  try{
-  if(user&&DD_PUSH_PUBLIC_KEY&&("Notification" in window)&&("PushManager" in window)
-   &&("serviceWorker" in navigator)&&Notification.permission==="default"&&!ddPushOn
+  if(user&&DD_PUSH_PUBLIC_KEY&&ddNotifOK()&&ddPushMgrOK()
+   &&ddSwOK()&&Notification.permission==="default"&&!ddPushOn
    &&!(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())
    &&(Date.now()-ddBubbleLater()>7*24*3600*1000))show=true;
  }catch(e){}
@@ -9002,11 +9040,11 @@ el("pushBubbleAllow").onclick=function(){
  var n=0,t=setInterval(function(){n++;
   if(ddPushOn){st.textContent="✅ You're set — this phone will buzz now.";clearInterval(t);
    setTimeout(function(){el("pushBubble").hidden=true;},2500);}
-  else if(("Notification" in window)&&Notification.permission==="denied"){
+  else if(ddNotifOK()&&Notification.permission==="denied"){
    st.textContent="The phone said no — nothing was turned on. You can allow DD later in your phone's Settings.";clearInterval(t);
    try{localStorage.setItem(ddBubbleKey(),String(Date.now()));}catch(e){}
    setTimeout(function(){el("pushBubble").hidden=true;},5000);}
-  else if(("Notification" in window)&&Notification.permission==="granted"&&n>12){
+  else if(ddNotifOK()&&Notification.permission==="granted"&&n>12){
    st.textContent="Your phone said yes — finishing up on the Bell page.";clearInterval(t);
    setTimeout(function(){el("pushBubble").hidden=true;},4000);}
   else if(n>25){clearInterval(t);el("pushBubble").hidden=true;}
