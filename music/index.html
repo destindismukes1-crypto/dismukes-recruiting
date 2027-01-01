@@ -2204,12 +2204,15 @@ window.addEventListener("focus",function(){ doorRescue(); });
    another track is left alone. The YouTube engine stays out — its
    iframe takes the event rescues above, not a timer. */
 setInterval(function(){
- if(document.hidden)return;
- var n=ridePeek();
- if(!n||!n.playing||rideForeign(n))return;
- if(!current||current.engine==="yt"||rideSounding())return;
- if(!doorTrackKey||doorTrackKey(n)!==doorTrackKey())return;
- doorRescue();
+ try{
+  if(document.hidden)return;
+  var n=ridePeek();
+  if(!n||!n.playing||rideForeign(n))return;
+  if(!current||current.engine==="yt"||rideSounding())return;
+  var nt=(n.queue&&n.queue.length)?n.queue[Math.min(Math.max(0,n.qi||0),n.queue.length-1)]:n.track;
+  if(!nt||nt.engine!==current.engine||String(nt.id)!==String(current.id))return;
+  doorRescue();
+ }catch(e){}
 },2500);
 
 /* Share to Feed, from the full player. */
