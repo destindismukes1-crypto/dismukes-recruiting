@@ -90,7 +90,9 @@ var ALBUMS=[
    {t:"Two-Tone Custom",s:"The painter oversprayed the foreman's brand-new white truck.",p:"The foreman called it vandalism. The painter called it a two-tone custom job and asked where to send the invoice.",a:"album-jobsite-15.mp3"},
    {t:"Respirator Tan",s:"You can spot a painter at the grocery store easy.",p:"He's the one with a perfect tan line where the respirator sits — raccoon in reverse.",a:"album-jobsite-16.mp3"},
    {t:"Safety-Meeting Bingo",s:"We played safety-meeting bingo at the toolbox talk this morning.",p:"I won on 'back in my day' before the coffee even got cold.",a:"album-jobsite-17.mp3"},
-   {t:"Scaffold Weather Report",s:"How do you know the wind's too high for the scaffold?",p:"When the seagulls are walking to work instead of flying, it's time to come down.",a:"album-jobsite-18.mp3"}
+   {t:"Scaffold Weather Report",s:"How do you know the wind's too high for the scaffold?",p:"When the seagulls are walking to work instead of flying, it's time to come down.",a:"album-jobsite-18.mp3"},
+   {t:"Tank Break",s:"Why did the blaster go down in the tank and never come out for lunch?",p:"It's the only place on the job the foreman can't watch him.",a:"album-jobsite-19.mp3"},
+   {t:"The Whole Watch",s:"Why did the whole watch leave?",p:"Because even the watch couldn't take another minute of the foreman's time-clock talk.",a:"album-jobsite-20.mp3"}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
