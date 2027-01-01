@@ -3267,111 +3267,40 @@
          the owner watched his bottom bar "go away" on every load.
          Now the bar is in the first bytes the phone receives: pinned
          and complete from first paint, before any script runs. -->
-    <!-- Jan 1, 2027 ~2:45 PM — THE MUSIC SQUARE (the owner's order,
-         live call): "Put the top bar back where it's at and just put
-         the damn music square icon on the bottom left of the top bar…
-         like below the top bar itself, like we had it at first."
-         SEAT CORRECTED the same call (~2:59 PM): the square goes at
-         "the very very very very top right of the screen" — flush in
-         the top-right corner, locked there. That word supersedes
-         the bottom-left seat in the lines above.
- SEAT MOVED again the same afternoon (~3:13 PM, the owner's own
-         tap on the choice put to him): the corner seat covered most
-         of the menu button while a song was on the ride, so the
-         square now sits ONE SEAT LEFT OF THE MENU — right:56px,
-         its right edge flush against the menu button's left edge
-         (menu measured x 304-352 of 360 on every carrier). The
-         menu stays fully tappable at all times; the square keeps
-         its right border and both bottom corners rounded now
-         that it no longer melts into the screen corner. Every-
-         thing else — flush top, same seat on every page, tap =
-         play/pause, double-tap = music room, honest glyph —
-         stands exactly as built.
-         The full-width now-playing strip that stood here is GONE, and
-         with it the body.dd-np-on offset that dropped the top shell a
-         strip-height down the page — his 2:43 PM screenshot: the bar
-         floated low with a dead gap above it and a merch line
-         swallowed behind it. The shell keeps top:0 in EVERY state
-         now: flush at the very top, no gap, nothing covered. The
-         music face is ONE SQUARE pinned flush in the TOP-RIGHT
-         corner of the screen, at the very top: it stands while a
-         song is on the ride (playing or paused), same seat on every
-         page; one tap plays/pauses right there, a double-tap goes
-         back to the music room, and the glyph always tells the truth
-         (⏸ green while sounding, ▶ orange while held). The script
-         corner seat is pure CSS — no measuring, no moving parts.
-         The ride card's face
-         stays hidden; its engine, audio element, rescues and
-         watchdog all run untouched. -->
+    <!-- Jan 1, 2027 ~3:36 PM — THE MUSIC EMOJI IS THE PLAY BUTTON
+         (the owner's final word, live call): "No, we don't even need
+         a placement. When you pick a song in there and you come out
+         to go to another room, the damn music emoji is the play
+         button. Please do that." + "So just rip all the other
+         placements out for the music." And his correction seconds
+         later (~3:37 PM): "Oh double tap it you skip songs."
+         So the square that stood here (both of its seats — the
+         top-right corner, then one seat left of the menu) is RIPPED
+         OUT, and the mini-bar ordered and superseded in the same
+         breath was never built. NO music placement stands on this
+         page: the top bar carries no music control and nothing sits
+         above the bottom bar. The Music seat in the bottom bar
+         (wired by app-tabs.js) IS the control while a song is on
+         the ride: one tap plays/pauses in place, a double-tap skips
+         to the next song, and its face tells the truth (a green
+         pause glyph while sounding, an orange play glyph while
+         held). With no song on the ride the tab is just the Music
+         tab and walks to /music/. The ride card's face stays
+         hidden — it is the engine, never a placement. (History:
+         the full-width strip and its offset that dropped this
+         shell — the owner's 2:43 PM gap screenshot — then the
+         square. Both eras end here.) -->
     <style>
-      #ddNowPlaying{position:fixed;right:56px;top:0;z-index:9002;width:54px;height:54px;box-sizing:border-box;border-radius:0 0 16px 16px;background:rgba(0,0,0,.96);border:2px solid #39FF14;border-top:none;box-shadow:0 4px 14px rgba(0,0,0,.65);font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-      #ddNowPlaying[hidden]{display:none}
-      #ddNowPlaying .ddnp-note{font-size:19px;line-height:1}
-      #ddNowPlaying .ddnp-state{font-size:12px;line-height:1;font-weight:900;color:#39FF14}
-      #ddNowPlaying.held{border-color:#FF6A00}
-      #ddNowPlaying.held .ddnp-state{color:#FF6A00}
-      #ddMusicCard{display:none!important} /* the card face never shows — the square is the only face, in both states; the card stays as the ride's engine and control surface */
+      #ddMusicCard{display:none!important} /* the card face never shows — it is the ride's engine and control surface; the bottom bar's Music tab is the only face */
     </style>
-    <div id="ddNowPlaying" hidden role="button" tabindex="0" aria-label="Music player">
-      <span class="ddnp-note" aria-hidden="true">🎵</span>
-      <span class="ddnp-state" id="ddnpState" aria-hidden="true">▶</span>
-    </div>
-    <script>
-    (function () {
-      var bar = document.getElementById("ddNowPlaying");
-      if (!bar) return;
-      var stateEl = document.getElementById("ddnpState");
-      var KEY = "ddMusicRide";
-      function read() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
-      function sounding() {
-        var a = document.getElementById("ddMusicRideAudio");
-        if (a) return !a.paused && !a.ended;
-        var an = document.getElementById("ddMusicRideAnchor");
-        if (an) return !an.paused && !an.ended;
-        return null; /* engine not on this page yet — trust the note's intent */
-      }
-      function sync() {
-        var s = read();
-        var show = !!(s && s.track && (s.track.url || (s.track.engine === "yt" && s.track.id))); /* the square stands while a song is on the ride, playing OR paused — one seat, both states, never wandering */
-        if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
-        if (!show) { if (!bar.hidden) bar.hidden = true; return; }
-        var t = s.track;
-        var snd = sounding();
-        var held = (snd === false) || (snd === null && !(s && s.playing));
-        stateEl.textContent = held ? "▶" : "⏸";
-        bar.classList.toggle("held", held);
-        bar.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song") + (t.artist ? " — " + t.artist : "") + ". Double-tap to open the music room.");
-        if (bar.hidden) bar.hidden = false;
-      }
-      function togglePlay() {
-        var play = document.querySelector("#ddMusicCard .dd-mcard-play");
-        if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); return; }
-        var a = document.getElementById("ddMusicRideAudio") || document.getElementById("ddMusicRideAnchor");
-        if (a) {
-          if (a.paused) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
-          else { try { a.pause(); } catch (e) {} }
-          setTimeout(sync, 150); setTimeout(sync, 700);
-        }
-      }
-      var tapTimer = null;
-      bar.addEventListener("click", function () {
-        if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; location.href = "/music/"; return; }
-        tapTimer = setTimeout(function () { tapTimer = null; togglePlay(); }, 280);
-      });
-      bar.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePlay(); } });
-      window.addEventListener("storage", function (e) { if (e.key === KEY) sync(); });
-      setInterval(sync, 1000);
-      sync();
-    })();
-    </script>
     <div id="ddTopShell">
       <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
     <!-- Jan 1, 2027 ~2:45 PM: NO strip stands before #ddTopShell and
          nothing may offset it — the shell is the page's first black
-         line, flush at the top in every state. The music square
-         (see the note above it) is fixed-position and sits below
-         the screen's top-right corner; it never pushes the shell. -->
+         line, flush at the top in every state. No music placement
+         stands anywhere (see the note above it): the bottom bar's
+         Music tab is the control, and nothing here pushes the shell. -->
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting" aria-current="page"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
     <script src="/assets/site/app-tabs.js?v=20261231-latency1"></script>
     <!-- Jan 1, 2027 (Destin, live call ~2:03 AM): the homepage doors

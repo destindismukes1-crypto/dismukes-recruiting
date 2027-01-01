@@ -1403,71 +1403,60 @@
     if (mrYielded) mrArmWatch();
     mrBuild();
     mrStart();
-    mrPillMount();
+    mrTabMount();
   }
 
-  /* Jan 1, 2027 ~2:45 PM — THE MUSIC SQUARE (the owner's order,
-     live call): "Put the top bar back where it's at and just put
-     the damn music square icon on the bottom left of the top bar…
-     like below the top bar itself, like we had it at first."
-     SEAT CORRECTED the same call (~2:59 PM): the square goes at
-     "the very very very very top right of the screen" — flush in
-     the top-right corner, locked there. That word supersedes
-     the bottom-left seat in the lines above.
- SEAT MOVED again the same afternoon (~3:13 PM, the owner's own
-         tap on the choice put to him): the corner seat covered most
-         of the menu button while a song was on the ride, so the
-         square now sits ONE SEAT LEFT OF THE MENU — right:56px,
-         its right edge flush against the menu button's left edge
-         (menu measured x 304-352 of 360 on every carrier). The
-         menu stays fully tappable at all times; the square keeps
-         its right border and both bottom corners rounded now
-         that it no longer melts into the screen corner. Every-
-         thing else — flush top, same seat on every page, tap =
-         play/pause, double-tap = music room, honest glyph —
-         stands exactly as built.
-     The full-width now-playing strip this function used to build
-     is GONE, and with it the body.dd-np-on offset that dropped the
-     top shell a strip-height down the page (the owner's 2:43 PM
-     screenshot: bar floated low, dead gap above it, a merch line
-     swallowed behind it). The shell keeps top:0 in EVERY state —
-     flush, no gap, nothing covered. In the strip's place the ride
-     builds ONE SQUARE pinned flush in the TOP-RIGHT corner of
-     the screen, at the very top: it stands while a song is
-     on the ride (playing or paused), same seat on every page; one
-     tap plays/pauses right there (it presses this page's own
-     ride-card play button, so a pause here is the ride's
-     deliberate pause), a double-tap goes back to the music room,
-     and the glyph always tells the truth (⏸ green while
-     sounding, ▶ orange while held). The corner seat is pure
-     CSS — no measuring, no moving parts. The card's face stays
-     hidden — the square is
-     the only face. A page that already carries its own
-     #ddNowPlaying (the homepage, the network) is left alone. */
-  function mrPillMount() {
-    if (document.getElementById("ddNowPlaying")) return;
-    if (!document.getElementById("ddNpStyle")) {
+  /* Jan 1, 2027 ~3:36 PM — THE MUSIC EMOJI IS THE PLAY BUTTON
+     (the owner's final word, live call): "No, we don't even need
+     a placement. When you pick a song in there and you come out
+     to go to another room, the damn music emoji is the play
+     button. Please do that." + "So just rip all the other
+     placements out for the music." And his correction seconds
+     later (~3:37 PM): "Oh double tap it you skip songs."
+     So the square this file used to build (both of its seats —
+     the top-right corner, then one seat left of the menu) is
+     RIPPED OUT, and the mini-bar ordered and superseded in the
+     same breath was never built. The top bar carries NO music
+     control at all and nothing sits above the bottom bar. The
+     Music seat in the bottom bar IS the control while a song is
+     on the ride: one tap plays/pauses right there (it presses
+     this page's own ride-card play button, so a pause here is
+     the ride's deliberate pause — and the card's held-gesture
+     stamp keeps a tap that wakes a held song from toggling it
+     straight back off), a double-tap SKIPS to the next song
+     (the card's own next button — the same mrStep the pull-down
+     shade's next calls), and the tab's face tells the truth
+     (the note rides as a green pause glyph while sounding, an
+     orange play glyph while held). With no song on the ride the
+     tab is just the Music tab and walks to /music/ like always.
+     The ride card's face stays hidden — it is the engine, never
+     a placement; its hide rule rides in the style below. */
+  var mrTabWired = false;
+  function mrTabMount() {
+    if (/^\/music(\/|$)/.test(location.pathname)) return; /* the door wears its own player */
+    if (!document.getElementById("ddTabMusicStyle")) {
       var st = document.createElement("style");
-      st.id = "ddNpStyle";
-      st.textContent = "#ddNowPlaying{position:fixed;right:56px;top:0;z-index:9002;width:54px;height:54px;box-sizing:border-box;border-radius:0 0 16px 16px;background:rgba(0,0,0,.96);border:2px solid #39FF14;border-top:none;box-shadow:0 4px 14px rgba(0,0,0,.65);font-family:Arial,Helvetica,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;-webkit-tap-highlight-color:transparent}"
-        + "#ddNowPlaying[hidden]{display:none}"
-        + "#ddNowPlaying .ddnp-note{font-size:19px;line-height:1}"
-        + "#ddNowPlaying .ddnp-state{font-size:12px;line-height:1;font-weight:900;color:#39FF14}"
-        + "#ddNowPlaying.held{border-color:#FF6A00}"
-        + "#ddNowPlaying.held .ddnp-state{color:#FF6A00}"
-        + "#ddMusicCard{display:none!important} /* the card face never shows — the square is the only face, in both states */";
+      st.id = "ddTabMusicStyle";
+      st.textContent = "#ddMusicCard{display:none!important} /* the card face never shows — it is the ride's engine and control surface; the bottom bar's Music tab is the only face */"
+        + "#ddAppTabs a.dd-tab-riding>span:first-child{font-weight:900;color:#39FF14}"
+        + "#ddAppTabs a.dd-tab-riding.held>span:first-child{color:#FF6A00}"
+        + "#ddAppTabs a.dd-tab-riding{-webkit-tap-highlight-color:transparent}";
       (document.head || document.documentElement).appendChild(st);
     }
-    var bar = document.createElement("div");
-    bar.id = "ddNowPlaying";
-    bar.hidden = true;
-    bar.setAttribute("role", "button");
-    bar.setAttribute("tabindex", "0");
-    bar.setAttribute("aria-label", "Music player");
-    bar.innerHTML = '<span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-state" id="ddnpState" aria-hidden="true">▶</span>';
-    document.body.appendChild(bar);
-    var stateEl = bar.querySelector("#ddnpState");
+    if (mrTabWired) return;
+    mrTabWired = true;
+    var tab = null, ico = null, homeLabel = null;
+    function findTab() {
+      if (tab) return tab;
+      var nav = document.getElementById("ddAppTabs") || document.getElementById("appTabs");
+      if (!nav) return null;
+      var cand = nav.querySelector('a[data-dd-tab="music"]');
+      if (!cand) { var as = nav.querySelectorAll("a"); for (var i = 0; i < as.length; i++) { try { if (new URL(as[i].href, location.href).pathname === "/music/") { cand = as[i]; break; } } catch (e) {} } }
+      if (cand) { tab = cand; ico = tab.querySelector("span"); homeLabel = tab.getAttribute("aria-label"); }
+      return tab;
+    }
     function read() { try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; } }
+    function riding(s) { return !!(s && s.track && (s.track.url || mrIsYt(s.track)) && !(s.at && (Date.now() - s.at) > 30 * 60 * 1000)); /* a song is on the ride, playing OR paused — the ride's own 30-minute rule */ }
     function sounding() {
       var a = document.getElementById("ddMusicRideAudio");
       if (a) return !a.paused && !a.ended;
@@ -1476,17 +1465,18 @@
       return null; /* engine not sounding here — trust the note's intent */
     }
     function sync() {
+      if (!findTab()) return;
       var s = read();
-      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track))); /* the square stands while a song is on the ride, playing OR paused — one seat, both states */
-      if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
-      if (!show) { if (!bar.hidden) bar.hidden = true; return; }
-      var t = s.track;
+      if (!riding(s)) {
+        if (tab.classList.contains("dd-tab-riding")) { tab.classList.remove("dd-tab-riding"); tab.classList.remove("held"); if (ico) ico.textContent = "🎵"; if (homeLabel) tab.setAttribute("aria-label", homeLabel); }
+        return;
+      }
       var snd = sounding();
       var held = (snd === false) || (snd === null && !(s && s.playing));
-      stateEl.textContent = held ? "▶" : "⏸";
-      bar.classList.toggle("held", held);
-      bar.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song") + (t.artist ? " — " + t.artist : "") + ". Double-tap to open the music room.");
-      if (bar.hidden) bar.hidden = false;
+      if (ico) ico.textContent = held ? "▶" : "⏸";
+      tab.classList.add("dd-tab-riding");
+      tab.classList.toggle("held", held);
+      tab.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (s.track.title || "song") + (s.track.artist ? " — " + s.track.artist : "") + ". Double-tap to skip to the next song.");
     }
     function togglePlay() {
       var play = document.querySelector("#ddMusicCard .dd-mcard-play");
@@ -1498,12 +1488,30 @@
         setTimeout(sync, 150); setTimeout(sync, 700);
       }
     }
+    function skipNext() {
+      var nx = document.querySelector("#ddMusicCard .dd-mcard-next");
+      if (nx) { nx.click(); setTimeout(sync, 150); setTimeout(sync, 700); return; }
+      mrStep(1);
+      setTimeout(sync, 150); setTimeout(sync, 700);
+    }
     var tapTimer = null;
-    bar.addEventListener("click", function () {
-      if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; location.href = "/music/"; return; }
+    document.addEventListener("click", function (e) {
+      if (!findTab()) return;
+      var t = e.target;
+      if (t !== tab && !(tab.contains && tab.contains(t))) return;
+      if (!riding(read())) return; /* no song on the ride: the tab is just the Music tab — let it walk */
+      e.preventDefault();
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; skipNext(); return; }
       tapTimer = setTimeout(function () { tapTimer = null; togglePlay(); }, 280);
-    });
-    bar.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePlay(); } });
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      if (!findTab()) return;
+      if (document.activeElement !== tab) return;
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (!riding(read())) return;
+      e.preventDefault();
+      togglePlay();
+    }, true);
     window.addEventListener("storage", function (e) { if (e.key === MR_KEY) sync(); });
     setInterval(sync, 1000);
     sync();
@@ -1540,6 +1548,7 @@
          pages too (it still excludes the music door itself,
          which wears its own player). */
       musicRideMount();
+      mrTabMount();
       return;
     }
     ensureShellCss();
@@ -1552,6 +1561,7 @@
     mountShellReadyLight();
     mountShellHiringLight();
     musicRideMount();
+    mrTabMount();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
