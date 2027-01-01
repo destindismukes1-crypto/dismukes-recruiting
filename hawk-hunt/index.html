@@ -63,6 +63,17 @@
   #camStage { margin:8px 0 2px; }
   #camDoorBtn { width:100%; margin:8px 0 4px; }
   #camDoorWait { text-align:center; margin:8px 0 2px; }
+  /* ---- fix 3: the camera is the WHOLE screen (owner, Dec 31: "the whole
+     camera. Not a little piece.") — when the camera opens, the world view
+     leaves the page and fills the phone edge to edge; the game's own
+     controls ride on top of the feed, and one EXIT CAMERA button on the
+     feed brings the page back. ---- */
+  #worldView.cam-full { position:fixed; inset:0; width:100vw; height:100vh; height:100dvh; z-index:99999; border:none; border-radius:0; margin:0; background:#000; }
+  #worldView.cam-full #worldVideo { width:100%; height:100%; min-height:0; }
+  body.cam-full-lock { overflow:hidden; }
+  #camExitBtn, #camFullBtn { position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:895; display:none; background:rgba(5,12,5,.92); color:#fff; border:2px solid #39FF14; border-radius:999px; padding:10px 20px; font-family:inherit; font-size:16px; font-weight:bold; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.65); white-space:nowrap; }
+  #worldView.cam-full #camExitBtn { display:block; }
+  #worldView.cam-on:not(.cam-full) #camFullBtn { display:block; }
   .leaflet-popup-content { font-family: Georgia, 'Times New Roman', serif; font-size:16px; line-height:1.45; color:#111; }
   .sign-mark { background:none; border:none; font-size:30px; line-height:1; text-align:center; text-shadow:0 0 8px #000; }
   /* ---- v2: you are on the map ---- */
@@ -187,6 +198,8 @@
       </div>
       <svg id="pathSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path id="pathGlow" d=""></path><path id="pathLine" d=""></path></svg>
       <div id="dirArrow" style="display:none"><div id="dirArrowGlyph">➤</div><div id="dirArrowTxt"></div></div>
+      <button type="button" id="camFullBtn">⛶ FULL SCREEN CAMERA</button>
+      <button type="button" id="camExitBtn">✖ EXIT CAMERA</button>
       <div id="partyRow"></div>
       <div id="ddCompanion"><img class="ddfig" src="/assets/site/outfit-cowboy.webp" alt="DD"><div id="ddBubble">Let's hunt.</div></div>
       <div id="camNote" style="display:none"></div>
@@ -929,6 +942,7 @@
         v.srcObject = stream;
         try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
         $("worldView").classList.add("cam-on");
+        enterCamFull();
         camDoorWait(false); camDoorBtn(false);
         $("camNote").style.display = "none";
         var pn = $("camPreNote"); if (pn) pn.style.display = "none";
@@ -964,6 +978,7 @@
   function camFail(kind) {
     camOn = false;
     $("worldView").classList.remove("cam-on");
+    exitCamFull();
     var n = $("camNote");
     n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>";
     n.style.display = "block";
@@ -1052,8 +1067,28 @@
     camOn = false;
     var v = $("worldVideo"); if (v) v.srcObject = null;
     $("worldView").classList.remove("cam-on");
+    exitCamFull();
     $("pathSvg").classList.remove("on");
     $("dirArrow").style.display = "none";
+  }
+  /* ---- fix 3: the whole-screen camera --------------------------------
+     When the camera opens, the world view goes FULL SCREEN — the feed
+     fills the phone edge to edge and the game rides on top of it
+     (Pokémon Go style). EXIT CAMERA on the feed returns the view to its
+     place in the page; FULL SCREEN CAMERA on the in-page view takes it
+     back out. A camera fail or stop leaves full screen too, so a camera
+     note is never trapped inside a dead full-screen frame. */
+  function enterCamFull() {
+    var wv = $("worldView"); if (!wv) return;
+    wv.classList.add("cam-full");
+    document.body.classList.add("cam-full-lock");
+    if (map) setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
+  }
+  function exitCamFull() {
+    var wv = $("worldView"); if (!wv) return;
+    wv.classList.remove("cam-full");
+    document.body.classList.remove("cam-full-lock");
+    if (map) setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
   }
   /* the blue line + the arrow: drawn from REAL bearing + REAL heading.
      No heading available → the line runs straight and the chip names the
@@ -1548,6 +1583,8 @@
   }
   $("startBtn").addEventListener("click", startHunt);
   $("camDoorBtn").addEventListener("click", camDoorTap);
+  $("camExitBtn").addEventListener("click", exitCamFull);
+  $("camFullBtn").addEventListener("click", enterCamFull);
   $("stopBtn").addEventListener("click", stopHunt);
   $("followBtn").addEventListener("click", function () {
     followMode = true;
