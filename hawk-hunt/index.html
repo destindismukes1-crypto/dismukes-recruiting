@@ -159,6 +159,17 @@
   #camNote button { margin-top:6px; background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:8px 12px; font-family:inherit; font-size:14px; cursor:pointer; }
   #camPreNote { background:rgba(5,12,5,.94); border:2px solid #FF6A00; color:#ffe9d6; border-radius:10px; padding:8px 11px; font-size:13.5px; line-height:1.45; margin:10px 0; text-align:left; }
   #camPreNote button { margin-top:6px; background:#FF6A00; color:#000; font-weight:bold; border:none; border-radius:8px; padding:8px 12px; font-family:inherit; font-size:14px; cursor:pointer; }
+  /* ---- cast fix (Jan 1, 2027): the cast greets on the landing, the
+     hawk rides the map hunt too, and a spoken failure shows BIG ---- */
+  #landingStage { position:relative; height:178px; border:2px solid #39FF14; border-radius:12px; overflow:hidden; background:radial-gradient(120% 130% at 50% 0%, #14381d 0%, #07130a 58%, #000 100%); margin:10px 0 2px; }
+  #landingStage #ddCompanion { display:flex; }
+  #landingStage #hawkGuide { top:12px; }
+  #landingStage #hawkGuide.on { display:block; }
+  #worldView.hunting #hawkGuide.on { display:block; }
+  .status.bigfail { font-size:24px; line-height:1.4; color:#FFD21F; }
+  /* START is the hunt's one big act — the biggest control on the page */
+  #startBtn { font-size:24px; padding:22px 20px; }
+  #failBtn { margin:10px 0 4px; }
   #camStage { margin:8px 0 2px; }
   #camDoorBtn { width:100%; margin:8px 0 4px; }
   #camDoorWait { text-align:center; margin:8px 0 2px; }
@@ -326,6 +337,7 @@
 <div class="wrap">
   <h1>🦅 DD JOB GO</h1>
   <p class="byline">Walk the Real World. Find DD's Hawks — and Everything Else Out There. — on DD Earth</p>
+  <div id="landingStage" aria-hidden="true"></div>
   <div id="camStage">
     <div id="camPreNote" style="display:none"></div>
     <button type="button" class="bigbtn" id="camDoorBtn" style="display:none">📷 TAP — GO IN THE CAMERA</button>
@@ -378,6 +390,7 @@
       <button type="button" class="bigbtn outline" id="stopBtn" style="display:none">⏹ STOP THE HUNT</button>
     </div>
     <p class="status" id="huntStatus">The hunt is asleep. Tap START when you're ready to walk.</p>
+    <button type="button" class="bigbtn orange" id="failBtn" style="display:none"></button>
     <div id="lockBar"><span class="big">🚗 TOO FAST — THE HUNT IS PAUSED</span><br>You're moving at driving speed. Pull over and park — the hunt picks back up when you're on foot.</div>
   </div>
 
@@ -876,6 +889,61 @@
   function persist() { HH.saveState(store, state); renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail(); renderParty(); }
   function setStatus(t) { $("huntStatus").textContent = t; }
 
+  /* ---- cast fix (Jan 1, 2027): the cast lives on the landing until the
+     hunt takes the stage — ONE pair, moved between homes, never
+     duplicated. On the landing, DD and the dog stand in the open and
+     the hawk circles overhead, so the game is visibly alive the second
+     the page opens, before any permission is asked. When the camera
+     world opens (the pre-cam reveal or START), the same pair moves
+     into the world view and goes to work. */
+  var castSpots = null;
+  function castSpot(el) { return { p: el.parentNode, n: el.nextSibling }; }
+  function parkCast() {
+    var stage = $("landingStage"); if (!stage) return;
+    var comp = $("ddCompanion"), hawk = $("hawkGuide");
+    if (!comp || !hawk) return;
+    if (!castSpots) castSpots = { comp: castSpot(comp), hawk: castSpot(hawk) };
+    stage.appendChild(hawk); stage.appendChild(comp);
+    comp.style.display = "";
+    setGuide("circle", null);
+    if (!hunting) ddSay("Hey — that's me and my dog. Tap START THE HUNT and we ride.");
+  }
+  function stageCast() {
+    if (!castSpots) return;
+    var comp = $("ddCompanion"), hawk = $("hawkGuide");
+    if (!comp || !hawk) return;
+    castSpots.hawk.p.insertBefore(hawk, castSpots.hawk.n);
+    castSpots.comp.p.insertBefore(comp, castSpots.comp.n);
+    comp.style.display = "flex";
+  }
+
+  /* ---- spoken failures (Jan 1, 2027): a gate that stops the hunt and
+     only writes a small line of text is a silent death — the owner does
+     not read. Every such gate now SPEAKS in DD's recorded voice, shows
+     its words BIG in the status, and offers ONE big button that does
+     the most useful next thing. A line with no clip passes no clip and
+     stays silent, never faked — the big words and the button still
+     land. */
+  function bigFail(text, clip, btnLabel, btnFn) {
+    var s = $("huntStatus");
+    s.textContent = text;
+    s.classList.add("bigfail");
+    if (clip) playClip(clip);
+    ddSay(text);
+    var b = $("failBtn");
+    if (b) {
+      if (btnLabel && btnFn) {
+        b.textContent = btnLabel;
+        b.style.display = "block";
+        b.onclick = function () { clearFail(); btnFn(); };
+      } else b.style.display = "none";
+    }
+  }
+  function clearFail() {
+    var s = $("huntStatus"); if (s) s.classList.remove("bigfail");
+    var b = $("failBtn"); if (b) { b.style.display = "none"; b.onclick = null; }
+  }
+
   /* ---- the Roost ---- */
   function renderRoost() {
     var grid = $("roostGrid"); grid.innerHTML = "";
@@ -1045,6 +1113,7 @@
     nocam: "📷 This phone <strong>didn't offer a camera</strong> the game can use, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.",
     noapi: "📷 <strong>This browser can't open a camera</strong> for a web page — that happens inside some apps — so the <strong>map is your game screen</strong>. Open this same page in Chrome and the camera can be the game. The hunt works the same right here.",
     slow: "📷 The camera ask <strong>didn't answer</strong> — your phone never said yes or no, so nothing could open. That happens when another app is holding the camera (a call can do that), or when this page is open inside another app's own browser. The <strong>map is your game screen</strong> for now — the hunt works the same. For the camera: end any call, open this page in <strong>Chrome</strong> itself, then tap the big camera button.",
+    frozen: "📷 The camera picture <strong>froze</strong> — it stopped moving, like a photo, and opening it again didn't bring it back. That happens when this page is open inside another app's own browser. The <strong>map is your game screen</strong> for now — the hunt works the same. For the camera: open this page in <strong>Chrome</strong> itself, then tap the big camera button.",
     error: "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in."
   };
   var CAM_SAYS = {
@@ -1053,7 +1122,21 @@
     nocam: "This phone didn't offer a camera the game can use. The map is your game screen.",
     noapi: "This browser can't open a camera for a web page. Open this page in Chrome and the camera can be the game. The map is your game screen here.",
     slow: "The camera ask didn't answer — your phone never said yes or no. The map is your game screen for now.",
+    frozen: "The camera picture froze and wouldn't come back. The map is your game screen for now.",
     error: "Your camera didn't open, so the map is your game screen. The hunt works the same."
+  };
+  /* the spoken twin of every camera failure (Jan 1, 2027): DD's recorded
+     voice says the failure out loud — the note alone was a silent death
+     for a man who does not read. Clips generated in DD's voice
+     (avocado_v2:MAI_03, the hunt clips' own pipeline) for this fix. */
+  var CAM_CLIP = {
+    denied: "hunt-cam-denied.mp3",
+    busy: "hunt-cam-busy.mp3",
+    nocam: "hunt-cam-nocam.mp3",
+    noapi: "hunt-cam-noapi.mp3",
+    slow: "hunt-cam-slow.mp3",
+    frozen: "hunt-cam-frozen.mp3",
+    error: "hunt-cam-error.mp3"
   };
   /* camPreArm marks an ask that started on page load, before the hunt: its
      stream is KEPT and the world view revealed (the hunt adopts it at
@@ -1088,6 +1171,46 @@
     }, 6000);
   }
   function clearCamWatchdog() { if (camWatchdog) { clearTimeout(camWatchdog); camWatchdog = null; } }
+  /* ---- fix 5: the frozen-picture watchdog (owner, Jan 1, 2027: "It's
+     like it froze to my camera like I took a picture or some shit") ----
+     A stream can OPEN and then stall: the video sits on one frame
+     forever and the game looks like a photograph. While the camera is
+     live, sample the video clock every 2 s. A clock that hasn't moved
+     (with no fresh frame ready) twice in a row is a frozen picture:
+     reopen the camera ONCE on our own, and say so. If it freezes again
+     inside half a minute, the surface is holding the camera hostage —
+     that lands on the spoken "frozen" failure: DD's voice, the big
+     note, the map as the game screen, and the Chrome door. Never a
+     silent frozen picture. */
+  var camStallTimer = null, camLastT = -1, camStallHits = 0, camRestartAt = 0;
+  function armStallWatchdog() {
+    stopStallWatchdog();
+    camLastT = -1; camStallHits = 0;
+    camStallTimer = setInterval(checkCamStall, 2000);
+  }
+  function stopStallWatchdog() { if (camStallTimer) { clearInterval(camStallTimer); camStallTimer = null; } }
+  function checkCamStall() {
+    if (!camOn) { stopStallWatchdog(); return; }
+    var v = $("worldVideo"); if (!v) return;
+    var t = 0; try { t = v.currentTime || 0; } catch (e) {}
+    if (camLastT >= 0 && v.readyState >= 2 && t > camLastT + 0.05) { camLastT = t; camStallHits = 0; return; }
+    if (camLastT < 0) { camLastT = t; return; }
+    camStallHits++;
+    if (camStallHits < 2) return;
+    stopStallWatchdog();
+    if (Date.now() - camRestartAt > 30000) {
+      camRestartAt = Date.now();
+      if (worldStream) { try { worldStream.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {} worldStream = null; }
+      camOn = false;
+      $("worldView").classList.remove("cam-on");
+      exitCamFull();
+      ddSay("The camera picture froze — I'm opening it again.");
+      playClip("hunt-cam-freezing.mp3");
+      startCamera();
+    } else {
+      camFail("frozen");
+    }
+  }
   function startCamera() {
     if (camOn || camAsking) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1115,6 +1238,7 @@
         v.srcObject = stream;
         try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
         $("worldView").classList.add("cam-on");
+        armStallWatchdog();
         enterCamFull();
         camDoorWait(false); camDoorBtn(false);
         $("camNote").style.display = "none";
@@ -1152,16 +1276,18 @@
   }
   function camFail(kind) {
     camOn = false;
+    stopStallWatchdog();
     $("worldView").classList.remove("cam-on");
     exitCamFull();
     var n = $("camNote");
     n.innerHTML = (CAM_MSGS[kind] || CAM_MSGS.error) + "<br><button type=\"button\" id=\"camRetry\">📷 TRY THE CAMERA AGAIN</button>" +
-      ((kind === "noapi" || kind === "slow") ? chromeBtnHTML() : "");
+      ((kind === "noapi" || kind === "slow" || kind === "frozen") ? chromeBtnHTML() : "");
     n.style.display = "block";
     bindChromeBtn();
     var b = $("camRetry");
     if (b) b.addEventListener("click", startCamera);
     ddSay(CAM_SAYS[kind] || CAM_SAYS.error);
+    playClip(CAM_CLIP[kind] || CAM_CLIP.error);
   }
   /* ---- camera-first: the load flow ------------------------------------
      Opening the game asks for the camera right away. Already granted →
@@ -1180,6 +1306,7 @@
       ((kind === "noapi" || kind === "slow") ? chromeBtnHTML() : "");
     n.style.display = "block";
     bindChromeBtn();
+    playClip(CAM_CLIP[kind] || CAM_CLIP.error);
     var b = $("camPreRetry");
     if (b) b.addEventListener("click", function () { n.style.display = "none"; cameraOnLoad(); });
   }
@@ -1224,6 +1351,7 @@
     preNote(kind);
   }
   function revealPreCam() {
+    stageCast();
     $("huntMapBox").style.display = "block";
     setTimeout(function () { var wv = $("worldView"); if (wv && wv.scrollIntoView) wv.scrollIntoView({ behavior: "smooth", block: "start" }); }, 140);
     setStatus("📷 Your camera is live — this is your game screen. Tap START and allow location to begin the hunt.");
@@ -1260,6 +1388,7 @@
     } else { ask(); }
   }
   function stopCamera() {
+    stopStallWatchdog();
     if (worldStream) { worldStream.getTracks().forEach(function (x) { x.stop(); }); worldStream = null; }
     camOn = false;
     var v = $("worldVideo"); if (v) v.srcObject = null;
@@ -1758,8 +1887,8 @@
   }
 
   function startHunt() {
-    if (!("geolocation" in navigator)) { setStatus("This phone isn't offering its location, so the hunt can't run here."); return; }
-    if (!window.L) { setStatus("The map is still loading — give it a second and tap START again."); return; }
+    if (!("geolocation" in navigator)) { bigFail("This phone isn't offering its location, so the hunt can't run here. Open this page in Chrome, and it can.", "hunt-nolocation.mp3", "📷 OPEN IN CHROME", openInChrome); return; }
+    if (!window.L) { bigFail("The map didn't load, so the game can't draw your world yet. Tap the button and we'll load the game again.", "hunt-nomap.mp3", "↻ LOAD THE GAME AGAIN", function () { window.location.reload(); }); return; }
     try {
       if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
         DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") window.addEventListener("deviceorientation", onOrient, true); }).catch(function () {});
@@ -1778,23 +1907,29 @@
     $("huntMapBox").style.display = "block";
     setTimeout(function () { map.invalidateSize(); }, 60);
     setTimeout(function () { var wv = $("worldView"); if (wv && wv.scrollIntoView) wv.scrollIntoView({ behavior: "smooth", block: "start" }); }, 140);
+    stageCast();
     $("ddCompanion").style.display = "flex";
     renderParty();
     hunting = true;
+    $("worldView").classList.add("hunting");
+    clearFail();
     startCamera();
     speedWatch.reset(); lastFix = null; lastBand = null; lastDist = null; fetchCenter = null; framedOnce = false; skipKey = null; lastCourse = null;
     playClip("hunt-start.mp3");
     ddSay("Alright — we're hunting. Walk toward a sign, and I'll call you in.");
     setStatus("🦅 The hunt is on. Finding real places near you…");
     $("stopBtn").style.display = "block";
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
     watchId = navigator.geolocation.watchPosition(onFix, function (err) {
-      setStatus("The hunt needs your location to run — allow location for this page and tap START again.");
+      bigFail("The hunt needs your location to run — allow location for this page, then tap the button.", "hunt-gpsdenied.mp3", "📍 TRY LOCATION AGAIN", startHunt);
     }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   }
   function stopHunt() {
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
     window.removeEventListener("deviceorientation", onOrient, true);
     hunting = false;
+    $("worldView").classList.remove("hunting");
+    clearFail();
     closeCatch();
     stopCamera();
     if (map) { try { map.dragging.enable(); map.scrollWheelZoom.enable(); } catch (e) {} }
@@ -1819,6 +1954,7 @@
   });
 
   renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();
+  parkCast();
   cameraOnLoad();
 })();
 </script>
