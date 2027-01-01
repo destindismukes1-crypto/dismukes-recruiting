@@ -991,6 +991,15 @@
      the same dial/gauge, at rest — never an empty box. And the
      wall's instruments re-read every second in place, so a live
      sense is SEEN moving between full repaints. ---------- */
+  /* Jan 1, 2027 — audit fix: a long sense name (NORTHERN LIGHTS
+     × MAGNETS) spilled past its card and clipped at the edge.
+     Tile names and lines shrink and wrap inside their card. */
+  (function(){
+    if (document.getElementById("swSenseStyle")) return;
+    var st = document.createElement("style"); st.id = "swSenseStyle";
+    st.textContent = "#scr-senses .sw-top{min-width:0}#scr-senses .sw-tname{min-width:0;white-space:normal;overflow-wrap:anywhere}#scr-senses .sw-tileline{overflow-wrap:anywhere;min-width:0}#scr-senses .sw-card{min-width:0}";
+    document.head.appendChild(st);
+  })();
   var REGMAP = {}; REG.forEach(function(r){ REGMAP[r[0]] = r[1]; });
   function restVis(nm){
     var inner;
