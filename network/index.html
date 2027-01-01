@@ -4704,6 +4704,64 @@ function paintCompanyNext(){var box=el("companyNext");if(!box)return;
  if(b)b.onclick=function(){ddGoCrewOrder();};
  var pb=box.querySelector("[data-company-publish]");
  if(pb)pb.onclick=function(){saveProfile(true);};}
+/* Dec 31, 2026 (Destin): a member's DD Chat code sits on their OWN
+   profile view — and ONLY there. This card is built inside
+   renderMine, which only ever renders the signed-in member's own
+   profile; it is never part of the public profile page, and the
+   code is never added to network_directory or any RPC output. The
+   code is read from DD Chat's own store on this same phone
+   (localStorage "ddchat_code", the key DD Chat itself keeps) —
+   nothing is invented: no key on this phone, no code on the card,
+   just a door into DD Chat. */
+function ddChatCodeWords(code){
+ return "My DD Chat code is "+code+". Put it into FIND PEOPLE in DD Chat and we are connected — no phone number, ever. Get DD Chat free: https://dismukesrecruiting.com/ddchat/";
+}
+function ddChatCodeCardHtml(p){
+ var code="";
+ try{ code=(localStorage.getItem("ddchat_code")||"").trim().toUpperCase(); }catch(e){}
+ if(!/^DD-[A-Z0-9]+$/.test(code)){
+  return '<div style="margin-top:14px;border:3px solid #39FF14;border-radius:12px;padding:14px">'
+   +'<h3 style="margin-top:0">💬 MY DD CHAT CODE</h3>'
+   +'<p style="margin-top:0"><strong>Your DD Chat code lives in DD Chat on this phone.</strong> Open DD Chat once here and your code will sit on this page, only for you.</p>'
+   +'<a class="bigbtn" href="../ddchat/" style="display:block;text-align:center;text-decoration:none">💬 OPEN DD CHAT</a>'
+   +'<p class="small">Your code is only on YOUR profile, and only you see it. Codes are for your own side — workers with workers, companies with companies. To reach the other side, go through Destin — the Match Board is the road.</p>'
+   +'</div>';
+ }
+ var linked=false;
+ try{ var lk=JSON.parse(localStorage.getItem("ddchat_kind_link")||"null");
+  linked=!!(lk&&lk.code===code&&lk.profile_id===p.profile_id); }catch(e){}
+ return '<div style="margin-top:14px;border:3px solid #39FF14;border-radius:12px;padding:14px">'
+  +'<h3 style="margin-top:0">💬 MY DD CHAT CODE</h3>'
+  +'<p style="margin:0;font-size:30px;font-weight:800;letter-spacing:2px;text-align:center">'+esc(code)+'</p>'
+  +'<p class="small" style="word-break:break-word">'+esc(ddChatCodeWords(code))+'</p>'
+  +'<button class="bigbtn" type="button" id="ddCodeShare">📣 SHARE</button>'
+  +'<button class="btn" type="button" id="ddCodeSms">💬 SEND IN A TEXT</button>'
+  +'<button class="btn" type="button" id="ddCodeCopy">🔗 COPY MY CODE</button>'
+  +'<button class="btn" type="button" id="ddCodeLink"'+(linked?' disabled':'')+'>'+(linked?"✅ CODE LINKED TO MY PROFILE":"🔗 LINK MY CODE")+'</button>'
+  +'<p class="status" id="ddCodeStatus" role="status" aria-live="polite"></p>'
+  +'<p class="small">Your code is only on YOUR profile, and only you see it. Codes are for your own side — workers with workers, companies with companies. To reach the other side, go through Destin — the Match Board is the road.</p>'
+  +'</div>';
+}
+function bindDdChatCodeCard(p){
+ var sh=el("ddCodeShare"),sm=el("ddCodeSms"),cp=el("ddCodeCopy"),lk=el("ddCodeLink"),st=el("ddCodeStatus");
+ if(!sh&&!sm&&!cp&&!lk)return;
+ var code="";
+ try{ code=(localStorage.getItem("ddchat_code")||"").trim().toUpperCase(); }catch(e){}
+ var words=ddChatCodeWords(code);
+ if(sh)sh.onclick=function(){ddShareIt("My DD Chat code",words,"",sh,st,false);};
+ if(sm)sm.onclick=function(){location.href="sms:?&body="+encodeURIComponent(words);};
+ if(cp)cp.onclick=async function(){var ok=await ddCopyAny(words);
+  if(st)st.textContent=ok?"✅ Your code words are copied — send them to your people.":"Copy this: "+words;};
+ if(lk)lk.onclick=async function(){lk.disabled=true;
+  var r=null; try{ r=await db.rpc("ddchat_bind_code",{p_code:code}); }catch(e){}
+  if(r&&!r.error){
+   try{localStorage.setItem("ddchat_kind_link",JSON.stringify({code:code,kind:p.kind,profile_id:p.profile_id}));}catch(e){}
+   lk.textContent="✅ CODE LINKED TO MY PROFILE";
+   if(st)st.textContent="Linked — your code and your profile are tied together.";return;}
+  try{localStorage.setItem("ddchat_kind_link",JSON.stringify({code:code,kind:p.kind,profile_id:p.profile_id}));}catch(e){}
+  lk.textContent="✅ CODE LINKED ON THIS PHONE";
+  if(st)st.textContent="Linked on this phone. The full link-up road is being switched on — your code and your side are saved here until it is.";};
+}
 function renderMine(p){ddPeopleGate();renderPostIdentity();
  el("my-profile-first").hidden=!user; paintOwnerCommand(); paintCompanyNext(); paintMeBadges(); renderJobDoors(); renderHoursLog(); paintSunUp(); paintMeExtras(); ddPaintReferral(); renderSameMoon(); paintSoundCard(); if(!user){renderMessageDestin();el("myPosts").innerHTML="";return;}
  el("myProfileCard").innerHTML=p
@@ -4720,6 +4778,7 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
    +'<button class="btn" type="button" id="bringCrewCopy">🔗 COPY MY LINK</button>'
    +'<p class="status" id="bringCrewStatus" role="status" aria-live="polite"></p>'
    +'</div>'
+   +ddChatCodeCardHtml(p)
    +'<button class="bigbtn" type="button" id="changeProfileBtn">✏️ CHANGE MY PROFILE</button>'
    /* Dec 24, 2026 (Destin): Command Center is a BUTTON he taps to go
       look at it — directly under SHARE MY PAGE and CHANGE MY PROFILE,
@@ -4750,7 +4809,7 @@ function renderMine(p){ddPeopleGate();renderPostIdentity();
    +(p.is_public?'<button class="bigbtn" type="button" data-go-profile="'+esc(p.profile_id)+'">👀 SEE MY PAGE</button>':"")
    +'<a class="btn orange" href="#work-feed">WORK FEED</a>'
   :'<p><strong>You are signed in.</strong> No profile yet \u2014 name, tap your trade, publish. Then add your picture and wallpaper here.</p><a class="btn" href="#make-my-profile">MAKE MY PROFILE</a>';
- if(p){bindPhotoControls(p);bindMyProfileShare(p);bindProfileScore(p);} renderResume();
+ if(p){bindPhotoControls(p);bindMyProfileShare(p);bindProfileScore(p);bindDdChatCodeCard(p);} renderResume();
  el("profileFormHead").textContent=p?"✏️ Change my profile":"✏️ Make my profile";
  el("editShortcuts").hidden=!p; el("publishBtn").hidden=!(p&&!p.is_public);
  var er=el("editReadyBtn"); if(er)er.hidden=!(p&&(p.kind==="worker"||p.kind==="owner"));
@@ -10911,7 +10970,7 @@ renderNest();
 </script>
 <script src="/assets/homescreen.js" data-door="network" data-name="the Trade Network" data-url="https://dismukesrecruiting.com/network/"></script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "network" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("network",2026123104);</script>
+if(window.DDVersionWatch)DDVersionWatch("network",2026123105);</script>
 <script>
 /* Dec 24, 2026 (Destin): feed videos play when you stop on them and
    pause when you scroll past — one at a time. Autoplay starts MUTED

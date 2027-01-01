@@ -3223,13 +3223,24 @@ function resultTile(p){
     buzz();
     if (already) { openChat(p); return; }
     $("findMsg").textContent = "Connecting you…";
-    apiAddContact(p.id).then(function(){
-      state.profiles[p.id] = p;
-      $("findMsg").textContent = "You are connected with " + p.display_name + ". Opening your chat…";
-      $("findMsg").className = "msgline good";
-      return loadContacts();
-    }).then(function(){ openChat(p); })
-      .catch(function(e){ $("findMsg").textContent = "That did not go. " + (e.message || "Check the internet and try again."); $("findMsg").className = "msgline"; });
+    /* Dec 31, 2026 (Destin): the kind gate sits at this one choke
+       point — every add by code or by name search comes through
+       this tile. Both kinds resolve BEFORE any connection is
+       made; a proven worker×company crossing is refused here and
+       pointed at Destin / the Match Board. */
+    Promise.all([ddMyKind(), ddKindOfCode(p.share_code)]).then(function(ks){
+      if (ddCrossesLine(ks[0], ks[1])) {
+        $("findMsg").textContent = "Codes don't cross between workers and companies — not either way. Workers connect with workers, and companies with companies. To reach the other side, go through Destin: the Match Board is the road, and he makes the intro.";
+        $("findMsg").className = "msgline";
+        return;
+      }
+      return apiAddContact(p.id).then(function(){
+        state.profiles[p.id] = p;
+        $("findMsg").textContent = "You are connected with " + p.display_name + ". Opening your chat…";
+        $("findMsg").className = "msgline good";
+        return loadContacts();
+      }).then(function(){ openChat(p); });
+    }).catch(function(e){ $("findMsg").textContent = "That did not go. " + (e.message || "Check the internet and try again."); $("findMsg").className = "msgline"; });
   });
   d.appendChild(b);
   return d;
@@ -4150,6 +4161,45 @@ function fillToneSelect(sel, value){
    code can bring your chat up, so keep it close. The word
    setting is gone from this page; nothing here asks for a word,
    and ddchat_reclaim is called with the code only. */
+/* Dec 31, 2026 (Destin): codes never cross the worker/company
+   line — not either way. A code's kind comes from the binding the
+   member made on their own profile (ddchat_kind_of_code, fed by
+   ddchat_bind_code). Until that road is switched on server-side,
+   the RPC 404s and every kind reads unknown — and unknown never
+   blocks an add; the gate refuses only a proven crossing. The
+   member's own kind can also come from the link they made on this
+   phone (localStorage "ddchat_kind_link", written by the network
+   profile's LINK MY CODE button). Owner crosses nothing: Destin
+   is the bridge. */
+function ddKindOfCode(code){
+  if (!code) return Promise.resolve(null);
+  return rpc("ddchat_kind_of_code", { p_code: code }).then(function(res){
+    if (!res || rpcMissing(res) || !(res.status >= 200 && res.status < 300)) return null;
+    var d = res.data, v = null;
+    if (typeof d === "string") v = d;
+    else if (Array.isArray(d) && d.length) v = (typeof d[0] === "string") ? d[0] : (d[0] && (d[0].kind || d[0].ddchat_kind_of_code));
+    else if (d && typeof d === "object") v = d.kind || d.ddchat_kind_of_code;
+    v = (v || "").toString().toLowerCase();
+    return (v === "worker" || v === "company" || v === "owner") ? v : null;
+  }).catch(function(){ return null; });
+}
+function ddMyKind(){
+  var mine = myCode();
+  return ddKindOfCode(mine).then(function(k){
+    if (k) return k;
+    try {
+      var link = JSON.parse(localStorage.getItem("ddchat_kind_link") || "null");
+      if (link && link.code === mine && link.kind) {
+        var v = ("" + link.kind).toLowerCase();
+        if (v === "worker" || v === "company" || v === "owner") return v;
+      }
+    } catch(e) {}
+    return null;
+  });
+}
+function ddCrossesLine(a, b){
+  return (a === "worker" && b === "company") || (a === "company" && b === "worker");
+}
 function rpc(name, args){
   return authed("POST", "/rest/v1/rpc/" + name, args, null);
 }
@@ -5700,6 +5750,6 @@ setTimeout(function(){
 })();
 </script>
 <script>/* Instant update: stamp this page was built with. Bump this number AND "ddchat" in /version.json together, same commit. */
-if(window.DDVersionWatch)DDVersionWatch("ddchat",2026123101);</script>
+if(window.DDVersionWatch)DDVersionWatch("ddchat",2026123102);</script>
 </body>
 </html>
