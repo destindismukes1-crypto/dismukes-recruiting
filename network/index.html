@@ -1829,7 +1829,9 @@ body #appTabs{height:86px}
 <div class="card"><h3>🔔 NOTIFICATION LOG</h3>
 <p>Likes, Super Likes, comments, shares, tags, follows, endorsements, crew interest, and Handshake Requests through Destin. Newest first; reading does not erase a current notice. <strong>Contact stays private and connections go through Dismukes Recruiting.</strong></p>
 <div id="pushCard"><button class="bigbtn" type="button" id="pushBtn">📱 TURN ON PHONE NOTIFICATIONS</button>
-<p class="small" id="pushNote"></p></div>
+<p class="small" id="pushNote"></p>
+<button class="btn" type="button" id="testBuzzBtn">🔔 SEND A TEST BUZZ TO THIS PHONE</button>
+<p class="small" id="testBuzzNote">The test asks the network to buzz this one phone — nobody else's. It only works after phone notifications are ON for this phone above, and the buzz lands within about a minute if every link in the chain is working.</p></div>
 <p class="status" id="pushStatus" role="status" aria-live="polite"></p>
 <div class="notice-filters"><button type="button" data-notice-filter="all" aria-pressed="true">ALL</button><button type="button" data-notice-filter="unread" aria-pressed="false">UNREAD</button><button type="button" id="markAllRead">✓ MARK ALL READ</button></div>
 <p class="status" id="noticeStatus" role="status" aria-live="polite"></p>
@@ -8748,7 +8750,7 @@ async function ddPushState(){ddPushNote();ddPushOn=false;
   try{var reg=await navigator.serviceWorker.getRegistration("../");
    var sub=reg&&await reg.pushManager.getSubscription();
    ddPushOn=!!sub;if(!sub)ddPushSetFlag(false);}catch(e){}}
- ddPushPaint();}
+ ddPushPaint();ddPushChain();}
 el("pushBtn").onclick=async function(){
  if(!user)return ddPushSay("Sign in first.");
  if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("The bell in here still catches every like, tag, and follow.");
@@ -8778,6 +8780,49 @@ el("pushBtn").onclick=async function(){
   ddPushSay("✅ On for this phone — Destin's new posts, new work, and private messages or leads can buzz it now. To turn them off later: MENU, then Phone Notifications.");
  }catch(e){ddPushSay("It would not turn on here. The bell in here still works.");}};
 ddPushState();
+
+/* Jan 1, 2027 — TEST BUZZ + this-phone chain check. The test asks
+   the database (network_request_test_push, migration 113) to queue
+   one buzz for THIS signed-in person only; the minute sender that
+   already runs picks it up. Until that one setup paste lands, the
+   door answers "not there yet" in plain words — nothing here claims
+   a buzz that was not queued. The chain note says, for THIS phone,
+   which link is missing: browser support, the home-screen road on
+   iPhone, the phone's yes, or the live subscription. One system:
+   the service worker's push handler is the only piece that ever
+   shows a phone notification — this page never shows one itself,
+   so a buzz can never double up with the bell. */
+async function ddPushChain(){
+ var t=el("testBuzzNote");if(!t)return;
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+  t.textContent="This phone's browser cannot do phone notifications, so no buzz can reach it here. The bell in here still catches everything.";return;}
+ if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow()){
+  t.textContent="iPhone: a browser tab can never be buzzed — Apple only delivers web buzzes to the home-screen app. Add DD to your home screen, open it from that icon, then turn notifications on. That is the only road Apple leaves open.";return;}
+ if(Notification.permission==="denied"){
+  t.textContent="This phone said no to notifications. To let DD buzz it: open the phone's Settings, find this browser (or the DD home-screen app), then Notifications, and allow them. Nothing in here can flip that switch for you.";return;}
+ if(Notification.permission!=="granted"){
+  t.textContent="This phone has not said yes yet. Tap TURN ON PHONE NOTIFICATIONS above and say yes — that tap is the only place the ask ever happens.";return;}
+ try{var reg=await navigator.serviceWorker.getRegistration("../");
+  var sub=reg&&await reg.pushManager.getSubscription();
+  t.textContent=sub?"This phone said yes and its subscription is live on this phone. Send a test buzz and it should land within about a minute — that buzz is the proof.":"This phone said yes, but no subscription is live on it right now. Tap TURN ON PHONE NOTIFICATIONS above to finish the save.";}
+ catch(e){t.textContent="Could not check this phone's subscription just now. The bell in here still works.";}}
+el("testBuzzBtn").onclick=async function(){
+ var t=el("testBuzzNote");if(!t)return;
+ if(!user){t.textContent="Sign in first — the test buzz can only go to your own phone.";return;}
+ if(!ddPushOn){ddPushChain();return;}
+ t.textContent="Asking the network to buzz this phone…";
+ var r=await db.rpc("network_request_test_push");
+ if(r.error){
+  if((r.error.code||"")==="PGRST202"||/could not find the function/i.test(r.error.message||""))
+   t.textContent="The test door is waiting on a one-time setup on our end — it is not on yet, and nothing here claims a test was sent. The buzzes themselves are already wired; this button lights up the day the setup lands.";
+  else t.textContent="The test could not be queued: "+ddPlainError(r.error);
+  return;}
+ var d=r.data||{};
+ if(d&&d.ok===false&&d.reason==="no_subscription"){
+  t.textContent="The network has no saved subscription for this phone, so there is nothing to buzz yet. Tap TURN ON PHONE NOTIFICATIONS above first.";return;}
+ if(d&&d.reason==="already_waiting"){
+  t.textContent="A test buzz is already on its way to this phone — give it a minute. If nothing lands, one link in the chain is broken.";return;}
+ t.textContent="✅ Test buzz queued for this phone. It should buzz within about a minute, even if you close DD. If nothing lands, one link in the chain is broken — tell Destin and the queue record on our end says which.";};
 
 /* Dec 24, 2026 (Destin): the first-entry bubble + the Me-page
    mirror switch. The bubble is our plain-words card first; ALLOW
@@ -9502,6 +9547,13 @@ el("remSave").onclick=async function(){
  b.onclick=function(){noticeFilter=b.dataset.noticeFilter;paintNotices();};});
 el("calShutdown").onclick=function(){menuDoor("shutdown");};
 setInterval(function(){if(user&&!document.hidden)loadNotices();},60000);
+/* Jan 1, 2027: coming back to DD (from another app or a locked
+   phone) refreshes the bell right away instead of waiting out the
+   minute timer. Still the same one system: this only repaints the
+   bell and the log — the service worker's push is the only buzz,
+   so nothing ever shows twice. */
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&user)loadNotices();});
+window.addEventListener("focus",function(){if(user)loadNotices();});
 /* v25 ☰ menu: every tap opens a real built view or panel, then
    closes the menu. No dead buttons, nothing not built. */
 function closeMenu(){el("ddMenu").hidden=true;
