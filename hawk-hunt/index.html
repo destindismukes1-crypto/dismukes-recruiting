@@ -878,10 +878,19 @@
      bubble text out loud is ripped out — the words still show in DD's
      bubble, and lines with a recorded clip still play DD's voice
      through playClip. Lines with no clip stay silent, never faked. */
-  var voiceOn = true, clipAudio = null;
+  var voiceOn = true, clipAudio = null, welcomeAudio = null;
   function playClip(file) {
     if (!voiceOn || !file) return;
     try {
+      /* the boot greeting (below) gets to finish its one short line:
+         a clip called while it is sounding waits for its end instead
+         of cutting it off mid-word. */
+      if (welcomeAudio && !welcomeAudio.ended && !welcomeAudio.paused) {
+        var wa = welcomeAudio;
+        var go = function () { wa.removeEventListener("ended", go); playClip(file); };
+        wa.addEventListener("ended", go);
+        return;
+      }
       if (clipAudio) { clipAudio.pause(); }
       clipAudio = new Audio("/ddchat/voice/" + file);
       clipAudio.play().catch(function () {});
@@ -902,9 +911,8 @@
     if (welcomeDone || welcomeBusy || !voiceOn) return;
     welcomeBusy = true;
     try {
-      if (clipAudio) { clipAudio.pause(); }
-      clipAudio = new Audio("/ddchat/voice/hunt-welcome-ddgojob.mp3");
-      var p = clipAudio.play();
+      welcomeAudio = new Audio("/ddchat/voice/hunt-welcome-ddgojob.mp3");
+      var p = welcomeAudio.play();
       if (p && p.then) {
         p.then(function () {
           welcomeDone = true; welcomeBusy = false;
@@ -2010,7 +2018,7 @@
   $("soundBtn").addEventListener("click", function () {
     voiceOn = !voiceOn;
     this.textContent = voiceOn ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
-    if (!voiceOn) { if (clipAudio) clipAudio.pause(); }
+    if (!voiceOn) { if (clipAudio) clipAudio.pause(); if (welcomeAudio) welcomeAudio.pause(); }
   });
 
   window.addEventListener("resize", function () { if (hunting) pokeMap(); });
