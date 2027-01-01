@@ -1202,6 +1202,39 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
   window.addEventListener("keydown", rescue, true);
   window.addEventListener("pageshow", rescue);
   window.addEventListener("focus", rescue);
+  /* CONTINUITY FIX (Jan 1, 2027): the watchdog the shell, the door
+     and the network all carry (their fifth cut) never reached this
+     light copy. A hop into DD Chat whose first play() calls the
+     browser refused sat silent for the whole visit — no timer ever
+     retried, and only a tap or a focus event could wake it (rig,
+     default autoplay policy, real taps: two NotAllowedError
+     rejections on arrival, then 30 s of silence while every other
+     room recovered in ~2-3 s on its watchdog). Same discipline as
+     theirs: every 2.5 s, while this page is on screen, if the
+     note's intent still says the song should be sounding, no live
+     foreign tab owns the ride, and the element sits paused, run
+     the same rescue the taps use. A deliberate pause lives in the
+     note as playing:false and is never touched; a note that has
+     moved on to another song is started fresh, never played over.
+     YouTube rides stay out — this copy holds no native element
+     for them, exactly as before. */
+  setInterval(function () {
+    try {
+      if (document.hidden) return;
+      var s = read();
+      if (!s || !s.playing || foreign(s) || sounding()) return;
+      if (!s.track || !s.track.url) return;
+      var a = el();
+      if (a && a.src) {
+        var want = "", have = "";
+        try { want = new URL(s.track.url, location.href).href; } catch (e) { want = s.track.url; }
+        try { have = new URL(a.src, location.href).href; } catch (e) { have = a.src; }
+        if (have && want && have !== want) { startEl(s.track.url, s.pos || 0); return; }
+      }
+      rescue();
+    } catch (e) {}
+  }, 2500);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) rescue(); });
   function sync() {
     syncTop();
     var s = read();
