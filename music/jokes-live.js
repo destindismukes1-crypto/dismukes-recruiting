@@ -121,7 +121,22 @@ var ALBUMS=[
    {t:"Soft Landing",s:"Why did the painter leave lint all in the paint job?",p:"He figured if he left the lint in, the foreman would finally have something soft to land on for once.",a:"album-jobsite-46.mp3"},
    {t:"Fluent Sand",s:"Why the blaster no speak English?",p:"Because his hose speaks fluent sand, and the foreman still can't understand a word of it.",a:"album-jobsite-47.mp3"},
    {t:"Become Friends",s:"When did the painter and the blaster become friends?",p:"Only after the blaster stopped sanding off the painter's fresh coat, and the painter promised not to paint the blaster's respirator shut.",a:"album-jobsite-48.mp3"},
-   {t:"Next Career Path",s:"What's the blaster's next career path?",p:"Now let's move on to the next career.",a:"album-jobsite-49.mp3"}
+   {t:"Next Career Path",s:"What's the blaster's next career path?",p:"Now let's move on to the next career.",a:"album-jobsite-49.mp3"},
+   {t:"The Whip",s:"Why did the blaster let the whip whip him?",p:"Because it was the only thing on site that moved faster than the foreman's mouth.",a:"album-jobsite-50.mp3"},
+   {t:"The Nozzle Blew",s:"Why did the nozzle blow?",p:"Because it got tired of holding all that pressure while the blaster was taking his sweet time.",a:"album-jobsite-51.mp3"},
+   {t:"Subs Over Carriers",s:"Why did the blaster like blasting on subs better than carriers?",p:"Because on a sub there's nowhere to run, so the foreman can't hide from the sand.",a:"album-jobsite-52.mp3"},
+   {t:"Eight and Six",s:"Why did one blaster use the eight and the other use the six?",p:"One of them ate all the lunch, the other one just counted to six and quit.",a:"album-jobsite-53.mp3"},
+   {t:"Banana Nozzle",s:"Why did the blaster like the banana nozzle?",p:"Because it finally gave him a tool that slips as much as the foreman's promises.",a:"album-jobsite-54.mp3"},
+   {t:"The Ninety",s:"Why was the blaster scared of the ninety?",p:"Because ninety sounded like the foreman's final warning before he got sent back in the tank.",a:"album-jobsite-55.mp3"},
+   {t:"The Stubby",s:"Why did the blaster keep using the stubby instead of putting the six on?",p:"Because the stubby fit his hand better, and the six just reminded him how many hours the foreman still owed him.",a:"album-jobsite-56.mp3"},
+   {t:"Gritty Showdown",s:"What happened when the steel grit met Black Beauty?",p:"They had a gritty showdown, and Black Beauty walked away looking like she'd been through a sandstorm.",a:"album-jobsite-57.mp3"},
+   {t:"First Class",s:"What did the first class blaster say to the third class blaster?",p:"He told him, you keep practicing on that rust, and maybe one day you'll earn a real nozzle instead of that toy.",a:"album-jobsite-58.mp3"},
+   {t:"Third Class Better",s:"What happened when everybody seen the third class was better than the first class blasters?",p:"The first class tried to claim seniority, but the third class was already done with the job and sipping coffee.",a:"album-jobsite-59.mp3"},
+   {t:"Duck Behind the Wall",s:"Where did the painter go when the blaster started blasting?",p:"He ducked behind the nearest wall and pretended he was part of the paint job.",a:"album-jobsite-60.mp3"},
+   {t:"Realize to Be One",s:"When did the painter and the blaster realize to be one?",p:"When they both got covered in the same dust and couldn't tell who was painting and who was blasting anymore.",a:"album-jobsite-61.mp3"},
+   {t:"Fire Watch, Hole Watch",s:"Why did fire watch and hole watch start an argument?",p:"The fire watch said he was hot stuff, and the hole watch said he was deeper, and they argued until the foreman told them both to cool it.",a:"album-jobsite-62.mp3"},
+   {t:"Skinny and Fat",s:"Why did the skinny blaster always get into it with the fatter blaster?",p:"Because the skinny one kept saying he could fit through the hole faster, and the fatter one said he'd just blast a bigger hole.",a:"album-jobsite-63.mp3"},
+   {t:"Buried Paycheck",s:"What did the blaster find in the pile of sand?",p:"He dug up the foreman's paycheck, buried in the sand because even the sand didn't want to pay him.",a:"album-jobsite-64.mp3"}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
