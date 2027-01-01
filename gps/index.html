@@ -75,7 +75,7 @@
   #promptSpeed { margin-top: 6px; text-align: center; font-size: 17px; font-weight: bold; color: #FFD21F; }
 
   /* ---- mini map, bottom-right corner ---- */
-  #miniMap { position: fixed; right: 10px; bottom: calc(var(--dockH, 302px) + 10px); z-index: 30; width: 136px; height: 136px; border: 2px solid #39FF14; border-radius: 12px; overflow: hidden; background: #0a0f0a; box-shadow: 0 4px 16px rgba(0,0,0,.6); }
+  #miniMap { position: fixed; right: 10px; bottom: calc(var(--dockH, 302px) + 10px); z-index: 30; width: 136px; height: 136px; transition: width .3s ease, height .3s ease; border: 2px solid #39FF14; border-radius: 12px; overflow: hidden; background: #0a0f0a; box-shadow: 0 4px 16px rgba(0,0,0,.6); }
   #miniMap.big { width: min(82vw, 420px); height: 46vh; bottom: calc(var(--dockH, 302px) + 10px); }
   #miniMap .leaflet-container { background: #0a0f0a; }
   .hawkMark { font-size: 26px; line-height: 1; text-align: center; text-shadow: 0 0 6px #000; background: none; border: none; }
@@ -221,6 +221,38 @@
   #failCard.show { display: block; }
   #failText { font-size: 21px; font-weight: bold; line-height: 1.35; margin: 4px 0 14px; }
   #failBtn2 { margin-top: 9px; }
+  /* ---- action row: every label on ONE line at phone width ----
+     At 360px the four labels in one row spilled (REPORTS lost
+     its last letter off the right edge — one word can't wrap).
+     The row now deals them two by two, each button wide enough
+     for its whole label at a readable size. */
+  #actionRow { flex-wrap: wrap; }
+  #actionRow #reportBtn { flex: 1 1 42%; font-size: 16.5px; }
+  #actionRow #jokesBtn, #actionRow #musicBtn, #actionRow #reportsBtn { flex: 1 1 42%; font-size: 16px; }
+
+  /* ---- NO-CAMERA FALLBACK COMPOSITION (Jan 1, 2027 play-test) ----
+     When the main camera can't open, the page composes for the
+     map instead of burying it: the fail card and Cowboy DD's
+     greeting take turns in ONE compact strip under the brand
+     bar, the destination card steps down and narrows to make
+     room, and the mini map shrinks a step while the strip is
+     up — so nothing overlaps anything: not the scene, not the
+     map, not one dock button. The camera state never carries
+     body.nocam, so none of this touches the camera view. */
+  body.nocam #failCard { top: calc(64px + env(safe-area-inset-top)); bottom: auto; transform: none; left: 10px; right: 10px; padding: 10px 14px; }
+  body.nocam #failText { font-size: 15.5px; line-height: 1.35; margin: 2px 0 10px; }
+  body.nocam #failCard.show { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+  body.nocam #failCard #failText { flex: 1 1 100%; }
+  body.nocam #failBtn, body.nocam #failBtn2 { flex: 1 1 0; width: auto; font-size: 14px; padding: 11px 4px; min-height: 48px; margin: 0; }
+  body.nocam #destCard { top: calc(58px + env(safe-area-inset-top) + var(--topH, 0px)); transition: top .3s ease, right .3s ease; }
+  body.nocam.topUp #destCard { right: 100px; }
+  body.nocam.topUp .modeBtn { font-size: 16px; padding: 10px 4px; }
+  body.nocam.topUp #miniMap { width: 88px; height: 88px; }
+  body.nocam #introScene { top: calc(64px + env(safe-area-inset-top)); bottom: auto; height: 120px; background: rgba(6,17,7,.97); border-bottom: 2px solid rgba(57,255,20,.55); }
+  body.nocam #introCowboy { left: 8px; bottom: 4px; height: 108px; transform: none; animation: none; }
+  body.nocam #introBubble { left: 74px; right: 56px; top: 50%; transform: translateY(-50%); font-size: 13px; line-height: 1.28; padding: 7px 10px; }
+  body.nocam #introDoor { display: none; }
+  body.nocam #introClose { top: 4px; right: 6px; }
   .leaflet-control-attribution { font-size: 9px !important; }
 
   /* ============ THE OPENING SCENE — Cowboy DD in the backseat ============
@@ -565,8 +597,19 @@ function showFail(text, btnText, fn, btn2Text, fn2){
   if (btn2Text) { $("failBtn2").textContent = btn2Text; $("failBtn2").style.display = "block"; failAction2 = fn2 || null; }
   else { $("failBtn2").style.display = "none"; failAction2 = null; }
   $("failCard").classList.add("show");
+  if (document.body.classList.contains("nocam")) { document.body.classList.add("topUp"); seatTop(); }
 }
-function hideFail(){ $("failCard").classList.remove("show"); }
+function hideFail(){
+  $("failCard").classList.remove("show");
+  /* the greeting was held while this card was up — now that the
+     visitor has answered it, Cowboy DD gets his moment. */
+  if (introHeld) {
+    introHeld = false;
+    if (introWanted && !document.body.classList.contains("driving") && !$("recPanel").classList.contains("open")) { showIntro(); maybeAutoInvite(); return; }
+  }
+  if (!$("introScene").classList.contains("show")) document.body.classList.remove("topUp");
+  seatTop();
+}
 $("failBtn").addEventListener("click", function(){ hideFail(); if (failAction) failAction(); });
 $("failBtn2").addEventListener("click", function(){ hideFail(); if (failAction2) failAction2(); });
 /* The main camera has two faces now: the road (rear) and you
@@ -575,6 +618,14 @@ $("failBtn2").addEventListener("click", function(){ hideFail(); if (failAction2)
    remembered, so the report camera hands the main camera back
    the way it found it. */
 var mainFacing = "environment";
+/* the camera opened after all: the fallback composition stands
+   down and a greeting held by the fail card gets its moment. */
+function camBack(){
+  if (!document.body.classList.contains("nocam")) return;
+  document.body.classList.remove("nocam", "topUp", "introOn");
+  seatTop();
+  if (introHeld) { introHeld = false; if (introWanted) showIntro(); }
+}
 function paintMainCowboy(){
   var front = mainFacing === "user";
   document.body.classList.toggle("frontcam", front);
@@ -589,19 +640,24 @@ $("flipMainBtn").addEventListener("click", function(){
   startMainCamera();
 });
 function startMainCamera(){
-  startCam($("camView"), mainFacing).then(function(s){ mainStream = s; paintMainCowboy(); })
+  startCam($("camView"), mainFacing).then(function(s){ mainStream = s; camBack(); paintMainCowboy(); })
   .catch(function(){
     /* Some browsers and single-camera devices refuse one face's
        ask — the other face still fills the screen, so try it
        before failing, and let the seat follow the face that
        actually opened. */
     var other = mainFacing === "user" ? "environment" : "user";
-    return startCam($("camView"), other).then(function(s){ mainStream = s; mainFacing = other; paintMainCowboy(); });
+    return startCam($("camView"), other).then(function(s){ mainStream = s; mainFacing = other; camBack(); paintMainCowboy(); });
   })
   .catch(function(){
+    document.body.classList.add("nocam");
     document.body.classList.remove("frontcam");
     $("cowboyMain").classList.remove("show");
-    showFail("The camera couldn't open on this screen, so the road can't fill your view. In Chrome the camera opens — or keep going with the map, it still guides you.",
+    /* Cowboy DD's greeting steps aside while this card is up —
+       it is not buried under it; it comes back the moment the
+       visitor answers the card (see hideFail). */
+    if ($("introScene").classList.contains("show")) { introHeld = true; hideIntro(); }
+    showFail("📷 Camera couldn't open here.",
       "📷 OPEN IN CHROME", openInChrome,
       "🗺️ KEEP GOING WITH THE MAP", function(){});
   });
@@ -1175,6 +1231,17 @@ function seatDock(){
   document.documentElement.style.setProperty("--dockH", d.offsetHeight + "px");
 }
 if (window.ResizeObserver) { try { new ResizeObserver(function(){ seatDock(); }).observe($("dock")); } catch (e) {} }
+/* The no-camera strip (fail card / greeting) reports its height
+   the same way: while it is up, the destination card steps down
+   by exactly that much, and steps back when it clears. */
+function seatTop(){
+  var h = 0;
+  if (document.body.classList.contains("nocam") && document.body.classList.contains("topUp")) {
+    h = ($("failCard").classList.contains("show") ? $("failCard").offsetHeight : 120) + 12;
+  }
+  document.documentElement.style.setProperty("--topH", h + "px");
+  setTimeout(function(){ try { map.invalidateSize(); } catch (e) {} }, 380);
+}
 window.addEventListener("resize", seatDock);
 paintPlaces();
 paintRecents();
@@ -1954,13 +2021,32 @@ function maybeAutoInvite(){
 }
 
 /* ============ THE OPENING SCENE ============ */
-function showIntro(){ $("introScene").classList.add("show"); }
-function hideIntro(){ $("introScene").classList.remove("show"); }
-$("introClose").addEventListener("click", hideIntro);
-$("introCowboy").addEventListener("click", function(){ playInvite(); });
+var introTimer = null, introWanted = true, introHeld = false;
+function showIntro(){
+  $("introScene").classList.add("show");
+  if (document.body.classList.contains("nocam")) document.body.classList.add("introOn", "topUp");
+  clearTimeout(introTimer);
+  introTimer = setTimeout(hideIntro, 30000);
+  seatTop();
+}
+function hideIntro(){
+  $("introScene").classList.remove("show");
+  document.body.classList.remove("introOn");
+  if (!$("failCard").classList.contains("show")) document.body.classList.remove("topUp");
+  clearTimeout(introTimer);
+  seatTop();
+}
+$("introClose").addEventListener("click", function(){ introWanted = false; hideIntro(); });
+/* a tap on Cowboy DD always replays the greeting — and restarts
+   his 30-second clock, so the timed exit can never land on the
+   same beat as a tap and read as the tap's answer. */
+$("introCowboy").addEventListener("click", function(){
+  playInvite();
+  clearTimeout(introTimer);
+  introTimer = setTimeout(hideIntro, 30000);
+});
 showIntro();
 maybeAutoInvite();
-setTimeout(function(){ hideIntro(); }, 30000);
 
 /* ============ THE PARROT'S JOKES — DD's own clips, parrot tells them ============
    The 45 voiced jokes from the music room's shelves — the same
