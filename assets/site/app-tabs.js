@@ -1331,6 +1331,14 @@
        comes back. */
     document.addEventListener("resume", function () { rescue(); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) rescue(); });
+    /* FOURTH CUT (Jan 1, 2027): the app-switch return. Coming back
+       to the browser/app from another app fires window focus even
+       when the page was never frozen, discarded or re-shown in a
+       way the events above catch — and on the owner's phone that
+       return is exactly where the song stayed dead. Same guard as
+       every rescue: only a held song whose note still says
+       playing comes back; a deliberate pause is never touched. */
+    window.addEventListener("focus", function () { rescue(); });
     if (mrYielded) mrArmWatch();
     mrBuild();
     mrStart();
