@@ -1429,7 +1429,7 @@
         + "#ddNowPlaying.held{box-shadow:0 2px 0 rgba(255,106,0,.8)}"
         + "#ddNowPlaying.held .ddnp-btn{background:#FF6A00}"
         + "body.dd-np-on #ddTopShell{top:var(--ddnp-h)}"
-        + "body.dd-np-on #ddMusicCard{display:none!important}"
+        + "#ddMusicCard{display:none!important} /* ONE-SEAT (Jan 1): the card face never shows — the pill in the top bar is the only face, in both states */"
         + "@media (max-width:560px){#ddNowPlaying .ddnp-title{max-width:38vw}}";
       (document.head || document.documentElement).appendChild(st);
     }
@@ -1438,7 +1438,7 @@
     bar.hidden = true;
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", "Now playing");
-    bar.innerHTML = '<div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player"><span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-title" id="ddnpTitle"></span><button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button></div>';
+    bar.innerHTML = '<div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player"><span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-title" id="ddnpTitle"></span><button type="button" class="ddnp-btn" id="ddnpPrev" aria-label="Previous song">⏮</button><button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button><button type="button" class="ddnp-btn" id="ddnpNext" aria-label="Next song">⏭</button></div>';
     var shell = document.getElementById("ddTopShell");
     if (shell && shell.parentNode) shell.parentNode.insertBefore(bar, shell);
     else if (document.body) document.body.insertBefore(bar, document.body.firstChild);
@@ -1454,7 +1454,7 @@
     }
     function sync() {
       var s = read();
-      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track)) && s.playing);
+      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track))); /* ONE-SEAT (Jan 1): the pill shows while a song is on the ride, playing OR paused — it never trades seats with the card */
       if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
       if (!show) {
         if (!bar.hidden) { bar.hidden = true; document.body.classList.remove("dd-np-on"); }
@@ -1463,7 +1463,7 @@
       var t = s.track;
       title.textContent = (t.title || "Song") + (t.artist ? " — " + t.artist : "");
       var snd = sounding();
-      var held = (snd === false);
+      var held = (snd === false) || (snd === null && !(s && s.playing));
       btn.textContent = held ? "▶" : "⏸";
       btn.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song"));
       bar.classList.toggle("held", held);
@@ -1475,8 +1475,11 @@
       if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
       else location.href = "/music/";
     });
+    var prevB = document.getElementById("ddnpPrev"), nextB = document.getElementById("ddnpNext");
+    if (prevB) prevB.addEventListener("click", function (e) { e.stopPropagation(); var b = document.querySelector("#ddMusicCard .dd-mcard-prev"); if (b) { b.click(); setTimeout(sync, 150); setTimeout(sync, 700); } });
+    if (nextB) nextB.addEventListener("click", function (e) { e.stopPropagation(); var b = document.querySelector("#ddMusicCard .dd-mcard-next"); if (b) { b.click(); setTimeout(sync, 150); setTimeout(sync, 700); } });
     bar.querySelector("#ddnpPill").addEventListener("click", function (e) {
-      if (e.target === btn) return;
+      if (e.target && e.target.closest && e.target.closest(".ddnp-btn")) return;
       location.href = "/music/";
     });
     window.addEventListener("storage", function (e) { if (e.key === MR_KEY) sync(); });
