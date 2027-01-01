@@ -3256,6 +3256,95 @@
     <div id="ddTopShell">
       <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
+    <!-- Jan 1, 2027 (Destin, live call ~2:39-2:42 AM) — NOW PLAYING, TOP
+         RIGHT, ABOVE THE TOP BAR. His words: "When you're playing music it
+         should already [be showing] — the [music] at the top right of the
+         screen. Above the fucking button." Then, pinning the seat: "Above
+         the top bar. Above the menu and the key and the fucking friends,
+         and the world sits up there. From the top right." So: a slim strip
+         fixed at the very top of the screen, its face at the TOP RIGHT,
+         layered ABOVE #ddTopShell — and when it shows, the top bar (and
+         the page under it) move down by the strip's height, so the strip
+         sits above the bar and never covers the bar's own buttons (menu,
+         key, friends, world). It mirrors the music ride's own note
+         (localStorage ddMusicRide — the same note app-tabs.js's ride
+         writes) and its button presses the ride card's own play/pause
+         button, so it drives the very same player: a pause here is the
+         ride's deliberate pause, written as intent, and no watchdog
+         resurrects it. The ride card (#ddMusicCard) keeps its seat on
+         every other page; on the homepage this strip is the now-playing
+         face, so the card's face is not shown here (its engine, audio
+         element, rescues and watchdog all run untouched). When nothing
+         is playing, nothing shows. -->
+    <style>
+      :root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px))}
+      #ddNowPlaying{position:fixed;top:0;left:0;right:0;height:var(--ddnp-h);z-index:9500;pointer-events:none;font-family:Arial,Helvetica,sans-serif}
+      #ddNowPlaying[hidden]{display:none}
+      #ddNowPlaying .ddnp-pill{pointer-events:auto;position:absolute;top:0;right:0;height:var(--ddnp-h);max-width:92vw;display:flex;align-items:center;gap:7px;padding:env(safe-area-inset-top,0px) 8px 0 12px;box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;border-left:1px solid #2e2e2e;border-bottom-left-radius:12px;box-shadow:0 2px 0 rgba(57,255,20,.55);cursor:pointer}
+      #ddNowPlaying .ddnp-note{font-size:14px;line-height:1}
+      #ddNowPlaying .ddnp-title{color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+      #ddNowPlaying .ddnp-btn{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid #000;background:#39FF14;color:#000;font-size:13px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:flex;align-items:center;justify-content:center}
+      #ddNowPlaying.held .ddnp-pill{box-shadow:0 2px 0 rgba(255,106,0,.8)}
+      #ddNowPlaying.held .ddnp-btn{background:#FF6A00}
+      body.dd-np-on{padding-top:var(--ddnp-h)}
+      body.dd-np-on #ddTopShell{top:var(--ddnp-h)}
+      body.dd-np-on #ddMusicCard{display:none!important}
+      @media (max-width:560px){#ddNowPlaying .ddnp-title{max-width:38vw}}
+    </style>
+    <div id="ddNowPlaying" hidden role="region" aria-label="Now playing">
+      <div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player">
+        <span class="ddnp-note" aria-hidden="true">🎵</span>
+        <span class="ddnp-title" id="ddnpTitle"></span>
+        <button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button>
+      </div>
+    </div>
+    <script>
+    (function () {
+      var strip = document.getElementById("ddNowPlaying");
+      if (!strip) return;
+      var title = document.getElementById("ddnpTitle");
+      var btn = document.getElementById("ddnpToggle");
+      var KEY = "ddMusicRide";
+      function read() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
+      function sounding() {
+        var a = document.getElementById("ddMusicRideAudio");
+        if (a) return !a.paused && !a.ended;
+        var an = document.getElementById("ddMusicRideAnchor");
+        if (an) return !an.paused && !an.ended;
+        return null; /* engine not on this page yet — trust the note's intent */
+      }
+      function sync() {
+        var s = read();
+        var show = !!(s && s.track && (s.track.url || (s.track.engine === "yt" && s.track.id)) && s.playing);
+        if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
+        if (!show) {
+          if (!strip.hidden) { strip.hidden = true; document.body.classList.remove("dd-np-on"); }
+          return;
+        }
+        var t = s.track;
+        title.textContent = (t.title || "Song") + (t.artist ? " — " + t.artist : "");
+        var snd = sounding();
+        var held = (snd === false);
+        btn.textContent = held ? "▶" : "⏸";
+        btn.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song"));
+        strip.classList.toggle("held", held);
+        if (strip.hidden) { strip.hidden = false; document.body.classList.add("dd-np-on"); }
+      }
+      btn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var play = document.querySelector("#ddMusicCard .dd-mcard-play");
+        if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
+        else location.href = "/music/";
+      });
+      document.getElementById("ddnpPill").addEventListener("click", function (e) {
+        if (e.target === btn) return;
+        location.href = "/music/";
+      });
+      window.addEventListener("storage", function (e) { if (e.key === KEY) sync(); });
+      setInterval(sync, 1000);
+      sync();
+    })();
+    </script>
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting" aria-current="page"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
     <script src="/assets/site/app-tabs.js?v=20261231-latency1"></script>
     <!-- Jan 1, 2027 (Destin, live call ~2:03 AM): the homepage doors
@@ -3287,11 +3376,19 @@
       .top-doors a.td-btn.td-astro{background:#12031c;color:#B537F2;border-color:#B537F2;box-shadow:0 0 12px rgba(181,55,242,.40);text-shadow:0 0 8px rgba(181,55,242,.85)}
       .top-doors a.td-btn.td-hack{background:#180600;color:#FF3D00;border-color:#FF3D00;box-shadow:0 0 12px rgba(255,61,0,.40);text-shadow:0 0 8px rgba(255,61,0,.85)}
       .top-doors .board-more{display:grid;grid-template-columns:minmax(0,1fr);margin:10px 0 0}
+      /* Jan 1, 2027 (Destin, live call ~2:39 AM): "Find Work and Need a Worker
+         — bigger doors on the homepage." The first pair are the two HERO doors:
+         clearly larger than the other pairs, still side by side, still their
+         own colors and hrefs. */
+      .top-doors a.td-btn.td-hero{min-height:88px;padding:16px 8px;font-size:18.5px;border-width:3px;border-radius:14px}
+      /* Stand With Mo's seat under the intro video (it moved out of .top-doors
+         with the video stack, Jan 1 ~2:39 AM) — same full-width row look. */
+      .mo-seat{max-width:960px;margin:10px auto 0;padding:0 12px;box-sizing:border-box;display:grid}
     </style>
     <div class="top-doors">
       <div class="td-grid" role="group" aria-label="Every door — pick what you came for">
-        <a class="td-btn td-worker" href="need-a-crew.html">👷 NEED A WORKER</a>
-        <a class="td-btn td-find" href="#jobs">🔨 FIND WORK</a>
+        <a class="td-btn td-worker td-hero" href="need-a-crew.html">👷 NEED A WORKER</a>
+        <a class="td-btn td-find td-hero" href="#jobs">🔨 FIND WORK</a>
         <a class="td-btn td-books" href="the-books/" aria-label="The Books — Destin: Destined to Stand, read and buy">&#128218; THE BOOKS</a>
         <a class="td-btn td-store" href="merch/" aria-label="The Store — Dismukes Recruiting merch">🛒 THE STORE</a>
         <a class="td-btn td-call" href="tel:+14235230228" aria-label="Call Destin — (423) 523-0228">📞 CALL</a>
@@ -3301,10 +3398,41 @@
         <a class="td-btn td-astro" href="#astrology" aria-label="Astrology — DD's Astrology Corner, all 12 signs">✨ ASTROLOGY</a>
         <a class="td-btn td-hack" href="https://www.youtube.com/@destindismukes6328" target="_blank" rel="noopener" aria-label="Hack Channel — DD's real hacks on YouTube">🛠️ HACK CHANNEL</a>
       </div>
-      <nav class="board-more" aria-label="Stand With Mo">
+    </div>
+    <!-- Jan 1, 2027 (Destin, live call ~2:38-2:39 AM) — THE TOP STACK, his
+         order: the door pairs at the very top (Need a Worker / Find Work
+         BIGGER than the rest), then "the introduction video, it's up there
+         at the top, right below the damn columns stuff," then Stand With
+         Mo under the intro video. The video and Mo MOVED here from below
+         the hero — one of each on the page, nothing copied. -->
+    <section id="intro-video" aria-label="Watch — DD explains Dismukes Recruiting" style="padding:12px 16px 10px;background:#0b1c12;">
+    <div class="wrap" style="max-width:960px;margin:0 auto;">
+      <h2 style="margin:0 0 6px;font-size:21px;color:#f2f5f7;">Start Here — DD Walks You Through Everything</h2>
+      <p style="margin:0 0 8px;color:#d7dee4;">One short video — the whole place in under 30 seconds. Press play.</p>
+      <div class="intro-unit">
+        <div class="intro-vid">
+      <video controls preload="none" playsinline poster="assets/site/network-intro-dd-poster.jpg" style="display:block;width:100%;max-width:430px;height:auto;margin:0 auto;border:2px solid #39FF14;border-radius:12px;background:#000;">
+        <source src="assets/site/network-intro-dd.mp4" type="video/mp4" />
+        Your browser can&rsquo;t play this video &mdash; call DD at (423) 523-9361 and he&rsquo;ll walk you through it himself.
+      </video>
+        </div>
+            <div class="hero-globe" id="topGlobe">
+              <button class="globe-listen" id="listenTopBtn" type="button" aria-label="Listen — hear how Dismukes Recruiting works">
+                <span class="globe-listen-stage">
+                  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="#FF6A00" stroke-width="2.5"/><ellipse cx="24" cy="24" rx="9" ry="20" fill="none" stroke="#FF6A00" stroke-width="2"/><path d="M4.5 24h39M7.5 14.5h33M7.5 33.5h33" stroke="#FF6A00" stroke-width="2" fill="none"/></svg>
+                  <span class="globe-listen-icon" id="listenTopIcon" aria-hidden="true">&#9654;</span>
+                </span>
+                <span class="hero-globe-label">DD'S WORLD</span>
+                <span class="globe-listen-label" id="listenTopLabel">Listen — hear how Dismukes Recruiting works</span>
+              </button>
+              <audio id="listenTopAudio" src="assets/voice/listen-how-it-works.mp3" preload="none"></audio>
+            </div>
+      </div>
+    </div>
+    </section>
+      <nav class="board-more mo-seat" aria-label="Stand With Mo">
         <a class="mo-button" href="https://dismukesrecruiting.com/help-mo/"><span aria-hidden="true">🎗️</span>&nbsp;Stand With Mo — Help After Her Wreck</a>
       </nav>
-    </div>
     
     <!-- Dec 24, 2026 ONE CHROME: the hiring note and the verse ride
          directly UNDER the banner now (they were inside it), so the
@@ -3384,31 +3512,12 @@
           </div>
         </div>
       </div>
-    <section id="intro-video" aria-label="Watch — DD explains Dismukes Recruiting" style="padding:12px 16px 10px;background:#0b1c12;">
-    <div class="wrap" style="max-width:960px;margin:0 auto;">
-      <h2 style="margin:0 0 6px;font-size:21px;color:#f2f5f7;">Start Here — DD Walks You Through Everything</h2>
-      <p style="margin:0 0 8px;color:#d7dee4;">One short video — the whole place in under 30 seconds. Press play.</p>
-      <div class="intro-unit">
-        <div class="intro-vid">
-      <video controls preload="none" playsinline poster="assets/site/network-intro-dd-poster.jpg" style="display:block;width:100%;max-width:430px;height:auto;margin:0 auto;border:2px solid #39FF14;border-radius:12px;background:#000;">
-        <source src="assets/site/network-intro-dd.mp4" type="video/mp4" />
-        Your browser can&rsquo;t play this video &mdash; call DD at (423) 523-9361 and he&rsquo;ll walk you through it himself.
-      </video>
-        </div>
-            <div class="hero-globe" id="topGlobe">
-              <button class="globe-listen" id="listenTopBtn" type="button" aria-label="Listen — hear how Dismukes Recruiting works">
-                <span class="globe-listen-stage">
-                  <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke="#FF6A00" stroke-width="2.5"/><ellipse cx="24" cy="24" rx="9" ry="20" fill="none" stroke="#FF6A00" stroke-width="2"/><path d="M4.5 24h39M7.5 14.5h33M7.5 33.5h33" stroke="#FF6A00" stroke-width="2" fill="none"/></svg>
-                  <span class="globe-listen-icon" id="listenTopIcon" aria-hidden="true">&#9654;</span>
-                </span>
-                <span class="hero-globe-label">DD'S WORLD</span>
-                <span class="globe-listen-label" id="listenTopLabel">Listen — hear how Dismukes Recruiting works</span>
-              </button>
-              <audio id="listenTopAudio" src="assets/voice/listen-how-it-works.mp3" preload="none"></audio>
-            </div>
-      </div>
-    </div>
-    </section>
+    <!-- Jan 1, 2027 (Destin, live call ~2:39 AM): the INTRO VIDEO moved
+         UP — it now stands directly under the door pairs at the very top
+         of the page, with Stand With Mo right under it. Move, never copy:
+         this seat inside .top-world is empty on purpose. The hero stands
+         alone in the top-world now. -->
+
 </div><!-- .top-world -->
     <!-- Jan 1, 2027 (Destin, live call ~2:03 AM): the .top-stack pair,
          Stand With Mo and the .home-strip BOOKS pill + neon column that
@@ -3420,7 +3529,10 @@
          Jan 1, 2027 (Destin, live call): the DD CHAT card and the NETWORK card
          came OFF the homepage entirely — one-door law. DD CHAT lives once, in
          the neon column; the Network is reached through the bottom bar and its
-         own pages. Only the one JOIN door stands in this section now. -->
+         own pages. Only the one JOIN door stands in this section now.
+         Jan 1, 2027 (Destin, live call ~2:39 AM): the JOIN door came OFF
+         the homepage (see the marker inside the section) — /join/ stands
+         untouched at its own door. -->
     <style>
       .getin{display:grid;gap:8px}
       .getin-card{border:2px solid #39FF14;border-radius:12px;background:#08130c;padding:10px 12px}
@@ -3432,15 +3544,14 @@
       .getin-btn.line{background:transparent;color:#39FF14;border:2px solid #39FF14}
       .getin-btn.gold{background:#191500;color:#FFD21F;border:2px solid #FFD21F}
     </style>
-    <section id="top-videos" aria-label="Join — one door" style="padding:12px 16px 4px;background:#0b1c12;">
+    <section id="top-videos" aria-label="Job listings — the board is below" style="padding:12px 16px 4px;background:#0b1c12;">
     <div class="wrap" style="max-width:960px;margin:0 auto;">
       <div class="getin">
-      <!-- ONE JOIN DOOR — /join/ carries both doors (Network + DD Chat) with pictured steps. -->
-      <div class="getin-card">
-        <h2>🚪 JOIN &mdash; ONE DOOR</h2>
-        <p>The Network + DD Chat behind one door, with pictured steps.</p>
-        <a class="getin-btn gold" href="https://dismukesrecruiting.com/join/">🚪 JOIN &mdash; ONE DOOR: THE NETWORK + DD CHAT</a>
-      </div>
+      <!-- Jan 1, 2027 (Destin, live call ~2:39 AM): "And then the join one
+           door comes off." The JOIN door is OFF the homepage. Only this
+           homepage copy came off — /join/ itself stands untouched, and it
+           stays one tap away from this page through the job cards' Worker
+           Application buttons (join/) below and the Doors page. -->
       <a class="getin-btn gold" href="#jobs" style="font-size:19px;">JOB LISTINGS ARE BELOW ⬇</a>
       </div>
     </div>
@@ -3463,7 +3574,7 @@
     <section id="start-here" aria-label="Start here — the main doors" style="padding:26px 16px 6px;">
     <div class="wrap">
       <h2 style="margin:0 0 6px;font-size:26px;">Start Here — Pick What You Came For</h2>
-      <p style="margin:0 0 14px;">Need a Worker and Find Work live right up top, under the video. The network, bids, rooms, the Marketplace, the hawks and the games ride in the bottom bar — one door for everything.</p>
+      <p style="margin:0 0 14px;">Need a Worker and Find Work live right up top — the two big doors over the video. The network, bids, rooms, the Marketplace, the hawks and the games ride in the bottom bar — one door for everything.</p>
       <!-- Dec 29, 2026 homepage cleanup (Destin, on his phone): Cowboy DD
            stands ONCE on this page — up top with the intro video and the
            hero. The second full Cowboy figure that stood here (his own
