@@ -194,6 +194,14 @@
       S.loc = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy,
                 speed: p.coords.speed, alt: p.coords.altitude };
       S.locWhy = null;
+      /* Jan 1, 2027: the FIRST place fix starts the feeds by
+         itself. Before this, the feeds only started from a test
+         run that happened to land after the fix — on a first
+         open the place and feed senses sat on "not answered
+         yet" until the room was reopened or the test re-run,
+         and the room felt dead. The flag was always here for
+         exactly this; now it is wired. */
+      if (!S.feedsStarted) { S.feedsStarted = true; fetchFeeds(); }
     }, function(err){
       /* Dec 29, 2026: a refusal is a fact the room can say —
          the place senses read this instead of a bare CAN'T TELL. */
@@ -354,21 +362,43 @@
         var h = new Date().getHours();
         if (j.hourly && j.hourly.uv_index) S.feeds.uv = j.hourly.uv_index[h];
         if (j.hourly && j.hourly.us_aqi) S.feeds.aqi = j.hourly.us_aqi[h];
+        feedLanded();
       }).catch(function(){});
     fetch("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json")
       .then(function(r){ return r.json(); }).then(function(j){
-        if (j && j.length > 1) S.feeds.kp = parseFloat(j[j.length - 1][1]);
+        /* Jan 1, 2027 fix: NOAA changed this product's shape —
+           it now answers a list of objects ({time_tag, Kp, ...}),
+           not rows. The old read (last row, field [1]) landed on
+           nothing and parseFloat gave NaN, and NaN slipped past
+           the != null checks — the sense showed WORKING with
+           "Kp —", a broken number wearing a working mark. Read
+           the Kp field (either shape), and only a real finite
+           number counts; anything else stays "not answered". */
+        if (j && j.length) {
+          for (var ki = j.length - 1; ki >= 0; ki--) {
+            var e = j[ki], v = (e && typeof e === "object" && !Array.isArray(e)) ? parseFloat(e.Kp) : (Array.isArray(e) ? parseFloat(e[1]) : NaN);
+            if (isFinite(v)) { S.feeds.kp = v; break; }
+          }
+        }
+        feedLanded();
       }).catch(function(){});
+    /* Jan 1, 2027: when a feed answer lands, repaint the room —
+       before this, a landed feed waited for the next 8-second
+       cycle (or forever, on a first open) and the senses that
+       ride it sat on "has not answered yet" looking dead. */
+    function feedLanded(){ if (tested) { paintTest(); paintCards(); } }
     fetch("https://api.weather.gov/points/" + lat.toFixed(4) + "," + lon.toFixed(4))
       .then(function(r){ return r.json(); }).then(function(j){
         var props = j.properties; if (!props) return;
         fetch(props.forecastHourly).then(function(r){ return r.json(); }).then(function(f){
           var per = f.properties && f.properties.periods;
           if (per && per.length) S.feeds.airT = per[0].temperature;
+          feedLanded();
         }).catch(function(){});
         fetch("https://api.weather.gov/alerts/active?point=" + lat + "," + lon)
           .then(function(r){ return r.json(); }).then(function(a){
             S.feeds.alerts = (a.features || []).length;
+            feedLanded();
           }).catch(function(){});
       }).catch(function(){});
     // TRUE TIDES — NOAA's own station list + predictions, the app's road
@@ -388,7 +418,7 @@
           var preds = (p.predictions || []);
           for (var i = 0; i < preds.length; i++) {
             var t = new Date(preds[i].t.replace(" ", "T"));
-            if (t > now) { S.feeds.tides = (preds[i].type === "H" ? "HIGH" : "LOW") + " " + preds[i].v + " ft at " + preds[i].t; return; }
+            if (t > now) { S.feeds.tides = (preds[i].type === "H" ? "HIGH" : "LOW") + " " + preds[i].v + " ft at " + preds[i].t; feedLanded(); return; }
           }
           S.feeds.tidesWhy = "the station answered with no predictions";
         }).catch(function(){ S.feeds.tidesWhy = "the tide feed did not answer"; });
@@ -397,9 +427,23 @@
 
   /* ---------- the registry: the app's 74, each with its web truth ---------- */
   function need(what){ return [CT, what]; }
+  /* Jan 1, 2027: FREE WAVES publishes its own live timings on
+     window.DDSigMeasured ({lat, spd, qual, at}) every sample.
+     Browsers that won't name their connection (iPhone Safari
+     among them) leave the connection senses with nothing real
+     to read — the measured timing is a real read this page
+     made itself, so the connection family may ride it, named
+     as what it is. Stale timings (over 90 s old) don't count. */
+  function sigMeasured(){
+    var m = null;
+    try { m = window.DDSigMeasured || null; } catch (e) { m = null; }
+    if (!m || !m.qual || !m.at || Date.now() - m.at > 90000) return null;
+    return m;
+  }
+  function mbars(q){ return q === "STRONG" ? 5 : q === "GOOD" ? 4 : q === "FAIR" ? 2 : q === "WEAK" ? 1 : 0; }
   function sun(){ return S.loc ? sunAltAz(new Date(), S.loc.lat, S.loc.lon) : null; }
   var REG = [
-    ["LIGHT", function(){ return S.light != null ? [W, fmt(S.light, 0) + " lux on the light sensor"] : need("this browser gives the page no light sensor"); }],
+    ["LIGHT", function(){ if (S.light != null) return [W, fmt(S.light, 0) + " lux on the light sensor"]; if (S.cam.on && S.cam.lum != null) return [W, "the eye reads " + fmt(S.cam.lum, 0) + "% bright — the camera stands in (this browser has no light sensor, so this is the eye's estimate, not lux)"]; return need("this browser gives the page no light sensor — tap START THE EYE and the camera stands in with its own brightness read"); }],
     ["SOUND LEVEL", function(){ return S.mic.on ? [W, fmt(S.mic.level, 0) + " dB under full blast (mic live)"] : need("tap START LISTENING — the mic is the owner's tap, like the app"); }],
     ["SOUND SIGHT", function(){ return S.mic.on && S.mic.pitch ? [W, "loudest pitch " + fmt(S.mic.pitch, 0) + " Hz"] : need(S.mic.on ? "no clear pitch in the room right now" : "tap START LISTENING first"); }],
     ["SOUND MAP", function(){ return S.mic.on && S.mic.band ? [W, "the sound leans on " + S.mic.band] : need(S.mic.on ? "not enough sound to map yet" : "tap START LISTENING first"); }],
@@ -426,7 +470,7 @@
     ["STEPS & PACE", function(){ return S.steps > 0 ? [W, S.steps + " step" + (S.steps === 1 ? "" : "s") + " counted by the motion sensor while this page is open"] : need("walk a few steps with this page open — the motion sensor counts them right here"); }],
     ["PACE DRUM", function(){ var n = S.stepTimes.filter(function(t){ return Date.now() - t < 60000; }).length; return n >= 4 ? [W, "your pace right now: about " + n + " steps in the last minute"] : need("the drum reads a walking pace — walk a little with this page open and it beats here"); }],
     ["FIELD TRAIL", function(){ return S.mag != null ? [W, "the field trail since you opened the page: low " + fmt(S.magLo, 0) + " µT, high " + fmt(S.magHi, 0) + " µT, now " + fmt(S.mag, 0) + " µT"] : need("this browser gives the page no magnetometer — no trail is drawn"); }],
-    ["DARK HUNT", function(){ return S.light != null ? [W, "the hunt since you opened the page: darkest read " + fmt(S.lightLo, 0) + " lux, now " + fmt(S.light, 0) + " lux"] : need("this browser gives the page no light sensor — no hunt is faked"); }],
+    ["DARK HUNT", function(){ if (S.light != null) return [W, "the hunt since you opened the page: darkest read " + fmt(S.lightLo, 0) + " lux, now " + fmt(S.light, 0) + " lux"]; if (S.cam.on && S.camDark != null) return [W, "the hunt by the eye (no light sensor in this browser): darkest read " + fmt(S.camDark, 0) + "% bright, now " + fmt(S.cam.lum, 0) + "%"]; return need("this browser gives the page no light sensor — tap START THE EYE and the hunt rides the eye instead. No hunt is faked"); }],
     ["NIGHT WATCH", function(){ return S.cam.on && S.camDark != null ? [W, "the watch since the eye opened: darkest read " + fmt(S.camDark, 0) + "% bright, now " + fmt(S.cam.lum, 0) + "%"] : need("tap START THE EYE — the watch reads the eye while it runs, right here"); }],
     ["SUN MAP", function(){ var s = sun(); return s ? [W, "sun " + fmt(s.alt, 0) + "° up, bearing " + fmt(s.az, 0) + "° · rises " + utcToLocalClock(s.sunrise) + ", sets " + utcToLocalClock(s.sunset)] : need("needs your place first — allow location"); }],
     ["MOONLIGHT", function(){ return S.loc ? [W, "the moon is " + Math.round(moonIllum(new Date()) * 100) + "% lit, " + fmt(moonAge(new Date()), 1) + " days into its cycle"] : need("needs your place first — allow location"); }],
@@ -441,11 +485,11 @@
     ["STORM DOOR", function(){ return S.feeds.alerts != null ? [W, S.feeds.alerts === 0 ? "no watches or warnings over you" : S.feeds.alerts + " watch/warning over you"] : need("the weather feed has not answered yet"); }],
     ["CLIMB", function(){ return S.loc && S.loc.alt != null ? [W, "standing " + fmt(S.loc.alt * 3.28084, 0) + " ft up (satellites)"] : need("the satellites gave no height here"); }],
     ["POLARIS FINDER", function(){ return S.loc ? [W, "Polaris stands due north, " + fmt(Math.abs(S.loc.lat), 0) + "° up from your latitude"] : need("needs your place first — allow location"); }],
-    ["FREQUENCY", function(){ var c = navigator.connection; return need("a page can't read Wi-Fi or cell frequency — what it can read is your connection" + (c && c.effectiveType ? ": " + c.effectiveType.toUpperCase() + " speed" + (c.downlink ? ", about " + c.downlink + " Mb/s" : "") + " (the bars live in FREE WAVES)" : " — and this browser doesn't name it")); }],
-    ["ONE WAVE", function(){ return S.conn ? [W, "this page rides a " + S.conn.toUpperCase() + " connection"] : need("this browser doesn't name its connection"); }],
+    ["FREQUENCY", function(){ var c = navigator.connection; if (c && c.effectiveType) return need("a page can't read Wi-Fi or cell frequency — what it can read is your connection: " + c.effectiveType.toUpperCase() + " speed" + (c.downlink ? ", about " + c.downlink + " Mb/s" : "") + " (the bars live in FREE WAVES)"); var m = sigMeasured(); if (m) return need("a page can't read Wi-Fi or cell frequency, and this browser won't name its connection — but this page measured the signal itself in FREE WAVES: " + m.qual + ", answer " + Math.round(m.lat) + " ms" + (m.spd != null ? ", " + (Math.round(m.spd * 10) / 10) + " Mb/s down" : "")); return need("a page can't read Wi-Fi or cell frequency — and this browser doesn't name its connection. Open FREE WAVES (📡 below) and this page times the signal itself, for real"); }],
+    ["ONE WAVE", function(){ if (S.conn) return [W, "this page rides a " + S.conn.toUpperCase() + " connection"]; var m = sigMeasured(); return m ? [W, "the browser won't name the connection, so the wave is this page's own FREE WAVES timing: " + m.qual + " (answer " + Math.round(m.lat) + " ms" + (m.spd != null ? " · " + (Math.round(m.spd * 10) / 10) + " Mb/s" : "") + ")"] : need("this browser doesn't name its connection — open FREE WAVES once and this page measures the wave itself"); }],
     ["NETWORK SKY", function(){ return need("a page can't scan the airwaves — no census is faked. Your own connection is read honestly in FREE WAVES"); }],
-    ["SIGNAL SONG", function(){ var c = navigator.connection; return c && c.effectiveType ? [W, "the song is tuned to your connection — " + c.effectiveType.toUpperCase() + (c.downlink ? ", about " + c.downlink + " Mb/s" : "") + ". Tap the card to hear it sung"] : need("this browser doesn't name its connection — no song is faked"); }],
-    ["SIGNAL TOUCH", function(){ var c = navigator.connection; return c && c.effectiveType ? (navigator.vibrate ? [W, "the buzz follows your connection (" + c.effectiveType.toUpperCase() + ") — tap the card to feel it"] : need("this browser can't buzz — your signal still shows as bars in FREE WAVES")) : need("this browser doesn't name its connection — no buzz is faked"); }],
+    ["SIGNAL SONG", function(){ var c = navigator.connection; if (c && c.effectiveType) return [W, "the song is tuned to your connection — " + c.effectiveType.toUpperCase() + (c.downlink ? ", about " + c.downlink + " Mb/s" : "") + ". Tap the card to hear it sung"]; var m = sigMeasured(); return m ? [W, "the song is tuned to this page's own FREE WAVES timing — signal " + m.qual + ". Tap the card to hear it sung"] : need("this browser doesn't name its connection — open FREE WAVES once so this page can time the signal, and the song tunes to that. No song is faked"); }],
+    ["SIGNAL TOUCH", function(){ var c = navigator.connection; if (c && c.effectiveType) return navigator.vibrate ? [W, "the buzz follows your connection (" + c.effectiveType.toUpperCase() + ") — tap the card to feel it"] : need("this browser can't buzz — your signal still shows as bars in FREE WAVES"); var m = sigMeasured(); if (m) return navigator.vibrate ? [W, "the buzz follows this page's own FREE WAVES timing — signal " + m.qual + ". Tap the card to feel it"] : need("this browser can't buzz — your signal still shows as bars in FREE WAVES"); return need("this browser doesn't name its connection — open FREE WAVES once so this page can time the signal. No buzz is faked"); }],
     ["YARD RADAR", function(){ return need("a page can't sweep the yard's radios — no sweep is faked. Yard Mode on this page shows your people instead — it's on the FREE WAVES door"); }],
     ["LAND READER", function(){ return need("the land read needs a radio census a page can't take — the place senses read the land honestly here: WHERE I STAND, THE SUN, THE MOON"); }],
     ["BONE & STONE", function(){ return need("no page read can tell bone from stone — nothing is faked"); }],
@@ -460,7 +504,8 @@
     ["PUMP'S ECHO", function(){ return S.mic.on ? (S.mic.pitch ? [W, "the hum the mic hears: about " + fmt(S.mic.pitch, 0) + " Hz — the loudest steady pitch in the room"] : [W, "the mic is live — no steady machine hum stands out right now"]) : need("tap START LISTENING — the echo reads a machine's hum off the mic, right here"); }],
     ["CODE SIGHT", function(){ if (S.code) return [W, "the last code the eye read: " + S.code]; return ("BarcodeDetector" in window) ? need("hold a code up to the eye — this page reads codes while the eye runs") : need("this browser has no code reader a page can use — nothing is faked"); }],
     ["SIGN READER", function(){ return need("a page has no sign reader — the eye shows the sign live above; your own eyes read it. Nothing is faked"); }],
-    ["BODY PANEL", function(){ return need("NOT A MEDICAL TOOL — the panel reads nothing on a page"); }],
+    ["BODY PANEL", function(){ var parts = []; if (S.pulse) parts.push("pulse by the eye: about " + S.pulse + " beats a minute (a light guess)"); if (S.mic.on && S.mic.level != null) parts.push("your voice right now: " + fmt(S.mic.level, 0) + " dB" + (S.mic.pitch ? ", strongest pitch " + fmt(S.mic.pitch, 0) + " Hz" : "")); if (parts.length) return [W, parts.join(" · ") + " — the panel's real reads. NOT A MEDICAL TOOL: no blood pressure, no oxygen, nothing clinical lives on a page"]; return need("NOT A MEDICAL TOOL. The panel's real reads ride the eye and the ear: START THE EYE for the fingertip pulse guess, START LISTENING for your voice. Blood pressure itself can't be taken here — see BLOOD PRESSURE"); }],
+    ["BLOOD PRESSURE", function(){ return need("CAN'T TELL — a phone page cannot take blood pressure. That takes a cuff squeezing the arm; no camera or sensor here can stand in, and no number is faked." + (S.pulse ? " The nearest real read this page has: your fingertip pulse, about " + S.pulse + " beats a minute — a guess from the light in your fingertip, NOT a medical read." : " The nearest real read: tap START THE EYE, hold a fingertip flat on the lens, and FINGERTIP PULSE guesses your pulse from the light — a guess, NOT a medical read.")); }],
     ["FIELD TONE", function(){ return S.mag != null ? [W, "the tone is pitched by the earth's field — " + fmt(S.mag, 0) + " µT. Tap the card to hear it"] : need("this browser gives the page no magnetometer — no tone is faked"); }],
     ["TOUCH FIELD", function(){ return S.mag != null ? (navigator.vibrate ? [W, "tap the card — the buzz follows the field (" + fmt(S.mag, 0) + " µT)"] : need("this browser can't buzz — the field still reads above")) : need("this browser gives the page no magnetometer"); }],
     ["SUN TONE", function(){ var sn = sun(); return sn ? [W, "the tone is pitched by the sun — " + fmt(sn.alt, 0) + "° up. Tap the card to hear it"] : need("the sun's tone needs your place first — allow location"); }],
@@ -491,7 +536,7 @@
     "STORM DOOR":"\uD83C\uDF2A\uFE0F","YARD RADAR":"\uD83D\uDCE1","FIELD TRAIL":"\uD83D\uDC3E","FIELD TONE":"\uD83C\uDFB5",
     "LAND READER":"\uD83C\uDFD4\uFE0F","DARK HUNT":"\uD83C\uDF11","CAMERA LOOKS":"\uD83D\uDCF7","IR LOOK":"\uD83D\uDD34",
     "FINGERTIP PULSE":"\u2764\uFE0F","RED LIGHT":"\uD83D\uDD34","PUMP'S ECHO":"\u2699\uFE0F","CODE SIGHT":"\uD83D\uDCDD",
-    "SIGN READER":"\uD83E\uDEA7","BODY PANEL":"\uD83E\uDDCD","TOUCH FIELD":"\uD83D\uDD90\uFE0F","SUN TONE":"\u2600\uFE0F",
+    "SIGN READER":"\uD83E\uDEA7","BODY PANEL":"\uD83E\uDDCD","BLOOD PRESSURE":"\uD83E\uDE7A","TOUCH FIELD":"\uD83D\uDD90\uFE0F","SUN TONE":"\u2600\uFE0F",
     "LIGHT COMPASS":"\uD83E\uDDED","LOUDEST PITCH":"\uD83C\uDFB5","UV + AIR":"\uD83C\uDF10","ENERGY":"\uD83D\uDD0B","POWER CLOCK":"\u23F0","WHERE I STAND":"\uD83D\uDCCD",
     "SPEED":"\uD83C\uDFCE\uFE0F","WALK-THE-LINE":"\uD83D\uDEB6","HOME ARROW":"\uD83C\uDFE0","TAG SENSE":"\uD83C\uDFF7\uFE0F",
     "STORM WATCH":"\u26C8\uFE0F","SIGHT":"\uD83D\uDC41\uFE0F","COLOR OF THE DAY":"\uD83C\uDFA8","GLOW READER":"\u2728",
@@ -605,24 +650,161 @@
     } catch (e) {}
     return "";
   }
+  /* ---------- Jan 1, 2027 (Destin): THE WALL OF SQUARE BOXES ----
+     His words on the call: "I want all the senses in the senses
+     room to show you a square box of the senses working — how it
+     can interact with you, how it shows you the sense works, and
+     how it's a tool. Every sense be a tool, and be interacting,
+     and teaching." And: "I like the first ones we had and I like
+     new ones that we're going to come up with" — originals kept,
+     new senses added alongside, never replacing.
+     So the room's face is now ONE wall of square boxes, one per
+     sense in the registry (the first 17 cards live on as boxes
+     among all the rest): picture + name, the live reading big or
+     CAN'T TELL plain, a live visual drawn from the SAME reading
+     where one honestly exists, the sense's live line (what it is
+     picking up right now), and one short teaching line (what it
+     is for + how it works). The tap still speaks the sense and
+     still does its doings; gated senses carry START in the box;
+     the 📤 in the corner shares the moment like the cards did.
+     THE TEST below stays the checklist of record. */
+  var TEACH = {
+    "LIGHT": "Shows the light on you — find dark corners and bright glare.",
+    "SOUND LEVEL": "Hears how loud the room is — speak up or hush by it.",
+    "SOUND SIGHT": "Names the strongest pitch the ear hears — find the hum in a room.",
+    "SOUND MAP": "Tells where the sound leans — bass, voice, top or air.",
+    "ECHO SENSE": "Would time a sound's round trip — no page can. It says so.",
+    "VOICE WEATHER": "Reads the room's mood in sound — loud, talking, or quiet.",
+    "BREATH PACER": "A breathing guide, not a reading — it paces, you breathe.",
+    "SOUND INTO LIGHT": "The room's sound drives the light — watch it move as you talk.",
+    "SOUND OF A PLACE": "One sound can't name a place — it says so instead of guessing.",
+    "HEARING SWEEP": "A tone sweep only you start — never runs on its own.",
+    "THUNDER COUNTER": "Counts flash to bang — needs your eyes and your tap together.",
+    "ECHO RANGE": "Ranges by your clap, timed by hand — never faked.",
+    "GRAVITY": "Feels the pull that holds everything down — a level, a fall alarm.",
+    "QUAKE SENSE": "Watches for shaking — steady ground or a moving phone.",
+    "PLUMB TRUE": "A plumb line in the phone — check a post, hang it straight.",
+    "EARTH'S FIELD": "Feels the earth's own magnet pull — the compass's root.",
+    "METAL SENSE": "A jump in the field names metal nearby — a pocket stud-finder.",
+    "HEADING": "Points where the phone points — your walking compass.",
+    "THE HORIZON": "The phone's lean is the horizon's lean — a pocket level.",
+    "STILLNESS": "Says still or moving — a tripod check, a rest check.",
+    "STEADY HAND": "Grades a steady hand — for photos, pours and fine work.",
+    "AIR PRESSURE": "Weighs the air on you — weather moves it before you feel it.",
+    "RAIN GLASS": "The old sailors' glass — pressure's drift leans rain or fair.",
+    "PROXIMITY": "Near or far — the eye stands in where no sensor reaches.",
+    "STEPS & PACE": "Counts your steps while this page is open — a pocket pedometer.",
+    "PACE DRUM": "Beats your walking pace — keep the drum, keep the mile.",
+    "FIELD TRAIL": "Keeps the field's low and high since you opened the page.",
+    "DARK HUNT": "Hunts the darkest read since you opened the page.",
+    "NIGHT WATCH": "Watches the dark through the eye — the darkest read is kept.",
+    "SUN MAP": "Draws the sun's road today — plan light and shade by it.",
+    "MOONLIGHT": "The moon's lit face tonight — for night work and night walks.",
+    "OVERHEAD NOW": "Names what stands over your head, and how high.",
+    "THE FOUR CLOCKS": "Dawn, noon and dusk for your ground — the day's own clock.",
+    "SOLUNAR": "The moon's feeding windows — the old fisherman's table.",
+    "TIDES (ESTIMATE)": "The moon's two highs and two lows a day — the rough shape.",
+    "TRUE TIDES": "NOAA's own next tide for your shore — real height, real hour.",
+    "UV + AIR": "The sun's bite and the air's dirt — read off the live sky feed.",
+    "NORTHERN LIGHTS × MAGNETS": "Earth's Kp — when it storms, the northern lights can show.",
+    "TEMPERATURE": "The air outside, from weather.gov for your exact ground.",
+    "STORM DOOR": "Watches and warnings over you right now — weather.gov's word.",
+    "CLIMB": "How high you stand, by satellite — hills and roofs in feet.",
+    "POLARIS FINDER": "The North Star stands over the pole, as high as your latitude.",
+    "FREQUENCY": "Names what can be named of your connection — never the radio itself.",
+    "ONE WAVE": "The one wave this page rides — named by the phone, or timed by this page.",
+    "NETWORK SKY": "A census of the airwaves is beyond a page — it says so.",
+    "SIGNAL SONG": "Sings your signal — more bars, more notes. Tap and listen.",
+    "SIGNAL TOUCH": "Buzzes your signal into your hand. Tap and feel the bars.",
+    "YARD RADAR": "A radio sweep of the yard is beyond a page — it says so.",
+    "LAND READER": "Reads the land by place and sky — the honest parts, named.",
+    "BONE & STONE": "No page read can tell bone from stone — it says so.",
+    "SIGHT": "The eye's brightness — a second pair of eyes on the light.",
+    "COLOR OF THE DAY": "The color filling the eye — name a paint, match a shirt.",
+    "GLOW READER": "Counts the near-white glow — glare and blown-out light.",
+    "BUILDER'S EYE": "Counts edges and lines — how busy a picture is, in numbers.",
+    "CAMERA LOOKS": "Looks ride the live eye — plain, heat, night, ghost. Looks, not readings.",
+    "IR LOOK": "An infrared-style look — a look only, never a heat reading.",
+    "FINGERTIP PULSE": "Guesses your pulse from the light in your fingertip. Not medical.",
+    "RED LIGHT": "A full-screen red lamp — keeps your night eyes. Tap it out.",
+    "PUMP'S ECHO": "Hears a machine's steady hum — find the pump, the fan, the motor.",
+    "CODE SIGHT": "Reads barcodes and QR codes with the eye, where the browser can.",
+    "SIGN READER": "The eye shows the sign; your own eyes read it. Nothing faked.",
+    "BODY PANEL": "The body's real reads in one panel — pulse and voice. Not medical.",
+    "BLOOD PRESSURE": "Blood pressure takes a cuff — this box says so, and shows the pulse guess instead.",
+    "FIELD TONE": "Plays the earth's field as a tone — stronger field, higher pitch.",
+    "TOUCH FIELD": "Buzzes the earth's field into your hand.",
+    "SUN TONE": "Plays the sun's height as a tone — higher sun, higher pitch.",
+    "LIGHT COMPASS": "Compass and light together — heading with the light's own check.",
+    "ENERGY": "The battery's charge — know your road before it dies.",
+    "POWER CLOCK": "The battery's own clock — how long to full, or how long is left.",
+    "WHERE I STAND": "Your ground in numbers — read it to anybody who must find you.",
+    "SPEED": "Your speed from the satellites — standing still says so.",
+    "WALK-THE-LINE": "Set a line, walk, read your drift — a fence-line walker.",
+    "HOME ARROW": "Points home from anywhere — distance and bearing, live.",
+    "TAG SENSE": "Reads NFC tags where the browser can — tap, then touch a tag.",
+    "STORM WATCH": "Times flash to bang in Survival — how far the storm stands."
+  };
+  var SHORTVAL = {
+    "LIGHT": function(){ return S.light != null ? fmt(S.light, 0) + " lux" : (S.cam.on && S.cam.lum != null ? fmt(S.cam.lum, 0) + "% by the eye" : null); },
+    "SOUND LEVEL": function(){ return S.mic.on ? fmt(S.mic.level, 0) + " dB" : null; },
+    "SOUND SIGHT": function(){ return S.mic.on && S.mic.pitch ? fmt(S.mic.pitch, 0) + " Hz" : null; },
+    "GRAVITY": function(){ return S.g != null ? fmt(S.g, 2) + " m/s²" : null; },
+    "HEADING": function(){ return S.heading != null ? fmt(S.heading, 0) + "° " + compass(S.heading) : null; },
+    "EARTH'S FIELD": function(){ return S.mag != null ? fmt(S.mag, 0) + " µT" : null; },
+    "AIR PRESSURE": function(){ return S.pressure != null ? fmt(S.pressure, 0) + " hPa" : null; },
+    "SUN MAP": function(){ var s = sun(); return s ? fmt(s.alt, 0) + "° up" : null; },
+    "MOONLIGHT": function(){ return S.loc ? Math.round(moonIllum(new Date()) * 100) + "% lit" : null; },
+    "WHERE I STAND": function(){ return S.loc ? fmt(S.loc.lat, 3) + ", " + fmt(S.loc.lon, 3) : null; },
+    "ENERGY": function(){ return S.batt != null ? S.batt + "%" : null; },
+    "STEPS & PACE": function(){ return S.steps > 0 ? S.steps + " steps" : null; },
+    "SIGHT": function(){ return S.cam.on && S.cam.lum != null ? fmt(S.cam.lum, 0) + "% bright" : null; },
+    "COLOR OF THE DAY": function(){ return S.cam.on && S.cam.colorName ? S.cam.colorName : null; },
+    "UV + AIR": function(){ return S.feeds.uv != null ? "UV " + fmt(S.feeds.uv, 1) : null; },
+    "TRUE TIDES": function(){ return S.feeds.tides ? S.feeds.tides.split(" at ")[0] : null; },
+    "TEMPERATURE": function(){ return S.feeds.airT != null ? S.feeds.airT + " °F" : null; },
+    "NORTHERN LIGHTS × MAGNETS": function(){ return S.feeds.kp != null ? "Kp " + fmt(S.feeds.kp, 1) : null; },
+    "FINGERTIP PULSE": function(){ return S.pulse ? "♥ " + S.pulse + "/min" : null; },
+    "CLIMB": function(){ return S.loc && S.loc.alt != null ? fmt(S.loc.alt * 3.28084, 0) + " ft" : null; },
+    "SPEED": function(){ return S.loc ? (S.loc.speed ? fmt(S.loc.speed * 2.237, 1) + " mph" : "standing still") : null; },
+    "ONE WAVE": function(){ return S.conn ? S.conn.toUpperCase() : null; }
+  };
+  var VISMAP = { "SUN MAP": "THE SUN", "MOONLIGHT": "THE MOON", "ENERGY": "BATTERY", "STEPS & PACE": "STEPS", "NORTHERN LIGHTS × MAGNETS": "NORTHERN LIGHTS", "SOUND SIGHT": "LOUDEST PITCH" };
+  function tileVis(nm){
+    var v = "";
+    try { v = visFor(VISMAP[nm] || nm); } catch (e) { v = ""; }
+    if (v) return v;
+    try {
+      if (nm === "PLUMB TRUE" || nm === "THE HORIZON") return S.tilt != null ? vbar(S.tilt / 90 * 100) : "";
+      if (nm === "METAL SENSE" || nm === "FIELD TRAIL") return S.mag != null ? vbar(S.mag) : "";
+      if (nm === "AIR PRESSURE") return S.pressure != null ? vbar((S.pressure - 870) / 210 * 100) : "";
+      if (nm === "GLOW READER") return S.cam.on && S.cam.glow != null ? vbar(S.cam.glow) : "";
+      if (nm === "BUILDER'S EYE") return S.cam.on && S.cam.edges != null ? vbar(S.cam.edges) : "";
+      if (nm === "NIGHT WATCH" || nm === "PROXIMITY") return S.cam.on && S.cam.lum != null ? vbar(S.cam.lum) : "";
+      if (nm === "DARK HUNT") return S.cam.on && S.cam.lum != null ? vbar(100 - S.cam.lum) : "";
+      if (nm === "SOUND MAP" || nm === "VOICE WEATHER" || nm === "SOUND INTO LIGHT") return S.mic.on && S.mic.level != null ? vbar((S.mic.level + 90) / 90 * 100) : "";
+      if (nm === "SPEED") return S.loc && S.loc.speed ? vbar(S.loc.speed * 2.237 / 60 * 100) : "";
+      if (nm === "FINGERTIP PULSE") return S.pulse ? '<div class="sw-tide">♥ ' + S.pulse + " a minute — a guess</div>" : "";
+      if (nm === "STORM DOOR") return S.feeds.alerts != null ? '<div class="sw-tide">' + (S.feeds.alerts === 0 ? "✓ NOTHING OVER YOU" : "⚠ " + S.feeds.alerts + " OVER YOU") + "</div>" : "";
+    } catch (e) {}
+    return "";
+  }
   function paintCards(){
     var html = "";
-    CARDS.forEach(function(c, ci){
-      var v = null;
-      try { v = c[1](); } catch (e) { v = null; }
-      var nm = c[0].replace(/^[^A-Z]+/, "");
-      var kind = v == null ? startKind(nm, nm === "SOUND LEVEL" || nm === "LOUDEST PITCH" ? "START LISTENING" : (nm === "SIGHT" || nm === "COLOR OF THE DAY" ? "START THE EYE" : "")) : "";
-      /* Dec 28, 2026 (Destin: senses visible, big, popping):
-         pic + name + START on one row, the live VALUE huge
-         under it, the how-line small at the bottom. The value
-         used to be the smallest thing on the card, squeezed
-         into a narrow middle column. */
-      html += '<div class="card sw-card sw-face2" style="text-align:left;margin:6px 0;cursor:pointer">' +
-        '<div class="sw-top"><span class="sw-pic">' + picFor(nm) + '</span><span class="sw-tname">' + c[0] + '</span>' + startBtn(kind) + '</div>' +
-        (v != null ? '<div class="sw-bigval">' + v + '</div>' : '<div class="sw-bigval ct">? CAN\'T TELL</div>') +
-        (v != null ? visFor(nm) : '') +
-        (HOW[nm] ? '<span class="sw-tline">' + HOW[nm] + '</span>' : '') +
-        shareBtn('data-share-card="' + ci + '"') + '</div>';
+    REG.forEach(function(r, ri){
+      var res; try { res = r[1](); } catch (e) { res = [CT, "the read failed on this page"]; }
+      var nm = r[0], working = res[0] === W;
+      var sv = null; try { sv = SHORTVAL[nm] ? SHORTVAL[nm]() : null; } catch (e) { sv = null; }
+      var kind = working ? "" : startKind(nm, res[1]);
+      html += '<div class="card sw-card sw-face2 sw-tile">' +
+        '<div class="sw-top"><span class="sw-pic">' + picFor(nm) + '</span><span class="sw-tname">' + nm + '</span>' +
+        '<button class="sw-sharebtn sw-tileshare" type="button" data-share-test="' + ri + '">📤</button></div>' +
+        (working
+          ? (sv != null ? '<div class="sw-bigval">' + sv + "</div>" : "") + tileVis(nm) + '<span class="sw-tileline">' + res[1] + "</span>"
+          : '<div class="sw-bigval ct">? CAN\'T TELL</div><span class="sw-tileline">' + res[1] + "</span>") +
+        startBtn(kind) +
+        (TEACH[nm] ? '<span class="sw-teach">' + TEACH[nm] + "</span>" : "") +
+        "</div>";
     });
     setAll(".sw-cards", function(el){ el.innerHTML = html; });
   }
@@ -875,8 +1057,8 @@
       if (typeof DeviceMotionEvent !== "undefined" && DeviceMotionEvent.requestPermission) { try { DeviceMotionEvent.requestPermission().catch(function(){}); asked = true; } catch (e) {} }
       if (asked) repaintTrain();
     }
-    if (nm === "SIGNAL SONG") { var c = navigator.connection; if (!c) return false; var b = barsOf(c); for (var i = 0; i < b; i++) tone(300 + i * 120 + (c.downlink || 0) * 8, i * 0.22, 0.2); return true; }
-    if (nm === "SIGNAL TOUCH") { if (navigator.vibrate && navigator.connection) { var n = barsOf(navigator.connection), p = []; for (var j = 0; j < n; j++){ p.push(90, 70); } navigator.vibrate(p); return true; } return false; }
+    if (nm === "SIGNAL SONG") { var c = navigator.connection; var b = 0, lift = 0; if (c && c.effectiveType) { b = barsOf(c); lift = (c.downlink || 0) * 8; } else { var m1 = sigMeasured(); if (m1) { b = mbars(m1.qual); lift = m1.spd ? m1.spd * 4 : 0; } } if (!b) return false; for (var i = 0; i < b; i++) tone(300 + i * 120 + lift, i * 0.22, 0.2); return true; }
+    if (nm === "SIGNAL TOUCH") { if (navigator.vibrate) { var n = 0; if (navigator.connection && navigator.connection.effectiveType) n = barsOf(navigator.connection); else { var m2 = sigMeasured(); if (m2) n = mbars(m2.qual); } if (n) { var p = []; for (var j = 0; j < n; j++){ p.push(90, 70); } navigator.vibrate(p); return true; } } return false; }
     if (nm === "FIELD TONE") { if (S.mag != null) { tone(140 + S.mag * 4, 0, 0.7); return true; } return false; }
     if (nm === "TOUCH FIELD") { if (S.mag != null && navigator.vibrate) { navigator.vibrate(Math.min(600, 80 + S.mag * 6)); return true; } return false; }
     if (nm === "SUN TONE") { var sn = sun(); if (sn) { tone(220 + Math.max(0, sn.alt) * 6, 0, 0.7); return true; } return false; }
@@ -1003,6 +1185,6 @@
   paintCards();
   paintMoon();
   setInterval(paintMoon, 60000);
-  setInterval(paintCards, 1500);
+  setInterval(paintCards, 3000); /* Jan 1, 2027: the wall holds every sense now — a 3 s beat keeps it live without churning the phone */
   setInterval(function(){ if (tested) paintTest(); }, 8000);
 })();
