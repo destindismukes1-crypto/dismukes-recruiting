@@ -35,6 +35,12 @@
     feeds: { uv:null, aqi:null, kp:null, airT:null, alerts:null, tides:null, tidesWhy:null },
     feedsStarted: false
   };
+  /* Jan 1, 2027 (owner's phone report): which sense families this
+     window has BLOCKED — a permission refused, a road missing, a
+     motion sensor that never answered. A blocked family's tiles
+     carry the OPEN IN CHROME door (see doorFor below): the one
+     move that fixes it when the window itself can't ask. */
+  S.blocked = {};
   var COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
   function compass(deg){ return COMPASS[Math.floor((((deg % 360) + 360) % 360) / 22.5 + 0.5) % 16]; }
   function fmt(n, d){ return n == null || isNaN(n) ? "—" : Number(n).toFixed(d == null ? 1 : d); }
@@ -205,6 +211,7 @@
     }, function(err){
       /* Dec 29, 2026: a refusal is a fact the room can say —
          the place senses read this instead of a bare CAN'T TELL. */
+      if (err && err.code === 1) S.blocked.loc = true;
       S.locWhy = err && err.code === 1
         ? "location is off for this page — allow it (lock by the address bar → Site settings → Location → Allow), then run the test again"
         : "the phone hasn't placed you yet";
@@ -217,6 +224,45 @@
      the person is standing, and the same START button is the
      tap to try again. (Before this, mic and camera refusals
      fired a bare alert() and the sense just stayed dead.) */
+  /* Jan 1, 2027 (owner's phone report — "all my senses ain't
+     working… why does it keep saying CAN'T TELL"): the room's
+     only fix used to be "tap the lock by the address bar" —
+     but inside the app there IS no address bar, and an app
+     window that never answers permission asks leaves every
+     camera/mic/location sense on CAN'T TELL with instructions
+     for a window he isn't in. The door out is the game's
+     proven one: open this same page in Chrome, where the asks
+     can be answered. Blocked tiles carry the door ON the tile;
+     the permission card carries it too. */
+  function inAppWindow(){
+    try { if (typeof IN_APP !== "undefined" && IN_APP) return true; } catch (e) {}
+    var ua = navigator.userAgent || "";
+    return /; wv\)/.test(ua) || /DDChat/i.test(ua);
+  }
+  var CHROME_URL = "intent://dismukesrecruiting.com/ddchat/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fdismukesrecruiting.com%2Fddchat%2F;end";
+  function openInChrome(){ window.location.href = CHROME_URL; }
+  function doorBtn(){
+    return '<button class="sw-startbtn sw-doorbtn" type="button" data-chrome-door="1">📷 OPEN IN CHROME — IT CAN ASK THERE</button>';
+  }
+  var MIC_SENSES = { "SOUND LEVEL":1, "SOUND SIGHT":1, "SOUND MAP":1, "VOICE WEATHER":1, "SOUND INTO LIGHT":1, "PUMP'S ECHO":1, "BODY PANEL":1, "LOUDEST PITCH":1 };
+  var CAM_SENSES = { "LIGHT":1, "SIGHT":1, "COLOR OF THE DAY":1, "GLOW READER":1, "BUILDER'S EYE":1, "CAMERA LOOKS":1, "IR LOOK":1, "FINGERTIP PULSE":1, "DARK HUNT":1, "NIGHT WATCH":1, "PROXIMITY":1, "CODE SIGHT":1, "SIGN READER":1 };
+  var LOC_SENSES = { "WHERE I STAND":1, "SPEED":1, "SUN MAP":1, "MOONLIGHT":1, "THE FOUR CLOCKS":1, "SOLUNAR":1, "TIDES (ESTIMATE)":1, "TRUE TIDES":1, "UV + AIR":1, "TEMPERATURE":1, "STORM DOOR":1, "NORTHERN LIGHTS × MAGNETS":1, "CLIMB":1, "POLARIS FINDER":1, "OVERHEAD NOW":1, "HOME ARROW":1, "THE SUN":1, "THE MOON":1 };
+  var MOTION_SENSES = { "GRAVITY":1, "QUAKE SENSE":1, "PLUMB TRUE":1, "HEADING":1, "THE HORIZON":1, "STILLNESS":1, "STEADY HAND":1, "STEPS & PACE":1, "PACE DRUM":1, "LIGHT COMPASS":1, "WALK-THE-LINE":1, "STEPS":1 };
+  function doorFor(nm){
+    if (MIC_SENSES[nm] && S.blocked.mic && !S.mic.on) return doorBtn();
+    if (CAM_SENSES[nm] && S.blocked.cam && !S.cam.on) return doorBtn();
+    if (LOC_SENSES[nm] && S.blocked.loc && !S.loc) return doorBtn();
+    if (MOTION_SENSES[nm] && S.blocked.motion && S.g == null && S.heading == null) return doorBtn();
+    return "";
+  }
+  document.addEventListener("click", function(ev){
+    var d = ev.target && ev.target.closest ? ev.target.closest("[data-chrome-door]") : null;
+    if (!d) return;
+    ev.preventDefault(); ev.stopPropagation();
+    if (typeof buzz === "function") buzz();
+    openInChrome();
+  }, true);
+
   function permHelp(panel, kind){
     var host = document.querySelector("#scr-senses .swpanel") || document.body;
     var box = host.querySelector(".sw-permhelp");
@@ -227,11 +273,17 @@
       host.insertBefore(box, host.children[2] || null);
     }
     var isCam = kind === "camera";
-    box.innerHTML = "<div style=\"font-weight:900;font-size:20px\">" + (isCam ? "👁 THE CAMERA IS OFF FOR THIS PAGE" : "🎙 THE MIC IS OFF FOR THIS PAGE") + "</div>" +
-      "<p style=\"margin:8px 0\">To turn it on:</p>" +
+    var steps = "<p style=\"margin:8px 0\">In a browser window, turn it on:</p>" +
       "<p style=\"margin:4px 0\">1️⃣ Tap the 🔒 lock by the address bar up top</p>" +
       "<p style=\"margin:4px 0\">2️⃣ Site settings → " + (isCam ? "Camera" : "Microphone") + " → Allow</p>" +
       "<p style=\"margin:8px 0\">3️⃣ Come back and tap " + (isCam ? "👁 START THE EYE" : "🎙 START LISTENING") + " again</p>";
+    box.innerHTML = "<div style=\"font-weight:900;font-size:20px\">" + (isCam ? "👁 THE CAMERA IS OFF FOR THIS PAGE" : "🎙 THE MIC IS OFF FOR THIS PAGE") + "</div>" +
+      (inAppWindow()
+        ? "<p style=\"margin:8px 0\">You're reading this <b>inside the app</b> — and this window can't ask the phone for the " + (isCam ? "camera" : "mic") + ". The ask never reaches you, so the senses sit on CAN'T TELL. Open this same page in Chrome and the ask works there:</p>" +
+          doorBtn() + steps
+        : steps +
+          "<p style=\"margin:8px 0\">Or open this page in Chrome — the ask works there too:</p>" +
+          doorBtn());
     box.scrollIntoView({ block: "center" });
   }
   function permGone(){
@@ -247,8 +299,9 @@
   var micCtx = null, micAn = null, micTimer = null;
   function micStart(){
     if (S.mic.on) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { swStatus("CAN'T TELL — this browser gives the page no microphone road at all."); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { S.blocked.mic = "noroad"; swStatus("CAN'T TELL — this browser gives the page no microphone road at all."); permHelp(null, "mic"); if (tested) { paintTest(); paintCards(); } return; }
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+      S.blocked.mic = null;
       permGone();
       micCtx = new (window.AudioContext || window.webkitAudioContext)();
       var src = micCtx.createMediaStreamSource(stream);
@@ -277,8 +330,10 @@
         }
       }, 250);
     }).catch(function(err){
+      S.blocked.mic = (err && err.name) || "denied";
       if (err && err.name === "NotAllowedError") permHelp(null, "mic");
       else swStatus("The mic didn't start (" + ((err && err.name) || "no answer") + ") — tap 🎙 START LISTENING to try again.");
+      if (tested) { paintTest(); paintCards(); }
     });
   }
 
@@ -287,8 +342,9 @@
   var camTimer = null;
   function camStart(panel){
     if (S.cam.on) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { swStatus("CAN'T TELL — this browser gives the page no camera road at all."); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { S.blocked.cam = "noroad"; swStatus("CAN'T TELL — this browser gives the page no camera road at all."); permHelp(null, "camera"); if (tested) { paintTest(); paintCards(); } return; }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false }).then(function(stream){
+      S.blocked.cam = null;
       permGone();
       var v = (panel && panel.querySelector(".sw-video")) || document.querySelector(".sw-video");
       v.srcObject = stream; v.style.display = "block"; v.play();
@@ -348,8 +404,10 @@
         S.cam.edges = edges / n * 100;
       }, 500);
     }).catch(function(err){
+      S.blocked.cam = (err && err.name) || "denied";
       if (err && err.name === "NotAllowedError") permHelp(null, "camera");
       else swStatus("The eye didn't open (" + ((err && err.name) || "no answer") + ") — tap 👁 START THE EYE to try again.");
+      if (tested) { paintTest(); paintCards(); }
     });
   }
 
@@ -802,7 +860,7 @@
         (working
           ? (sv != null ? '<div class="sw-bigval">' + sv + "</div>" : "") + tileVis(nm) + '<span class="sw-tileline">' + res[1] + "</span>"
           : '<div class="sw-bigval ct">? CAN\'T TELL</div><span class="sw-tileline">' + res[1] + "</span>") +
-        startBtn(kind) +
+        startBtn(kind) + (working ? "" : doorFor(nm)) +
         (TEACH[nm] ? '<span class="sw-teach">' + TEACH[nm] + "</span>" : "") +
         "</div>";
     });
@@ -844,7 +902,7 @@
       var kind2 = res[0] === W ? "" : startKind(r[0], res[1]);
       rows += '<div class="sw-trow sw-ttile"><span class="sw-pic">' + picFor(r[0]) + '</span>' +
         '<span class="sw-tmain"><span class="sw-tname">' + r[0] + '</span>' +
-        '<span class="sw-tline">' + res[1] + '</span>' + startBtn(kind2) +
+        '<span class="sw-tline">' + res[1] + '</span>' + startBtn(kind2) + (res[0] === W ? "" : doorFor(r[0])) +
         (res[0] === W ? shareBtn('data-share-test="' + ri + '"') : '') + '</span>' +
         '<span class="sw-tstat"><span class="sw-mark ' + (res[0] === W ? "ok" : (failed ? "bad" : "ct")) + '">' + (res[0] === W ? "\u2714" : (failed ? "\u2716" : "?")) + '</span>' +
         '<span class="sw-tstate ' + (res[0] === W ? "ok" : (failed ? "bad" : "ct")) + '">' + (res[0] === W ? "WORKING" : (failed ? "READ FAILED" : "CAN\'T TELL")) + '</span></span></div>';
@@ -869,6 +927,16 @@
     paintTest();
     setTimeout(paintTest, 2500);
     setTimeout(paintTest, 7000);
+    /* Jan 1, 2027: if the test ran and NO motion or tilt ever
+       arrived, this window isn't sharing the phone's motion —
+       the motion family's tiles get the Chrome door instead of
+       sitting unexplained. (On a phone that shares it, the
+       first event lands in well under this window.) */
+    setTimeout(function(){
+      if (S.g == null && S.heading == null && S.tilt == null && !S.blocked.motion) {
+        S.blocked.motion = true; paintTest(); paintCards();
+      }
+    }, 4500);
   }
 
   setAll(".sw-run", function(b){ b.addEventListener("click", runTest); });

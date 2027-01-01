@@ -100,6 +100,35 @@
   }
   function stopStream(s){ if (s) s.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); }
 
+  /* Jan 1, 2027 (owner's phone report — "the light ain't
+     working"): every camera-denial face in this file used to
+     give ONE fix — "tap the lock by the address bar" — but
+     inside the app there IS no address bar, so the light
+     dead-ended on instructions for a window he isn't in. Now
+     the denial names both roads plain, and the Chrome road is
+     a real tappable door (the game's proven intent:// pattern
+     with the https fallback) right in the tool. The SCREEN
+     road already works everywhere with no asking at all. */
+  var CHROME_INTENT = "intent://dismukesrecruiting.com/ddchat/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fdismukesrecruiting.com%2Fddchat%2F;end";
+  function camOffText(tail){
+    return "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. " +
+      "GOT AN ADDRESS BAR? Tap the 🔒 lock by it → Site settings → Camera → Allow, then tap 🔦 LED LIGHT again. " +
+      "NO ADDRESS BAR — you're inside the app? That window can't ask. Tap 📷 OPEN IN CHROME below — the back light works there. " +
+      "Or tap " + tail + " — it works right here, no asking.";
+  }
+  function addChromeDoor(bodyEl){
+    if (!bodyEl || bodyEl.querySelector(".svs-chromedoor")) return;
+    var wrap = document.createElement("div");
+    wrap.className = "svs-chromedoor";
+    var b = document.createElement("button");
+    b.className = "svs-btn green";
+    b.style.cssText = "min-height:80px;font-size:20px;margin-top:10px;width:100%";
+    b.innerHTML = "📷 OPEN IN CHROME<br><span style=\"font-size:15px\">THE BACK LIGHT WORKS THERE</span>";
+    b.addEventListener("click", function(){ bz(); window.location.href = CHROME_INTENT; });
+    wrap.appendChild(b);
+    bodyEl.appendChild(wrap);
+  }
+
   /* ---------- shared location ---------- */
   function getFix(){
     return new Promise(function(res, rej){
@@ -212,11 +241,13 @@
           say("Back light ready.");
         } else {
           stopStream(s);
-          mode.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT. 📱 SCREEN is the light this phone gives here — tap it.";
+          mode.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT IN THIS WINDOW. 📱 SCREEN is the light this phone gives here — tap it. Or open this page in Chrome (door below) — Chrome usually gets the back light.";
+          addChromeDoor(bodyEl);
           say("The back light could not be reached on this phone.");
         }
       }).catch(function(){
-        mode.textContent = "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. Allow the camera (lock by the address bar → Site settings → Camera → Allow), then tap 🔦 LED LIGHT again. Or tap 📱 SCREEN.";
+        mode.textContent = camOffText("📱 SCREEN");
+        addChromeDoor(bodyEl);
         say("The camera is not allowed on this page.");
       });
     });
@@ -297,11 +328,13 @@
           say("Back light ready.");
         } else {
           stopStream(s);
-          mode.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT. 📱 SCREEN is the light this phone gives here — tap it.";
+          mode.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT IN THIS WINDOW. 📱 SCREEN is the light this phone gives here — tap it. Or open this page in Chrome (door below) — Chrome usually gets the back light.";
+          addChromeDoor(bodyEl);
           say("The back light could not be reached on this phone.");
         }
       }).catch(function(){
-        mode.textContent = "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. Allow the camera (lock by the address bar → Site settings → Camera → Allow), then tap 🔦 LED LIGHT again. Or tap 📱 SCREEN.";
+        mode.textContent = camOffText("📱 SCREEN");
+        addChromeDoor(bodyEl);
         say("The camera is not allowed on this page.");
       });
     });
@@ -382,10 +415,12 @@
           }).catch(function(){ lab.textContent = "THE BACK LIGHT DIDN'T ANSWER. 📱 SCREEN LIGHT is right there."; });
         } else {
           stopStream(s);
-          lab.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT. 📱 SCREEN is the light this phone gives here — tap it.";
+          lab.textContent = "THIS PHONE DIDN'T HAND OVER THE BACK LIGHT IN THIS WINDOW. 📱 SCREEN is the light this phone gives here — tap it. Or open this page in Chrome (door below) — Chrome usually gets the back light.";
+          addChromeDoor(bodyEl);
         }
       }).catch(function(){
-        lab.textContent = "🔒 THE CAMERA IS OFF FOR THIS PAGE — the back light rides the camera. Allow the camera (lock by the address bar → Site settings → Camera → Allow), then tap 🔦 LED LIGHT again. Or tap 📱 SCREEN LIGHT.";
+        lab.textContent = camOffText("📱 SCREEN LIGHT");
+        addChromeDoor(bodyEl);
       });
     });
     scrBtn.addEventListener("click", function(){
