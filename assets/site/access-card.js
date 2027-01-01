@@ -9,11 +9,19 @@
    never pretends an ask happened when the browser blocked it.
    Owner's order, Dec 31, 2026: "If it's the access, it needs to bring a
    card up for everything the phone needs access to, for everything in
-   the site. When they first get on there." */
+   the site. When they first get on there."
+   FIX (Dec 31, live phone failure): the first build's walk had NO
+   timeouts. On a browser that swallows the camera/mic ask without ever
+   answering (in-app browsers do this), the walk stalled forever at that
+   step: later asks never fired, rows never moved, and the button stayed
+   "walking" — dead — for every later tap. Every ask is now raced
+   against a clock, a refused combined ask falls back to asking camera
+   and mic one at a time, an unanswered ask gets its own honest row
+   state, and the button always comes back to life. */
 (function () {
   var DONE_KEY = "dd-access-card-done";
   var STATE_KEY = "dd-access-card-states";
-  var cardEl = null, rowEls = {}, walking = false;
+  var cardEl = null, rowEls = {}, goBtnEl = null, walking = false;
 
   var ITEMS = [
     { id: "camera", icon: "📷", name: "Camera", whatfor: "for DD Job Go", perm: "camera", fix: "Camera" },
@@ -36,13 +44,29 @@
     if (state === "denied") return "🚫 Off — browser blocked it";
     if (state === "ready") return "✅ Ready — no ask needed";
     if (state === "na") return "— Not on this phone";
+    if (state === "noanswer") return "⚠️ Asked — no answer came back";
     return "Not asked yet";
   }
 
-  function queryPerm(name) {
+  /* Race a promise against a clock. Resolves {ok:true, value} if the
+     promise settles in time, {ok:false} if the clock wins. The loser
+     promise keeps its handlers attached, so a late answer never turns
+     into an unhandled rejection. */
+  function raced(promise, ms) {
     return new Promise(function (resolve) {
-      if (!navigator.permissions || !navigator.permissions.query) { resolve(null); return; }
-      navigator.permissions.query({ name: name }).then(function (st) { resolve(st.state); }, function () { resolve(null); });
+      var finished = false;
+      var timer = setTimeout(function () { if (!finished) { finished = true; resolve({ ok: false }); } }, ms);
+      Promise.resolve(promise).then(
+        function (v) { if (!finished) { finished = true; clearTimeout(timer); resolve({ ok: true, value: v }); } },
+        function (e) { if (!finished) { finished = true; clearTimeout(timer); resolve({ ok: true, error: e }); } }
+      );
+    });
+  }
+
+  function queryPerm(name) {
+    if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve(null);
+    return raced(navigator.permissions.query({ name: name }), 3000).then(function (r) {
+      return (r.ok && !r.error && r.value) ? r.value.state : null;
     });
   }
 
@@ -59,12 +83,15 @@
         return null;
       }
       if (item.id === "notifications" && !("Notification" in window)) { setRow(item.id, "na"); return null; }
-      if (item.id === "camera" && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { setRow(item.id, "na"); return null; }
-      if (item.id === "microphone" && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { setRow(item.id, "na"); return null; }
+      if ((item.id === "camera" || item.id === "microphone") && !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { setRow(item.id, "na"); return null; }
       return queryPerm(item.perm).then(function (state) {
-        if (state) setRow(item.id, state);
+        /* A live "prompt" from the Permissions API must not erase an
+           answer an actual ask already produced this visit — the ask's
+           own outcome is the truer state. Any firmer API state
+           (granted/denied) always wins. */
+        if (state && state !== "prompt") setRow(item.id, state);
         else if (saved[item.id]) setRow(item.id, saved[item.id]);
-        else setRow(item.id, "prompt");
+        else setRow(item.id, state || "prompt");
       });
     });
     return Promise.all(jobs);
@@ -76,11 +103,14 @@
     if (!row) return;
     row.stateEl.textContent = stateLabel(state);
     row.stateEl.setAttribute("data-state", state);
+    var item = null;
+    for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) item = ITEMS[i];
     if (state === "denied") {
-      var item = null;
-      for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) item = ITEMS[i];
       row.fixEl.hidden = false;
       row.fixEl.textContent = "Your browser has this turned off for this site, and a website can't ask again on its own. To turn it on: tap the address bar up top → Site settings → " + (item ? item.fix : "Permissions") + " → Allow. Then come back here.";
+    } else if (state === "noanswer") {
+      row.fixEl.hidden = false;
+      row.fixEl.textContent = "We asked, but your browser never answered. That happens inside some apps' built-in browsers (like Facebook's or Messenger's). Open dismukesrecruiting.com in Chrome or Safari and tap Set it all up there — or turn this on from the address bar → Site settings.";
     } else {
       row.fixEl.hidden = true;
     }
@@ -136,6 +166,7 @@
     go.textContent = "Set it all up";
     go.style.cssText = "display:block;width:100%;min-height:56px;margin:16px 0 10px;border:none;border-radius:12px;background:#39FF14;color:#04150a;font-size:18px;font-weight:800;cursor:pointer;";
     go.addEventListener("click", walk);
+    goBtnEl = go;
     panel.appendChild(go);
 
     var notNow = document.createElement("button");
@@ -164,15 +195,54 @@
   }
   function close() { if (cardEl) cardEl.style.display = "none"; }
 
+  function setGo(text, busy) {
+    if (!goBtnEl) return;
+    goBtnEl.textContent = text;
+    goBtnEl.disabled = !!busy;
+    goBtnEl.style.opacity = busy ? "0.75" : "1";
+  }
+
+  /* One getUserMedia ask, raced against a clock. Resolves an outcome:
+     "granted" / "denied" / "noanswer" / "error". Tracks are stopped the
+     second a stream arrives — including a late one after a timeout, so
+     nothing is ever left recording. */
+  function askMedia(constraints, ms) {
+    var gum;
+    try { gum = navigator.mediaDevices.getUserMedia(constraints); }
+    catch (e) { return Promise.resolve("error"); }
+    Promise.resolve(gum).then(function (stream) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    }, function () {});
+    return raced(gum, ms).then(function (r) {
+      if (!r.ok) return "noanswer";
+      if (r.error) return (r.error && r.error.name === "NotAllowedError") ? "denied" : "error";
+      return "granted";
+    });
+  }
+
   /* The walk. Order matters:
      1. Motion FIRST — iOS only grants it when requestPermission is
         called synchronously inside the tap, before any await.
-     2. Camera + microphone in ONE getUserMedia ask; tracks stopped
-        the second it answers. Nothing is recorded.
-     3. Location.  4. Notifications. */
+     2. Camera + microphone in ONE getUserMedia ask; if that ask is
+        refused or never answers, each is asked on its own so its row
+        still gets a true state.
+     3. Location.  4. Notifications.
+     Every step is raced against a clock, and a watchdog guarantees the
+     button always comes back — a swallowed ask can never wedge it. */
   function walk() {
     if (walking) return;
     walking = true;
+    setGo("Setting up…", true);
+
+    var finished = false;
+    function finishWalk() {
+      if (finished) return;
+      finished = true;
+      walking = false;
+      markDone();
+      setGo("Set it all up", false);
+    }
+    var watchdog = setTimeout(finishWalk, 60000);
 
     /* --- 1. Motion, synchronously in the tap --- */
     var motionPromise = null;
@@ -189,10 +259,11 @@
     } catch (e) {}
 
     function settleMotion() {
+      setGo("Asking about motion…", true);
       var any = false, granted = false;
       return Promise.all([
-        Promise.resolve(motionPromise).then(function (r) { if (r) { any = true; if (r === "granted") granted = true; } }, function () {}),
-        Promise.resolve(orientPromise).then(function (r) { if (r) { any = true; if (r === "granted") granted = true; } }, function () {})
+        raced(motionPromise, 5000).then(function (r) { if (r.ok && !r.error && r.value) { any = true; if (r.value === "granted") granted = true; } }),
+        raced(orientPromise, 5000).then(function (r) { if (r.ok && !r.error && r.value) { any = true; if (r.value === "granted") granted = true; } })
       ]).then(function () {
         if (!any) {
           if (window.DeviceOrientationEvent || window.DeviceMotionEvent) setRow("motion", "ready");
@@ -201,8 +272,9 @@
       });
     }
 
-    /* --- 2. Camera + mic, one ask --- */
+    /* --- 2. Camera + mic --- */
     function askCamMic() {
+      setGo("Asking for camera + microphone…", true);
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
         setRow("camera", "na"); setRow("microphone", "na");
         return Promise.resolve();
@@ -212,15 +284,18 @@
           setRow("camera", "denied"); setRow("microphone", "denied");
           return null;
         }
-        return navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(function (stream) {
-          stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
-          setRow("camera", "granted"); setRow("microphone", "granted");
-        }, function (err) {
-          /* The combined ask failed — read each one's true state. */
-          return Promise.all([queryPerm("camera"), queryPerm("microphone")]).then(function (after) {
-            var denied = err && err.name === "NotAllowedError";
-            setRow("camera", after[0] || (denied ? "denied" : "prompt"));
-            setRow("microphone", after[1] || (denied ? "denied" : "prompt"));
+        return askMedia({ video: true, audio: true }, 12000).then(function (outcome) {
+          if (outcome === "granted") {
+            setRow("camera", "granted"); setRow("microphone", "granted");
+            return null;
+          }
+          /* The combined ask was refused, errored, or never answered —
+             ask each on its own so each row still gets its true state. */
+          return askMedia({ video: true }, 10000).then(function (camOutcome) {
+            setRow("camera", camOutcome === "error" ? (states[0] || "noanswer") : camOutcome);
+            return askMedia({ audio: true }, 10000).then(function (micOutcome) {
+              setRow("microphone", micOutcome === "error" ? (states[1] || "noanswer") : micOutcome);
+            });
           });
         });
       });
@@ -228,6 +303,7 @@
 
     /* --- 3. Location --- */
     function askLocation() {
+      setGo("Asking for location…", true);
       return queryPerm("geolocation").then(function (state) {
         if (state === "denied") { setRow("location", "denied"); return null; }
         if (state === "granted") { setRow("location", "granted"); return null; }
@@ -238,36 +314,41 @@
           try {
             navigator.geolocation.getCurrentPosition(
               function () { fin(function () { setRow("location", "granted"); }); },
-              function (err) { fin(function () { setRow("location", err && err.code === 1 ? "denied" : "prompt"); }); },
+              function (err) { fin(function () { setRow("location", err && err.code === 1 ? "denied" : (err && err.code === 3 ? "noanswer" : "prompt")); }); },
               { timeout: 8000, maximumAge: 600000 }
             );
           } catch (e) { fin(function () { setRow("location", "prompt"); }); }
-          setTimeout(function () { fin(function () {}); }, 9000);
+          setTimeout(function () { fin(function () { setRow("location", "noanswer"); }); }, 9000);
         });
       });
     }
 
     /* --- 4. Notifications --- */
     function askNotifications() {
+      setGo("Asking about notifications…", true);
       if (!("Notification" in window)) { setRow("notifications", "na"); return Promise.resolve(); }
       if (Notification.permission === "granted") { setRow("notifications", "granted"); return Promise.resolve(); }
       if (Notification.permission === "denied") { setRow("notifications", "denied"); return Promise.resolve(); }
-      try {
-        return Promise.resolve(Notification.requestPermission()).then(function (r) {
-          setRow("notifications", r === "granted" ? "granted" : (r === "denied" ? "denied" : "prompt"));
-        }, function () { setRow("notifications", "prompt"); });
-      } catch (e) {
+      var ask;
+      try { ask = Notification.requestPermission(); }
+      catch (e) {
         try { Notification.requestPermission(function (r) { setRow("notifications", r === "granted" ? "granted" : (r === "denied" ? "denied" : "prompt")); }); } catch (e2) {}
         return Promise.resolve();
       }
+      return raced(ask, 10000).then(function (r) {
+        if (!r.ok) { setRow("notifications", "noanswer"); return; }
+        var v = r.value;
+        setRow("notifications", v === "granted" ? "granted" : (v === "denied" ? "denied" : "prompt"));
+      });
     }
 
     settleMotion()
       .then(askCamMic)
       .then(askLocation)
       .then(askNotifications)
-      .then(function () { refreshStates(); markDone(); walking = false; },
-            function () { markDone(); walking = false; });
+      .then(function () { return refreshStates(); })
+      .then(function () { clearTimeout(watchdog); finishWalk(); },
+            function () { clearTimeout(watchdog); finishWalk(); });
   }
 
   window.DDACCESS = { open: open, close: close };
