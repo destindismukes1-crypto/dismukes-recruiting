@@ -43,6 +43,31 @@
   (document.head||document.documentElement).appendChild(a);
   var B=window.__ddRideBoot={audio:a,url:s.track.url,blocked:false,
     kill:function(){ try{ a.pause(); a.removeAttribute("src"); a.load(); }catch(e){} if(window.__ddRideBoot===B)window.__ddRideBoot=null; }};
+  /* BG-PLAY PASS (Dec 31, 2026): THE SHADE CARD FROM THE FIRST
+     BYTES. The boot starts the song before any page code runs,
+     but it registered no media session \u2014 until the page's own
+     piece arrived (seconds later on the heavy pages) the phone's
+     pull-down shade had no card for a song already sounding, and
+     the tab read as a plain page, not a player. The boot now
+     registers the session itself: the note's title/artist/art,
+     and play/pause handlers with the ride's intent semantics \u2014
+     a shade pause is a DELIBERATE pause, so it writes
+     playing:false to the note (anything less and every page
+     would resurrect a song he stopped from the shade); a shade
+     play claims the ride. The page's own piece replaces these
+     handlers wholesale when it adopts the element. */
+  if("mediaSession" in navigator){ try{
+    var art=[]; if(s.track.art)art.push({src:s.track.art});
+    art.push({src:location.origin+"/assets/site/cowboy-icon-192.png",sizes:"192x192",type:"image/png"});
+    art.push({src:location.origin+"/assets/site/cowboy-icon-512.png",sizes:"512x512",type:"image/png"});
+    navigator.mediaSession.metadata=new MediaMetadata({title:s.track.title||"DD Music",artist:s.track.artist||"",album:"DD Music",artwork:art});
+    var noteW=function(patch){ try{ var n=JSON.parse(localStorage.getItem("ddMusicRide")||"null"); if(!n)return;
+      for(var k in patch)n[k]=patch[k]; n.at=Date.now(); localStorage.setItem("ddMusicRide",JSON.stringify(n)); }catch(e){} };
+    navigator.mediaSession.setActionHandler("play",function(){ noteW({playing:true}); var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); });
+    navigator.mediaSession.setActionHandler("pause",function(){ noteW({playing:false,pos:a.currentTime||0}); try{ a.pause(); }catch(e){} });
+    var psSync=function(){ try{ navigator.mediaSession.playbackState=a.paused?"paused":"playing"; }catch(e){} };
+    a.addEventListener("playing",psSync); a.addEventListener("pause",psSync);
+  }catch(e){} }
   /* LATENCY PASS (Dec 31): guess the song's place ONLY while the
      owner's heartbeat is fresh (it advances every ~2 s while the
      song sounds). Once the heartbeat is stale the song stopped
@@ -262,7 +287,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
      bars are in the first bytes the phone receives: pinned and
      complete from first paint, before any script runs. -->
 <div id="ddTopShell">
-      <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
+      <div class="dd-top-left"></div><button class="dd-top-tools" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Tools — the people's tools"><span class="tools-ico" aria-hidden="true"><svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><g transform="rotate(45 24 24)"><path d="M22.2 10.5 L25.8 10.5 L24.9 4.2 L23.1 4.2 Z" fill="#C9CED6"/><path d="M24 10.5 L24 22" stroke="#C9CED6" stroke-width="4.5" stroke-linecap="round"/><rect x="19" y="23" width="10" height="19" rx="5" fill="#FF6A00"/><path d="M20.6 30 h6.8 M20.6 35.5 h6.8" stroke="#000" stroke-opacity=".3" stroke-width="2"/></g></svg></span><small>Tools</small></button><a class="dd-top-msgs" href="/network/?tab=messages" aria-label="Messages"><span aria-hidden="true">✉️</span><small>Messages</small></a><img class="dd-top-logo" src="/assets/site/logo.webp" alt="Dismukes Recruiting logo" decoding="async" fetchpriority="low"><div class="dd-top-center"></div><a class="dd-top-friends" href="/network/?tab=people" aria-label="People — the network's people"><span aria-hidden="true">👷</span><small>People</small></a><span class="dd-top-keyslot"></span><a class="dd-top-menu" href="/network/?tab=doors" aria-label="Menu — all doors">☰</a><a class="dd-wordmark" href="/network/" aria-label="Dismukes Recruiting — DD Trade Network"><img class="dd-rider-mark" src="/assets/site/dd-rider-mark-white.png" alt="" aria-hidden="true"><strong>DISMUKES <em>RECRUITING</em></strong><small>DD TRADE NETWORK</small></a>
     </div>
     <nav id="ddAppTabs" aria-label="DD Trade Network"><a data-dd-tab="home" href="/" aria-label="Home — Dismukes Recruiting"><span aria-hidden="true">🏠</span>Home</a><a data-dd-tab="feed" href="/network/?tab=feed" aria-label="Feed — DD Trade Network"><span aria-hidden="true">📰</span>Feed</a><a data-dd-tab="games" href="/games.html" aria-label="Games — the Break Room"><span aria-hidden="true">🎮</span>Games</a><a data-dd-tab="bid" href="/bid/rooms/" aria-label="Bid — all the bid rooms"><span aria-hidden="true">🏛️</span>Bid</a><a data-dd-tab="music" href="/music/" aria-label="Music — the DD Music door" aria-current="page"><span aria-hidden="true">🎵</span>Music</a><a data-dd-tab="doors" href="/network/?tab=doors" aria-label="Doors — all our doors"><span aria-hidden="true">🚪</span>Doors</a><a data-dd-tab="market" href="/marketplace/" aria-label="Marketplace"><span aria-hidden="true">🏷️</span><span class="dd-rooms"><span>Rooms</span><span>Market</span></span></a><a data-dd-tab="hawk" href="/hawks/" aria-label="Hawks — one page, all the hawks"><span aria-hidden="true">🦅</span>Hawks</a><a data-dd-tab="me" href="/network/?tab=me" aria-label="Me — my profile"><span aria-hidden="true">🤠</span>Me</a></nav>
 <script src="/assets/site/back-bar.js?v=20261231-shadefix"></script><script src="/assets/site/app-tabs.js?v=20261231-latency1"></script>
@@ -293,7 +318,7 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <div id="artistShelfRows"></div>
 </div>
 <div class="hero">
-<img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD standing at the music door">
+<img src="/assets/site/outfit-cowboy.webp" alt="Cowboy DD standing at the music door" decoding="async" fetchpriority="low">
 <div>
 <p id="greetLine">DD's got the music.</p>
 <h1>DD <span>MUSIC</span></h1>
@@ -2009,25 +2034,74 @@ stopAll=function(){ _saRide(); rideWrite(); };
    return;
  }
  var boot=(window.__ddRideBoot&&window.__ddRideBoot.url===t.url)?window.__ddRideBoot:null;
- audioEl.src=t.url;
- audioEl.load(); /* the door's element is preload="none": without load() the metadata (and the seek below) never arrives */
+ if(window.__ddRideBoot&&!boot){ try{ window.__ddRideBoot.kill(); }catch(e){} } /* a boot element loaded for a different song never sounds over this door */
  var target=s.pos||0; if(s.playing&&s.at&&s.hb&&(Date.now()-s.hb)<=4000)target+=(Date.now()-s.at)/1000; /* LATENCY PASS: fresh-heartbeat gate, as above */
  var wantPlay=!!s.playing&&!foreign;
- audioEl.addEventListener("loadedmetadata",function h(){
-   audioEl.removeEventListener("loadedmetadata",h);
-   var d=audioEl.duration||0;
-   if(boot){ var bp=0; try{ bp=boot.audio.currentTime||0; }catch(e){} if(bp>0.2)target=bp; }
-   if(d&&target>=d-1){ target=0; wantPlay=false; }
-   try{ audioEl.currentTime=Math.max(0,target); }catch(e){}
+ if(boot){
+   /* BG-PLAY PASS (Dec 31, 2026): THE DOOR ADOPTS THE BOOT.
+      The shell and the network have always adopted the head
+      boot's element; the door alone re-set the src on its own
+      preload="none" element, loaded the file a second time,
+      waited for its metadata, seeked, played \u2014 and then killed
+      the boot element, even when its own play() was REJECTED
+      (silencing a song that was already sounding). That hand-off
+      was the door's catch-up lag in code form: two elements, one
+      restart. Now the boot's element becomes the door's element
+      \u2014 same node, same stream, no second load, no kill. */
+   var oldEl=audioEl;
+   audioEl=boot.audio; window.__ddRideBoot=null;
+   audioEl.id="audioEl";
+   try{ audioEl.preload="auto"; }catch(e){}
+   if(oldEl&&oldEl.parentNode)oldEl.parentNode.replaceChild(audioEl,oldEl);
+   /* the door's element listeners lived on the old node \u2014
+      re-attach them to the adopted one, word for word */
+   audioEl.addEventListener("ended",function(){ next(); });
+   audioEl.addEventListener("pause",function(){
+     if(current&&current.engine!=="yt"&&playing&&audioEl.paused){ playing=false; $("btnPlay").textContent="\u25b6 PLAY"; }
+   });
+   audioEl.addEventListener("playing",function(){
+     if(current&&current.engine!=="yt"){ playing=true; $("btnPlay").textContent="\u23f8 PAUSE"; setStatus(""); }
+   });
+   audioEl.addEventListener("error",function(){ if(current&&current.engine!=="yt"){ setStatus("That file wouldn't play \u2014 moving to the next one.",true); setTimeout(next,800); }});
+   audioEl.addEventListener("playing",rideWrite);
+   audioEl.addEventListener("pause",rideWrite);
+   audioEl.addEventListener("loadedmetadata",rideWrite);
+   audioEl.addEventListener("timeupdate",function(){ var n=Date.now(); if(n-rideLastWrite>2000){ rideLastWrite=n; rideWrite(); } });
+   var driftFix=function(){
+     var d=audioEl.duration||0;
+     if(d&&target>=d-1){ target=0; wantPlay=false; }
+     /* the boot already sits at the song's place \u2014 touch the
+        clock only on real drift, never as a matter of course */
+     if(Math.abs((audioEl.currentTime||0)-target)>4){ try{ audioEl.currentTime=Math.max(0,target); }catch(e){} }
+   };
+   if(audioEl.readyState>=1)driftFix();
+   else audioEl.addEventListener("loadedmetadata",function h(){ audioEl.removeEventListener("loadedmetadata",h); driftFix(); });
    if(wantPlay){
-     var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();
-     if(p&&p.then)p.then(function(){ if(boot)boot.kill(); });
-     if(p&&p.catch)p.catch(function(){ playing=false; $("btnPlay").textContent="▶ PLAY"; npFace(); if(boot)boot.kill();
-       setStatus("Your song rode back with you — tap anywhere to bring it in."); });
-   } else { playing=false; if(boot)boot.kill(); $("btnPlay").textContent="▶ PLAY";
-     if(s.playing)setStatus("Your song rode back with you — tap anywhere to bring it in."); }
+     if(audioEl.paused){
+       var p=audioEl.play(); playing=true; $("btnPlay").textContent="\u23f8 PAUSE"; startProg();
+       if(p&&p.catch)p.catch(function(){ playing=false; $("btnPlay").textContent="\u25b6 PLAY"; npFace();
+         setStatus("Your song rode back with you \u2014 tap anywhere to bring it in."); });
+     } else { playing=true; $("btnPlay").textContent="\u23f8 PAUSE"; startProg(); }
+   } else { playing=false; $("btnPlay").textContent="\u25b6 PLAY";
+     if(s.playing)setStatus("Your song rode back with you \u2014 tap anywhere to bring it in."); }
    npFace(); renderQueue();
- });
+ } else {
+   audioEl.src=t.url;
+   audioEl.load(); /* the door's element is preload="none": without load() the metadata (and the seek below) never arrives */
+   audioEl.addEventListener("loadedmetadata",function h(){
+     audioEl.removeEventListener("loadedmetadata",h);
+     var d=audioEl.duration||0;
+     if(d&&target>=d-1){ target=0; wantPlay=false; }
+     try{ audioEl.currentTime=Math.max(0,target); }catch(e){}
+     if(wantPlay){
+       var p=audioEl.play(); playing=true; $("btnPlay").textContent="\u23f8 PAUSE"; startProg();
+       if(p&&p.catch)p.catch(function(){ playing=false; $("btnPlay").textContent="\u25b6 PLAY"; npFace();
+         setStatus("Your song rode back with you \u2014 tap anywhere to bring it in."); });
+     } else { playing=false; $("btnPlay").textContent="\u25b6 PLAY";
+       if(s.playing)setStatus("Your song rode back with you \u2014 tap anywhere to bring it in."); }
+     npFace(); renderQueue();
+   });
+ }
  if(s.openNP){ document.body.classList.add("np-open");
    try{ s.openNP=0; localStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
 })();
