@@ -40,6 +40,11 @@
   .talk-row input { flex:1; }
   .mic-btn { flex:0 0 auto; font-size:22px; background:#111; color:#fff; border:2px solid #39FF14; border-radius:10px; padding:9px 13px; cursor:pointer; }
   .mic-btn.dd-listening { background:#FF6A00; }
+  /* Jan 1, 2027 — PREMIUM (paid top shelf). Gold = premium everywhere on this site. */
+  .premium-shelf { background:#141000; border:3px solid #FFD21F; border-radius:12px; padding:16px 18px; margin:14px 0; box-shadow:0 0 6px rgba(255,210,31,.7),0 0 18px rgba(255,210,31,.3); }
+  .premium-tag { display:inline-block; background:#FFD21F; color:#000; font-weight:bold; padding:2px 12px; border-radius:999px; font-size:15px; letter-spacing:1px; }
+  .premium-btn { display:block; width:100%; text-align:center; background:#FFD21F; color:#000; font-weight:bold; font-size:21px; padding:16px 20px; border-radius:12px; border:none; cursor:pointer; font-family:inherit; margin:14px 0 6px; }
+  .premium-price b { color:#FFD21F; }
 </style>
 <link rel="stylesheet" href="../assets/site/easy-boards.css">
 <link rel="canonical" href="https://dismukesrecruiting.com/per-diem-stays/">
@@ -91,11 +96,28 @@
 <nav class="easy-actions" aria-label="Per Diem Stays doors">
 <a class="easy-btn" href="#need-room">I NEED A ROOM</a>
 <a class="easy-btn orange" href="#post-room">PUT A ROOM UP</a>
+<a class="easy-btn" href="#go-premium" style="background:#FFD21F">⭐ GO PREMIUM</a>
 </nav>
 <p class="easy-flow"><b>1</b> Free account &nbsp;→&nbsp; <b>2</b> Fill the one room form &nbsp;→&nbsp; <b>3</b> Destin checks it, then it goes up</p>
 <p class="easy-price"><strong>Putting a room up is FREE</strong><br>Looking for a room is free.<br><a href="../all-boards-pass/" style="color:#FFD21F;font-weight:800">🎟️ All-Boards Year Pass: $149 a year — jobs, rooms &amp; Marketplace</a></p>
 <p class="easy-state">0 rooms up yet. No booking is promised.</p>
 </section>
+
+  <section id="premium-stays" aria-label="Premium stays">
+  <h2>⭐ PREMIUM STAYS — TOP OF THE BOARD</h2>
+  <div class="premium-shelf" id="premiumShelf">
+    <span class="premium-tag">⭐ PREMIUM</span>
+    <p style="margin-bottom:0"><b>No premium stays yet — this shelf is empty.</b> Premium just opened. When a host goes premium, their checked room rides right here, at the very top of this board, and at the top of its city's Per Diem Stays door too. Nothing sits on this shelf that did not pay for premium — a free room is never dressed up as premium.</p>
+    <!-- DESTIN: checked premium rooms go in this shelf, above the empty note; take the note out when the first one lands. -->
+  </div>
+  <div class="step" id="go-premium">
+  <p style="margin-top:0"><b>Got a room on this board? GO PREMIUM.</b></p>
+  <p>Premium buys placement, plain and simple: your checked room rides <b>on top of this board</b> on the PREMIUM shelf, and <b>out with the doors</b> — it leads its city's Per Diem Stays door too. Posting a room stays free for everybody, forever. Premium is the top shelf, not a gate.</p>
+  <p class="premium-price"><b>PREMIUM — $299 FOR A FULL YEAR</b><br>One payment for 12 months on the top shelf. No automatic billing — when the year runs out, the room comes off the premium shelf unless you pay again. Checkout adds the store's flat $4.99 charge (the same charge on every order here), so the total on Stripe's secure page is $303.99. No booking, income, or traffic is promised — premium buys the top spot, not a result.</p>
+  <div id="staysPremiumSlot"></div>
+  <p class="note" style="text-align:left">How it works: pay here, then tell Destin which room is yours — use the room form below, call <a href="tel:+14235239361">(423) 523-9361</a>, or email <a href="mailto:destindismukes1@gmail.com?subject=PREMIUM%20STAYS">destindismukes1@gmail.com</a> and say PREMIUM STAYS. Destin checks the room like every room — premium never skips the check. Once it is checked, it goes on the premium shelf.</p>
+  </div>
+  </section>
 
   <h2>Pick yours</h2>
 
@@ -299,6 +321,46 @@
         say("Your report could not send just now — nothing was lost, your answers are still here. Try again in a minute, or call Destin at (423) 523-9361.");
       });
   });
+})();
+</script>
+<script>
+(function () {
+  /* GO PREMIUM — Per Diem Stays (Jan 1, 2027). The ONE price lives in
+     ONE place: PREMIUM_PRICE below, in dollars. Set at the documented
+     market mid-range for host listing products in this market —
+     Furnished Finder charges $199/year per property today, rising to
+     $219/year on Jan 2, 2027; Corporate Housing by Owner (CHBO) starts
+     at $399/year. $299/year is the middle of that market. The charge
+     rides the store's existing exact-total Stripe checkout maker:
+     the buyer never types an amount, and Stripe's page shows the
+     premium price plus the maker's flat $4.99 charge. */
+  var PREMIUM_PRICE = 299;
+  var CHECKOUT_API = "https://dismukes-checkout.vercel.app/api/create-checkout";
+  var slot = document.getElementById("staysPremiumSlot");
+  if (!slot) return;
+  fetch(CHECKOUT_API, { method: "GET" })
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      if (!s || !s.ready) return;
+      slot.innerHTML = '<button type="button" class="premium-btn" id="staysPremiumBtn">⭐ GO PREMIUM — $299 / YEAR</button>' +
+        '<p class="door-status" id="staysPremiumStatus" role="status" aria-live="polite"></p>';
+      var btn = document.getElementById("staysPremiumBtn"), st = document.getElementById("staysPremiumStatus");
+      btn.addEventListener("click", function () {
+        btn.disabled = true; btn.textContent = "OPENING SECURE CHECKOUT…";
+        fetch(CHECKOUT_API, { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: [{ name: "PER DIEM STAYS — PREMIUM (12 MONTHS, TOP OF THE BOARD + DOORS)", size: "", qty: 1, price: PREMIUM_PRICE }] }) })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (x) {
+            if (x.ok && x.j && x.j.url) { location.href = x.j.url; return; }
+            throw new Error("no checkout url");
+          })
+          .catch(function () {
+            btn.disabled = false; btn.textContent = "⭐ GO PREMIUM — $299 / YEAR";
+            st.textContent = "Card pay hit a snag — call Destin at (423) 523-9361 and say PREMIUM STAYS.";
+          });
+      });
+    })
+    .catch(function () { /* maker unreachable — the call/email road in the words above still stands */ });
 })();
 </script>
 <script src="../assets/site/pass-it-on.js"></script><footer style="background:#0d0d0d;color:#f2f2f2;padding:18px;text-align:center;font:15px/1.6 system-ui,sans-serif;">Dismukes Recruiting · <a style="color:#9be15d" href="tel:+14235239361">(423) 523-9361</a> · <a style="color:#9be15d" href="/privacy/">Privacy Policy</a> · <a style="color:#9be15d" href="/terms/">Terms of Service</a></footer>
