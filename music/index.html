@@ -407,9 +407,60 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <span class="small" id="sleepLabel">Off</span>
 </div>
 <p id="npStatus" aria-live="polite"></p>
+<p id="npShadeLine" style="display:none;margin:10px 0 0;font-size:16.5px;font-weight:700;color:#FF6A00">Open in Chrome and the music rides with you</p>
 <h3 class="grp">Up next in line</h3>
 <div id="npQueue"></div>
 </section>
+
+<section class="card" id="ddMusicInstall" style="border-color:#39FF14">
+<button type="button" id="ddMusicInstallBtn" style="display:block;width:100%;padding:16px 14px;background:#39FF14;color:#000;border:none;border-radius:14px;font-family:inherit;font-size:18px;font-weight:800;line-height:1.35;cursor:pointer">📲 PUT DD ON YOUR HOME SCREEN — no app store, no download; the music keeps playing when you leave and the buttons land in your shade</button>
+<p id="ddMusicInstallHow" style="display:none;margin:12px 0 0;font-size:16px;line-height:1.45"></p>
+</section>
+<script>
+/* WEB-ALONE (Jan 1, 2027 — the owner's ruling: nobody downloads an
+   app to use the music). Two visitor roads, both in this one block:
+   (1) The home-screen card above. It fires the browser's own install
+   offer when Chrome is holding one — the same beforeinstallprompt
+   the house pattern in assets/homescreen.js captures — and with no
+   offer held, the tap speaks the menu-route words for the visitor's
+   phone instead. The page's own manifest (music/manifest.webmanifest,
+   standalone, /music/ scope) and the /sw.js registration already on
+   this page are the machinery it rides. The card never shows inside
+   the installed app (standalone) and goes away for good once the
+   phone says "installed". It is a quiet card in the page — no popup,
+   no nag, no gate.
+   (2) The shade line inside the player (#npShadeLine): a surface
+   with no mediaSession at all (an in-app viewer) cannot give a song
+   a shade card, so the line says so in plain words and points at
+   Chrome — the same honesty as Job Go's OPEN IN CHROME door.
+   Playback is never blocked by either road. */
+(function(){
+  var line=document.getElementById("npShadeLine");
+  if(line && !("mediaSession" in navigator)){ line.style.display="block"; }
+  var card=document.getElementById("ddMusicInstall");
+  if(!card) return;
+  var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;
+  if(standalone){ card.style.display="none"; return; }
+  var offer=null;
+  window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); offer=e; });
+  window.addEventListener("appinstalled",function(){ card.style.display="none"; });
+  var btn=document.getElementById("ddMusicInstallBtn");
+  var how=document.getElementById("ddMusicInstallHow");
+  if(!btn||!how) return;
+  var ua=navigator.userAgent||"";
+  var isIOS=/iphone|ipad|ipod/i.test(ua)||(/macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  var inApp=/(FBAN|FBAV|FB_IAB|Instagram|Messenger|Twitter|Line\/|Snapchat|TikTok)/i.test(ua);
+  btn.addEventListener("click",function(){
+    if(offer){ var o=offer; offer=null; try{ o.prompt(); }catch(e){}
+      if(o.userChoice&&o.userChoice.then)o.userChoice.then(function(){},function(){});
+      return; }
+    if(isIOS&&inApp){ how.textContent="You're inside another app's browser, and it can't add to the home screen. Open this page in Safari first — then tap the Share button, 'Add to Home Screen', and 'Add'. No store, nothing to download."; }
+    else if(isIOS){ how.textContent="Apple makes the last taps yours: tap the Share button (the square with the arrow pointing up), then 'Add to Home Screen', then 'Add'. DD lands on your home screen like an app — no store, nothing to download."; }
+    else { how.textContent="Your browser's menu does it: tap ⋮ at the top right of Chrome, then 'Add to Home screen', then 'Add'. DD lands on your home screen like an app — no store, nothing to download."; }
+    how.style.display="block";
+  });
+})();
+</script>
 
 <div class="card orange" id="resumeCard" style="display:none">
 <p style="margin-top:0"><strong>Pick up where you left off</strong></p>
