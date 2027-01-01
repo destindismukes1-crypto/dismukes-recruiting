@@ -69,7 +69,8 @@ var ALBUMS=[
    {t:"Church Fan",s:"Yo mama's church fan moves so much air,",p:"the choir asks her to sit in the back so the candles stay lit.",a:"album-yomama-11.mp3"},
    {t:"Double Recipe",s:"Yo mama never follows the recipe —",p:"she doubles it, feeds the whole street, and still sends you home with a plate.",a:"album-yomama-12.mp3"},
    {t:"The Belt Lesson",s:"Yo mama could snatch that belt so fast,",p:"the sound showed up about two seconds after the lesson did.",a:"album-yomama-13.mp3"},
-   {t:"Front Porch News",s:"Yo mama knows everything that happens on this street",p:"before it happens — the evening news calls HER for updates.",a:"album-yomama-14.mp3"}
+   {t:"Front Porch News",s:"Yo mama knows everything that happens on this street",p:"before it happens — the evening news calls HER for updates.",a:"album-yomama-14.mp3"},
+   {t:"Scaffold Supper",s:"Yo mama's supper is so big,",p:"she serves it off a scaffold board and the crew still asks for seconds from the second level.",a:"album-yomama-15.mp3"}
   ]},
  {key:"jobsite",icon:"🔨",name:"JOB SITE",grad:"linear-gradient(135deg,#4a1c00,#FF6A00 60%,#FFEA00)",tag:"Toolbox-talk humor. If you've worn the boots, you've lived every one of these.",
   jokes:[
@@ -139,7 +140,10 @@ var ALBUMS=[
    {t:"Buried Paycheck",s:"What did the blaster find in the pile of sand?",p:"He dug up the foreman's paycheck, buried in the sand because even the sand didn't want to pay him.",a:"album-jobsite-64.mp3"},
    {t:"Painter and Welder",s:"Why did the painter and the welder figure out they liked each other?",p:"Because the welder finally found someone who could cover up his sparks, and the painter found someone who could heat things up without ruining the paint.",a:"album-jobsite-65.mp3"},
    {t:"Every Break Room",s:"Once those guys hear a blaster joke on break,",p:"they're passing it around faster than the foreman passes out overtime.",a:"album-jobsite-66.mp3"},
-   {t:"Dismukes Out of Nowhere",s:"Why do people see Dismukes come out of nowhere?",p:"Because the foreman blinked and suddenly there was a whole recruiting company standing where the paint fumes were.",a:"album-jobsite-67.mp3"}
+   {t:"Dismukes Out of Nowhere",s:"Why do people see Dismukes come out of nowhere?",p:"Because the foreman blinked and suddenly there was a whole recruiting company standing where the paint fumes were.",a:"album-jobsite-67.mp3"},
+   {t:"The Long Lunch Line",s:"Why did the painter stand in the longest lunch line on the yard?",p:"He said any line that slow had to be headed somewhere with per diem at the end of it.",a:"album-jobsite-68.mp3"},
+   {t:"Grease Pencil Gold",s:"Why did the welder guard his grease pencil like it was gold?",p:"Because it's the only thing on the ship that can write a straight line without a foreman standing over it.",a:"album-jobsite-69.mp3"},
+   {t:"Hood Up, Coffee Check",s:"Why did the blaster flip his hood up between passes?",p:"To check if the foreman's coffee was still full — if it was, he still had time for one more pass before the next speech.",a:"album-jobsite-70.mp3"}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
@@ -155,7 +159,8 @@ var ALBUMS=[
    {t:"The Thermostat Treaty",s:"In my daddy's house, the thermostat was guarded better than the good snacks.",p:"You could touch it — once. Then you lived outside with the dog, who also touched it once.",a:"album-daddy-10.mp3"},
    {t:"Half Off",s:"My daddy loves a sale so much,",p:"he bought shoes two sizes too small because they were half off. Said his feet would grow into the savings.",a:"album-daddy-11.mp3"},
    {t:"Precision Instrument",s:"My daddy called the TV remote a precision instrument.",p:"Then he fixed the TV by smacking it. Precision, apparently, is all in the wrist.",a:"album-daddy-12.mp3"},
-   {t:"The Growing Fish",s:"Every fish my daddy ever caught grows two inches a year.",p:"By now that minnow needs its own zip code.",a:"album-daddy-13.mp3"}
+   {t:"The Growing Fish",s:"Every fish my daddy ever caught grows two inches a year.",p:"By now that minnow needs its own zip code.",a:"album-daddy-13.mp3"},
+   {t:"The Borrowed Wrench",s:"My daddy lent out his favorite wrench one time.",p:"He still tells the story like he lost a member of the family — and checks the driveway every time that neighbor drives by.",a:"album-daddy-14.mp3"}
   ]}
 ];
 var ALBUM_BY_KEY={};
