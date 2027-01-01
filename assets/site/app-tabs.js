@@ -788,6 +788,702 @@
     }
   }
 
+  /* Dec 31, 2026 THE MUSIC RIDES (Destin, live call): "when you exit
+     out of it the music don't keep playing." The music door leaves a
+     session note (song + queue + seconds in, sessionStorage key
+     ddMusicRide) while a song plays. Every shell page picks it back
+     up as a SMALL piece in the top-left corner, just under the top
+     bar: the album picture with a play/pause button riding on it —
+     play and pause happen right there; tapping the picture goes to
+     the music door and opens the full player. A page load can leave
+     a short gap, and the browser may hold the sound until one tap:
+     then the piece wears its orange HELD face with a ▶ — never a
+     silent dead player, never a lie about a song that isn't
+     sounding. The piece never sits on the bottom bar and never
+     covers the top bar: its seat is measured off the real top bar
+     on every page.
+     Dec 31, 2026 (later) EVERY SONG RIDES (Destin, live phone):
+     "I played a song, clicked home, it stopped and the little thing
+     went away — every button stops it." Two holes closed here.
+     (1) YouTube-shelf songs used to be left out of the note on
+     purpose, so most songs he could tap died with the music page
+     and no piece ever appeared. They ride now: the shell carries a
+     hidden YouTube streamer (the same off-screen pattern as the
+     Doors song ride above) and picks the video up at the same
+     seconds. (2) A fresh page's play() can be held by the browser
+     until a tap — the first tap ANYWHERE on the new page now brings
+     a held song in, and the piece stays on screen the whole time.
+     The phone's pull-down / lock-screen controls (Media Session)
+     are wired to whichever engine is sounding — the audio element
+     or the YouTube streamer — so pause/play/next there move the
+     real song, not a picture of one. */
+  var MR_KEY = "ddMusicRide";
+  var mrAudio = null, mrCard = null, mrState = null, mrTick = null, mrPlaying = false;
+  var mrBooted = false; /* this page's element came from the head boot */
+  var mrYt = null, mrYtReady = false, mrYtWant = null;
+  /* Dec 31, 2026 SHADE-CARD PASS — THE ANCHOR. When a YouTube song
+     rides, the only sounding element lives in YouTube's cross-origin
+     iframe, and the media session Chrome promotes to the phone's
+     pull-down shade is the iframe's — our title, art and buttons are
+     not guaranteed to be its face. The anchor is a native <audio>
+     element in OUR document that plays a silent loop in lockstep
+     with the streamer: it starts only when the streamer reports it
+     is REALLY playing (state 1) and stops the moment it pauses or
+     ends, so it never fakes a session for a silent song. With a
+     native element playing, Chrome anchors OUR session — our
+     metadata, our next/previous — to the system card. */
+  var mrAnchor = null;
+  function mrAnchorEl() {
+    if (!mrAnchor) {
+      mrAnchor = document.createElement("audio");
+      mrAnchor.id = "ddMusicRideAnchor";
+      mrAnchor.src = "/assets/site/silence-2s.mp3";
+      mrAnchor.loop = true;
+      mrAnchor.preload = "auto";
+      mrAnchor.setAttribute("aria-hidden", "true");
+      document.body.appendChild(mrAnchor);
+    }
+    return mrAnchor;
+  }
+  function mrAnchorSync(on) {
+    try {
+      var a = mrAnchorEl();
+      if (on) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+      else a.pause();
+    } catch (e) {}
+  }
+  function mrIsYt(t) { return !!(t && t.engine === "yt" && t.id); }
+  /* Dec 31, 2026 DEEP FIX (mirrors the door): the ride note lives
+     in localStorage now, not sessionStorage — a fresh tab used to
+     find NO song at all. The note carries tab (random id per page
+     load) and hb (heartbeat, refreshed by every save): a fresh
+     heartbeat means a live tab owns the ride, and this page then
+     holds HELD-only (mrYielded) — it never writes the owner's
+     note and never sounds over it. A deliberate play here is a
+     takeover: mrDoPlay un-yields and its save claims the note,
+     and the old owner's tick sees the claim and goes quiet. A
+     note older than 30 minutes is cleared, never restored. A
+     legacy session note is adopted once. */
+  /* the tab id is per TAB, kept in sessionStorage under the key
+     all three copies share: it survives same-tab navigation (the
+     ride through every page stays this page's own) and a tab
+     discard, while a different tab always holds a different id */
+  var MR_TAB = (function () { try { var t = sessionStorage.getItem("ddRideTab");
+    if (!t) { t = "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); sessionStorage.setItem("ddRideTab", t); }
+    return t; } catch (e) { return "t" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); } })();
+  var mrYielded = false;
+  var mrLastClaim = 0; /* stamp of the last deliberate play (mrDoPlay) — mrSave's foreign-claim guard reads it */
+  function mrPeek() {
+    try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; }
+  }
+  function mrForeign(s) { return !!(s && s.tab && s.tab !== MR_TAB && s.hb && (Date.now() - s.hb) < 10000); }
+  function mrRead() {
+    var s = mrPeek();
+    if (!s) {
+      try { var old = JSON.parse(sessionStorage.getItem(MR_KEY) || "null");
+        if (old) { s = old; try { localStorage.setItem(MR_KEY, JSON.stringify(s)); sessionStorage.removeItem(MR_KEY); } catch (e) {} } } catch (e) {}
+    }
+    if (s && s.at && (Date.now() - s.at) > 30 * 60 * 1000) { try { localStorage.removeItem(MR_KEY); } catch (e) {} return null; }
+    return (s && s.track && (s.track.url || mrIsYt(s.track))) ? s : null;
+  }
+  function mrSave(patch) {
+    if (!mrState) return;
+    if (mrYielded) {
+      /* not my note: the only write allowed is the door-trip flag,
+         and it keeps the owner's stamps */
+      if (patch && patch.openNP) {
+        mrState = Object.assign({}, mrState, patch, { at: Date.now() });
+        try { localStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
+      }
+      return;
+    }
+    /* TAKEOVER FIX (Dec 31, third cut — trap-proven, rig probe9):
+       never stomp a live foreign claim. The kill chain: a survivor
+       tab's deliberate play claimed the note and sounded; the dying
+       owner's pagehide save landed AFTER the claim, re-owning the
+       note with a fresh heartbeat; the survivor's own tick then read
+       its sounding song as foreign and paused it — and no watch was
+       left to re-adopt, so the page sat HELD forever and even the
+       tap rescue refused (yielded). Rule (mirrors the door's
+       rideWrite): if the stored note now belongs to another tab
+       with a fresh heartbeat, it is not ours to write — unless this
+       save IS the deliberate reclaim (mrDoPlay stamped mrLastClaim
+       within the gesture window). A sounding page with no fresh
+       gesture goes quiet instead of fighting the claim; a silent
+       page writes nothing. */
+    var stored = mrPeek();
+    if (stored && stored.tab && stored.tab !== MR_TAB && stored.hb && (Date.now() - stored.hb) < 10000
+        && (Date.now() - mrLastClaim) > 1500) {
+      var soundingNow = mrIsYt(mrState.track) ? !!(mrPlaying && mrYt && mrYtReady)
+        : !!(mrAudio && !mrAudio.paused);
+      if (soundingNow) {
+        if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); }
+        else if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+        mrPlaying = false; mrFace();
+      }
+      return;
+    }
+    mrState = Object.assign({}, mrState, patch || {}, { at: Date.now(), tab: MR_TAB, hb: Date.now() });
+    try { localStorage.setItem(MR_KEY, JSON.stringify(mrState)); } catch (e) {}
+  }
+  function mrSeat() {
+    var bar = document.getElementById("ddTopShell");
+    var h = bar ? Math.round(bar.getBoundingClientRect().height) : 96;
+    if (mrCard && h > 40 && h < 200) mrCard.style.top = (h + 6) + "px";
+  }
+  function mrFace() {
+    if (!mrCard || !mrState) return;
+    var play = mrCard.querySelector(".dd-mcard-play");
+    if (play) {
+      play.textContent = mrPlaying ? "⏸" : "▶";
+      play.setAttribute("aria-label", (mrPlaying ? "Pause: " : "Play: ") + (mrState.track.title || "song"));
+    }
+    mrCard.classList.toggle("held", !!(mrState.playing && !mrPlaying));
+    try { navigator.mediaSession.playbackState = mrPlaying ? "playing" : "paused"; } catch (e) {}
+  }
+  /* Dec 31, 2026 SHADE-CARD PASS (owner's real phone overruled the
+     sandbox checks: handlers registered + metadata set, yet NO card
+     in his pull-down shade). Two gaps closed here. (1) ARTWORK: the
+     session used to claim sizes:"512x512" for whatever art a track
+     carried — Archive art is a thumbnail and YouTube's is 120x90, so
+     Chrome could throw the picture away; the array now leads with
+     the track's own art (no size claim) and always carries our two
+     verified icons at their true sizes, so the card always has a
+     real 512 face. (2) POSITION: setPositionState now reports the
+     real duration/position on the tick, so the session reads as a
+     living player, not a bare registration. */
+  function mrArtwork(t) {
+    var list = [];
+    if (t.art) list.push({ src: t.art });
+    list.push({ src: location.origin + "/assets/site/cowboy-icon-192.png", sizes: "192x192", type: "image/png" });
+    list.push({ src: location.origin + "/assets/site/cowboy-icon-512.png", sizes: "512x512", type: "image/png" });
+    return list;
+  }
+  function mrPosState() {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState || !mrState) return;
+    try {
+      var d = 0;
+      if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { d = mrYt.getDuration() || 0; } catch (e) {} } if (!d) d = mrState.dur || 0; }
+      else if (mrAudio) d = mrAudio.duration || 0;
+      if (d && isFinite(d) && d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.min(Math.max(0, mrPos()), d), playbackRate: 1 });
+    } catch (e) {}
+  }
+  function mrMeta() {
+    if (!("mediaSession" in navigator) || !mrState) return;
+    try {
+      var t = mrState.track;
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || "", album: "DD Music", artwork: mrArtwork(t) });
+      navigator.mediaSession.setActionHandler("play", function () { mrDoPlay(); });
+      navigator.mediaSession.setActionHandler("pause", function () { mrDoPause(); });
+      navigator.mediaSession.setActionHandler("nexttrack", function () { mrStep(1); });
+      navigator.mediaSession.setActionHandler("previoustrack", function () { mrStep(-1); });
+    } catch (e) {}
+  }
+  function mrBuild() {
+    if (!mrCard || !mrState) return;
+    var t = mrState.track, art = mrCard.querySelector(".dd-mcard-art"),
+        img = art.querySelector("img"), em = art.querySelector(".dd-mcard-emoji");
+    if (t.art) { img.src = t.art; img.style.display = "block"; em.style.display = "none"; }
+    else { img.style.display = "none"; em.style.display = "flex"; em.textContent = t.engine === "archive" ? "🎙️" : (t.engine === "audius" ? "🎧" : "🎵"); }
+    art.setAttribute("aria-label", "Open the music player — " + (t.title || "song"));
+    mrMeta(); mrFace();
+  }
+  function mrPos() {
+    if (!mrState) return 0;
+    if (mrIsYt(mrState.track)) {
+      if (mrYt && mrYtReady) { try { return mrYt.getCurrentTime() || 0; } catch (e) {} }
+      return mrState.pos || 0;
+    }
+    return mrAudio ? (mrAudio.currentTime || 0) : (mrState.pos || 0);
+  }
+  function mrTickStart() {
+    if (mrTick) clearInterval(mrTick);
+    mrTick = setInterval(function () {
+      if (!mrState) return;
+      if (mrForeign(mrPeek())) {
+        /* another tab claimed the ride: go quiet WITHOUT touching
+           its note (no playing:false from us — it isn't our pause
+           to record). mrYielded also muzzles mrSave, so the pause
+           events this fires can't stomp the claim back. */
+        mrYielded = true;
+        if (mrTick) { clearInterval(mrTick); mrTick = null; }
+        if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); }
+        else if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+        mrPlaying = false; mrFace();
+        mrArmWatch(); /* TAKEOVER FIX (third cut): a tick-yield must arm the stale-heartbeat watch too — yielding used to be a dead end: no watch, rescue refused while yielded, HELD forever after the claimant died */
+        return;
+      }
+      if (mrIsYt(mrState.track)) { if (mrPlaying) mrSave({ pos: mrPos(), playing: true }); }
+      else if (mrAudio && !mrAudio.paused) mrSave({ pos: mrAudio.currentTime || 0, playing: true });
+      if (mrPlaying) mrPosState();
+    }, 2000);
+  }
+  /* TAKEOVER FIX (third cut): the stale-heartbeat watch, factored
+     out of the mount path so a tick-yield can arm it too. While
+     yielded: if the ride is cleared, the card goes away; when the
+     owner's heartbeat goes stale (owner tab gone), adopt the ride
+     — still HELD until a tap, because this page earned no autoplay
+     trust either; the tap rescue then claims it for real. */
+  var mrWatch = null;
+  function mrArmWatch() {
+    if (mrWatch || !mrCard) return;
+    mrWatch = setInterval(function () {
+      var s = mrPeek();
+      if (!s || !s.track) { if (mrCard) mrCard.hidden = true; mrState = null; clearInterval(mrWatch); mrWatch = null; return; }
+      if (!mrForeign(s)) { mrYielded = false; mrState = mrRead(); clearInterval(mrWatch); mrWatch = null; if (mrState) mrBuild(); return; }
+      if (mrState && !!s.playing !== !!mrState.playing) { mrState = s; mrBuild(); }
+    }, 2000);
+  }
+  function mrEst() {
+    if (!mrState) return 0;
+    var t = mrState.pos || 0;
+    /* LATENCY PASS (Dec 31): advance the estimate ONLY while the
+       owner's heartbeat is fresh — the tick refreshes it every
+       ~2 s while the song sounds, so a fresh heartbeat means the
+       song really was moving until ~now. Once the heartbeat is
+       stale the song stopped at the last reported place; adding
+       the whole dead interval on top invented seconds nobody
+       heard (a fresh tab's takeover landed ~4.6 s past true). */
+    if (mrState.playing && mrState.at && mrState.hb && (Date.now() - mrState.hb) <= 4000) t += (Date.now() - mrState.at) / 1000;
+    return t;
+  }
+  function mrAudioEl() {
+    if (!mrAudio) {
+      /* PHONE-VERDICT FIX: adopt the head boot's element when it
+         is already carrying this song — never start a second one. */
+      var boot = window.__ddRideBoot;
+      var bOk = false;
+      if (boot && boot.audio && mrState && mrState.track) { try { bOk = new URL(boot.url, location.href).href === new URL(mrState.track.url, location.href).href; } catch (e) { bOk = boot.url === mrState.track.url; } } /* BG-PLAY PASS, SECOND CUT (Dec 31): resolved-URL comparison — the same song can be spelled absolute on one page and root-relative on another; a strict === once made the door kill a good boot and reload the file (trap-proven) */
+      if (bOk) {
+        mrAudio = boot.audio; mrBooted = true; window.__ddRideBoot = null;
+      } else {
+        mrAudio = document.createElement("audio");
+        mrAudio.id = "ddMusicRideAudio";
+        mrAudio.preload = "auto";
+      }
+      mrAudio.addEventListener("ended", function () { mrStep(1, true); });
+      mrAudio.addEventListener("error", function () { if (mrState && !mrIsYt(mrState.track)) mrStep(1, true); });
+      mrAudio.addEventListener("pause", function () {
+        /* BACKGROUND-PLAY RESTORE (Dec 31, owner: "make the songs
+           play just like they was when we first built the music"):
+           a 'pause' EVENT is not a user pause. The phone itself
+           pauses this element when the app is switched away from,
+           frozen, or loses audio focus — this handler used to
+           save playing:false for ANY pause, which poisoned the
+           ride note: every page (and the return rescue) then read
+           "he paused it" and the song never came back. Now the
+           event only saves the place and tells the truth on the
+           face (HELD); the note's playing flag is INTENT, written
+           false ONLY by mrDoPause — the card button and the
+           shade's pause, the deliberate stops. On return, the
+           pageshow/visibility rescue sees the intent still true
+           and brings the song back at the saved seconds. */
+        if (mrPlaying && mrState && !mrIsYt(mrState.track)) { mrPlaying = false; mrSave({ pos: mrAudio.currentTime || 0 }); mrFace(); }
+      });
+      document.body.appendChild(mrAudio);
+    }
+    return mrAudio;
+  }
+  function mrAudioStart() {
+    if (!mrState || mrIsYt(mrState.track)) return;
+    var a = mrAudioEl();
+    /* PHONE-VERDICT FIX: if the head boot already has this song
+       loading or sounding on this element, do NOT re-set src (that
+       restarts the fetch — the stutter) and do not re-seek a song
+       that is already sounding at the right place. */
+    /* §11.5 (Jan 1, 2027): resolved-URL comparison, exactly as
+       mrAudioEl makes it above — the raw src ATTRIBUTE keeps the
+       spelling the boot set, so a strict === against the note's
+       spelling could call the same song "different" and re-set src
+       on the adopted boot element: a reload that restarts the
+       stream at 0. a.src (the property) is the resolved URL. */
+    var bootedSame = false;
+    if (mrBooted) { try { bootedSame = new URL(a.src || "", location.href).href === new URL(mrState.track.url, location.href).href; } catch (e) { bootedSame = a.getAttribute("src") === mrState.track.url; } }
+    if (!bootedSame) a.src = mrState.track.url;
+    var seek = function () {
+      if (bootedSame && !a.paused) {
+        var bd = a.duration || 0, be = mrEst();
+        if (bd && be < bd - 0.5 && Math.abs((a.currentTime || 0) - be) > 4) { try { a.currentTime = Math.max(0, be); } catch (e) {} }
+        mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); return;
+      }
+      var d = a.duration || 0, est = mrEst();
+      if (d && est >= d - 0.5) { mrStep(1, true); return; }
+      try { a.currentTime = Math.max(0, est); } catch (e) {}
+      if (mrState.playing) {
+        var p = a.play();
+        if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }).catch(function () { mrPlaying = false; mrFace(); });
+        else { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }
+      }
+    };
+    if (a.readyState >= 1) seek();
+    else {
+      a.addEventListener("loadedmetadata", function h() { a.removeEventListener("loadedmetadata", h); seek(); });
+      /* a slow file's metadata can hold the song hostage for seconds:
+         'canplay' is early enough to start honestly, so try there too */
+      a.addEventListener("canplay", function c() { a.removeEventListener("canplay", c); if (!mrPlaying && mrState && mrState.playing && !mrIsYt(mrState.track)) seek(); });
+    }
+  }
+  function mrYtApi(cb) {
+    if (window.YT && YT.Player) { cb(); return; }
+    if (!window.__ddMrYtLoading) {
+      window.__ddMrYtLoading = true;
+      var tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    }
+    var prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = function () { if (prev) prev(); cb(); };
+  }
+  function mrYtStart() {
+    if (!mrState || !mrIsYt(mrState.track)) return;
+    mrYtWant = { vid: String(mrState.track.id), est: mrEst(), play: !!mrState.playing };
+    if (mrYt && mrYtReady) {
+      try {
+        mrYt.loadVideoById({ videoId: mrYtWant.vid, startSeconds: Math.max(0, mrYtWant.est) });
+        if (!mrYtWant.play) { var t = setInterval(function () { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } clearInterval(t); }, 600); }
+      } catch (e) {}
+      return;
+    }
+    if (mrYt) return; /* still warming up; onReady honours mrYtWant */
+    var holder = document.getElementById("ddMusicRideYtHolder");
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.id = "ddMusicRideYtHolder";
+      holder.setAttribute("aria-hidden", "true");
+      holder.style.cssText = "position:fixed;left:-9999px;top:0;width:104px;height:58px;overflow:hidden;pointer-events:none";
+      holder.innerHTML = '<div id="ddMusicRideYt"></div>';
+      document.body.appendChild(holder);
+    }
+    mrYtApi(function () {
+      if (mrYt || !mrYtWant) return;
+      mrYt = new YT.Player("ddMusicRideYt", {
+        width: 104, height: 58, videoId: mrYtWant.vid,
+        playerVars: { rel: 0, playsinline: 1 },
+        events: {
+          onReady: function () {
+            mrYtReady = true;
+            try { var f = mrYt.getIframe(); if (f) f.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture"); } catch (e) {}
+            if (!mrYtWant) return;
+            try {
+              if (mrYtWant.est > 2) mrYt.seekTo(mrYtWant.est, true);
+              if (mrYtWant.play) mrYt.playVideo(); else mrYt.pauseVideo();
+            } catch (e) {}
+          },
+          onStateChange: function (e) {
+            if (!mrState || !mrIsYt(mrState.track)) return;
+            if (e.data === 1) { mrPlaying = true; mrSave({ playing: true }); mrFace(); mrTickStart(); mrAnchorSync(true); }
+            else if (e.data === 2) { mrAnchorSync(false); if (mrPlaying) { mrPlaying = false; mrSave({ pos: mrPos() }); mrFace(); } }
+            else if (e.data === 0) { mrAnchorSync(false); mrStep(1, true); }
+          },
+          onError: function () { if (mrState && mrIsYt(mrState.track)) mrStep(1, true); }
+        }
+      });
+    });
+  }
+  function mrStart() {
+    if (!mrState || mrYielded) return; /* a live tab owns the ride: stay held, hands off */
+    if (mrIsYt(mrState.track)) {
+      if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+      mrYtStart();
+    } else {
+      if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} }
+      if (mrAnchor) mrAnchorSync(false);
+      mrAudioStart();
+    }
+  }
+  function mrDoPlay() {
+    if (!mrState) return;
+    mrYielded = false; /* a deliberate play is a takeover: the save below claims the note */
+    mrLastClaim = Date.now(); /* the claim is deliberate: mrSave's foreign-claim guard lets this write stand */
+    /* TAKEOVER FIX (third cut): claim with the note's CURRENT state,
+       not this page's mount-time snapshot — a held page's snapshot
+       froze the song's place where it was when the page loaded
+       (probe9: claimed at pos 10.4 while the note's true place was
+       42.5). If the stored note is not already ours, re-read it
+       before the claim writes. */
+    var pk = mrPeek();
+    if (pk && pk.track && pk.tab !== MR_TAB) { var fresh = mrRead(); if (fresh) { mrState = fresh; mrBuild(); } }
+    mrSave({ playing: true });
+    if (mrIsYt(mrState.track)) {
+      if (mrYt && mrYtReady) { try { mrYt.playVideo(); } catch (e) {} }
+      else mrYtStart();
+      return;
+    }
+    var a = mrAudioEl();
+    if (a.paused) {
+      /* TAKEOVER FIX (third cut): if the element still carries a
+         DIFFERENT song than the (just refreshed) note — the owner
+         advanced the queue while this page sat held — start it
+         through the full start path instead of playing the stale
+         file under the new song's name. */
+      var wantU = "", haveU = "";
+      try { wantU = new URL(mrState.track.url, location.href).href; } catch (e) { wantU = mrState.track.url || ""; }
+      try { haveU = new URL(a.getAttribute("src") || "", location.href).href; } catch (e) { haveU = a.getAttribute("src") || ""; }
+      if (!a.src || (haveU && wantU && haveU !== wantU)) { mrAudioStart(); return; }
+      var p = a.play();
+      if (p && p.then) p.then(function () { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }).catch(function () { mrFace(); });
+      else { mrPlaying = true; mrFace(); mrTickStart(); mrPosState(); }
+    }
+  }
+  function mrDoPause() {
+    if (!mrState) return;
+    if (mrIsYt(mrState.track)) { if (mrYt && mrYtReady) { try { mrYt.pauseVideo(); } catch (e) {} } if (mrAnchor) mrAnchorSync(false); mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace(); return; }
+    if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+    /* a deliberate pause writes the intent itself — the element's
+       'pause' event no longer does (see mrAudioEl). */
+    mrPlaying = false; mrSave({ pos: mrPos(), playing: false }); mrFace();
+  }
+  function mrPlay() { mrDoPlay(); }
+  function mrStep(dir, fromEnd) {
+    if (!mrState) return;
+    var q = mrState.queue || [], qi = (mrState.qi || 0) + dir;
+    if (qi >= 0 && qi < q.length && q[qi] && (q[qi].url || mrIsYt(q[qi]))) {
+      mrSave({ track: q[qi], qi: qi, pos: 0, playing: true });
+      mrState = mrRead(); mrBuild(); mrStart();
+    } else if (dir > 0) {
+      /* the line is done: the piece goes away, the note is cleared */
+      if (mrTick) { clearInterval(mrTick); mrTick = null; }
+      if (mrAudio) { try { mrAudio.pause(); } catch (e) {} }
+      if (mrAnchor) mrAnchorSync(false);
+      if (mrYt && mrYtReady) { try { mrYt.stopVideo(); } catch (e) {} }
+      mrPlaying = false;
+      if (!mrYielded) { try { localStorage.removeItem(MR_KEY); } catch (e) {} }
+      mrState = null;
+      if (mrCard) mrCard.hidden = true;
+    }
+  }
+  function musicRideMount() {
+    if (/^\/music(\/|$)/.test(location.pathname)) return; /* the door wears its own piece */
+    if (document.getElementById("ddMusicCard")) return;
+    mrState = mrRead();
+    if (!mrState) return;
+    mrYielded = mrForeign(mrState); /* a live tab owns this ride: the card shows HELD and keeps hands off */
+    if (mrYielded && window.__ddRideBoot) { try { window.__ddRideBoot.kill(); } catch (e) {} } /* a yielded page never leaves the head boot sounding over the owner */
+    mrCard = document.createElement("div");
+    mrCard.id = "ddMusicCard";
+    mrCard.className = "dd-mcard";
+    mrCard.setAttribute("aria-label", "Music player");
+    mrCard.innerHTML = '<button type="button" class="dd-mcard-skip dd-mcard-prev" aria-label="Previous song">⏮</button><span class="dd-mcard-core"><button type="button" class="dd-mcard-art" aria-label="Open the music player"><img alt="" style="display:none"><span class="dd-mcard-emoji" aria-hidden="true">🎵</span></button><button type="button" class="dd-mcard-play" aria-label="Play or pause">▶</button></span><button type="button" class="dd-mcard-skip dd-mcard-next" aria-label="Next song">⏭</button>';
+    document.body.appendChild(mrCard);
+    mrSeat();
+    window.addEventListener("resize", mrSeat);
+    mrCard.querySelector(".dd-mcard-art").addEventListener("click", function () {
+      mrSave({ pos: mrPos(), openNP: 1 });
+      location.href = "/music/";
+    });
+    /* Dec 31, 2026 SHADE-BUTTON PASS (shade check 1's one real
+       defect): a tap on a HELD card's ▶ could undo itself. The
+       tap's pointerdown starts the song — through the rescue
+       below, or through the arrival's own still-pending start
+       attempt, which the tap's activation lets through — and by
+       the time the same tap's click reaches this button the
+       playing flag has flipped, so the click read "playing" and
+       toggled the song straight back off. Fix: every gesture
+       (pointerdown/keydown) is stamped with whether the card was
+       held at that instant; a click belonging to a held-card
+       gesture is a RESUME, never a toggle — it just makes sure
+       the song is sounding. A deliberate later tap carries its
+       own gesture (stamped not-held, because the song is
+       sounding by then), so pausing still works. */
+    var mrPdSeq = 0, mrHeldPd = -1, mrHeldAt = 0;
+    mrCard.querySelector(".dd-mcard-play").addEventListener("click", function (e) {
+      if (mrHeldPd === mrPdSeq && (e.timeStamp - mrHeldAt) < 1000) {
+        mrHeldPd = -1;
+        if (!mrPlaying) mrDoPlay();
+        return;
+      }
+      if (mrPlaying) mrDoPause(); else mrDoPlay();
+    });
+    /* Dec 31, 2026 (Destin, live call): skip buttons ON the card —
+       previous on one side of the little album picture, next on the
+       other, up by the play button. They call the very same mrStep
+       the pull-down shade's next/previous handlers call, so the card
+       and the shade can never disagree about the queue. */
+    mrCard.querySelector(".dd-mcard-prev").addEventListener("click", function () { mrStep(-1); });
+    mrCard.querySelector(".dd-mcard-next").addEventListener("click", function () { mrStep(1); });
+    window.addEventListener("pagehide", function () { if (mrState) mrSave({ pos: mrPos() }); });
+    /* Freeze survival: a frozen page may never see pagehide —
+       save the song's place at the freeze and at the moment the
+       page goes hidden, so a thaw or a return resumes exactly
+       where the song was. */
+    document.addEventListener("freeze", function () { if (mrState) mrSave({ pos: mrPos() }); });
+    document.addEventListener("visibilitychange", function () { if (document.hidden && mrState) mrSave({ pos: mrPos() }); });
+    /* Held by the browser until a tap? The first tap anywhere on the
+       page is that tap — bring a held song in instead of leaving him
+       to hunt for the little button. Only fires while the note says
+       the song should be sounding and it isn't. */
+    var rescue = function (e) {
+      var gestured = !!(e && (e.type === "pointerdown" || e.type === "keydown"));
+      if (gestured) {
+        mrPdSeq++;
+        /* stamp the gesture for the ▶ button (see above): was
+           the card held when this gesture landed? */
+        if (mrState && mrState.playing && !mrPlaying) { mrHeldPd = mrPdSeq; mrHeldAt = e.timeStamp; }
+      }
+      if (!mrYielded && mrState && mrState.playing && !mrPlaying) mrDoPlay();
+    };
+    window.addEventListener("pointerdown", rescue, true);
+    window.addEventListener("keydown", rescue, true);
+    /* Dec 31, 2026 SHADE-CARD PASS: a held song also gets retried
+       when the page resurfaces (back/forward-cache restore, tab
+       switch back) — some browsers grant the start on the return
+       even when they held it on the arrival. Same guard as the tap
+       rescue: only while the note says the song should be sounding
+       and it isn't. */
+    window.addEventListener("pageshow", rescue);
+    /* FREEZE/THAW FIX (third cut): a thawed page fires no pageshow
+       and, in several browsers, no visibilitychange — the lifecycle
+       'resume' event is the thaw signal. Same guard as every
+       rescue: only a held song whose note still says playing
+       comes back. */
+    document.addEventListener("resume", function () { rescue(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) rescue(); });
+    /* FOURTH CUT (Jan 1, 2027): the app-switch return. Coming back
+       to the browser/app from another app fires window focus even
+       when the page was never frozen, discarded or re-shown in a
+       way the events above catch — and on the owner's phone that
+       return is exactly where the song stayed dead. Same guard as
+       every rescue: only a held song whose note still says
+       playing comes back; a deliberate pause is never touched. */
+    window.addEventListener("focus", function () { rescue(); });
+    /* FIFTH CUT (§11, Jan 1, 2027): the watchdog, ported from the
+       music door (fourth cut) to every shell page — the games hub
+       above all. §10's rig found the hole by name: coming BACK
+       from DD Job Go to the hub sat silent past the whole watch
+       window, because the hub had the event rescues above but no
+       watchdog, and a back-return can arrive carrying no event
+       the rescues answer and no activation the first play()
+       attempt can spend. Every 2.5 s, while this page is on
+       screen, re-read the note fresh — if the intent still says
+       the song should be sounding, no live foreign tab owns the
+       ride, the note's current track is the native track this
+       page is holding, and the element sits paused, run the same
+       rescue the taps and return events use. It needs no event,
+       no tap and no thaw signal: it is the floor under all the
+       handlers above, so whichever way the phone brings this
+       page back, a held song is retried within one tick — and a
+       retry that lands the moment the browser grants the page
+       any activation at all. The discipline is the claim's own:
+       a deliberate pause lives in the note as playing:false and
+       is never touched; a live foreign owner's ride is never
+       stolen (a yielded page leaves re-adoption to mrArmWatch,
+       exactly as before); a note that has moved on to another
+       track is left to the event rescues and the tap. The
+       YouTube engine stays out — its iframe takes the event
+       rescues above, not a timer (the door's rule). */
+    setInterval(function () {
+      try {
+        if (document.hidden) return;
+        if (!mrState || mrYielded) return;
+        var n = mrPeek();
+        if (!n || !n.playing || mrForeign(n)) return;
+        if (mrIsYt(n.track) || mrPlaying) return;
+        var nt = (n.queue && n.queue.length) ? n.queue[Math.min(Math.max(0, n.qi || 0), n.queue.length - 1)] : n.track;
+        if (!nt || mrIsYt(nt) || !nt.url || !mrState.track) return;
+        /* same-song test, §8 rules: the note's track snap and its
+           queue snaps spell one song two ways (absolute vs
+           root-relative URL — the trap that once made the door
+           kill a good boot, and that muzzled this watchdog's first
+           cut: rig probe showed ZERO play() calls in 9 s because
+           the raw strings never matched). Same song = same engine
+           + id (the door's own test), or the same RESOLVED url. */
+        var sameSong = (nt.engine === mrState.track.engine && String(nt.id) === String(mrState.track.id));
+        if (!sameSong) { try { sameSong = new URL(nt.url, location.href).href === new URL(mrState.track.url, location.href).href; } catch (e) {} }
+        if (!sameSong) return;
+        if (!mrAudio || !mrAudio.paused) return;
+        rescue();
+      } catch (e) {}
+    }, 2500);
+    if (mrYielded) mrArmWatch();
+    mrBuild();
+    mrStart();
+    mrPillMount();
+  }
+
+  /* Jan 1, 2027 MUSIC HUNT FIX — ONE SEAT EVERYWHERE (the owner's
+     law: the now-playing piece sits at the top, in the first black
+     line the page controls, at the RIGHT end, on EVERY page). The
+     homepage got that seat as its own static #ddNowPlaying pill,
+     but every other shell page kept the old separate card seated
+     top-LEFT under the top shell — in the Feed most of all, where
+     the piece dropped below the bar (the owner's live report).
+     The ride now builds the SAME pill on every page it mounts on:
+     same markup, same CSS, same wiring as the homepage's — the
+     pill mirrors the ride note, its button presses this page's
+     own ride-card play button (a pause here is the ride's
+     deliberate pause), and while the pill stands the card's face
+     is hidden, exactly as on the homepage. A page that already
+     carries its own #ddNowPlaying (the homepage) is left alone. */
+  function mrPillMount() {
+    if (document.getElementById("ddNowPlaying")) return;
+    if (!document.getElementById("ddNpStyle")) {
+      var st = document.createElement("style");
+      st.id = "ddNpStyle";
+      st.textContent = ":root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px))}"
+        + "#ddNowPlaying{position:sticky;top:0;z-index:9002;height:var(--ddnp-h);box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;box-shadow:0 2px 0 rgba(57,255,20,.55);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:flex-end}"
+        + "#ddNowPlaying[hidden]{display:none}"
+        + "#ddNowPlaying .ddnp-pill{display:flex;align-items:center;gap:7px;height:100%;max-width:92vw;padding:env(safe-area-inset-top,0px) 8px 0 12px;box-sizing:border-box;cursor:pointer}"
+        + "#ddNowPlaying .ddnp-note{font-size:14px;line-height:1}"
+        + "#ddNowPlaying .ddnp-title{color:#fff;font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}"
+        + "#ddNowPlaying .ddnp-btn{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid #000;background:#39FF14;color:#000;font-size:13px;line-height:1;cursor:pointer;font-family:inherit;padding:0;display:flex;align-items:center;justify-content:center}"
+        + "#ddNowPlaying.held{box-shadow:0 2px 0 rgba(255,106,0,.8)}"
+        + "#ddNowPlaying.held .ddnp-btn{background:#FF6A00}"
+        + "body.dd-np-on #ddTopShell{top:var(--ddnp-h)}"
+        + "body.dd-np-on #ddMusicCard{display:none!important}"
+        + "@media (max-width:560px){#ddNowPlaying .ddnp-title{max-width:38vw}}";
+      (document.head || document.documentElement).appendChild(st);
+    }
+    var bar = document.createElement("div");
+    bar.id = "ddNowPlaying";
+    bar.hidden = true;
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", "Now playing");
+    bar.innerHTML = '<div class="ddnp-pill" id="ddnpPill" role="button" tabindex="0" aria-label="Open the music player"><span class="ddnp-note" aria-hidden="true">🎵</span><span class="ddnp-title" id="ddnpTitle"></span><button type="button" class="ddnp-btn" id="ddnpToggle" aria-label="Pause the music">⏸</button></div>';
+    var shell = document.getElementById("ddTopShell");
+    if (shell && shell.parentNode) shell.parentNode.insertBefore(bar, shell);
+    else if (document.body) document.body.insertBefore(bar, document.body.firstChild);
+    var title = bar.querySelector("#ddnpTitle");
+    var btn = bar.querySelector("#ddnpToggle");
+    function read() { try { return JSON.parse(localStorage.getItem(MR_KEY) || "null"); } catch (e) { return null; } }
+    function sounding() {
+      var a = document.getElementById("ddMusicRideAudio");
+      if (a) return !a.paused && !a.ended;
+      var an = document.getElementById("ddMusicRideAnchor");
+      if (an) return !an.paused && !an.ended;
+      return null; /* engine not sounding here — trust the note's intent */
+    }
+    function sync() {
+      var s = read();
+      var show = !!(s && s.track && (s.track.url || mrIsYt(s.track)) && s.playing);
+      if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
+      if (!show) {
+        if (!bar.hidden) { bar.hidden = true; document.body.classList.remove("dd-np-on"); }
+        return;
+      }
+      var t = s.track;
+      title.textContent = (t.title || "Song") + (t.artist ? " — " + t.artist : "");
+      var snd = sounding();
+      var held = (snd === false);
+      btn.textContent = held ? "▶" : "⏸";
+      btn.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (t.title || "song"));
+      bar.classList.toggle("held", held);
+      if (bar.hidden) { bar.hidden = false; document.body.classList.add("dd-np-on"); }
+    }
+    btn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var play = document.querySelector("#ddMusicCard .dd-mcard-play");
+      if (play) { play.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
+      else location.href = "/music/";
+    });
+    bar.querySelector("#ddnpPill").addEventListener("click", function (e) {
+      if (e.target === btn) return;
+      location.href = "/music/";
+    });
+    window.addEventListener("storage", function (e) { if (e.key === MR_KEY) sync(); });
+    setInterval(sync, 1000);
+    sync();
+  }
+
   /* Dec 31, 2026 BAR INVARIANT (Destin, live call): "The bottom bar
      stays. To everywhere you go." Doors that reach this shell through
      back-bar.js alone (the legacy game pages are the proven case)
@@ -808,7 +1504,19 @@
 
   function mount() {
     rideMount();
-    if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) return;
+    if (/\/network\/?$/.test(location.pathname) || document.getElementById("appTabs")) {
+      /* Jan 1, 2027 MUSIC HUNT FIX: pages that carry their own
+         static shell (the homepage, the games hub) used to return
+         here BEFORE the music ride ever mounted — no card, no
+         engine, and the homepage's own now-playing pill pressed a
+         play button that did not exist on the page, so its tap
+         fell back to leaving for the music door instead of
+         pausing the song in place. The ride mounts on these
+         pages too (it still excludes the music door itself,
+         which wears its own player). */
+      musicRideMount();
+      return;
+    }
     ensureShellCss();
     mountBar();
     mountTopShell();
@@ -818,6 +1526,7 @@
     mountShellOwnerKey();
     mountShellReadyLight();
     mountShellHiringLight();
+    musicRideMount();
   }
   window.DDAppShellMount = mount;
   if (!window.__ddBellClock) {
@@ -829,6 +1538,15 @@
     });
   }
   mount();
+  /* Jan 1, 2027 MUSIC HUNT FIX: a page opened BEFORE the music
+     started (no ride note at mount, so no card and no pill) used
+     to stay music-less for its whole visit even while a song
+     played in another tab. When the ride note lands, mount the
+     ride here too — the mount guards (existing card, the music
+     door itself) keep it to one ride per page. */
+  window.addEventListener("storage", function (e) {
+    if (e.key === MR_KEY && !document.getElementById("ddMusicCard")) musicRideMount();
+  });
 })();
 
 /* Jan 1, 2027 — VISIT CITY LOGGER loader. Pulls in the shared visit
