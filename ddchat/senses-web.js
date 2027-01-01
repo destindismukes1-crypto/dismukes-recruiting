@@ -130,11 +130,18 @@
   try {
     if ("Magnetometer" in window) {
       var mg = new Magnetometer({ frequency: 5 });
-      mg.addEventListener("reading", function(){ S.mag = Math.sqrt(mg.x * mg.x + mg.y * mg.y + mg.z * mg.z); if (S.magLo == null || S.mag < S.magLo) S.magLo = S.mag; if (S.magHi == null || S.mag > S.magHi) S.magHi = S.mag; });
-      mg.addEventListener("error", function(){ S.mag = null; });
+      mg.addEventListener("reading", function(){ S.mag = Math.sqrt(mg.x * mg.x + mg.y * mg.y + mg.z * mg.z); S.blocked.mag = false; if (S.magLo == null || S.mag < S.magLo) S.magLo = S.mag; if (S.magHi == null || S.mag > S.magHi) S.magHi = S.mag; });
+      mg.addEventListener("error", function(){ S.mag = null; S.blocked.mag = true; });
       mg.start();
-    }
-  } catch (e) { /* no magnetometer road */ }
+      /* Jan 1, 2027 — the owner's magnetic ruling: the magnetic
+         field is a first-class sense, never a dead tile. A window
+         can carry the Magnetometer name and still never hand
+         over one reading (the app window is exactly that). If no
+         reading has landed a few seconds after boot, the family
+         is blocked HERE and its tiles say so, with the door. */
+      setTimeout(function(){ if (S.mag == null && !S.blocked.mag) { S.blocked.mag = true; try { paintCards(); if (tested) paintTest(); } catch (e) {} } }, 4500);
+    } else { S.blocked.mag = true; }
+  } catch (e) { S.blocked.mag = true; }
   try {
     /* Dec 29, 2026: try every pressure road the browser offers —
        the generic-sensor Barometer where it exists, and
@@ -248,11 +255,13 @@
   var CAM_SENSES = { "LIGHT":1, "SIGHT":1, "COLOR OF THE DAY":1, "GLOW READER":1, "BUILDER'S EYE":1, "CAMERA LOOKS":1, "IR LOOK":1, "FINGERTIP PULSE":1, "DARK HUNT":1, "NIGHT WATCH":1, "PROXIMITY":1, "CODE SIGHT":1, "SIGN READER":1 };
   var LOC_SENSES = { "WHERE I STAND":1, "SPEED":1, "SUN MAP":1, "MOONLIGHT":1, "THE FOUR CLOCKS":1, "SOLUNAR":1, "TIDES (ESTIMATE)":1, "TRUE TIDES":1, "UV + AIR":1, "TEMPERATURE":1, "STORM DOOR":1, "NORTHERN LIGHTS × MAGNETS":1, "CLIMB":1, "POLARIS FINDER":1, "OVERHEAD NOW":1, "HOME ARROW":1, "THE SUN":1, "THE MOON":1 };
   var MOTION_SENSES = { "GRAVITY":1, "QUAKE SENSE":1, "PLUMB TRUE":1, "HEADING":1, "THE HORIZON":1, "STILLNESS":1, "STEADY HAND":1, "STEPS & PACE":1, "PACE DRUM":1, "LIGHT COMPASS":1, "WALK-THE-LINE":1, "STEPS":1 };
+  var MAG_SENSES = { "EARTH'S FIELD":1, "METAL SENSE":1, "FIELD TRAIL":1, "FIELD TONE":1, "TOUCH FIELD":1 };
   function doorFor(nm){
     if (MIC_SENSES[nm] && S.blocked.mic && !S.mic.on) return doorBtn();
     if (CAM_SENSES[nm] && S.blocked.cam && !S.cam.on) return doorBtn();
     if (LOC_SENSES[nm] && S.blocked.loc && !S.loc) return doorBtn();
     if (MOTION_SENSES[nm] && S.blocked.motion && S.g == null && S.heading == null) return doorBtn();
+    if (MAG_SENSES[nm] && S.blocked.mag && S.mag == null) return doorBtn();
     return "";
   }
   document.addEventListener("click", function(ev){
@@ -516,7 +525,7 @@
     ["GRAVITY", function(){ return S.g != null ? [W, fmt(S.g, 2) + " m/s² pulling on this phone"] : need("this browser shares no motion sensor with the page"); }],
     ["QUAKE SENSE", function(){ return S.steady != null ? [W, S.steady ? "the ground under the phone reads STEADY" : "the phone is MOVING"] : need("needs a few seconds of motion readings"); }],
     ["PLUMB TRUE", function(){ return S.tilt != null ? [W, "tilt " + fmt(S.tilt, 0) + "° off upright"] : need("this browser shares no tilt with the page"); }],
-    ["EARTH'S FIELD", function(){ return S.mag != null ? [W, fmt(S.mag, 0) + " µT of field at the phone"] : need("this browser gives the page no magnetometer"); }],
+    ["EARTH'S FIELD", function(){ return S.mag != null ? [W, fmt(S.mag, 0) + " µT of field at the phone" + (S.heading != null ? " · the needle points " + fmt(S.heading, 0) + "° " + compass(S.heading) : "")] : need("this window gives the page no magnetometer — the field is there, this window won't share it"); }],
     ["METAL SENSE", function(){ return S.mag != null ? [W, "field steady at " + fmt(S.mag, 0) + " µT — a jump would name metal"] : need("needs the field first — no magnetometer road here"); }],
     ["HEADING", function(){ return S.heading != null ? [W, fmt(S.heading, 0) + "° — pointing " + compass(S.heading)] : need("this browser shares no compass heading until motion is allowed"); }],
     ["THE HORIZON", function(){ return S.tilt != null ? [W, "the phone's tilt is the horizon's tilt here: " + fmt(S.tilt, 0) + "°"] : need("needs the tilt first"); }],
@@ -538,7 +547,7 @@
     ["TIDES (ESTIMATE)", function(){ return S.loc ? [W, "the moon pulls two highs and two lows a day here — the true heights ride TRUE TIDES"] : need("needs your place first — allow location"); }],
     ["TRUE TIDES", function(){ return S.feeds.tides ? [W, "next tide: " + S.feeds.tides] : need(S.feeds.tidesWhy || "the tide feed has not answered yet"); }],
     ["UV + AIR", function(){ return S.feeds.uv != null ? [W, "UV " + fmt(S.feeds.uv, 1) + (S.feeds.aqi != null ? " · air quality " + Math.round(S.feeds.aqi) + " US AQI" : "")] : need("the sky feed has not answered yet"); }],
-    ["NORTHERN LIGHTS × MAGNETS", function(){ return S.feeds.kp != null ? [W, "Earth's Kp is " + fmt(S.feeds.kp, 1) + (S.feeds.kp >= 5 ? " — storm level" : " — quiet")] : need("the space-weather feed has not answered yet"); }],
+    ["NORTHERN LIGHTS × MAGNETS", function(){ return S.feeds.kp != null ? [W, "Earth's Kp is " + fmt(S.feeds.kp, 1) + (S.feeds.kp >= 5 ? " — storm level" : " — quiet") + " · the northern lights are the sun's wind made visible: charged bits blown off the sun ride Earth's magnetic field down near the poles and set the high air glowing. This page reads the field and the storm count — it cannot see the sky, so it never claims the lights are out"] : need("the space-weather feed has not answered yet — the lights are sun-wind sparks riding Earth's magnetic field into the high air near the poles; this page reads the field and the storm count, never the sky"); }],
     ["TEMPERATURE", function(){ return S.feeds.airT != null ? [W, "air outside " + S.feeds.airT + " °F (weather.gov)" + (S.batt != null ? " · phone battery " + S.batt + "%" : "")] : need("the weather feed has not answered yet"); }],
     ["STORM DOOR", function(){ return S.feeds.alerts != null ? [W, S.feeds.alerts === 0 ? "no watches or warnings over you" : S.feeds.alerts + " watch/warning over you"] : need("the weather feed has not answered yet"); }],
     ["CLIMB", function(){ return S.loc && S.loc.alt != null ? [W, "standing " + fmt(S.loc.alt * 3.28084, 0) + " ft up (satellites)"] : need("the satellites gave no height here"); }],
@@ -655,7 +664,7 @@
     "UV + AIR": "How: read off a live weather feed — needs the internet.",
     "TRUE TIDES": "How: read off a live tide feed for your shore — needs the internet.",
     "TEMPERATURE": "How: read off a live weather feed for your place — needs the internet.",
-    "NORTHERN LIGHTS": "How: the Kp number rides a live space-weather feed — needs the internet."
+    "NORTHERN LIGHTS": "How: the Kp number rides a live space-weather feed — needs the internet. The lights themselves are the sun's wind made visible: charged bits ride Earth's magnetic field down near the poles and set the high air glowing. This page reads the field and the storm count — it cannot see the sky."
   };
   function shareBtn(attr){
     return '<button class="sw-sharebtn" type="button" ' + attr + '>📤 SHARE</button>';
