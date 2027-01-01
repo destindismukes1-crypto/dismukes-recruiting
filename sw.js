@@ -23,12 +23,58 @@
 // stored (nothing is pre-downloaded), and a failed cache write
 // never blocks the song: it falls through to the network.)
 var DD_AUDIO_CACHE = "dd-audio-v20261231-jobgo5";
+/* Offline-downloads completion (Jan 1, 2027): the MUSIC DOOR's own
+   shell gets a cache of its own, so a phone that saved songs can
+   reload /music/ with the towers down and play them from IndexedDB.
+   Network-first while there IS signal (the fresh page always wins);
+   the cached shell is only the no-signal fallback, and only for
+   /music/ + the scripts that door itself loads. Every other page
+   keeps the never-cached rule below, word for word. The audio
+   cache name is unchanged, so saved song copies survive. */
+var DD_MUSIC_SHELL_CACHE = "dd-music-shell-v20270101-offline1";
+function ddIsMusicShell(r) {
+  try {
+    var u = new URL(r.url);
+    if (u.origin !== self.location.origin) return false;
+    return u.pathname === "/music/" || u.pathname === "/music/index.html" ||
+      u.pathname === "/music/library.js" || u.pathname === "/music/jokes-live.js" ||
+      u.pathname === "/music/manifest.webmanifest" ||
+      u.pathname === "/assets/site/app-tabs.js" || u.pathname === "/assets/site/back-bar.js" ||
+      u.pathname === "/assets/site/access-entry.js" || u.pathname === "/assets/site/homescreen.js";
+  } catch (e) { return false; }
+}
+function ddMusicShellFetch(e) {
+  var r = e.request;
+  return fetch(r).then(function (resp) {
+    if (resp && resp.ok) {
+      var copy = resp.clone();
+      e.waitUntil(caches.open(DD_MUSIC_SHELL_CACHE).then(function (cache) {
+        return cache.put(r, copy);
+      }).catch(function () {}));
+    }
+    return resp;
+  }).catch(function () {
+    return caches.open(DD_MUSIC_SHELL_CACHE).then(function (cache) {
+      return cache.match(r, { ignoreSearch: true }).then(function (hit) {
+        if (hit) return hit;
+        if (r.mode === "navigate") return new Response(
+          "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><title>DD Music</title></head>" +
+          "<body style=\"background:#000;color:#fff;font-family:Arial,sans-serif;padding:28px\">" +
+          "<h1 style=\"color:#39FF14\">No signal right now.</h1>" +
+          "<p style=\"font-size:19px\">DD Music needs one visit with signal before it can open offline. Get a signal, then try again.</p></body></html>",
+          { headers: { "Content-Type": "text/html; charset=UTF-8" } });
+        throw new Error("music shell not cached");
+      });
+    });
+  });
+}
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (names) {
       return Promise.all(names.map(function (n) {
         if (n.indexOf("dd-audio-") === 0 && n !== DD_AUDIO_CACHE) return caches.delete(n);
+        if (n.indexOf("dd-music-shell-") === 0 && n !== DD_MUSIC_SHELL_CACHE) return caches.delete(n);
         return null;
       }));
     }).then(function () { return self.clients.claim(); })
@@ -67,6 +113,10 @@ function ddAudioFetch(e) {
 }
 self.addEventListener("fetch", function (e) {
   var r = e.request;
+  if (r.method === "GET" && ddIsMusicShell(r)) {
+    e.respondWith(ddMusicShellFetch(e));
+    return;
+  }
   if (r.method === "GET" && r.mode !== "navigate" && ddIsAudio(r)) {
     e.respondWith(ddAudioFetch(e));
     return;

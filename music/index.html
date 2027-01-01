@@ -226,6 +226,14 @@ body.np-open{overflow:hidden}
 #npArtist{cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.4);text-underline-offset:3px}
 .trow .share{flex:none;font-size:18px;background:none;border:0;color:#fff;cursor:pointer;padding:0;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .trow .heart.saved{color:#ff2d40}
+.offlineSlot{display:block;margin-top:7px}
+.offlineSaveBtn{display:inline-block;max-width:100%;background:#39FF14;color:#000;border:0;border-radius:999px;font-weight:900;font-size:12.5px;line-height:1.25;padding:8px 12px;cursor:pointer;font-family:inherit;white-space:normal}
+.offlineSaveBtn.saved{background:#173d0d;color:#8dff6a;border:1px solid #39FF14;cursor:default}
+.offlineSaveBtn:disabled{opacity:.92}
+.offlineWhy{display:inline-block;font-size:11.5px;font-weight:800;line-height:1.3;color:#ffb37a}
+.offlineMsg{display:block;font-size:11.5px;font-weight:700;line-height:1.3;color:#d7ffd0;margin-top:4px;overflow-wrap:break-word}
+.jkbody .offlineSlot{margin-top:8px}
+.jkbody .offlineSaveBtn{width:100%;border-radius:10px;padding:10px 8px;font-size:13px}
 .trow>.tt{flex:1 1 auto;min-width:0}
 .trow .tt>strong{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .trow .tt>small{display:block;font-size:12.5px;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;margin-top:1px}
@@ -543,12 +551,12 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <div id="plList"></div>
 <h3 class="grp">Your beats</h3>
 <div id="beatList"><p class="small">No beats yet. Make one below and save it — it lands here.</p></div>
-<h3 class="grp">📴 Offline shelf — saved on this phone</h3>
-<p class="small" style="margin-top:0">For dead zones — steel, hollers, basements with no signal. Songs from the Internet Archive and our own sounds can be saved right onto this phone and played from here with no signal at all. (The door itself still needs signal the first time you open it.) The YouTube-shelf songs can't be saved — their owners don't allow it, and we don't take what isn't offered.</p>
+<h3 class="grp">📱 SONGS ON THIS PHONE — saved from DD Music</h3>
+<p class="small" style="margin-top:0">For dead zones and dropped towers — steel, hollers, basements with no signal. Every DD song file, song joke, talking joke and book part carries its own ⬇ SAVE TO THIS PHONE button. Saved songs live right here and play with no signal at all. Streamed songs say on their face when they can't be saved — YouTube and Audius keep those files on their own shelves.</p>
 <button type="button" class="btn" id="btnOfflineSave">⬇ SAVE WHAT'S PLAYING TO THIS PHONE</button>
 <p class="small" id="offlineStatus"></p>
 <div id="offlineList"></div>
-<h3 class="grp">📱 Songs on this phone</h3>
+<h3 class="grp">📱 Songs you added from this phone</h3>
 <p class="small" style="margin-top:0">Songs already downloaded on this phone can live right here in the room. Tap ADD SONGS and your phone's own music picker opens — pick the songs and they move in here for good: listed by name, playable, removable, no signal needed, and no trip to the Files app, ever. Straight talk, printed on purpose: a phone song plays <strong>here on the music door</strong>. It can't ride to the other pages the way a streamed song does — the phone gives a web page no road to the file that works anywhere else. Leave the door and come back, and your song is waiting right where you left it.</p>
 <button type="button" class="btn" id="btnPhoneAdd">➕ ADD SONGS FROM THIS PHONE</button>
 <input type="file" id="phoneFile" accept="audio/*" multiple hidden>
@@ -951,6 +959,10 @@ function rowEl(t,list,idx){
  armHeartPress(b.querySelector(".heart"),t);
  b.querySelector(".share").addEventListener("click",function(e){ e.stopPropagation(); shareSong(t); });
  b.querySelector(".tartist").addEventListener("click",function(e){ e.stopPropagation(); openArtist(t.artist); });
+ var os=document.createElement("span"); os.className="offlineSlot";
+ os.dataset.offlineKey=trackKey(t); os.dataset.engine=t.engine||""; os.dataset.trackId=String(t.id||"");
+ os.dataset.title=t.title||""; os.dataset.artist=t.artist||""; os.dataset.url=t.url||""; os.dataset.shelf=t.shelf||"";
+ b.querySelector(".tmeta").appendChild(os);
  primeArchive(t);
  return b;}
 /* ---- artwork cards: the shelf face of the door (streaming-style rows) ---- */
@@ -973,6 +985,10 @@ function cardEl(t,list,idx){
  armHeartPress(b.querySelector(".heart"),t);
  b.querySelector(".share").addEventListener("click",function(e){ e.stopPropagation(); shareSong(t); });
  b.querySelector(".cartist").addEventListener("click",function(e){ e.stopPropagation(); openArtist(t.artist); });
+ var os=document.createElement("span"); os.className="offlineSlot";
+ os.dataset.offlineKey=trackKey(t); os.dataset.engine=t.engine||""; os.dataset.trackId=String(t.id||"");
+ os.dataset.title=t.title||""; os.dataset.artist=t.artist||""; os.dataset.url=t.url||""; os.dataset.shelf=t.shelf||"";
+ b.appendChild(os);
  primeArchive(t);
  return b;}
 function renderCards(box,list){ box.innerHTML=""; list.forEach(function(t,i){ box.appendChild(cardEl(t,list,i)); }); }
@@ -1497,7 +1513,15 @@ $("btnRadioOff").addEventListener("click",function(){
 });
 renderRadio();
 
-/* ----- Offline shelf: Archive + our own sounds, saved on the phone ----- */
+/* ----- Offline downloads: DD files saved INTO the library on this phone -----
+   Completion pass (Jan 1, 2027 — the owner's towers-down rule):
+   every native DD file (library songs, SONG JOKES, the talking-joke
+   clips and the book parts) plus the downloadable Archive records
+   carries its own SAVE TO THIS PHONE button; the bytes live as
+   blobs in IndexedDB (dd-music-offline / files) — NOT only in the
+   service-worker cache — and the saved shelf below plays them from
+   the blob with zero network. Streamed engines (YouTube, Audius,
+   Jamendo) say why on the track's own face instead of pretending. */
 var idb=null;
 function idbOpen(){ return new Promise(function(res,rej){
  if(!("indexedDB" in window)) return rej(new Error("This browser can't keep an offline shelf."));
@@ -1508,42 +1532,177 @@ function idbOpen(){ return new Promise(function(res,rej){
  r.onsuccess=function(){ idb=r.result; res(idb); };
  r.onerror=function(){ rej(r.error||new Error("Offline shelf wouldn't open.")); }; }); }
 function idbTx(mode,fn,store){ return new Promise(function(res,rej){
+ if(!idb) return rej(new Error("Offline shelf isn't open."));
  var tx=idb.transaction(store||"files",mode); var out;
  var req=fn(tx.objectStore(store||"files"));
  if(req) req.onsuccess=function(){ out=req.result; };
  tx.oncomplete=function(){ res(out); };
- tx.onerror=function(){ rej(tx.error||new Error("Offline shelf hiccup.")); }; }); }
-function renderOffline(){
- if(!idb){ $("offlineList").innerHTML=""; return; }
- idbTx("readonly",function(st){ return st.getAll(); }).then(function(all){
-   var box=$("offlineList"); box.innerHTML="";
-   if(!all || !all.length){ box.innerHTML='<p class="small">Nothing saved offline yet. Play an Internet Archive song or one of our own sounds, then tap the save button above.</p>'; return; }
+ tx.onerror=function(){ rej(tx.error||new Error("Offline shelf hiccup.")); };
+ tx.onabort=function(){ rej(tx.error||new Error("Offline shelf stopped.")); }; }); }
+
+/* style for the saved shelf's remove control + joke-card buttons */
+(function(){ var st=document.createElement("style");
+ st.textContent=".offlineRemove{flex:none;background:#1c1c1c;color:#ff9a9a;border:1px solid #5a2b2b;border-radius:999px;font-weight:800;font-size:12px;padding:9px 12px;cursor:pointer;font-family:inherit}";
+ document.head.appendChild(st); })();
+
+var offlineSaved={}, offlineBusy={}, offlineDown=false;
+function offlineMB(n){ return n>0?((n/1048576).toFixed(n>=10485760?0:1)+" MB"):"0 MB"; }
+function offlineKeyOf(t){ return t.offlineKey||trackKey(t); }
+function offlineSaveable(t){ return !!t && (t.engine==="native"||t.engine==="archive"); }
+function offlineWhy(t){
+ if(!t) return "Can't save this one.";
+ if(t.engine==="yt") return "CAN'T SAVE — YouTube keeps this song on YouTube; DD can't put its file on your phone.";
+ if(t.engine==="audius") return "CAN'T SAVE — Audius streams this one and doesn't hand DD the song file.";
+ if(t.engine==="jamendo") return "CAN'T SAVE — Jamendo streams this one; it isn't a file DD can hand your phone.";
+ return "CAN'T SAVE — this one only streams; it isn't a file DD can hand your phone."; }
+function offlineErrorText(err){
+ var name=(err&&err.name)||"", msg=(err&&err.message)||"";
+ if(name==="QuotaExceededError"||/quota|storage is full/i.test(msg)) return "Couldn't save — this phone's storage is full. Take something off this phone, then try again.";
+ if(name==="SecurityError"||/private|blocked|security/i.test(msg)) return "Couldn't save — this browser is blocking saved songs (private mode can do that). Open DD Music in a regular browser window and try again.";
+ if(/signal|fetch|network|download/i.test(msg)||name==="TypeError") return "Couldn't save — the download didn't finish. Check your signal and try again.";
+ return "Couldn't save — "+(msg||"that save didn't land")+" Try once more."; }
+function offlineSetMsg(scopeEl,text){
+ if(scopeEl){ scopeEl.textContent=text||""; } }
+function offlinePaintKey(key){
+ document.querySelectorAll(".offlineSlot").forEach(function(slot){
+   if(slot.dataset.offlineKey!==key) return;
+   var btn=slot.querySelector(".offlineSaveBtn"), msg=slot.querySelector(".offlineMsg");
+   if(!btn) return;
+   if(offlineBusy[key]){ btn.disabled=true; btn.textContent="⬇ SAVING… "+offlineBusy[key]; if(msg)msg.textContent=""; return; }
+   if(offlineSaved[key]){ btn.disabled=true; btn.classList.add("saved"); btn.textContent="✅ ON THIS PHONE"; if(msg&&!msg.dataset.keep)msg.textContent=""; return; }
+   btn.disabled=false; btn.classList.remove("saved"); btn.textContent="⬇ SAVE TO THIS PHONE"; });
+}
+function offlinePaintAll(){ Object.keys(offlineSaved).forEach(offlinePaintKey);
+ document.querySelectorAll(".offlineSlot").forEach(function(slot){ if(slot.dataset.offlineKey)offlinePaintKey(slot.dataset.offlineKey); }); }
+function offlineFillSlot(slot){
+ if(slot.dataset.offlineReady) return; slot.dataset.offlineReady="1";
+ var engine=slot.dataset.engine||"";
+ if(engine==="native"||engine==="archive"){
+   var btn=document.createElement("button"); btn.type="button"; btn.className="offlineSaveBtn";
+   btn.textContent="⬇ SAVE TO THIS PHONE";
+   btn.setAttribute("aria-label","Save "+(slot.dataset.title||"this song")+" to this phone for no-signal play");
+   var msg=document.createElement("span"); msg.className="offlineMsg"; msg.setAttribute("role","status");
+   btn.addEventListener("click",function(ev){ ev.stopPropagation(); ev.preventDefault();
+     saveOfflineTrack({engine:slot.dataset.engine,id:slot.dataset.trackId,title:slot.dataset.title,artist:slot.dataset.artist,url:slot.dataset.url,shelf:slot.dataset.shelf,offlineKey:slot.dataset.offlineKey},msg); });
+   slot.appendChild(btn); slot.appendChild(msg);
+   offlinePaintKey(slot.dataset.offlineKey);
+ } else {
+   var why=document.createElement("span"); why.className="offlineWhy";
+   why.textContent=offlineWhy({engine:engine}); slot.appendChild(why);
+ } }
+function offlineEnhance(root){
+ (root||document).querySelectorAll(".offlineSlot").forEach(offlineFillSlot);
+ /* the talking-joke clips: one save button per seeded album card.
+    Album + number come from the shelf seat and the card's place in
+    its row — the clip file is /assets/audio/album-<album>-<nn>.mp3. */
+ ["yomama","jobsite","daddy"].forEach(function(albumKey){
+   var wrap=document.getElementById("jokeshelf-"+albumKey); if(!wrap) return;
+   wrap.querySelectorAll(".jkcard").forEach(function(card,i){
+     var body=card.querySelector(".jkbody"); if(!body||body.querySelector(".offlineSlot"))return;
+     var nn=("0"+(i+1)).slice(-2), file="album-"+albumKey+"-"+nn+".mp3";
+     var slot=document.createElement("span"); slot.className="offlineSlot";
+     slot.dataset.offlineKey="joke:"+file.replace(/\.mp3$/,""); slot.dataset.engine="native";
+     slot.dataset.trackId=file.replace(/\.mp3$/,"");
+     var ttl=card.querySelector(".jktitle"); slot.dataset.title=(ttl?ttl.textContent:"Talking joke")+" (talking joke)";
+     slot.dataset.artist="DD"; slot.dataset.url="/assets/audio/"+file; slot.dataset.shelf="jokes";
+     body.appendChild(slot); offlineFillSlot(slot);
+   }); });
+}
+function offlineFetchBlob(url,onPct){ return fetch(url).then(function(r){
+   if(!r.ok) throw new Error("Couldn't reach that file (signal).");
+   var total=parseInt(r.headers.get("Content-Length")||"0",10)||0;
+   if(r.body&&r.body.getReader&&total>0){ var reader=r.body.getReader(), chunks=[], got=0;
+     return (function pump(){ return reader.read().then(function(step){
+       if(step.done) return new Blob(chunks,{type:r.headers.get("Content-Type")||"audio/mpeg"});
+       chunks.push(step.value); got+=step.value.length;
+       if(onPct)onPct(Math.min(99,Math.floor(got*100/total))+"%");
+       return pump(); }); })(); }
+   return r.blob(); }); }
+function offlineResolveURL(t){ return new Promise(function(res,rej){
+ if(t.url){ res(new URL(t.url,location.href).href); return; }
+ if(t.engine==="archive"&&typeof fetchArchiveTracks==="function"){
+   fetchArchiveTracks(t,function(tracks){
+     if(!tracks||!tracks.length){ rej(new Error("Couldn't reach that song's file (signal).")); return; }
+     var want=String(t.id||"");
+     var hit=tracks.filter(function(x){ return String(x.id)===want; })[0]||tracks[0];
+     if(hit&&hit.url)res(hit.url); else rej(new Error("Couldn't reach that song's file (signal).")); });
+   return; }
+ rej(new Error("This one can't be saved from here.")); }); }
+function saveOfflineTrack(t,msgEl){
+ var key=offlineKeyOf(t);
+ if(!offlineSaveable(t)){ offlineSetMsg(msgEl,offlineWhy(t)); var st=$("offlineStatus"); if(st)st.textContent=offlineWhy(t); return Promise.resolve(false); }
+ if(offlineSaved[key]){ offlineSetMsg(msgEl,"✅ ON THIS PHONE"); return Promise.resolve(true); }
+ if(offlineBusy[key]) return Promise.resolve(false);
+ offlineBusy[key]="…"; offlinePaintKey(key); offlineSetMsg(msgEl,"Saving it to this phone…");
+ var st=$("offlineStatus"); if(st)st.textContent="Saving “"+(t.title||"that song")+"” to this phone…";
+ return offlineResolveURL(t).then(function(url){
+   return offlineFetchBlob(url,function(pct){ offlineBusy[key]=pct; offlinePaintKey(key); offlineSetMsg(msgEl,"Saving it to this phone… "+pct); });
+ }).then(function(blob){
+   if(!blob||!blob.size) throw new Error("The download came back empty (signal).");
+   var put=function(){ return idbOpen().then(function(){ return idbTx("readwrite",function(s){
+     return s.put({key:key, title:t.title||"Saved song", artist:t.artist||"", engine:t.engine,
+       blob:blob, size:blob.size, mime:blob.type||"", url:t.url||"", shelf:t.shelf||"", at:Date.now()}); }); }); };
+   if(navigator.storage&&navigator.storage.estimate){
+     return navigator.storage.estimate().then(function(est){
+       if(est&&est.quota&&typeof est.usage==="number"&&(est.quota-est.usage)<blob.size){
+         var full=new Error("storage is full"); full.name="QuotaExceededError"; throw full; }
+       return put(); });
+   }
+   return put();
+ }).then(function(){
+   delete offlineBusy[key];
+   offlineSaved[key]={key:key,size:0};
+   return refreshOfflineSaved().then(function(){
+     offlineSetMsg(msgEl,"✅ ON THIS PHONE");
+     if(st)st.textContent="Saved. “"+(t.title||"That song")+"” is on this phone now — it plays with no signal at all.";
+     return true; });
+ }).catch(function(err){
+   delete offlineBusy[key]; offlinePaintKey(key);
+   var text=offlineErrorText(err); offlineSetMsg(msgEl,text);
+   if(msgEl)msgEl.dataset.keep="1";
+   if(st)st.textContent=text;
+   return false; });
+}
+function refreshOfflineSaved(){
+ if(offlineDown) return Promise.resolve();
+ return idbOpen().then(function(){ return idbTx("readonly",function(st){ return st.getAll(); }); }).then(function(all){
+   offlineSaved={}; (all||[]).forEach(function(rec){ offlineSaved[rec.key]=rec; });
+   renderOffline(all); offlineEnhance(document); offlinePaintAll();
+ }).catch(function(){ offlineDown=true; });
+}
+function renderOffline(preloaded){
+ var box=$("offlineList"); if(!box) return;
+ if(offlineDown){ box.innerHTML='<p class="small">Couldn\'t save — this browser is blocking saved songs (private mode can do that).</p>'; return; }
+ var draw=function(all){
+   box.innerHTML="";
+   if(!all || !all.length){ box.innerHTML='<p class="small">Nothing saved on this phone yet. Tap ⬇ SAVE TO THIS PHONE on any DD song, song joke, talking joke or book part.</p>'; return; }
    all.sort(function(a,b){ return (b.at||0)-(a.at||0); });
    all.forEach(function(rec){
-     var row=document.createElement("div"); row.className="trow";
-     row.innerHTML='<span class="tt"></span><span class="go">▶</span>';
-     row.querySelector(".tt").innerHTML="<strong></strong><small></small>";
+     var size=(typeof rec.size==="number"&&rec.size>0)?rec.size:(rec.blob?rec.blob.size:0);
+     var row=document.createElement("div"); row.className="trow"; row.dataset.offlineSavedKey=rec.key;
+     row.innerHTML='<span class="tt"><strong></strong><small></small></span><span class="go">▶</span>';
      row.querySelector(".tt strong").textContent=rec.title;
-     row.querySelector(".tt small").textContent=(rec.artist||"")+" · 📴 saved on this phone";
+     row.querySelector(".tt small").textContent=(rec.artist||"")+" · 📴 saved on this phone · "+offlineMB(size);
      row.addEventListener("click",function(){ playOffline(rec); });
-     var del=document.createElement("button"); del.type="button"; del.className="heart"; del.textContent="✕";
-     del.setAttribute("aria-label","Take this song off the phone");
+     var del=document.createElement("button"); del.type="button"; del.className="offlineRemove"; del.textContent="✕ REMOVE";
+     del.setAttribute("aria-label","Remove "+rec.title+" from this phone");
      del.addEventListener("click",function(ev){ ev.stopPropagation();
-       idbTx("readwrite",function(st){ return st.delete(rec.key); }).then(renderOffline); });
+       idbTx("readwrite",function(st){ return st.delete(rec.key); }).then(function(){
+         var stEl=$("offlineStatus"); if(stEl)stEl.textContent="Removed “"+rec.title+"” — "+offlineMB(size)+" freed on this phone.";
+         refreshOfflineSaved();
+       }).catch(function(){ var stEl=$("offlineStatus"); if(stEl)stEl.textContent="That remove didn't land — try once more."; }); });
      row.appendChild(del); box.appendChild(row); });
- }).catch(function(){});
+ };
+ if(preloaded) draw(preloaded);
+ else idbTx("readonly",function(st){ return st.getAll(); }).then(draw).catch(function(){});
 }
 function playOffline(rec){
  idbTx("readonly",function(st){ return st.get(rec.key); }).then(function(got){
-   if(!got || !got.blob){ setStatus("That saved copy is gone — save it again with signal."); renderOffline(); return; }
+   if(!got || !got.blob){ setStatus("That saved copy is gone — save it again with signal."); refreshOfflineSaved(); return; }
    if(ytPlayer && ytReady){ try{ ytPlayer.stopVideo(); }catch(e){} }
-   var t={engine:rec.engine, id:rec.key.split(":").slice(1).join(":"), title:rec.title, artist:rec.artist, url:"", art:""};
+   var t={engine:rec.engine, id:rec.key.split(":").slice(1).join(":"), title:rec.title, artist:rec.artist, url:"", art:"", offlineKey:rec.key};
    audioEl.pause(); current=t; queue=[t]; qIndex=0;
    audioEl.src=URL.createObjectURL(got.blob);
-   /* §11.5 repair, found by this pass: this line called showStage(),
-      a helper that exists nowhere in the repo — every Offline-shelf
-      tap died here on a ReferenceError and reported "wouldn't open".
-      The stage swap playCurrent does inline takes its place. */
    $("ytStage").style.display="none"; $("artStage").style.display="block";
    $("npTitle").textContent=t.title;
    $("npArtist").textContent=(t.artist||"")+" · 📴 OFFLINE — saved on this phone";
@@ -1557,27 +1716,32 @@ function playOffline(rec){
 $("btnOfflineSave").addEventListener("click",function(){
  var st=$("offlineStatus");
  if(!current){ st.textContent="Play a song first — then this button saves it."; return; }
- if(current.engine!=="archive" && current.engine!=="native"){
-   st.textContent="This one's from the YouTube shelf — its owners don't allow saving. Archive songs and our own sounds can be saved."; return; }
- st.textContent="Saving it to this phone…";
- function saveWith(url){
-   fetch(url).then(function(r){ if(!r.ok) throw new Error("fetch"); return r.blob(); }).then(function(blob){
-     return idbOpen().then(function(){ return idbTx("readwrite",function(s){ return s.put({key:trackKey(current), title:current.title, artist:current.artist||"", engine:current.engine, blob:blob, at:Date.now()}); }); });
-   }).then(function(){ st.textContent="Saved. It's in your Offline Shelf below — it plays with no signal at all."; renderOffline(); })
-   .catch(function(){ st.textContent="That save didn't land — check your signal and try once more."; });
- }
- if(current.url){ saveWith(current.url); return; }
- if(current.engine==="archive"){
-   fetch("https://archive.org/metadata/"+encodeURIComponent(current.id)).then(function(r){ return r.json(); }).then(function(meta){
-     var files=((meta&&meta.files)||[]).filter(function(f){ return /\.mp3$/i.test(f.name||""); });
-     if(!files.length) throw new Error("nofiles");
-     files.sort(function(a,b){ return (parseInt(a.track,10)||999)-(parseInt(b.track,10)||999); });
-     saveWith("https://archive.org/download/"+encodeURIComponent(current.id)+"/"+encodeURIComponent(files[0].name));
-   }).catch(function(){ st.textContent="Couldn't reach that song's file just now — try again with signal."; });
-   return; }
- st.textContent="This one can't be saved from here.";
+ if(!offlineSaveable(current)){ st.textContent=offlineWhy(current); return; }
+ saveOfflineTrack(current,null);
 });
-idbOpen().then(renderOffline).catch(function(){ $("offlineStatus").textContent="This browser can't keep an offline shelf — the music still plays with signal."; });
+/* keep every later render (shelf switches, searches, playlists,
+   joke albums) carrying its save buttons */
+new MutationObserver(function(){ offlineEnhance(document); }).observe(document.body,{childList:true,subtree:true});
+offlineEnhance(document);
+refreshOfflineSaved().then(function(){
+ if(offlineDown){ var st=$("offlineStatus"); if(st)st.textContent="Couldn't save — this browser is blocking saved songs (private mode can do that). The music still plays with signal."; renderOffline(); }
+});
+/* Warm the music door's own shell into the shell cache while the
+   signal is here, so an offline reload reopens THIS door (the
+   worker serves it from dd-music-shell) instead of the no-signal
+   note. Only this door's page + its own scripts are warmed. */
+(function warmOfflineShell(){
+ if(!("caches" in window)) return;
+ var urls={}; urls[location.origin+"/music/"]=1;
+ document.querySelectorAll("script[src]").forEach(function(sc){
+   try{ var u=new URL(sc.src,location.href); if(u.origin===location.origin)urls[u.href]=1; }catch(e){} });
+ caches.open("dd-music-shell-v20270101-offline1").then(function(cache){
+   Object.keys(urls).forEach(function(u){
+     fetch(u,{cache:"reload"}).then(function(r){ if(r&&r.ok)return cache.put(u,r); }).catch(function(){}); });
+ }).catch(function(){});
+})();
+window.__ddOfflineTest={save:saveOfflineTrack, saved:function(){ return offlineSaved; }, play:playOffline,
+ refresh:refreshOfflineSaved, keyOf:offlineKeyOf};
 
 /* ----- §11.5 (Jan 1, 2027): SONGS ON THIS PHONE — the picker rule.
    The rule (owner, Jan 1 ~1:57 AM): the pick-songs flow brings up
