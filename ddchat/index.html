@@ -1124,20 +1124,33 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
     <button class="btn green" id="nameGo">START CHATTING</button>
     <button class="btn" id="beenHereBtn" style="margin-top:10px">BEEN HERE BEFORE? GET MY CHAT BACK ↓</button>
     <div class="card" id="recoveryCard"><div class="howtext">
-      <h3>ALREADY HAVE A CODE? — RECOVERY</h3>
-      <p>New phone or fresh browser? Type your share code below — your
-      name, your picture and your chats come back. Your code alone is
-      the key.</p>
-      <p>Keep it close: anybody holding your code can bring your chat
-      up, same as you.</p>
+      <h3>BEEN HERE BEFORE? — YOUR PHONE IS THE KEY</h3>
+      <p>DD Chat is keyed to your phone. When you first came in, this
+      phone made a key and kept it — it is never typed, never shown,
+      and never shared. If this phone holds your key, one tap brings
+      your chat back.</p>
+      <p>Share codes are for ADDING people now. A code can never open
+      anybody's chats — not yours, not anyone's.</p>
     </div>
+    <button class="btn green" id="phoneKeyGo" style="display:none">📱 GET MY CHAT BACK — THIS PHONE'S KEY</button>
+    <div class="msgline" id="phoneKeyMsg"></div>
     <button class="btn green" id="webKeyGo" style="display:none">📱 USE THIS PHONE'S KEY</button>
     <div class="msgline" id="webKeyMsg"></div>
-    <label class="flabel" for="reclaimCode">YOUR SHARE CODE</label>
-    <input class="field" id="reclaimCode" type="text" maxlength="12" autocomplete="off"
-      placeholder="DD-______" enterkeyhint="go" style="text-transform:uppercase">
-    <div class="msgline" id="reclaimMsg"></div>
-    <button class="btn" id="reclaimGo">GET MY CHAT BACK</button>
+    <div class="howtext" style="margin-top:12px">
+      <h3>GOT A NEW PHONE?</h3>
+      <p>Your old phone can let this one in. Tap below and this phone
+      shows a short code. On your OLD phone, open DD Chat → MY PROFILE
+      → NEW PHONE, type the code, and tap LET THIS PHONE IN. The code
+      dies in 10 minutes and does nothing without your old phone's
+      tap.</p>
+    </div>
+    <button class="btn" id="pairMake">📲 MAKE A CODE FOR MY OLD PHONE</button>
+    <div class="msgline" id="pairMsg"></div>
+    <div id="pairShow" style="display:none;text-align:center">
+      <div class="flabel">TELL YOUR OLD PHONE THIS CODE</div>
+      <div id="pairCodeBig" style="font-size:34px;letter-spacing:4px;font-weight:700"></div>
+      <div class="msgline" id="pairWait">Waiting for your old phone's tap…</div>
+    </div>
     </div>
     <p class="foot">DD Chat rides the internet — Wi-Fi or data has to be there.</p>
 
@@ -1973,7 +1986,21 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
          sit at the very bottom of this long screen. -->
     <p class="sub center">YOUR SHARE CODE</p>
     <div class="sharecode" id="profCode" title="Tap to copy your code">DD-______</div>
-    <p class="sub center">Give this code to anybody you want to chat with.<br>They type it into FIND PEOPLE and you are connected.<br>Tap your code to copy it.</p>
+    <p class="sub center">Give this code to anybody you want to chat with.<br>They type it into FIND PEOPLE and you are connected.<br>Tap your code to copy it.<br>Your code can never open your chats — your phone is the key.</p>
+    <div class="card"><div class="howtext">
+      <h3>📱 NEW PHONE?</h3>
+      <p>Your chat is keyed to this phone. Got a new phone? Open
+      DD Chat on it, tap MAKE A CODE FOR MY OLD PHONE, and it shows
+      a short code. Type that code here and tap the button — your
+      chat moves to the new phone. The code dies in 10 minutes and
+      does nothing without your tap here.</p>
+    </div>
+    <label class="flabel" for="pairApproveCode">THE NEW PHONE'S CODE</label>
+    <input class="field" id="pairApproveCode" type="text" maxlength="10" autocomplete="off"
+      placeholder="______" enterkeyhint="go" style="text-transform:uppercase">
+    <div class="msgline" id="pairApproveMsg"></div>
+    <button class="btn" id="pairApproveGo">LET THIS PHONE IN</button>
+    </div>
     <button class="btn green" id="avatarBtn">📸 PUT MY PICTURE</button>
     <input type="file" id="avatarInput" accept="image/*" class="hidden">
     <div class="msgline center" id="avatarMsg"></div>
@@ -2432,7 +2459,7 @@ function apiCreateProfile(name, attempt){
   attempt = attempt || 0;
   var p = { id: uid(), display_name: name, share_code: newCode() };
   return raw("POST", "/rest/v1/ddchat_profiles", p, true).then(function(res){
-    if (res.status >= 200 && res.status < 300) { LS.set("name", name); LS.set("code", p.share_code); return { ok: true }; }
+    if (res.status >= 200 && res.status < 300) { LS.set("name", name); LS.set("code", p.share_code); pkSecret(); pkBind(); return { ok: true }; }
     var why = errText(res);
     if (attempt < 6 && /duplicate|unique|23505/.test(why)) return apiCreateProfile(name, attempt + 1);
     return { ok: false, why: why };
@@ -4906,14 +4933,17 @@ function fillToneSelect(sel, value){
   }
 }
 
-/* ---------- reclaim by code alone (migrations 061 + 100) ----------
-   Migration 061 (Dec 21, 2026) built the road back: share code +
-   a recovery word only the person knew. Migration 100 (Destin's
-   order, Dec 27, 2026) retired the word: the code alone is the
-   key now, and the page says so plainly — anybody holding your
-   code can bring your chat up, so keep it close. The word
-   setting is gone from this page; nothing here asks for a word,
-   and ddchat_reclaim is called with the code only. */
+/* ---------- the code is a HANDLE, never a key (Jan 1, 2027) ----------
+   History, so nobody re-arms it by accident: migration 061
+   (Dec 21, 2026) built a road back by share code + a recovery
+   word; migration 100 (Dec 27, 2026) retired the word and made
+   the code alone the key. The owner's order of Jan 1, 2027
+   reversed that for good — "beat the code deal; the phone is
+   the key" (migration 115). This page never calls
+   ddchat_reclaim anymore, and server-side it now only answers
+   'code-not-a-key'. Codes find people to ADD (with the kind
+   gate below); the phone key, further down, is the only way
+   back into a chat. */
 /* Dec 31, 2026 (Destin): codes never cross the worker/company
    line — not either way. A code's kind comes from the binding the
    member made on their own profile (ddchat_kind_of_code, fed by
@@ -4963,70 +4993,193 @@ $("beenHereBtn").addEventListener("click", function(){
   buzz();
   var c = $("recoveryCard");
   if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
-  setTimeout(function(){ var i = $("reclaimCode"); if (i) i.focus({ preventScroll: true }); }, 500);
+  setTimeout(function(){ var i = $("phoneKeyGo"); if (i && pkHas()) i.focus({ preventScroll: true }); }, 500);
 });
-$("reclaimGo").addEventListener("click", function(){
+/* ---------- THE PHONE IS THE KEY (owner's order, Jan 1, 2027;
+   migration 115) ----------
+   The credential is a 128-bit random secret this phone made for
+   itself (pkSecret), kept only in this phone's own storage
+   (LS "phonekey"). It is never typed, never shown on any screen,
+   never put in a URL, and there is no button that copies it.
+   The server never sees the secret itself: the page sends
+   sha256(secret) and the server stores sha256 of THAT, so the
+   stored book could not be read back into a working key.
+   Getting back in on this phone = the phone presents its key
+   (ddchat_phonekey_reclaim) and the profile is re-made under
+   this session, the migration-102 carry-over. A share code
+   plays no part in it — codes are add-me handles only.
+   New phone? The pairing road below: this phone shows a short
+   one-time code, the OLD phone (signed in as the owner) types
+   it on MY PROFILE and taps LET THIS PHONE IN
+   (ddchat_pair_approve). The code alone signs nobody in. */
+function pkSecret(){
+  var s = LS.get("phonekey");
+  if (s && s.length >= 32) return s;
+  var buf = new Uint8Array(32); crypto.getRandomValues(buf);
+  s = "";
+  for (var i = 0; i < buf.length; i++) s += ("0" + buf[i].toString(16)).slice(-2);
+  LS.set("phonekey", s);
+  return s;
+}
+function pkHas(){ var s = LS.get("phonekey"); return !!(s && s.length >= 32); }
+function pkHash(secret){
+  if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) return Promise.resolve(null);
+  return crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)).then(function(d){
+    var b = new Uint8Array(d), s = "";
+    for (var i = 0; i < b.length; i++) s += ("0" + b[i].toString(16)).slice(-2);
+    return s;
+  }).catch(function(){ return null; });
+}
+function pkBind(){
+  if (!uid() || !pkHas()) return Promise.resolve(false);
+  return pkHash(pkSecret()).then(function(h){
+    if (!h) return false;
+    return rpc("ddchat_phonekey_bind", { p_key: h }).then(function(res){
+      return !!(res && res.status >= 200 && res.status < 300 && res.data === "ok");
+    }).catch(function(){ return false; });
+  });
+}
+function pkReclaim(){
+  return pkHash(pkSecret()).then(function(h){
+    if (!h) return { res: null };
+    return rpc("ddchat_phonekey_reclaim", { p_key: h }).then(function(res){ return { res: res }; });
+  });
+}
+/* Load my profile after a key/pair move; ferry the picture from
+   the old id first, the same road the old reclaim used. */
+function pkLoadProfile(oldId){
+  var load = function(){
+    return apiMyProfile().then(function(res){
+      if (res && res.status === 200 && Array.isArray(res.data) && res.data.length) {
+        LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
+        renderProfile();
+        return true;
+      }
+      return false;
+    }).catch(function(){ return false; });
+  };
+  if (oldId && oldId !== uid()) {
+    return fetchAvatar(oldId).then(function(u){
+      if (!u) return load();
+      return fetch(u).then(function(r){ return r.blob(); }).then(function(b){
+        return storageUpload(uid() + "/avatar.jpg", b, "image/jpeg", true);
+      }).then(function(){ avatarSave(uid(), u); return load(); }).catch(function(){ return load(); });
+    }).catch(function(){ return load(); });
+  }
+  return load();
+}
+function paintPhoneKey(){
+  var b = $("phoneKeyGo"); if (b) b.style.display = pkHas() ? "" : "none";
+}
+$("phoneKeyGo").addEventListener("click", function(){
   buzz();
-  var code = $("reclaimCode").value.trim().toUpperCase(), msg = $("reclaimMsg");
-  /* v7.10.0 WEB SAVED — ONE PHONE = ONE CODE (Destin,
-     Dec 24, 2026): the claim road exists for a browser
-     with NO code saved — a fresh start or a new phone.
-     A browser already holding its code refuses the tap:
-     it opens straight into its own code, every time,
-     and no tap here can trade it for another account. */
-  if (myCode()) { msg.textContent = "This phone already has its code — it opens straight into it. One phone holds one code."; return; }
-  if (!code) { msg.textContent = "Type your share code."; return; }
-  msg.textContent = "Getting your chat back…";
-  $("reclaimGo").disabled = true;
+  var msg = $("phoneKeyMsg");
+  if (!pkHas()) { msg.textContent = "This phone doesn't hold a key yet. New phone? Use the new-phone road below. New here? Type your name up top and tap START CHATTING."; return; }
+  msg.textContent = "Checking this phone's key…";
+  $("phoneKeyGo").disabled = true;
   var ensure = access() ? Promise.resolve(true) : signInAnonymously();
-  var savedPic = null, reclaimed = false;
   ensure.then(function(ok){
     if (!ok) throw new Error("net");
-    /* Dec 27, 2026: the picture rides over too. A reclaim
-       re-makes the profile under a NEW id, and the picture
-       lives in storage at <old id>/avatar.jpg — so fetch the
-       old profile's picture down BEFORE the reclaim, and put
-       it up under the new id AFTER, by the Storage API (the
-       one road the server allows; migration 102's note).
-       Best effort: a picture that can't ride never blocks
-       the reclaim itself. */
-    return apiFindByCode(code).then(function(fr){
-      if (fr && fr.status === 200 && Array.isArray(fr.data) && fr.data.length && fr.data[0].id && fr.data[0].id !== uid())
-        return fetchAvatar(fr.data[0].id);
-      return null;
-    }).catch(function(){ return null; }).then(function(u){
-      savedPic = u;
-      return rpc("ddchat_reclaim", { p_code: code, p_word: "" });
-    });
-  }).then(function(res){
-    if (rpcMissing(res)) { msg.textContent = "Getting your chat back is being switched on — try again in a bit."; return null; }
+    return pkReclaim();
+  }).then(function(out){
+    var res = out && out.res;
+    if (!res) { msg.textContent = "This phone couldn't work its key — nothing was changed."; return null; }
+    if (rpcMissing(res)) { msg.textContent = "The phone-key book isn't switched on yet — nothing was changed. This phone still opens your chat the way it did."; return null; }
     if (!(res.status >= 200 && res.status < 300)) throw new Error("net");
-    if (res.data === "ok") reclaimed = true;
-    if (res.data === "ok" || res.data === "already-you") return apiMyProfile();
-    $("reclaimGo").disabled = false;
-    if (res.data === "not-found") msg.textContent = "That code was not found. Check the letters and try again.";
-    else msg.textContent = "That did not go. Check the internet and try again.";
+    var d = "" + res.data;
+    if (d.indexOf("ok:") === 0) return pkLoadProfile(d.slice(3));
+    if (d === "already-you") return pkLoadProfile(null);
+    $("phoneKeyGo").disabled = false;
+    if (d === "locked") msg.textContent = "Too many tries — wait a bit, then try again.";
+    else msg.textContent = "This phone's key didn't check out — nothing was changed. If this is a new phone, use the new-phone road below.";
     return null;
-  }).then(function(res){
-    $("reclaimGo").disabled = false;
-    if (!res) return;
-    if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
-      LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
-      if (reclaimed && savedPic) {
-        fetch(savedPic).then(function(r){ return r.blob(); }).then(function(b){
-          return storageUpload(uid() + "/avatar.jpg", b, "image/jpeg", true);
-        }).then(function(){ avatarSave(uid(), savedPic); renderProfile(); }).catch(function(){});
-      }
-      msg.textContent = "";
-      webKeyForge();
-      renderProfile(); show("senses"); flushOutbox();
-    } else msg.textContent = "Your chat was found but did not load. Close the page and open it again.";
+  }).then(function(entered){
+    $("phoneKeyGo").disabled = false;
+    if (entered === true) { msg.textContent = ""; webKeyForge(); show("senses"); flushOutbox(); }
+    else if (entered === false) msg.textContent = "Your chat was found but did not load. Close the page and open it again.";
   }).catch(function(){
-    $("reclaimGo").disabled = false;
+    $("phoneKeyGo").disabled = false;
     msg.textContent = "Could not reach the server. Check the internet and try again.";
   });
 });
-
+/* ---------- pairing: this phone asks, the old phone lets it in ---------- */
+var pairPollTimer = null;
+$("pairMake").addEventListener("click", function(){
+  buzz();
+  var msg = $("pairMsg");
+  msg.textContent = "Making your code…";
+  $("pairMake").disabled = true;
+  var ensure = access() ? Promise.resolve(true) : signInAnonymously();
+  ensure.then(function(ok){
+    if (!ok) throw new Error("net");
+    var secret = pkSecret();
+    return pkHash(secret).then(function(h){
+      if (!h) throw new Error("nokey");
+      var abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", buf = new Uint32Array(6), code = "";
+      crypto.getRandomValues(buf);
+      for (var i = 0; i < 6; i++) code += abc[buf[i] % abc.length];
+      return rpc("ddchat_pair_begin", { p_pair: code, p_key: h }).then(function(res){ return { res: res, code: code }; });
+    });
+  }).then(function(out){
+    $("pairMake").disabled = false;
+    var res = out.res;
+    if (rpcMissing(res)) { msg.textContent = "The new-phone road isn't switched on yet — nothing was changed."; return; }
+    if (!(res.status >= 200 && res.status < 300) || res.data !== "ok") { msg.textContent = "That did not go. Check the internet and try again."; return; }
+    msg.textContent = "";
+    $("pairShow").style.display = "";
+    $("pairCodeBig").textContent = out.code;
+    $("pairWait").textContent = "Waiting for your old phone's tap… (this code dies in 10 minutes)";
+    var tries = 0;
+    if (pairPollTimer) clearInterval(pairPollTimer);
+    pairPollTimer = setInterval(function(){
+      tries++;
+      rpc("ddchat_pair_poll", {}).then(function(pr){
+        if (!(pr && pr.status >= 200 && pr.status < 300)) return;
+        var d = "" + pr.data;
+        if (d.indexOf("approved:") === 0) {
+          clearInterval(pairPollTimer); pairPollTimer = null;
+          $("pairWait").textContent = "Your old phone said yes — bringing your chat here…";
+          pkLoadProfile(d.slice(9)).then(function(entered){
+            if (entered) { webKeyForge(); show("senses"); flushOutbox(); }
+            else $("pairWait").textContent = "Your chat was let in but did not load. Close the page and open it again.";
+          });
+        } else if (d === "expired" || tries > 140) {
+          clearInterval(pairPollTimer); pairPollTimer = null;
+          $("pairWait").textContent = "That code died. Tap MAKE A CODE again for a fresh one.";
+        }
+      }).catch(function(){});
+    }, 4000);
+  }).catch(function(){
+    $("pairMake").disabled = false;
+    msg.textContent = "Could not reach the server. Check the internet and try again.";
+  });
+});
+/* ---------- pairing: the OLD phone approves (MY PROFILE card) ---------- */
+var paGo = $("pairApproveGo");
+if (paGo) paGo.addEventListener("click", function(){
+  buzz();
+  var code = ($("pairApproveCode").value || "").trim().toUpperCase(), msg = $("pairApproveMsg");
+  if (!code) { msg.textContent = "Type the code the new phone shows."; return; }
+  msg.textContent = "Letting the new phone in…";
+  paGo.disabled = true;
+  rpc("ddchat_pair_approve", { p_pair: code }).then(function(res){
+    paGo.disabled = false;
+    if (rpcMissing(res)) { msg.textContent = "The new-phone road isn't switched on yet — nothing was changed."; return; }
+    if (!(res.status >= 200 && res.status < 300)) { msg.textContent = "That did not go. Check the internet and try again."; return; }
+    var d = "" + res.data;
+    if (d === "ok") {
+      msg.textContent = "Done — your chat now lives on the new phone. This phone can bring it back any time with its own key.";
+      $("pairApproveCode").value = "";
+    }
+    else if (d === "locked") msg.textContent = "Too many tries — wait a bit, then try again.";
+    else if (d === "no-profile") msg.textContent = "This phone isn't in DD Chat yet — open your chat first, then let the new phone in.";
+    else msg.textContent = "That code didn't check out. Codes die in 10 minutes — make a fresh one on the new phone and try again.";
+  }).catch(function(){
+    paGo.disabled = false;
+    msg.textContent = "Could not reach the server. Check the internet and try again.";
+  });
+});
+paintPhoneKey();
 /* ---------- the WEB TETHER (v7.14.0, slot 96; migration 098) ----------
    The web door's twin of the app's tether: a passkey forged
    on this phone (a WebAuthn platform credential) is the key
@@ -5694,7 +5847,7 @@ function startWithName(){
         });
         if (exact.length) {
           window.__ddNameWarned = name;
-          msg.textContent = "That name is already in DD Chat. If it's you — say, your app on this same phone — tap I'VE BEEN HERE BEFORE up top and put your code in: that brings YOUR chat here, people and all. New here with the same name? Tap GO once more to make a fresh one.";
+          msg.textContent = "That name is already in DD Chat. If it's you — say, your app on this same phone — tap I'VE BEEN HERE BEFORE up top: this phone's key brings YOUR chat here, people and all. New phone? Your old phone can let this one in from that same card. New here with the same name? Tap GO once more to make a fresh one.";
           return { ok: false, warned: true };
         }
         window.__ddBridgeMadeNew = true;
@@ -5749,58 +5902,58 @@ function restorePlace(){
   }
   show("home"); loadPeople();
 }
-/* ---------- ONE CHAT, EVERY WINDOW (Dec 29, 2026) ----------
+/* ---------- ONE CHAT, EVERY WINDOW (Dec 29, 2026;
+   key road Jan 1, 2027) ----------
    The app and the website are this same page on the same
    server book — but each window (app shell, phone browser)
-   keeps its own session in its own storage, and a reclaim
-   moves the profile to the window that asked. The window
-   left behind still holds the same code, and the code is
-   the key: if this window holds a code but its own profile
-   row is gone (it moved to the other window), boot brings
-   it back here by itself — same code, same people, same
-   threads, moved whole by the same reclaim road, picture
-   ferried the same way. A healthy window (its profile is
-   found) never triggers this, and nobody is signed out. */
+   keeps its own session in its own storage. It used to heal
+   by the share code; that made the code a key, and the code
+   is printed on profiles and sent in texts. Since the
+   Jan 1, 2027 lockdown (migration 115) the heal rides the
+   PHONE KEY: if this window holds a key but its own profile
+   row is gone (the chat moved to the other window), boot
+   presents the key and the chat comes back here whole —
+   same people, same threads, picture ferried the same way.
+   A healthy window (its profile is found) never triggers
+   this, and nobody is signed out. A window holding only a
+   code from before the lockdown can no longer heal by it —
+   codes add people now; they open nothing. */
 var ddHealTried = false;
-function ddHealByCode(done){
+function ddHealByKey(done){
   if (ddHealTried) { done(false); return; }
   ddHealTried = true;
-  var code = myCode();
-  if (!code || !uid()) { done(false); return; }
-  apiFindByCode(code).then(function(fr){
-    if (!(fr && fr.status === 200 && Array.isArray(fr.data) && fr.data.length && fr.data[0].id && fr.data[0].id !== uid())) { done(false); return null; }
-    var oldId = fr.data[0].id;
-    return fetchAvatar(oldId).catch(function(){ return null; }).then(function(u){
-      return rpc("ddchat_reclaim", { p_code: code, p_word: "" }).then(function(res){
-        if (!(res && res.status >= 200 && res.status < 300) || !(res.data === "ok" || res.data === "already-you")) { done(false); return; }
-        apiMyProfile().then(function(mr){
-          if (mr && mr.status === 200 && Array.isArray(mr.data) && mr.data.length) {
-            LS.set("name", mr.data[0].display_name); LS.set("code", mr.data[0].share_code);
-            if (res.data === "ok" && u) {
-              fetch(u).then(function(r){ return r.blob(); }).then(function(b){
-                return storageUpload(uid() + "/avatar.jpg", b, "image/jpeg", true);
-              }).then(function(){ avatarSave(uid(), u); renderProfile(); }).catch(function(){});
-            }
-            renderProfile(); restorePlace(); flushOutbox(); ddPushSync();
-            done(true);
-          } else done(false);
-        }).catch(function(){ done(false); });
+  if (!pkHas() || !uid()) { done(false); return; }
+  pkReclaim().then(function(out){
+    var res = out && out.res;
+    if (!res || !(res.status >= 200 && res.status < 300)) { done(false); return; }
+    var d = "" + res.data;
+    if (d.indexOf("ok:") === 0) {
+      pkLoadProfile(d.slice(3)).then(function(en){
+        if (en) { restorePlace(); flushOutbox(); ddPushSync(); }
+        done(!!en);
       });
-    });
+    } else if (d === "already-you") {
+      pkLoadProfile(null).then(function(en){
+        if (en) { restorePlace(); flushOutbox(); ddPushSync(); }
+        done(!!en);
+      });
+    } else done(false);
   }).catch(function(){ done(false); });
 }
 function boot(){
   buildPhrases(); applyDriving(); applyNotify(); applyPersonal(); renderProfile(); paintPush();
+  paintPhoneKey();
   if (access() && uid() && myName()) {
     restorePlace(); flushOutbox(); ddPushSync();
     apiMyProfile().then(function(res){
       if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
         LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code); renderProfile();
+        pkBind();
       } else if (res.status === 401) {
         LS.del("access"); LS.del("refresh"); LS.del("uid"); LS.del("name"); LS.del("code");
-        signInAnonymously().then(function(){ show("name"); });
-      } else if (myCode()) {
-        ddHealByCode(function(){});
+        signInAnonymously().then(function(){ paintPhoneKey(); show("name"); });
+      } else if (pkHas()) {
+        ddHealByKey(function(){});
       }
     }).catch(function(){});
     return;
@@ -5810,13 +5963,14 @@ function boot(){
       if (res.status === 200 && Array.isArray(res.data) && res.data.length) {
         LS.set("name", res.data[0].display_name); LS.set("code", res.data[0].share_code);
         renderProfile(); restorePlace(); flushOutbox(); ddPushSync();
-      } else if (myCode()) {
-        ddHealByCode(function(ok){ if (!ok) show("name"); });
-      } else show("name");
-    }).catch(function(){ show("name"); });
+        pkBind();
+      } else if (pkHas()) {
+        ddHealByKey(function(ok){ if (!ok) { paintPhoneKey(); show("name"); } });
+      } else { paintPhoneKey(); show("name"); }
+    }).catch(function(){ paintPhoneKey(); show("name"); });
     return;
   }
-  signInAnonymously().then(function(){ show("name"); });
+  signInAnonymously().then(function(){ paintPhoneKey(); show("name"); });
 }
 document.addEventListener("visibilitychange", function(){
   if (!document.hidden && uid() && myName()) {
