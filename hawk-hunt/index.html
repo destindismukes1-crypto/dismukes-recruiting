@@ -100,7 +100,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DD Go Job — Walk the Real World, Find DD's Hawks | Dismukes Recruiting</title>
-<meta name="description" content="DD Go Job is Dismukes Recruiting's walking game on DD Earth: you hunt through your camera, following the blue line to Hawks from Destin's own Hawk family hiding at real public places near you — and so do the DD Dog, Wild DD, treasures and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost. Free, walking only, your location never leaves your phone.">
+<meta name="description" content="DD Go Job is Dismukes Recruiting's walking game on DD Earth: you hunt through your camera, following the blue dots printed in the ground to Hawks from Destin's own Hawk family hiding at real public places near you — and so do the DD Dog, Wild DD, treasures and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost. Free, walking only, your location never leaves your phone.">
 <meta property="og:title" content="DD Go Job — Walk the Real World, Find DD's Hawks">
 <meta property="og:description" content="Our walking game: DD's Hawks hide at real places near you — plus the Dog, Wild DD, treasures and doors. Walk, listen for DD's voice, and build your Roost. On DD Earth, by Dismukes Recruiting.">
 <meta property="og:url" content="https://dismukesrecruiting.com/hawk-hunt/">
@@ -154,6 +154,34 @@
   #worldView.cam-on .leaflet-control-attribution a { color:#333; }
   #pathSvg { position:absolute; left:0; right:0; bottom:0; height:54%; width:100%; display:none; z-index:780; pointer-events:none; }
   #pathSvg.on { display:block; }
+  /* ---- world richness (elevation pass, Jan 1, 2027): the camera
+     view gets a GROUND — a textured sheet in the same ground band
+     the dot prints ride (bottom 54%), so the feed reads as a real
+     place with dirt under the cast instead of an empty field. It
+     takes the SAME tilt translate as the dot sheet in worldPlace:
+     one ground plane, obeying the camera. Static gradients only
+     (painted once, moved by transform) — no per-frame paint cost.
+     Hidden on the map: there the map IS the ground. ---- */
+  #groundPlane { position:absolute; left:-14%; right:-14%; bottom:0; height:54%; z-index:770; pointer-events:none; display:none;
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(0,0,0,0) 55%, rgba(0,0,0,.38) 100%),
+      radial-gradient(rgba(255,255,255,.05) 1px, rgba(0,0,0,0) 1.6px),
+      radial-gradient(rgba(0,0,0,.16) 1.4px, rgba(0,0,0,0) 2.2px),
+      repeating-linear-gradient(93deg, rgba(0,0,0,.10) 0 3px, rgba(0,0,0,0) 3px 11px),
+      repeating-linear-gradient(178deg, rgba(255,255,255,.028) 0 2px, rgba(0,0,0,0) 2px 9px),
+      linear-gradient(180deg, rgba(190,220,255,.14) 0%, rgba(120,140,90,.10) 12%, rgba(46,58,32,.16) 55%, rgba(16,20,10,.30) 100%);
+    background-size:auto, 26px 26px, 41px 41px, auto, auto, auto;
+    background-position:0 0, 0 0, 13px 19px, 0 0, 0 0, 0 0; }
+  #worldView.cam-on #groundPlane { display:block; }
+  #worldView.mapmode #groundPlane { display:none; }
+  /* themed-hunt dressing (elevation pass): the yard you're standing
+     in shows on the horizon — dark silhouettes seated at the top of
+     the ground band, riding the same tilt translate as the ground.
+     Only in the camera view, only when a theme is resolved. */
+  #themeDecor { position:absolute; left:0; right:0; bottom:46%; height:15%; z-index:775; pointer-events:none; display:none; opacity:.5; }
+  #themeDecor svg { display:block; width:100%; height:100%; }
+  #worldView.cam-on #themeDecor.on { display:block; }
+  #worldView.mapmode #themeDecor { display:none; }
   /* the route line (realism fix, Jan 1, 2027 — owner: the old one "looks
      like a little blue smurf"): updateGuidance now draws in TRUE pixels.
      The old 100x100 viewBox was stretched over the whole feed, so a
@@ -210,6 +238,33 @@
   #camExitBtn, #camFullBtn { position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:895; display:none; background:rgba(5,12,5,.92); color:#fff; border:2px solid #39FF14; border-radius:999px; padding:10px 20px; font-family:inherit; font-size:16px; font-weight:bold; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.65); white-space:nowrap; }
   #worldView.cam-full #camExitBtn { display:block; }
   #camFlipBtn { position:absolute; top:10px; right:10px; z-index:895; display:none; background:rgba(5,12,5,.92); color:#fff; border:2px solid #39FF14; border-radius:999px; padding:8px 12px; font-family:inherit; font-size:13.5px; font-weight:bold; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.65); white-space:nowrap; }
+  /* ---- in-game music button (LEG B, owner phone evidence Jan 1,
+     2027 ~4:33 PM: "the buttons are inside the camera game, you got
+     to exit to press play"): the full-screen camera view covers the
+     site's bottom bar, so the ride's controls come INSIDE the game.
+     Same ride, same semantics as the bottom bar's Music tab (single
+     tap play/pause, double-tap skip — it presses the very same
+     hidden ride card buttons). Only up while a song is on the ride
+     and a hunt is running. House style, bottom-right, clear of the
+     companion (bottom strip) and the catch stage (z 880). ---- */
+  #gameMusicBtn { position:absolute; right:12px; bottom:14px; z-index:870; display:none; align-items:center; gap:7px; max-width:62%; background:rgba(5,12,5,.93); color:#fff; border:2px solid #39FF14; border-radius:999px; padding:9px 14px; font-family:inherit; font-size:15px; font-weight:bold; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.65); -webkit-tap-highlight-color:transparent; }
+  #worldView.hunting #gameMusicBtn.on { display:flex; }
+  #gameMusicBtn .gmFace { color:#39FF14; font-size:16px; line-height:1; }
+  #gameMusicBtn.held .gmFace { color:#FF6A00; }
+  #gameMusicBtn .gmName { font-size:12.5px; font-weight:normal; color:#cfe8cf; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:130px; }
+  #worldView.mapmode #gameMusicBtn { bottom:76px; }
+  /* the hunt's theme chip: which yard this hunt is dressed as, and a
+     tap cycles the override (AUTO → SHIPYARD → REFINERY → PLANT).
+     It never gates PLAY — it rides inside the hunt like FLIP. */
+  #themeChip { position:absolute; left:10px; top:162px; z-index:855; display:none; background:rgba(5,12,5,.92); color:#FFD21F; border:2px solid #FFD21F; border-radius:999px; padding:7px 12px; font-family:inherit; font-size:13px; font-weight:bold; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.65); -webkit-tap-highlight-color:transparent; }
+  #worldView.hunting #themeChip { display:block; }
+  #worldView.mapmode #themeChip { top:110px; }
+  #worldView:not(.cam-on) #themeChip { top:110px; }
+  /* theme picker on the start card — pick before you hunt, or leave
+     AUTO and the ground you're standing on decides (see detectTheme) */
+  .themeRow { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 2px; }
+  .themeRow .tchip { background:#0a0f0a; color:#cfe8cf; border:2px solid #1f7a2e; border-radius:999px; padding:9px 14px; font-family:inherit; font-size:14.5px; font-weight:bold; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .themeRow .tchip.sel { border-color:#FFD21F; color:#FFD21F; background:rgba(60,48,4,.55); }
   #worldView.cam-full.hunting #camFlipBtn { display:block; }
   /* ---- realism (Jan 1, 2027): in the full camera the cast stands IN
      the world with you — Cowboy DD at TRUE person height ("he stands
@@ -260,10 +315,36 @@
      walks, buddy-dog-sit.webp (sitting, waiting) at rest; the
      .walking class on #ddCompanion swaps them. */
   #buddyDogImg { width:104px; display:block; flex:0 0 auto; position:relative; z-index:2; filter:drop-shadow(0 3px 5px rgba(0,0,0,.55)); }
+  /* his own ground shadow in EVERY camera seat (elevation pass):
+     before, only the cam-full seat had the ::after ellipse — in the
+     framed camera seat he floated on a drop-shadow alone. */
+  #buddyDogImg::after { content:""; position:absolute; left:50%; bottom:-5px; transform:translateX(-50%); width:118%; height:20px; z-index:-1; pointer-events:none; background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 68%); }
+  #landingStage #buddyDogImg::after { display:none; }
   #buddyDogImg img { display:none; width:100%; height:auto; }
   #buddyDogImg img.dogS { display:block; }
   #ddCompanion.walking #buddyDogImg img.dogS { display:none; }
   #ddCompanion.walking #buddyDogImg img.dogW { display:block; }
+  /* ---- rear-view dog (LEG 1, elevation pass): in the camera hunt
+     the player walks BEHIND the dog, so he wears the rear-view
+     clips — buddy-dog-walk-rear.webp / buddy-dog-sit-rear.webp,
+     generated from the game's own dog (same fox-red Lab, orange
+     collar with the black buckle, read from behind) and keyed like
+     the rest of the cast. The rear canvases are tall-narrow at the
+     SAME pixel height as the side clips, so the seat narrows by
+     the canvas ratio (walk 128/448, sit 208/420) and his rendered
+     height — his size on the ground — does not change. The
+     .dogrear class is worn only in the back-camera hunt (never the
+     landing, the map seat, or selfie, where the side clips stay). */
+  #buddyDogImg img.dogWR, #buddyDogImg img.dogSR { display:none; }
+  #worldView.dogrear #buddyDogImg img.dogW, #worldView.dogrear #buddyDogImg img.dogS { display:none; }
+  #worldView.dogrear #buddyDogImg img.dogSR { display:block; }
+  #worldView.dogrear #ddCompanion.walking #buddyDogImg img.dogSR { display:none; }
+  #worldView.dogrear #ddCompanion.walking #buddyDogImg img.dogWR { display:block; }
+  #worldView.dogrear #buddyDogImg { width:51px; }
+  #worldView.dogrear #ddCompanion.walking #buddyDogImg { width:30px; }
+  @media (max-width:560px){ #worldView.dogrear #buddyDogImg{width:44px;} #worldView.dogrear #ddCompanion.walking #buddyDogImg{width:25px;} }
+  #worldView.dogrear.cam-full #buddyDogImg { width:8.4vh; width:8.4dvh; }
+  #worldView.dogrear.cam-full #ddCompanion.walking #buddyDogImg { width:4.9vh; width:4.9dvh; }
   /* Cowboy DD is a living clip now, not a frozen still (owner,
      Jan 1, 2027: "he fucking talks and moves around and shit") —
      his seat holds two animated clips cut from his own photo: an
@@ -276,13 +357,13 @@
   #ddFigImg img.figA { display:block; }
   #ddCompanion.talking #ddFigImg img.figA { display:none; }
   #ddCompanion.talking #ddFigImg img.figT { display:block; }
-  #ddCompanion .ddfig { position:relative; z-index:1; animation:hhIdle 3.2s ease-in-out infinite; transform-origin:50% 100%; }
+  #ddCompanion .ddfig { position:relative; z-index:1; animation:hhIdle 4.6s ease-in-out infinite; transform-origin:50% 100%; }
   #ddBubble { position:relative; z-index:1; }
   /* the ground shadow the pair stands on — they sit IN the scene */
   #castShadow { position:absolute; left:0; bottom:-3px; width:250px; height:20px; z-index:0; pointer-events:none; background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 68%); }
   #landingStage #buddyDogImg { width:86px; }
   #landingStage #castShadow { width:205px; }
-  @keyframes hhIdle { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-1.5px); } }
+  @keyframes hhIdle { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-1px); } }
   #ddCompanion.walking .ddfig { animation:hhStride .44s ease-in-out infinite; }
   @keyframes hhStride { 0%,100% { transform:translateY(0) rotate(-1.2deg); } 50% { transform:translateY(-4px) rotate(1.2deg); } }
   /* (the cartoon dog's leg/tail rules went with the cartoon) */
@@ -302,17 +383,17 @@
      flight clip (buddy-hawk-soar.webp, animated WebP in the img
      seat) — real wing work now, so the old soaring bob is gone;
      the container still flies the paths. */
-  #hawkGuide { position:absolute; top:60px; left:0; width:128px; z-index:815; display:none; pointer-events:none; filter:drop-shadow(0 3px 6px rgba(0,0,0,.55)); }
+  #hawkGuide { position:absolute; top:60px; left:0; width:128px; z-index:815; display:none; pointer-events:none; filter:drop-shadow(0 3px 6px rgba(0,0,0,.55)); transition:opacity .24s ease; }
   #hawkGuide img { display:block; width:100%; height:auto; }
   #worldView.cam-on #hawkGuide.on { display:block; }
   /* flight routines (owner, Jan 1, 2027 ~2:48 PM): the hawk never
      flies one track — a rotation of routines, one class each, swapped
      by the sky engine in the script; --hd is that run's own pace. */
-  #hawkGuide.rt-cross { animation:hhCross var(--hd,9s) linear infinite; }
-  #hawkGuide.rt-soar { animation:hhSoar var(--hd,13s) ease-in-out infinite; }
-  #hawkGuide.rt-circle { left:50%; margin-left:-64px; animation:hhLoop var(--hd,10s) linear infinite; }
-  #hawkGuide.rt-trees { animation:hhTrees var(--hd,12s) ease-in-out infinite; }
-  #hawkGuide.rt-climb { animation:hhClimb var(--hd,12s) ease-in-out infinite; }
+  #hawkGuide.rt-cross { animation:hhCross var(--hd,9s) linear infinite; animation-delay:var(--hdel,0s); }
+  #hawkGuide.rt-soar { animation:hhSoar var(--hd,13s) ease-in-out infinite; animation-delay:var(--hdel,0s); }
+  #hawkGuide.rt-circle { left:50%; margin-left:-64px; animation:hhLoop var(--hd,10s) linear infinite; animation-delay:var(--hdel,0s); }
+  #hawkGuide.rt-trees { animation:hhTrees var(--hd,12s) ease-in-out infinite; animation-delay:var(--hdel,0s); }
+  #hawkGuide.rt-climb { animation:hhClimb var(--hd,12s) ease-in-out infinite; animation-delay:var(--hdel,0s); }
   #hawkGuide.rev { animation-direction:reverse; }
   #hawkGuide.rev .hawkin { transform:scaleX(-1); }
   @keyframes hhBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-7px); } }
@@ -320,7 +401,7 @@
   @keyframes hhSoar { 0% { transform:translate(-140px,6px); } 25% { transform:translate(22vw,-16px); } 50% { transform:translate(52vw,4px); } 75% { transform:translate(78vw,-10px); } 100% { transform:translate(100vw,2px); } }
   @keyframes hhLoop { 0% { transform:translate(0,-18px); } 25% { transform:translate(52px,0); } 50% { transform:translate(0,16px); } 75% { transform:translate(-52px,0); } 100% { transform:translate(0,-18px); } }
   @keyframes hhTrees { 0% { transform:translate(-140px,2px) scale(1); } 42% { transform:translate(58vw,-8px) scale(.68); } 58% { transform:translate(63vw,-5px) scale(.66); } 100% { transform:translate(-140px,2px) scale(1); } }
-  @keyframes hhClimb { 0% { transform:translate(6vw,16px); } 50% { transform:translate(44vw,-22px); } 100% { transform:translate(88vw,0); } }
+  @keyframes hhClimb { 0% { transform:translate(6vw,16px) scale(.97); } 50% { transform:translate(44vw,-22px) scale(.86); } 100% { transform:translate(88vw,0) scale(.8); } }
   @media (max-width:560px){ #buddyDogImg{width:88px;} #hawkGuide{width:104px;} #hawkGuide.rt-circle{margin-left:-52px;} }
   /* the parrot (owner, Jan 1, 2027): the fourth member of the cast —
      a real scarlet macaw flying WITH you in the camera, lower and
@@ -343,7 +424,8 @@
   #worldView.mapmode #hawkGuide { top:148px; }
   #worldView.mapmode #parrotGuide { top:196px; }
   #worldView.mapmode #ddBubble { margin-bottom:64px; }
-  #parrotGuide img { display:block; width:100%; height:auto; animation:hhBobSoft 2.2s ease-in-out infinite; }
+  #parrotGuide img { display:block; width:100%; height:auto; animation:hhBobSoft 2.2s ease-in-out infinite; transition:opacity .13s ease; }
+  #parrotGuide img.swapfade { opacity:0; }
   @keyframes hhBobSoft { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2.5px); } }
   #parrotGuide.left { right:auto; left:10px; transform:scaleX(-1); }
   #parrotGuide.excited img { animation-duration:.45s; }
@@ -357,17 +439,49 @@
   #parrotGuide.left.scout-a { animation-name:pScoutAL; }
   #parrotGuide.left.scout-b { animation-name:pScoutBL; }
   #parrotGuide.left.scout-c { animation-name:pScoutCL; }
-  @keyframes pScoutA { 0%,100% { translate:0 0; } 35% { translate:-34vw -52px; } 65% { translate:-52vw -6px; } }
-  @keyframes pScoutB { 0%,100% { translate:0 0; } 40% { translate:-58vw 44px; } 70% { translate:-30vw 62px; } }
-  @keyframes pScoutC { 0%,100% { translate:0 0; } 25% { translate:-20vw -64px; } 50% { translate:-44vw -30px; } 75% { translate:-24vw 8px; } }
-  @keyframes pScoutAL { 0%,100% { translate:0 0; } 35% { translate:34vw -52px; } 65% { translate:52vw -6px; } }
-  @keyframes pScoutBL { 0%,100% { translate:0 0; } 40% { translate:58vw 44px; } 70% { translate:30vw 62px; } }
-  @keyframes pScoutCL { 0%,100% { translate:0 0; } 25% { translate:20vw -64px; } 50% { translate:44vw -30px; } 75% { translate:24vw 8px; } }
+  @keyframes pScoutA { 0%,100% { translate:0 0; scale:1; } 35% { translate:-34vw -52px; scale:.95; } 65% { translate:-52vw -6px; scale:.87; } }
+  @keyframes pScoutB { 0%,100% { translate:0 0; scale:1; } 40% { translate:-58vw 44px; scale:.9; } 70% { translate:-30vw 62px; scale:.93; } }
+  @keyframes pScoutC { 0%,100% { translate:0 0; scale:1; } 25% { translate:-20vw -64px; scale:.94; } 50% { translate:-44vw -30px; scale:.87; } 75% { translate:-24vw 8px; scale:.96; } }
+  @keyframes pScoutAL { 0%,100% { translate:0 0; scale:1; } 35% { translate:34vw -52px; scale:.95; } 65% { translate:52vw -6px; scale:.87; } }
+  @keyframes pScoutBL { 0%,100% { translate:0 0; scale:1; } 40% { translate:58vw 44px; scale:.9; } 70% { translate:30vw 62px; scale:.93; } }
+  @keyframes pScoutCL { 0%,100% { translate:0 0; scale:1; } 25% { translate:20vw -64px; scale:.94; } 50% { translate:44vw -30px; scale:.87; } 75% { translate:24vw 8px; scale:.96; } }
   #parrotGuide.report img { animation-duration:.5s; }
   /* selfie shoulder (owner, Jan 1, 2027 ~2:50 PM): in the flipped
      camera the parrot sits ON YOUR SHOULDER, low and close. */
   #worldView.selfie #parrotGuide { top:auto; bottom:20%; right:14px; left:auto; width:126px; transform:none; }
   #worldView.selfie #parrotGuide.left { right:14px; left:auto; transform:none; }
+  /* ---- selfie composition (LEG A, owner phone evidence Jan 1, 2027
+     ~4:33 PM: "when you turn the camera to the front… DD is there
+     and the dog, and he ain't just at person height"): the flipped
+     camera kept the BACK-camera scale — a 52dvh figure reads small
+     and low in a selfie frame, where your own face fills the top.
+     In selfie the pair takes selfie seats: DD stands a full
+     standing-man height for the front frame (66dvh, feet on the
+     bottom edge, his eye line up where a standing person's eyes
+     sit beside you), his bubble rides up with him, the shared
+     ground shadow widens to his new stance, and the dog stays LOW
+     at the feet — same bottom-edge seat, a touch smaller, never
+     floating up in the selfie frame. worldPlace holds these seats
+     in selfie (the back-camera projection does not run facing the
+     player — see the guard there). ---- */
+  /* ---- DD IS THE OPENER (owner design change, Jan 1, 2027
+     ~4:45 PM): Cowboy DD no longer holds a permanent seat in the
+     hunt. He POPS UP at hunt start — left, eye height — talks the
+     welcome, then goes away for the rest of the hunt. The dog
+     stays the whole hunt; the parrot and the hawk are the
+     companions. So outside the opener window, DD's figure, his
+     bubble and his ground shadow are simply not in the hunt. The
+     landing (pre-hunt) keeps him — that's the game's front door,
+     not the hunt. His pop lands with a quick scale-in, and he
+     fades out clean when his minute is done. ---- */
+  #worldView.hunting:not(.opener) #ddFigImg, #worldView.hunting:not(.opener) #ddBubble, #worldView.hunting:not(.opener) #castShadow { display:none; }
+  #worldView.opener #ddFigImg { animation:ddPopIn .45s ease-out 1; }
+  @keyframes ddPopIn { 0% { scale:.55; opacity:0; } 100% { scale:1; opacity:1; } }
+  #worldView.opener-bye #ddFigImg, #worldView.opener-bye #ddBubble, #worldView.opener-bye #castShadow { opacity:0; transition:opacity .65s ease; }
+  #worldView.selfie #ddCompanion .ddfig { height:66vh; height:66dvh; }
+  #worldView.selfie #ddBubble { bottom:calc(66vh + 12px); bottom:calc(66dvh + 12px); }
+  #worldView.selfie #castShadow { width:36vh; width:36dvh; }
+  #worldView.selfie #buddyDogImg { width:15vh; width:15dvh; }
   @media (max-width:560px){ #worldView.selfie #parrotGuide{ width:110px; } }
   @media (max-width:560px){ #parrotGuide{width:80px; top:138px;} }
   #partyRow { position:absolute; left:6px; top:6px; z-index:845; display:flex; flex-direction:column; gap:6px; }
@@ -401,6 +515,16 @@
   #ringBox { position:absolute; left:50%; top:38%; width:240px; height:240px; transform:translate(-50%,-50%); display:none; pointer-events:none; }
   #ringTarget { position:absolute; left:50%; top:50%; width:96px; height:96px; margin:-48px 0 0 -48px; border:4px solid rgba(255,210,31,.95); border-radius:50%; box-shadow:0 0 14px rgba(255,210,31,.5); }
   #ringMove { position:absolute; left:50%; top:50%; border:4px solid #fff; border-radius:50%; transform:translate(-50%,-50%); width:240px; height:240px; }
+  /* ---- catch celebration (elevation pass): the find is CHEERED
+     inside the camera view before the stage closes — the guide hawk
+     swoops down on the find and the catch art answers with a happy
+     pulse. Transform/opacity only, ~1s, then the stage closes as
+     before. ---- */
+  #swoopHawk { position:absolute; width:120px; z-index:885; pointer-events:none; display:none; filter:drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+  #swoopHawk.go { display:block; animation:hhSwoop 1s ease-in-out 1; }
+  @keyframes hhSwoop { 0% { left:78%; top:4%; transform:scale(.7) rotate(14deg); opacity:0; } 18% { opacity:1; } 52% { left:44%; top:34%; transform:scale(1.12) rotate(-4deg); opacity:1; } 78% { left:16%; top:10%; transform:scale(.92) rotate(-12deg); opacity:1; } 100% { left:-8%; top:2%; transform:scale(.8) rotate(-16deg); opacity:0; } }
+  #catchStage.party #catchHawk { animation:hhCheer .95s ease-in-out 1; }
+  @keyframes hhCheer { 0% { transform:translateX(-50%) scale(1); } 30% { transform:translateX(-50%) scale(1.14) translateY(-8px); } 55% { transform:translateX(-50%) scale(1.05); } 80% { transform:translateX(-50%) scale(1.1) translateY(-4px); } 100% { transform:translateX(-50%) scale(1); } }
   #catchDD { position:absolute; left:8px; bottom:8px; width:84px; pointer-events:none; }
   #catchDD img { width:100%; display:block; filter:drop-shadow(0 4px 8px rgba(0,0,0,.7)); }
   @keyframes hhSway { from { transform:translateX(-54%) translateY(0); } to { transform:translateX(-46%) translateY(-10px); } }
@@ -478,6 +602,8 @@
         <div id="huntmap"></div>
         <button type="button" id="followBtn">🎯 FOLLOW ME</button>
       </div>
+      <div id="groundPlane" aria-hidden="true"></div>
+      <div id="themeDecor" aria-hidden="true"></div>
       <svg id="pathSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g id="pathDots"></g></svg>
       <div id="hawkGuide" aria-hidden="true"><div class="hawkin"><img id="hawkImg" src="/assets/site/buddy-hawk-soar.webp" alt=""></div></div>
       <div id="parrotGuide" aria-hidden="true"><img id="parrotImg" src="/assets/site/buddy-parrot-flight.webp" alt=""></div>
@@ -485,10 +611,13 @@
       <button type="button" id="camFullBtn">⛶ FULL SCREEN CAMERA</button>
       <button type="button" id="camExitBtn">✖ EXIT CAMERA</button>
       <button type="button" id="camFlipBtn">🔄 FLIP</button>
+      <button type="button" id="themeChip" aria-label="Hunt theme">🎯 THEME: AUTO</button>
+      <button type="button" id="gameMusicBtn" aria-label="Music"><span aria-hidden="true">🎵</span><span class="gmFace">▶</span><span class="gmName"></span></button>
       <div id="partyRow"></div>
-      <div id="ddCompanion"><div id="castShadow"></div><span id="ddFigImg" class="ddfig"><img class="figA" src="/assets/site/buddy-dd-idle.webp" alt="DD"><img class="figT" src="/assets/site/buddy-dd-talk.webp" alt=""></span><span id="buddyDogImg"><img class="dogW" src="/assets/site/buddy-dog-walk.webp" alt=""><img class="dogS" src="/assets/site/buddy-dog-sit.webp" alt="The DD Dog"></span><div id="ddBubble">Let's hunt.</div></div>
+      <div id="ddCompanion"><div id="castShadow"></div><span id="ddFigImg" class="ddfig"><img class="figA" src="/assets/site/buddy-dd-idle.webp" alt="DD"><img class="figT" src="/assets/site/buddy-dd-talk.webp" alt=""></span><span id="buddyDogImg"><img class="dogW" src="/assets/site/buddy-dog-walk.webp" alt=""><img class="dogS" src="/assets/site/buddy-dog-sit.webp" alt="The DD Dog"><img class="dogWR" src="/assets/site/buddy-dog-walk-rear.webp" alt=""><img class="dogSR" src="/assets/site/buddy-dog-sit-rear.webp" alt=""></span><div id="ddBubble">Let's hunt.</div></div>
       <div id="camNote" style="display:none"></div>
       <div id="catchStage">
+        <img id="swoopHawk" src="/assets/site/buddy-hawk-soar.webp" alt="" aria-hidden="true">
         <div id="catchHawk"><img id="catchArt" src="/assets/site/hub/hawk.jpg" alt="A Hawk"></div>
         <div id="catchGlyph"></div>
         <div id="ringBox"><div id="ringTarget"></div><div id="ringMove"></div></div>
@@ -513,7 +642,14 @@
 
   <div class="card">
     <h2>🥾 Start the hunt</h2>
-    <p>The camera opens first — <strong>you hunt through your camera</strong>. Tap START, allow location, and walk: the world in front of you is the game screen, the blue line on the ground points your way, DD rides with you, and the little map in the corner keeps the wide view.</p>
+    <p>The camera opens first — <strong>you hunt through your camera</strong>. Tap START, allow location, and walk: the world in front of you is the game screen, the blue dots printed in the ground point your way, Cowboy DD pops up to open the hunt and welcome you in — then the dog walks with you, the parrot scouts, and the hawk rides the sky. The little map in the corner keeps the wide view.</p>
+    <p style="margin-bottom:2px"><strong>🎯 Hunt theme</strong> — leave it on AUTO and the yard you're standing in dresses the hunt (shipyard cranes, refinery towers, plant tanks — read off the real map around you), or call your own:</p>
+    <div class="themeRow" id="themeRow">
+      <button type="button" class="tchip" data-theme="auto">🎯 AUTO</button>
+      <button type="button" class="tchip" data-theme="shipyard">🚢 SHIPYARD</button>
+      <button type="button" class="tchip" data-theme="refinery">🛢️ REFINERY</button>
+      <button type="button" class="tchip" data-theme="plant">🏭 PLANT</button>
+    </div>
     <button type="button" class="bigbtn" id="startBtn">🦅 START THE HUNT</button>
     <div class="btnrow">
       <button type="button" class="bigbtn outline" id="soundBtn">🔊 SOUND: ON</button>
@@ -530,7 +666,7 @@
     <div id="lockBar"><span class="big">🚗 TOO FAST — THE HUNT IS PAUSED</span><br>You're moving at driving speed. Pull over and park — the hunt picks back up when you're on foot.</div>
   </div>
 
-  <p><strong>This is our walking game.</strong> Hawks from Destin's own Hawk family are hiding at real public places near you — parks, libraries, landmarks, the square. And they're not alone out there: the <strong>DD Dog</strong> runs wild, <strong>Wild DD</strong> himself turns up at real places, <strong>treasures of the Network</strong> — the Golden Boot and the Gold Crest — are hidden waiting, and <strong>our own doors</strong> hide near our cities, ready to open for real. Open the hunt, walk, and follow the signs. You stand on the map, DD rides right on the screen with you, and the closer you get, the stronger the sign. Reach a find and it joins your <strong>Roost</strong>, your collection, saved on your phone. Hawk Eggs hatch by the distance you walk — and your first egg hatches a Hawk that is <strong>yours alone</strong>.</p>
+  <p><strong>This is our walking game.</strong> Hawks from Destin's own Hawk family are hiding at real public places near you — parks, libraries, landmarks, the square. And they're not alone out there: the <strong>DD Dog</strong> runs wild, <strong>Wild DD</strong> himself turns up at real places, <strong>treasures of the Network</strong> — the Golden Boot and the Gold Crest — are hidden waiting, and <strong>our own doors</strong> hide near our cities, ready to open for real. Open the hunt, walk, and follow the signs. Cowboy DD himself pops up to open every hunt and talk you in — then he leaves you to it: the DD Dog walks at your feet, the parrot scouts and reports, the hawk rides the sky, and the closer you get, the stronger the sign. Reach a find and it joins your <strong>Roost</strong>, your collection, saved on your phone. Hawk Eggs hatch by the distance you walk — and your first egg hatches a Hawk that is <strong>yours alone</strong>.</p>
   <p class="note">Plain truth, up front: the hunt only runs while this page is open — close it and the hunt sleeps. Your location is used on your phone, right here, to run the game. It is never sent to Dismukes Recruiting and never stored by us. Your camera is the game screen — the camera view stays on your phone too; nothing is recorded or sent anywhere. If your camera won't open, the map becomes the game screen instead and the hunt says so, plain. Finds only hide at public places — never in roads, never on anybody's private land. Walking only: roll past a walk in a vehicle and the hunt locks until you park. Finds are moments and marks for your Roost — never money, never prizes, nothing to buy. Eyes up, ears first — DD's voice does the guiding.</p>
 
   <div class="card b">
@@ -647,7 +783,29 @@
       clip: "hunt-wilddd.mp3", weight: 5 },
     { id: "door", name: "A Door of the Network", kind: "door", glyph: "🚪", art: null,
       line: "A door of the Network, standing open.",
-      clip: "hunt-door.mp3", weight: 16, nearCityOnly: true }
+      clip: "hunt-door.mp3", weight: 16, nearCityOnly: true },
+    /* ---- themed finds (elevation pass): each belongs to ONE hunt
+       theme and only spawns when that theme is the hunt's resolved
+       theme, at features of its own kind. Glyph finds (no art) —
+       the catch stage shows the glyph big, like the Door. ---- */
+    { id: "cranehook", name: "The Crane Hook", kind: "treasure", glyph: "🏗️", art: null, theme: "shipyard",
+      line: "A shipyard treasure — the hook that lifts the hulls, left hanging for a hunter.",
+      clip: "hunt-sign.mp3", weight: 30, kinds: ["crane", "dock", "shipyard", "industrial"] },
+    { id: "hullbell", name: "The Hull Bell", kind: "treasure", glyph: "🔔", art: null, theme: "shipyard",
+      line: "The bell off a working hull — it rings for the crew that finds it.",
+      clip: "hunt-sign.mp3", weight: 22, kinds: ["dock", "shipyard"] },
+    { id: "flarecap", name: "The Flare Cap", kind: "treasure", glyph: "🔥", art: null, theme: "refinery",
+      line: "A refinery treasure — the cap off the flare stack, still warm from the burn.",
+      clip: "hunt-sign.mp3", weight: 30, kinds: ["chimney", "tank", "industrial"] },
+    { id: "valvewheel", name: "The Valve Wheel", kind: "treasure", glyph: "⚙️", art: null, theme: "refinery",
+      line: "The wheel that turns the line — a refinery hand's treasure.",
+      clip: "hunt-sign.mp3", weight: 22, kinds: ["tank", "industrial", "chimney"] },
+    { id: "scaffoldtag", name: "The Scaffold Tag", kind: "treasure", glyph: "🪜", art: null, theme: "plant",
+      line: "A plant treasure — the tag off a standing scaffold, signed and safe.",
+      clip: "hunt-sign.mp3", weight: 30, kinds: ["industrial", "tank"] },
+    { id: "unitkey", name: "The Unit Key", kind: "treasure", glyph: "🔑", art: null, theme: "plant",
+      line: "The key to the unit — a plant hand's treasure, waiting by the tanks.",
+      clip: "hunt-sign.mp3", weight: 22, kinds: ["industrial", "tank", "chimney"] }
   ];
   var FIND_BY_ID = {}; FINDS.forEach(function (f) { FIND_BY_ID[f.id] = f; });
 
@@ -716,7 +874,17 @@
   var BAD_ACCESS = { "private": 1, "no": 1, "customers": 1, "permit": 1, "destination": 1 };
   function featureKind(tags) {
     if (!tags) return null;
+    /* themed-hunt kinds (elevation pass): the yard furniture the
+       themes are read from. A dock way is water on the map, but the
+       find itself always spawns offset onto the ground around the
+       feature (pickFinds offsets 70–130 m), never on the water. */
+    if (tags.waterway === "dock" || tags.harbour === "yes") return "dock";
     if (tags.highway || tags.railway || tags.waterway) return null;
+    if (tags.man_made === "crane") return "crane";
+    if (tags.industrial === "shipyard") return "shipyard";
+    if (tags.man_made === "storage_tank" || tags.man_made === "silo") return "tank";
+    if (tags.man_made === "chimney" || tags.man_made === "cooling_tower") return "chimney";
+    if (tags.landuse === "industrial" || tags.landuse === "port") return "industrial";
     if (tags.building === "house" || tags.building === "apartments" || tags.building === "residential") return null;
     if (tags.landuse === "residential" || tags.landuse === "private") return null;
     if (tags.access && BAD_ACCESS[tags.access]) return null;
@@ -820,6 +988,7 @@
     var out = [], pi = 0;
     FINDS.forEach(function (fd) {
       if (out.length >= want || pi >= pool.length) return;
+      if (fd.theme && fd.theme !== opts.theme) return; /* themed finds only ride their own theme */
       if (fd.nearCityOnly && !opts.nearCity) return;
       if (rng() * 100 >= fd.weight) return;
       var feat = null;
@@ -1038,8 +1207,56 @@
     if (on) c.classList.add("talking"); else c.classList.remove("talking");
   }
   function ddSay(text) {
+    /* DD is the opener now (Jan 1, 2027 ~4:45 PM): while he's up,
+       his lines land in his bubble; once he's gone, the same lines
+       ride the hunt's status line — the words still reach the
+       player, but DD does not reappear to say them. */
+    var wv = $("worldView");
+    if (wv && wv.classList.contains("hunting") && !wv.classList.contains("opener")) { setStatus(text); return; }
     var b = $("ddBubble");
     if (b) b.textContent = text;
+  }
+
+  /* ---- the opener (owner design change, Jan 1, 2027 ~4:45 PM):
+     "make Cowboy DD just pop up in the game at first and talk to
+     you for a minute, then go away — and the dog just stays with
+     you walking, and the parrot and the hawk go with you to find
+     shit." At hunt start DD pops up at the player's left at eye
+     height (the front-fix projection seats him; in a front-camera
+     start the selfie seats hold him), the house hunt-start clip
+     speaks the greeting, and his bubble walks the welcome and the
+     how-it-works for about a minute. Then he fades and is GONE —
+     no seat, no reappearing mid-hunt. The dog never leaves; the
+     parrot and the hawk run the hunt with the player. ---- */
+  var OPENER_LINES = [
+    "Hey — welcome to DD Go Job. I'm DD, and this here's my hunt.",
+    "Here's how it works: your real steps move this hunt. Where you stand is where you play.",
+    "See them blue dots printed in the ground? They bend toward whatever's hiding near you. Follow 'em.",
+    "The dog walks with you the whole way. The parrot scouts and reports. The hawk rides the sky — watch him.",
+    "Get close and the ring opens. Land it in the gold, and the find is yours.",
+    "Alright — I gotta go. The crew's got you from here. Walk safe, and hunt happy."
+  ];
+  var openerTimers = [];
+  function startOpener() {
+    var wv = $("worldView"); if (!wv) return;
+    stopOpener();
+    wv.classList.add("opener");
+    var stepMs = 9500; /* six lines ≈ 57 seconds on screen */
+    OPENER_LINES.forEach(function (line, i) {
+      openerTimers.push(setTimeout(function () { ddSay(line); }, i * stepMs));
+    });
+    openerTimers.push(setTimeout(endOpener, OPENER_LINES.length * stepMs));
+  }
+  function endOpener() {
+    var wv = $("worldView"); if (!wv) return;
+    openerTimers.forEach(clearTimeout); openerTimers = [];
+    if (!wv.classList.contains("opener")) return;
+    wv.classList.add("opener-bye");
+    setTimeout(function () { wv.classList.remove("opener"); wv.classList.remove("opener-bye"); }, 700);
+  }
+  function stopOpener() {
+    openerTimers.forEach(clearTimeout); openerTimers = [];
+    var wv = $("worldView"); if (wv) wv.classList.remove("opener", "opener-bye");
   }
 
   /* ---- boot greeting (Jan 1, 2027, owner's yes): the game speaks
@@ -1261,6 +1478,8 @@
   var map = null, tileLayer = null, tileWatchTimer = null, tileWatchTries = 0, youMark = null, signLayer = null, watchId = null;
   var spawns = [], findSpawns = [], hunting = false;
   var lastFix = null, fetchCenter = null, lastBand = null, lastDist = null;
+  var gpsStale = false; /* set by the freshness watchdog in the heartbeat */
+  var lastFixSeen = 0; /* ANY fix receipt (even a rough one) — the watchdog's clock */
   var speedWatch = HH.makeSpeedWatch(), wasLocked = false;
   var followMode = true, lastHeadingShown = null, compassHeading = null;
   var framedOnce = false, skipKey = null;
@@ -1430,7 +1649,7 @@
           followMode = true;
           setTimeout(function () { map.invalidateSize(); if (lastFix) map.setView([lastFix.lat, lastFix.lon], 16); }, 80);
         }
-        ddSay("Camera's live — you're in the world now. Follow the blue line.");
+        ddSay("Camera's live — you're in the world now. Follow the blue dots.");
         updateGuidance();
       })
       .catch(function (err) {
@@ -1590,10 +1809,19 @@
      place in the page; FULL SCREEN CAMERA on the in-page view takes it
      back out. A camera fail or stop leaves full screen too, so a camera
      note is never trapped inside a dead full-screen frame. */
+  /* the dog wears his rear-view clips only while the player walks
+     behind him — the back-camera hunt. Synced at every camera
+     transition and on the heartbeat below, so no road into or out
+     of the camera can strand the wrong pair. */
+  function syncDogRear() {
+    var wv = $("worldView"); if (!wv) return;
+    wv.classList.toggle("dogrear", wv.classList.contains("cam-on") && !selfieOn);
+  }
   function enterCamFull() {
     var wv = $("worldView"); if (!wv) return;
     wv.classList.add("cam-full");
     document.body.classList.add("cam-full-lock");
+    syncDogRear();
     if (map) { setTimeout(pokeMap, 150); setTimeout(pokeMap, 650); }
   }
   function exitCamFull() {
@@ -1623,14 +1851,51 @@
   var hawkTimer = null, hawkLast = -1;
   function hawkStep() {
     var h = $("hawkGuide"); if (!h || h.className.indexOf("on") < 0) { hawkTimer = null; return; }
+    /* cast polish (elevation pass): a routine change used to RESTART
+       the new animation at its first keyframe — the hawk teleported
+       across the sky (the pop). Now the incoming routine starts at
+       the phase nearest the hawk's CURRENT position: measure where
+       he is, express it as a fraction of the sky's travel, and hand
+       the new animation a negative delay of that fraction. Sweeps
+       (cross/soar/climb) map directly; the circle and the trees run
+       map approximately — close enough that the eye reads one bird
+       changing course, not a cut. */
+    var fx = null;
+    try {
+      var wv = $("worldView"), wr = wv.getBoundingClientRect(), hr = h.getBoundingClientRect();
+      if (wr.width > 0 && hr.width > 0) fx = Math.max(0, Math.min(1, (hr.left + hr.width / 2 - wr.left + 140) / (wr.width + 140)));
+    } catch (e) {}
     var i; do { i = Math.floor(Math.random() * HAWK_ROUTINES.length); } while (i === hawkLast);
     hawkLast = i;
     var name = HAWK_ROUTINES[i][0];
     var dur = Math.round(HAWK_ROUTINES[i][1] * (0.85 + Math.random() * 0.35));
     var rev = (name === "rt-cross" || name === "rt-soar" || name === "rt-climb") && Math.random() < 0.5;
-    h.className = "on " + name + (rev ? " rev" : "");
-    h.style.setProperty("--hd", (dur / 1000) + "s");
-    hawkTimer = setTimeout(hawkStep, dur);
+    var phase = 0;
+    if (fx !== null) {
+      if (name === "rt-circle") phase = fx * 0.5;               /* the loop lives around the middle of the sky */
+      else if (name === "rt-trees") phase = Math.min(0.42, fx * 0.5); /* out-leg only — he turns for home from there */
+      else phase = rev ? 1 - fx : fx;
+    }
+    function applyRoutine() {
+      h.className = "on " + name + (rev ? " rev" : "");
+      h.style.setProperty("--hd", (dur / 1000) + "s");
+      h.style.setProperty("--hdel", (-(phase * dur) / 1000) + "s");
+    }
+    /* the circle routine seats from left:50% where every other
+       routine seats from the frame edge — crossing that boundary
+       would teleport him mid-sky no matter the phase. So crossing
+       it, he slips behind a blink: a 240 ms fade out, the seat
+       changes unseen, a fade back in. The eye reads a bird passing
+       the sun, not a cut. */
+    var crossCircle = (name === "rt-circle") !== (h.className.indexOf("rt-circle") >= 0);
+    if (crossCircle) {
+      h.style.opacity = "0";
+      setTimeout(function () { applyRoutine(); h.style.opacity = ""; }, 240);
+      hawkTimer = setTimeout(hawkStep, Math.max(1200, Math.round(dur * (1 - phase))) + 240);
+    } else {
+      applyRoutine();
+      hawkTimer = setTimeout(hawkStep, Math.max(1200, Math.round(dur * (1 - phase))));
+    }
   }
   function hawkWatch() {
     var h = $("hawkGuide");
@@ -1672,7 +1937,13 @@
   var PARROT_PERCH = "/assets/site/buddy-parrot-perch.webp";
   var parrotTimer = null, parrotState = "home", parrotLastScout = -1;
   var selfieOn = false, selfieTalkTimer = null;
-  function parrotSetImg(src) { var im = $("parrotImg"); if (im && im.getAttribute("src") !== src) im.src = src; }
+  function parrotSetImg(src) {
+    var im = $("parrotImg"); if (!im || im.getAttribute("src") === src) return;
+    /* cast polish: the flight↔perch swap used to cut hard. A
+       130 ms fade through the swap reads as the bird settling. */
+    im.classList.add("swapfade");
+    setTimeout(function () { im.src = src; im.classList.remove("swapfade"); }, 130);
+  }
   function parrotReportLine() {
     var near = (typeof nearestTarget === "function") ? nearestTarget() : null;
     var nm = near && near.t ? (near.t.name || (near.t.hawk && near.t.hawk.name) || (near.t.find && near.t.find.name)) : null;
@@ -1740,10 +2011,104 @@
     tryCamera({ video: { facingMode: { ideal: selfieOn ? "user" : "environment" } }, audio: false }, false);
     ddSay(selfieOn ? "There's your parrot — right on your shoulder." : "Back to the hunt — eyes on the road ahead.");
   }
+  /* ---- in-game music button (LEG B, owner phone evidence Jan 1,
+     2027 ~4:33 PM: "the buttons are inside the camera game, you got
+     to exit to press play") ----
+     THE TRAP, from the code: starting the hunt engages TRUE full
+     screen (the shared dd-fullscreen.js puts the document element
+     into the browser's fullscreen on the START tap), and inside it
+     the camera game is #worldView.cam-full — position:fixed;
+     inset:0; z-index:99999. The site's bottom bar (and its Music
+     tab, the ride's face) is mounted by app-tabs.js on <body>,
+     OUTSIDE #worldView, under that overlay — covered and
+     untappable, so the only road to play/pause was EXIT.
+     THE FIX: the ride's controls come inside the game screen. This
+     button is the bottom-bar Music tab's twin — it reads the same
+     ride note, shows the same honest face off the same real audio
+     element, and its taps press the very same hidden ride-card
+     buttons (#ddMusicCard .dd-mcard-play / .dd-mcard-next) the tab
+     presses, with the same 280 ms single/double-tap split: single
+     tap = play/pause in place, double-tap = skip to the next song.
+     It only shows while a hunt runs AND a song is on the ride. */
+  var GM_KEY = "ddMusicRide";
+  function gmRead() { try { return JSON.parse(localStorage.getItem(GM_KEY) || "null"); } catch (e) { return null; } }
+  function gmIsYt(t) { return !!(t && t.engine === "yt" && t.id); }
+  function gmRiding(s) { return !!(s && s.track && (s.track.url || gmIsYt(s.track)) && !(s.at && (Date.now() - s.at) > 30 * 60 * 1000)); }
+  function gmSounding() {
+    var a = document.getElementById("ddMusicRideAudio") || document.getElementById("ddMusicRideAnchor");
+    if (a) return !a.paused && !a.ended;
+    return null; /* engine not sounding on this page — trust the note's intent */
+  }
+  function gmSync() {
+    var b = $("gameMusicBtn"); if (!b) return;
+    var s = gmRead();
+    if (!hunting || !gmRiding(s)) { b.classList.remove("on"); return; }
+    var snd = gmSounding();
+    var held = (snd === false) || (snd === null && !s.playing);
+    b.classList.add("on");
+    b.classList.toggle("held", held);
+    b.querySelector(".gmFace").textContent = held ? "▶" : "⏸";
+    b.querySelector(".gmName").textContent = s.track.title || "";
+    b.setAttribute("aria-label", (held ? "Play: " : "Pause: ") + (s.track.title || "song") + (s.track.artist ? " — " + s.track.artist : "") + ". Double-tap to skip to the next song.");
+  }
+  function gmToggle() {
+    var play = document.querySelector("#ddMusicCard .dd-mcard-play");
+    if (play) { play.click(); setTimeout(gmSync, 150); setTimeout(gmSync, 700); return; }
+    var a = document.getElementById("ddMusicRideAudio") || document.getElementById("ddMusicRideAnchor");
+    if (a) {
+      if (a.paused) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+      else { try { a.pause(); } catch (e) {} }
+      setTimeout(gmSync, 150); setTimeout(gmSync, 700);
+    }
+  }
+  function gmSkip() {
+    var nx = document.querySelector("#ddMusicCard .dd-mcard-next");
+    if (nx) { nx.click(); setTimeout(gmSync, 150); setTimeout(gmSync, 700); return; }
+    /* no card mounted (the note outlived its page) — step the note
+       the way the card's own mrStep does and drive the element */
+    var s = gmRead(); if (!s) return;
+    var q = s.queue || [], qi = (s.qi || 0) + 1;
+    if (qi >= 0 && qi < q.length && q[qi] && (q[qi].url || gmIsYt(q[qi]))) {
+      s.track = q[qi]; s.qi = qi; s.pos = 0; s.playing = true; s.at = Date.now();
+      try { localStorage.setItem(GM_KEY, JSON.stringify(s)); } catch (e) {}
+      var a = document.getElementById("ddMusicRideAudio");
+      if (a && q[qi].url) { a.src = q[qi].url; var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+    } else {
+      try { localStorage.removeItem(GM_KEY); } catch (e) {}
+      var a2 = document.getElementById("ddMusicRideAudio"); if (a2) { try { a2.pause(); } catch (e) {} }
+    }
+    setTimeout(gmSync, 150);
+  }
+  (function wireGameMusic() {
+    var b = $("gameMusicBtn"); if (!b) return;
+    var tapTimer = null;
+    b.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (!gmRiding(gmRead())) { gmSync(); return; }
+      if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; gmSkip(); return; }
+      tapTimer = setTimeout(function () { tapTimer = null; gmToggle(); }, 280);
+    });
+    window.addEventListener("storage", function (e) { if (e.key === GM_KEY) gmSync(); });
+    setInterval(gmSync, 1000);
+    gmSync();
+  })();
+
   /* one heartbeat keeps both birds honest: a hawk standing parked or
      a parrot stuck mid-round gets its next move within a second. */
   setInterval(function () {
     hawkWatch();
+    syncDogRear();
+    /* GPS freshness watchdog (GPS leg): the watch can go quiet
+       without ever firing its error callback — signal dies in a
+       dead zone and the hunt would sit on a dead position forever,
+       looking live. Fifteen seconds without a fix and the game
+       SAYS so, and holds: nothing moves, nothing is credited,
+       until a real fix lands (onFix clears the flag and the first
+       fix after the gap only re-baselines). */
+    if (hunting && lastFixSeen && !gpsStale && Date.now() - lastFixSeen > 15000) {
+      gpsStale = true;
+      setStatus("📡 GPS signal lost — the hunt is holding your last spot till it comes back. Nothing moves till it does.");
+    }
     var p = $("parrotGuide");
     if (p && !parrotTimer && parrotState === "home" && !selfieOn) parrotCycle();
   }, 1000);
@@ -1811,10 +2176,20 @@
   function worldPlace() {
     var wv = $("worldView"); if (!wv) return;
     var fig = $("ddFigImg"), dog = $("buddyDogImg"), sh = $("castShadow"), bub = $("ddBubble"), svg = $("pathSvg");
-    var els = [fig, dog, sh, bub, svg];
+    var els = [fig, dog, sh, bub, svg, $("groundPlane"), $("themeDecor")];
     if (!wv.classList.contains("cam-on") || !wv.classList.contains("cam-full")) {
       els.forEach(function (el) { if (el) el.style.translate = ""; });
       worldAnchor.set = false;
+      return;
+    }
+    /* LEG A (owner, Jan 1, 2027 ~4:33 PM): in the flipped (selfie)
+       camera the pair holds the selfie CSS seats — DD standing at
+       eye height, the dog low at the feet. The back-camera
+       projection must NOT run facing the player: its heading/beta
+       describe the phone's back, so driving the pair from it slid
+       them off their ground line and seats in the selfie frame. */
+    if (selfieOn) {
+      els.forEach(function (el) { if (el) el.style.translate = ""; });
       return;
     }
     var hd = worldHeadingNow();
@@ -1853,6 +2228,10 @@
        the old margin-left:auto right-edge seat. */
     if (dog) dog.style.translate = Math.round(dogCx - dog.offsetWidth / 2 - vw / 2) + "px " + tilt + "px";
     if (svg) svg.style.translate = "0px " + tilt + "px";
+    /* the ground sheet and the theme dressing ride the same tilt —
+       one ground plane under everything (elevation pass) */
+    var gp = $("groundPlane"); if (gp) gp.style.translate = "0px " + tilt + "px";
+    var td = $("themeDecor"); if (td) td.style.translate = "0px " + tilt + "px";
   }
   setInterval(worldPlace, 300);
 
@@ -1952,7 +2331,14 @@
       'node["historic"](around:1500,' + lat + "," + lon + ");" +
       'way["historic"](around:1500,' + lat + "," + lon + ");" +
       'node["place"="square"](around:1500,' + lat + "," + lon + ");" +
-      ");out center 120;";
+      'node["man_made"~"crane|storage_tank|chimney|cooling_tower|silo"](around:1500,' + lat + "," + lon + ");" +
+      'way["man_made"~"crane|storage_tank|chimney|cooling_tower|silo"](around:1500,' + lat + "," + lon + ");" +
+      'node["industrial"="shipyard"](around:1500,' + lat + "," + lon + ");" +
+      'way["industrial"="shipyard"](around:1500,' + lat + "," + lon + ");" +
+      'node["waterway"="dock"](around:1500,' + lat + "," + lon + ");" +
+      'way["waterway"="dock"](around:1500,' + lat + "," + lon + ");" +
+      'way["landuse"~"industrial|port"](around:900,' + lat + "," + lon + ");" +
+      ");out center 160;";
     return fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -1961,9 +2347,95 @@
       .then(function (j) { return HH.osmFeaturesToPlaces(j.elements || []); });
   }
 
+  /* ---- themed hunts (elevation pass; owner-approved direction,
+     Jan 1, 2027 ~2:35 PM): the hunt dresses as the workplace the
+     player is standing in — SHIPYARD (cranes, hulls, dry docks),
+     REFINERY (towers, pipes, flare), PLANT (tanks, scaffolds,
+     units). HOW THE THEME IS CHOSEN, honestly: on AUTO it is read
+     off the real OpenStreetMap features already fetched for the
+     hunt (cranes/docks/shipyards, chimneys/tanks, industrial
+     ground) — a score, not a sensor; if the ground shows none of
+     it, the hunt is OPEN COUNTRY. Or the player calls it: the
+     start-card chips, or the in-hunt chip cycles the override.
+     It never gates PLAY and never claims a detection it didn't
+     make — the chip always names the theme AND that it's AUTO. */
+  var THEME_KEY = "ddGoJobTheme";
+  var themePref = "auto";
+  try { themePref = localStorage.getItem(THEME_KEY) || "auto"; } catch (e) {}
+  if (["auto", "shipyard", "refinery", "plant"].indexOf(themePref) < 0) themePref = "auto";
+  var themeResolved = "open", themeAnnounced = "", lastFeats = null;
+  var THEME_NAMES = { shipyard: "🚢 SHIPYARD HUNT", refinery: "🛢️ REFINERY HUNT", plant: "🏭 PLANT HUNT", open: "🌎 OPEN COUNTRY" };
+  var THEME_LINES = { shipyard: "Shipyard hunt — cranes and hulls over this ground. Follow the dots.", refinery: "Refinery hunt — towers and pipework over this ground. Follow the dots.", plant: "Plant hunt — tanks and scaffolds over this ground. Follow the dots.", open: "" };
+  var THEME_DECOR = {
+    shipyard: '<svg viewBox="0 0 390 60" preserveAspectRatio="none" aria-hidden="true"><g fill="#031007"><path d="M30 60 V14 h4 v46 Z"/><path d="M32 14 L120 22 l-1 4 L33 18 Z"/><path d="M70 20 v14 h3 V21 Z"/><path d="M180 60 q60-16 130-6 l-8 6 Z"/><rect x="205" y="38" width="34" height="10"/><path d="M320 60 V20 h4 v40 Z"/><path d="M322 20 L386 26 l-1 4 L323 24 Z"/></g></svg>',
+    refinery: '<svg viewBox="0 0 390 60" preserveAspectRatio="none" aria-hidden="true"><g fill="#031007"><rect x="40" y="18" width="16" height="42"/><rect x="36" y="14" width="24" height="5"/><rect x="90" y="26" width="12" height="34"/><rect x="150" y="34" width="52" height="26" rx="4"/><rect x="250" y="16" width="7" height="44"/><path d="M253 16 q5-7 0-11 q-5 4 0 11" fill="#803300" opacity=".85"/><rect x="300" y="24" width="14" height="36"/><rect x="296" y="20" width="22" height="5"/><path d="M48 44 h252 v4 H48 Z"/></g></svg>',
+    plant: '<svg viewBox="0 0 390 60" preserveAspectRatio="none" aria-hidden="true"><g fill="#031007"><path d="M30 60 V34 a26 8 0 0 1 52 0 V60 Z"/><path d="M110 60 V38 a20 7 0 0 1 40 0 V60 Z"/><path d="M200 60 V16 h44 v44 h-6 V22 h-32 v38 Z"/><rect x="290" y="28" width="10" height="32"/><rect x="320" y="36" width="44" height="24" rx="3"/></g></svg>'
+  };
+  function detectTheme(feats) {
+    var n = { crane: 0, dock: 0, shipyard: 0, tank: 0, chimney: 0, industrial: 0 };
+    (feats || []).forEach(function (f) { if (n[f.kind] !== undefined) n[f.kind]++; });
+    var ship = n.shipyard * 3 + n.crane * 2 + n.dock * 2;
+    var ref = n.chimney * 2 + n.tank + (n.industrial >= 2 ? 1 : 0);
+    var plt = n.tank + n.industrial + (n.chimney ? 1 : 0);
+    if (ship >= 3 && ship >= ref && ship >= plt) return "shipyard";
+    if (ref >= 3 && ref >= plt) return "refinery";
+    if (plt >= 3) return "plant";
+    return "open";
+  }
+  function resolvedTheme(feats) { return themePref !== "auto" ? themePref : detectTheme(feats); }
+  function applyTheme(t) {
+    themeResolved = t;
+    var d = $("themeDecor");
+    if (d) {
+      if (THEME_DECOR[t]) { if (d.getAttribute("data-t") !== t) { d.innerHTML = THEME_DECOR[t]; d.setAttribute("data-t", t); } d.classList.add("on"); }
+      else { d.innerHTML = ""; d.removeAttribute("data-t"); d.classList.remove("on"); }
+    }
+    paintThemeChip();
+  }
+  function paintThemeChip() {
+    var c = $("themeChip"); if (!c) return;
+    c.textContent = (themePref === "auto" ? "🎯 " : "📌 ") + (THEME_NAMES[themeResolved] || THEME_NAMES.open) + (themePref === "auto" ? " · AUTO" : "");
+  }
+  function paintThemeRow() {
+    var row = $("themeRow"); if (!row) return;
+    var chips = row.querySelectorAll(".tchip");
+    for (var i = 0; i < chips.length; i++) chips[i].classList.toggle("sel", chips[i].getAttribute("data-theme") === themePref);
+  }
+  function setThemePref(p) {
+    themePref = p;
+    try { localStorage.setItem(THEME_KEY, p); } catch (e) {}
+    paintThemeRow();
+    applyTheme(p !== "auto" ? p : (lastFeats ? detectTheme(lastFeats) : "open"));
+    if (hunting) {
+      themeAnnounced = themeResolved;
+      if (THEME_LINES[themeResolved]) ddSay(THEME_LINES[themeResolved]);
+      if (lastFix) refreshSpawns(lastFix.lat, lastFix.lon);
+    }
+  }
+  (function wireTheme() {
+    var row = $("themeRow");
+    if (row) row.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest(".tchip") : null;
+      if (b) setThemePref(b.getAttribute("data-theme"));
+    });
+    var chip = $("themeChip");
+    if (chip) chip.addEventListener("click", function () {
+      var order = ["auto", "shipyard", "refinery", "plant"];
+      setThemePref(order[(order.indexOf(themePref) + 1) % order.length]);
+    });
+    paintThemeRow(); paintThemeChip();
+  })();
+
   function refreshSpawns(lat, lon) {
     fetchFeatures(lat, lon).then(function (feats) {
       fetchCenter = { lat: lat, lon: lon };
+      lastFeats = feats;
+      var rt = resolvedTheme(feats);
+      applyTheme(rt);
+      if (hunting && rt !== themeAnnounced) {
+        themeAnnounced = rt;
+        if (THEME_LINES[rt]) ddSay(THEME_LINES[rt]);
+      }
       var hr = new Date().getHours();
       var nc = HH.nearestCity(lat, lon);
       var fresh = HH.pickSpawns(feats, { lat: lat, lon: lon },
@@ -1977,7 +2449,7 @@
       var usedKeys = {};
       spawns.forEach(function (s) { usedKeys[s.lat.toFixed(5) + "," + s.lon.toFixed(5)] = 1; });
       findSpawns = HH.pickFinds(feats, { lat: lat, lon: lon },
-        { rng: Math.random, nearCity: nc.d <= 2500, city: nc.city, usedKeys: usedKeys });
+        { rng: Math.random, nearCity: nc.d <= 2500, city: nc.city, usedKeys: usedKeys, theme: rt });
       drawSigns();
       /* first draw of a hunt: frame you AND the nearest sign together in
          the map corner, so there's always something to walk toward */
@@ -2038,7 +2510,18 @@
       heading: (pos.coords.heading === null || pos.coords.heading === undefined) ? null : pos.coords.heading,
       t: Date.now()
     };
-    if (fix.acc > 65) { setStatus("📡 The GPS signal is rough right now — the hunt waits for a cleaner fix."); lastFix = fix; return; }
+    lastFixSeen = fix.t;
+    if (fix.acc > 65) {
+      setStatus("📡 The GPS signal is rough right now — the hunt waits for a cleaner fix.");
+      /* GPS leg (owner, Jan 1, 2027 ~4:37 PM: "I want to GPS right
+         in the fucking DD Go Job"): a rough fix may seat the map
+         when nothing better exists yet, but it never becomes the
+         baseline the walk math steps from — stepping from a
+         ±100 m guess would credit jumps the player never walked. */
+      if (!lastFix) lastFix = fix;
+      return;
+    }
+    if (gpsStale) { gpsStale = false; setStatus("📡 GPS is back — the hunt is live on your real spot again."); }
     var locked = speedWatch.update(fix);
     if (locked !== wasLocked) {
       wasLocked = locked;
@@ -2052,6 +2535,10 @@
     if (lastFix && fetchCenter) {
       var step = HH.havM(lastFix.lat, lastFix.lon, fix.lat, fix.lon);
       var dt = (fix.t - lastFix.t) / 1000;
+      /* after a signal gap the first fix only RE-BASELINES: the
+         ground covered while the feed was dark is never credited
+         as walked steps, and no course is read off the jump. */
+      if (dt > 15) step = 0;
       if (step >= 3) lastCourse = bearingDeg(lastFix.lat, lastFix.lon, fix.lat, fix.lon);
       if (step >= 1 && step <= 60 && dt > 0 && step / dt <= 3.5) {
         var hatched = HH.addWalk(state, step);
@@ -2262,8 +2749,54 @@
     HH.addTrail(state, { t: Date.now(), kind: t.type, name: name, place: t.place || "", lat: t.lat, lon: t.lon });
   }
 
+  /* ---- the find CELEBRATES before the stage closes (game feel,
+     elevation pass): the guide hawk swoops down on the find, the
+     catch art pulses, the house caught-clip plays — a beat of
+     ~950 ms — THEN the stage closes, the status lands, DD speaks,
+     and the parrot jumps its round to report the find. The record
+     is written FIRST (a closed tab mid-cheer never loses a catch).
+     The door find keeps its road: the same beat, then it steps
+     through. ---- */
+  var celebrating = false;
+  function celebrate(after) {
+    if (celebrating) { after(); return; }
+    celebrating = true;
+    var st = $("catchStage"), sw = $("swoopHawk");
+    playClip("hunt-caught.mp3");
+    if (st) st.classList.add("party");
+    if (sw && camOn) { sw.classList.remove("go"); void sw.offsetWidth; sw.classList.add("go"); }
+    setTimeout(function () {
+      celebrating = false;
+      if (st) st.classList.remove("party");
+      if (sw) sw.classList.remove("go");
+      after();
+      parrotCelebrate();
+    }, 950);
+  }
+  function parrotCelebrate() {
+    var p = $("parrotGuide");
+    if (!p || !p.classList.contains("on") || selfieOn || catchOpen) return;
+    /* the parrot reports the find: drop whatever leg of its round
+       it's on, sit up on the perch clip, and name what's out there
+       now — then its round resumes home. */
+    if (parrotTimer) { clearTimeout(parrotTimer); parrotTimer = null; }
+    parrotState = "report";
+    p.className = p.className.replace(/\bp-scout\S*/g, "").replace(/\s+/g, " ").trim();
+    if (p.className.indexOf("report") < 0) p.className += " report";
+    parrotSetImg("/assets/site/buddy-parrot-perch.webp");
+    ddSay(parrotReportLine());
+    parrotTimer = setTimeout(function () {
+      parrotTimer = null;
+      parrotState = "home";
+      p.className = p.className.replace(/\bp-scout\S*/g, "").replace(/\s+/g, " ").trim();
+      p.classList.remove("report");
+      parrotSetImg("/assets/site/buddy-parrot-flight.webp");
+      parrotTimer = setTimeout(parrotCycle, 7000 + Math.random() * 5000);
+    }, 6000);
+  }
+
   function completeCatch() {
-    var t = activeTarget; if (!t) return;
+    var t = activeTarget; if (!t || celebrating) return;
     if (t.type === "find") { completeFind(t); return; }
     var h = t.hawk;
     if (!state.caught[h.id]) state.caught[h.id] = { n: 0, first: Date.now() };
@@ -2271,11 +2804,12 @@
     var egg = HH.grantEgg(state);
     recordTrail(t, h.name);
     persist();
-    closeCatch();
-    playClip("hunt-caught.mp3");
-    setStatus("🎉 " + h.name + " is in your Roost!" + (egg ? " DD hands you a Hawk Egg — walk " + egg.need + " m to hatch it." : ""));
-    ddSay(h.name + " is yours! He's in your Roost.");
-    dropTarget(t);
+    celebrate(function () {
+      closeCatch();
+      setStatus("🎉 " + h.name + " is in your Roost!" + (egg ? " DD hands you a Hawk Egg — walk " + egg.need + " m to hatch it." : ""));
+      ddSay(h.name + " is yours! He's in your Roost.");
+      dropTarget(t);
+    });
   }
 
   function completeFind(t) {
@@ -2285,30 +2819,32 @@
       recordTrail(t, t.doorKind === "jobs" ? "Door — Crew Board" : "Door — Per Diem Stays");
       persist();
       var url = t.doorUrl;
-      closeCatch();
-      playClip("hunt-caught.mp3");
-      setStatus("🚪 The door is open — stepping through…");
-      dropTarget(t);
-      window.location.href = url;
+      celebrate(function () {
+        closeCatch();
+        setStatus("🚪 The door is open — stepping through…");
+        dropTarget(t);
+        window.location.href = url;
+      });
       return;
     }
     state.finds[f.id] = (state.finds[f.id] || 0) + 1;
     var egg = HH.grantEgg(state);
     recordTrail(t, f.name);
     persist();
-    closeCatch();
-    playClip("hunt-caught.mp3");
-    if (f.id === "dog") {
-      setStatus("🐕 The DD Dog said hello — he rides with you now. Check your hunt screen." + (egg ? " And DD hands you a Hawk Egg." : ""));
-      ddSay("That's my dog! He rides with you now.");
-    } else if (f.id === "wilddd") {
-      setStatus("🤠 You met Wild DD! The rarest meet on the hunt — it's on your shelf." + (egg ? " And DD hands you a Hawk Egg." : ""));
-      ddSay("You found me! Out in the wild!");
-    } else {
-      setStatus("✨ " + f.name + " — it's yours, on the Finds shelf." + (egg ? " And DD hands you a Hawk Egg." : ""));
-      ddSay(f.name + "! A treasure of the Network, and it's yours.");
-    }
-    dropTarget(t);
+    celebrate(function () {
+      closeCatch();
+      if (f.id === "dog") {
+        setStatus("🐕 The DD Dog said hello — he rides with you now. Check your hunt screen." + (egg ? " And DD hands you a Hawk Egg." : ""));
+        ddSay("That's my dog! He rides with you now.");
+      } else if (f.id === "wilddd") {
+        setStatus("🤠 You met Wild DD! The rarest meet on the hunt — it's on your shelf." + (egg ? " And DD hands you a Hawk Egg." : ""));
+        ddSay("You found me! Out in the wild!");
+      } else {
+        setStatus("✨ " + f.name + " — it's yours, on the Finds shelf." + (egg ? " And DD hands you a Hawk Egg." : ""));
+        ddSay(f.name + "! A treasure of the Network, and it's yours.");
+      }
+      dropTarget(t);
+    });
   }
 
   $("throwBtn").addEventListener("click", function () {
@@ -2327,6 +2863,7 @@
   });
   $("catchBtn").addEventListener("click", completeCatch);
   $("catchSkipBtn").addEventListener("click", function () {
+    if (celebrating) return; /* mid-cheer the find is already yours */
     if (activeTarget) skipKey = targetKey(activeTarget);
     closeCatch();
   });
@@ -2396,13 +2933,19 @@
     $("worldView").classList.add("hunting");
     clearFail();
     startCamera();
-    speedWatch.reset(); lastFix = null; lastBand = null; lastDist = null; fetchCenter = null; framedOnce = false; skipKey = null; lastCourse = null;
+    speedWatch.reset(); lastFix = null; lastBand = null; lastDist = null; fetchCenter = null; framedOnce = false; skipKey = null; lastCourse = null; gpsStale = false; lastFixSeen = 0; lastFeats = null;
     /* every hunt re-proves its world anchor from the orientation
        stream alone — no bearing captured in an earlier hunt (or in
        the camera pre-arm) carries into this one. */
     if (typeof worldAnchor !== "undefined") { worldAnchor.set = false; worldAnchor.heading = null; worldAnchor.plainHeading = null; worldAnchor.absHeading = null; worldAnchor.absSeen = false; worldAnchor.beta = null; worldAnchor.baseBeta = null; }
     playClip("hunt-start.mp3");
-    ddSay("Alright — we're hunting. Walk toward a sign, and I'll call you in.");
+    /* DD pops up for his opener (design change, Jan 1, 2027
+       ~4:45 PM) — about a minute of welcome, then he's gone and
+       the dog, parrot and hawk run the hunt. The theme slate also
+       resets: a fresh hunt re-reads its ground. */
+    themeAnnounced = "";
+    applyTheme(themePref !== "auto" ? themePref : "open");
+    startOpener();
     setStatus("🦅 The hunt is on. Finding real places near you…");
     $("stopBtn").style.display = "block";
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
@@ -2414,6 +2957,7 @@
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
     window.removeEventListener("deviceorientation", onOrient, true);
     stopTileWatch();
+    stopOpener();
     hunting = false;
     $("worldView").classList.remove("hunting");
     $("worldView").classList.remove("mapmode");
