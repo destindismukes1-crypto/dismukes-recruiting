@@ -8825,40 +8825,80 @@ function ddPushKey(k){var pad="=".repeat((4-k.length%4)%4);
  var b=atob((k+pad).replace(/-/g,"+").replace(/_/g,"/")),a=new Uint8Array(b.length);
  for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
 async function ddPushState(){ddPushNote();ddPushOn=false;
- if(DD_PUSH_PUBLIC_KEY&&user&&ddPushFlag()&&("serviceWorker" in navigator)
+ if(DD_PUSH_PUBLIC_KEY&&user&&("serviceWorker" in navigator)
   &&("PushManager" in window)&&("Notification" in window)&&Notification.permission==="granted"){
   try{var reg=await navigator.serviceWorker.getRegistration("../");
    var sub=reg&&await reg.pushManager.getSubscription();
-   ddPushOn=!!sub;if(!sub)ddPushSetFlag(false);}catch(e){}}
+   ddPushOn=!!sub;ddPushSetFlag(ddPushOn);}catch(e){}}
  ddPushPaint();ddPushChain();}
+/* Jan 1, 2027 — the owner pressed TURN ON on his Android and it
+   silently did nothing ("pressing turn on... it's not turning on").
+   Diagnosis of the old handler: (1) nothing painted until the
+   service-worker await settled, so a slow step looked like a dead
+   button; (2) a phone-blocked ask (permission "denied") got the
+   same soft "No problem" line as a closed ask, so the block never
+   showed and no unblock road was ever printed on the button path;
+   (3) an in-app viewer with no PushManager got one flat line with
+   no road to Chrome; (4) the catch swallowed the real error.
+   Now: the tap paints at once, every step paints, every failure
+   prints its plain reason and road on the card. */
+var ddPushBusy=false;
+function ddErrWords(e){if(!e)return "unknown error";
+ var w=(e.name?e.name+": ":"")+(e.message||String(e));
+ return w.replace(/\s+/g," ").slice(0,140);}
+function ddPushBlocker(){
+ if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())return "iphone";
+ if(!("Notification" in window)||!("serviceWorker" in navigator)||!("PushManager" in window)){
+  var ua=navigator.userAgent||"";
+  if(/; wv\)/.test(ua)||/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(ua))return "inapp";
+  return "nobrowser";}
+ return "";}
+var DD_PUSH_DENIED_WORDS="This phone has DD notifications BLOCKED, so the ask can't even pop up — that is why the button looks like it does nothing. To unblock: open Chrome, tap the three-dot menu, then Settings, then Site settings, then Notifications, find dismukesrecruiting.com and set it to Allow. Also check the phone's own switch: Settings, Apps, Chrome (or the DD app), Notifications — it has to be on. Then come back here and tap TURN ON again.";
 el("pushBtn").onclick=async function(){
+ if(ddPushBusy)return;
  if(!user)return ddPushSay("Sign in first.");
  if(!DD_PUSH_PUBLIC_KEY)return ddPushSay("The bell in here still catches every like, tag, and follow.");
- if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window))
-  return ddPushSay("This phone browser cannot do phone notifications. The bell in here still works.");
- if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow())
+ var blocker=ddPushBlocker();
+ if(blocker==="iphone")
   return ddPushSay("iPhone first: add DD to your home screen, open it from that icon, then tap this again.");
+ if(blocker==="inapp")
+  return ddPushSay("You're in an app's built-in viewer right now, and phone buzzes can't be set up inside it. Open dismukesrecruiting.com in Chrome on this phone, open the Bell, and tap TURN ON there — the buzzes still land on this phone. The bell in here works either way.");
+ if(blocker==="nobrowser")
+  return ddPushSay("This browser cannot do phone notifications. Open DD in Chrome on this phone and tap TURN ON there. The bell in here still works.");
+ ddPushBusy=true;
+ ddPushSay("Working on it…");
  try{
   var reg=await navigator.serviceWorker.register("../sw.js");
-  if(el("pushBtn").dataset.on){var old=await reg.pushManager.getSubscription();
+  if(ddPushOn){var old=await reg.pushManager.getSubscription();
    if(old){var del=await db.rpc("network_delete_push_subscription",{p_endpoint:old.endpoint});
-    if(del.error)return ddPushSay("It would not turn off just now, so nothing claims it is off. Try again in a minute.");
+    if(del.error){ddPushSay("It would not turn off just now, so nothing claims it is off. Try again in a minute.");return;}
     await old.unsubscribe();}
    ddPushOn=false;ddPushSetFlag(false);ddPushReveal=false;ddPushQuiet=false;ddPushPaint();
-   return ddPushSay("Phone notifications off. The bell in here still works.");}
+   ddPushSay("Phone notifications off. The bell in here still works.");return;}
+  if(Notification.permission==="denied"){ddPushSay(DD_PUSH_DENIED_WORDS);return;}
+  ddPushSay("Asking your phone…");
   var perm=await Notification.requestPermission();
+  if(perm==="denied"){ddPushSay(DD_PUSH_DENIED_WORDS);return;}
   if(perm!=="granted"){ddPushQuiet=true;ddPushReveal=false;ddPushPaint();
-   return ddPushSay("No problem — nothing was turned on. The bell in here still works. This card stays here if you change your mind.");}
-  var sub=await reg.pushManager.subscribe({userVisibleOnly:true,
-   applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)});
+   ddPushSay("The ask closed without a yes — nothing was turned on. The bell in here still works. Tap again whenever you're ready.");return;}
+  ddPushSay("Your phone said yes — hooking up the buzz…");
+  var sub;
+  try{sub=await reg.pushManager.subscribe({userVisibleOnly:true,
+   applicationServerKey:ddPushKey(DD_PUSH_PUBLIC_KEY)});}
+  catch(e){ddPushSay("Your phone said yes, but signing this phone up with the push service failed ("+ddErrWords(e)+"). Nothing is on yet. Try again in a minute; if it keeps failing, tell Destin this exact line.");return;}
   var j=sub.toJSON();
+  if(!j||!j.keys||!j.keys.p256dh||!j.keys.auth){
+   try{await sub.unsubscribe();}catch(e){}
+   ddPushSay("The sign-up came back without its keys, so nothing was saved and nothing claims to be on. Try again in a minute.");return;}
+  ddPushSay("Saving this phone…");
   var r=await db.rpc("network_save_push_subscription",
    {p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
-  if(r.error){await sub.unsubscribe();
-   return ddPushSay("Could not save it: "+ddPlainError(r.error)+" Nothing claims to be on.");}
+  if(r.error){try{await sub.unsubscribe();}catch(e){}
+   ddPushSay("Could not save it: "+ddPlainError(r.error)+" Nothing claims to be on.");return;}
   ddPushOn=true;ddPushSetFlag(true);ddPushQuiet=false;ddPushReveal=false;ddPushPaint();
   ddPushSay("✅ On for this phone — Destin's new posts, new work, and private messages or leads can buzz it now. To turn them off later: MENU, then Phone Notifications.");
- }catch(e){ddPushSay("It would not turn on here. The bell in here still works.");}};
+ }catch(e){ddPushSay("It would not turn on here ("+ddErrWords(e)+"). The bell in here still works.");}
+ finally{ddPushBusy=false;}};
 ddPushState();
 
 /* Jan 1, 2027 — TEST BUZZ + this-phone chain check. The test asks
@@ -8879,7 +8919,7 @@ async function ddPushChain(){
  if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!standaloneNow()){
   t.textContent="iPhone: a browser tab can never be buzzed — Apple only delivers web buzzes to the home-screen app. Add DD to your home screen, open it from that icon, then turn notifications on. That is the only road Apple leaves open.";return;}
  if(Notification.permission==="denied"){
-  t.textContent="This phone said no to notifications. To let DD buzz it: open the phone's Settings, find this browser (or the DD home-screen app), then Notifications, and allow them. Nothing in here can flip that switch for you.";return;}
+  t.textContent="This phone has DD notifications blocked, so no buzz can land and the TURN ON ask can't even pop up. Unblock in Chrome: three-dot menu, Settings, Site settings, Notifications, dismukesrecruiting.com → Allow. Or the phone's own switch: Settings, Apps, Chrome (or the DD app), Notifications → on. Nothing in here can flip that switch for you.";return;}
  if(Notification.permission!=="granted"){
   t.textContent="This phone has not said yes yet. Tap TURN ON PHONE NOTIFICATIONS above and say yes — that tap is the only place the ask ever happens.";return;}
  try{var reg=await navigator.serviceWorker.getRegistration("../");
