@@ -2033,7 +2033,23 @@ stopAll=function(){ _saRide(); rideWrite(); };
      try{ s.openNP=0; localStorage.setItem(RIDE_KEY,JSON.stringify(s)); }catch(e){} }
    return;
  }
- var boot=(window.__ddRideBoot&&window.__ddRideBoot.url===t.url)?window.__ddRideBoot:null;
+ /* BG-PLAY PASS, SECOND CUT (Dec 31, 2026, trap-proven): the
+    first cut compared boot.url to the queue snap's url with a
+    strict ===. The note's track snap and its queue snaps are
+    written by different builders on different pages and can
+    spell the SAME song two ways (absolute vs root-relative), so
+    the strict test failed on the very song the boot was carrying:
+    an instrumented trap caught this restore KILLING the boot at
+    4,502 ms and reloading the file on the door's own element —
+    the catch-up, caught in the act. URLs are now compared in
+    resolved form; only a genuinely different song kills a boot. */
+ var boot=null;
+ if(window.__ddRideBoot&&window.__ddRideBoot.url&&t.url){
+   var bU=window.__ddRideBoot.url, tU=t.url;
+   try{ bU=new URL(bU,location.href).href; }catch(e){}
+   try{ tU=new URL(tU,location.href).href; }catch(e){}
+   if(bU===tU)boot=window.__ddRideBoot;
+ }
  if(window.__ddRideBoot&&!boot){ try{ window.__ddRideBoot.kill(); }catch(e){} } /* a boot element loaded for a different song never sounds over this door */
  var target=s.pos||0; if(s.playing&&s.at&&s.hb&&(Date.now()-s.hb)<=4000)target+=(Date.now()-s.at)/1000; /* LATENCY PASS: fresh-heartbeat gate, as above */
  var wantPlay=!!s.playing&&!foreign;

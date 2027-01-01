@@ -1008,7 +1008,9 @@
       /* PHONE-VERDICT FIX: adopt the head boot's element when it
          is already carrying this song — never start a second one. */
       var boot = window.__ddRideBoot;
-      if (boot && boot.audio && mrState && boot.url === mrState.track.url) {
+      var bOk = false;
+      if (boot && boot.audio && mrState && mrState.track) { try { bOk = new URL(boot.url, location.href).href === new URL(mrState.track.url, location.href).href; } catch (e) { bOk = boot.url === mrState.track.url; } } /* BG-PLAY PASS, SECOND CUT (Dec 31): resolved-URL comparison — the same song can be spelled absolute on one page and root-relative on another; a strict === once made the door kill a good boot and reload the file (trap-proven) */
+      if (bOk) {
         mrAudio = boot.audio; mrBooted = true; window.__ddRideBoot = null;
       } else {
         mrAudio = document.createElement("audio");

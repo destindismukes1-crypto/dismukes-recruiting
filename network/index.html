@@ -11331,7 +11331,8 @@ if(window.DDVersionWatch)DDVersionWatch("network",2026123103);</script>
    if(playing)posState(); },2000); }
  function est(){ if(!state)return 0; var t=state.pos||0; /* LATENCY PASS (Dec 31): advance only while the heartbeat is fresh (~2 s tick while sounding); once stale the song stopped at the last reported place — adding the dead interval invented ~4.6 s on takeover. */ if(state.playing&&state.at&&state.hb&&(Date.now()-state.hb)<=4000)t+=(Date.now()-state.at)/1000; return t; }
  function audioEl(){ if(!audio){ var boot=window.__ddRideBoot;
-   if(boot&&boot.audio&&state&&boot.url===state.track.url){ audio=boot.audio; booted=true; window.__ddRideBoot=null; }
+   var bOk=false; if(boot&&boot.audio&&state&&state.track){ try{ bOk=new URL(boot.url,location.href).href===new URL(state.track.url,location.href).href; }catch(e){ bOk=boot.url===state.track.url; } } /* BG-PLAY PASS, SECOND CUT (Dec 31): resolved-URL comparison — the same song can be spelled absolute on one page and root-relative on another, and a strict === once made the door kill a good boot and reload the file (trap-proven) */
+   if(bOk){ audio=boot.audio; booted=true; window.__ddRideBoot=null; }
    else{ audio=document.createElement("audio"); audio.id="ddMusicRideAudio"; audio.preload="auto"; }
      audio.addEventListener("ended",function(){ step(1); });
      audio.addEventListener("error",function(){ if(state&&!isYt(state.track))step(1); });
