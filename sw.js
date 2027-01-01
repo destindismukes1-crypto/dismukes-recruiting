@@ -183,7 +183,6 @@ function ddOfflinePage() {
     { headers: { "Content-Type": "text/html; charset=UTF-8" } }
   );
 }
-var DD_TILE_BLANK = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 function ddTileFetch(e) {
   var r = e.request;
   return caches.open(DD_TILE_CACHE).then(function (cache) {
@@ -196,11 +195,15 @@ function ddTileFetch(e) {
         }
         return resp;
       }).catch(function () {
-        /* No tile and no signal: hand Leaflet a clear tile so the
-           map stays clean and the hunt's own layers carry on. */
-        var bin = atob(DD_TILE_BLANK), arr = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        return new Response(arr, { headers: { "Content-Type": "image/png" } });
+        /* No tile and no signal: answer with an ERROR, never a fake
+           blank tile. A blank handed back as if it were a real tile is
+           one Leaflet marks loaded and never asks for again — on a
+           weak signal the first failed tiles turned the whole map
+           into a lasting black square even after the signal came back
+           (owner's phone, Jan 1 2027). An errored tile shows the same
+           empty ground while it is missing, but Leaflet asks for it
+           again when the layer redraws, so the map can heal itself. */
+        return new Response("", { status: 504, statusText: "tile unavailable offline" });
       });
     });
   }).catch(function () { return fetch(r); });

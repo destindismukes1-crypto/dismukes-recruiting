@@ -99,19 +99,19 @@
 </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DD Job Go — Walk the Real World, Find DD's Hawks | Dismukes Recruiting</title>
-<meta name="description" content="DD Job Go is Dismukes Recruiting's walking game on DD Earth: you hunt through your camera, following the blue line to Hawks from Destin's own Hawk family hiding at real public places near you — and so do the DD Dog, Wild DD, treasures and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost. Free, walking only, your location never leaves your phone.">
-<meta property="og:title" content="DD Job Go — Walk the Real World, Find DD's Hawks">
+<title>DD Go Job — Walk the Real World, Find DD's Hawks | Dismukes Recruiting</title>
+<meta name="description" content="DD Go Job is Dismukes Recruiting's walking game on DD Earth: you hunt through your camera, following the blue line to Hawks from Destin's own Hawk family hiding at real public places near you — and so do the DD Dog, Wild DD, treasures and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost. Free, walking only, your location never leaves your phone.">
+<meta property="og:title" content="DD Go Job — Walk the Real World, Find DD's Hawks">
 <meta property="og:description" content="Our walking game: DD's Hawks hide at real places near you — plus the Dog, Wild DD, treasures and doors. Walk, listen for DD's voice, and build your Roost. On DD Earth, by Dismukes Recruiting.">
 <meta property="og:url" content="https://dismukesrecruiting.com/hawk-hunt/">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://dismukesrecruiting.com/site-icon-512.png">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="DD Job Go — Walk the Real World, Find DD's Hawks">
+<meta name="twitter:title" content="DD Go Job — Walk the Real World, Find DD's Hawks">
 <meta name="twitter:description" content="DD's Hawks hide at real places near you — and more besides. Walk to a find, DD calls you in, it joins your Roost. Free on DD Earth.">
 <meta name="twitter:image" content="https://dismukesrecruiting.com/site-icon-512.png">
 <link rel="canonical" href="https://dismukesrecruiting.com/hawk-hunt/">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="/assets/leaflet/leaflet.css">
 <style>
   * { box-sizing: border-box; }
   body { margin:0; background:#000; color:#fff; font-family: Georgia, 'Times New Roman', serif; line-height:1.55; }
@@ -321,7 +321,7 @@
 {
   "@context": "https://schema.org",
   "@type": "VideoGame",
-  "name": "DD Job Go",
+  "name": "DD Go Job",
   "url": "https://dismukesrecruiting.com/hawk-hunt/",
   "description": "A walking game on DD Earth: Destin's Hawks hide at real public places near you — and so do the DD Dog, Wild DD, treasures of the Network and our own doors. Walk to a find, DD calls you in by voice, and it joins your Roost.",
   "applicationCategory": "Game",
@@ -335,7 +335,7 @@
 <body class="easy-board">
 <script src="/assets/site/app-tabs.js?v=20261229-bar1"></script>
 <div class="wrap">
-  <h1>🦅 DD JOB GO</h1>
+  <h1>🦅 DD GO JOB</h1>
   <p class="byline">Walk the Real World. Find DD's Hawks — and Everything Else Out There. — on DD Earth</p>
   <div id="landingStage" aria-hidden="true"></div>
   <div id="camStage">
@@ -461,12 +461,12 @@
   </div>
 
   <div class="foot">
-    <p>DD Job Go runs on <a href="/map/">DD Earth</a>, built by <a href="/">Dismukes Recruiting</a>. Map and places from OpenStreetMap's open data (© OpenStreetMap contributors, ODbL). Your Roost, your Eggs, your Hawk and your Trail live only on this phone — clear your browser data and they go with it.</p>
+    <p>DD Go Job runs on <a href="/map/">DD Earth</a>, built by <a href="/">Dismukes Recruiting</a>. Map and places from OpenStreetMap's open data (© OpenStreetMap contributors, ODbL). Your Roost, your Eggs, your Hawk and your Trail live only on this phone — clear your browser data and they go with it.</p>
     <p><a href="/">Home</a> · <a href="/map/">DD Earth</a> · <a href="/ddchat/">DD Chat</a> · <a href="/games.html">Games</a> · <a href="/join/">Join</a></p>
   </div>
 </div>
-<noscript><p style="text-align:center;padding:20px">DD Job Go needs JavaScript turned on to run.</p></noscript>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<noscript><p style="text-align:center;padding:20px">DD Go Job needs JavaScript turned on to run.</p></noscript>
+<script src="/assets/leaflet/leaflet.js"></script>
 <script>
 /* =====================================================================
    DD JOB GO (v2) — pure game logic (no DOM in this block; the rig tests
@@ -1084,7 +1084,7 @@
   }
 
   /* ---- the hunt ---- */
-  var map = null, youMark = null, signLayer = null, watchId = null;
+  var map = null, tileLayer = null, tileWatchTimer = null, tileWatchTries = 0, youMark = null, signLayer = null, watchId = null;
   var spawns = [], findSpawns = [], hunting = false;
   var lastFix = null, fetchCenter = null, lastBand = null, lastDist = null;
   var speedWatch = HH.makeSpeedWatch(), wasLocked = false;
@@ -1414,13 +1414,13 @@
     var wv = $("worldView"); if (!wv) return;
     wv.classList.add("cam-full");
     document.body.classList.add("cam-full-lock");
-    if (map) setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
+    if (map) { setTimeout(pokeMap, 150); setTimeout(pokeMap, 650); }
   }
   function exitCamFull() {
     var wv = $("worldView"); if (!wv) return;
     wv.classList.remove("cam-full");
     document.body.classList.remove("cam-full-lock");
-    if (map) setTimeout(function () { try { map.invalidateSize(); } catch (e) {} }, 150);
+    if (map) { setTimeout(pokeMap, 150); setTimeout(pokeMap, 650); }
   }
   /* ---- buddies build: the guide hawk + the walking pair ---------------
      The hawk reads the SAME bearing updateGuidance computes for the line
@@ -1892,6 +1892,31 @@
     if (h !== null && !isNaN(h)) { compassHeading = h; if (lastFix) drawYou(lastFix.lat, lastFix.lon, null); }
   }
 
+  /* ---- map size + tile health ---------------------------------------
+     The black mini-map had two roots: Leaflet measuring a hidden box
+     (fixed in startHunt: the box opens before the map is built, and the
+     size is re-measured as the camera stage settles) and tiles that
+     failed on a weak signal being treated as done. The page half of the
+     tile fix lives here: while a hunt runs and NO tile has loaded yet,
+     keep re-measuring and re-asking for the tiles until they paint.
+     The service worker's half (sw.js) makes a failed tile an error
+     Leaflet retries instead of a blank it believes. */
+  function pokeMap() { if (!map) return; try { map.invalidateSize(); } catch (e) {} }
+  function pokeMapSoon() { [60, 350, 1000].forEach(function (ms) { setTimeout(pokeMap, ms); }); }
+  function tilesLoaded() { return document.querySelectorAll("#huntmap .leaflet-tile-loaded").length; }
+  function armTileWatch() {
+    stopTileWatch(); tileWatchTries = 0;
+    tileWatchTimer = setInterval(function () {
+      if (!hunting || !map) { stopTileWatch(); return; }
+      if (tilesLoaded() > 0) { stopTileWatch(); return; }
+      tileWatchTries++;
+      pokeMap();
+      if (tileLayer) { try { tileLayer.redraw(); } catch (e) {} }
+      if (tileWatchTries >= 8) stopTileWatch();
+    }, 2500);
+  }
+  function stopTileWatch() { if (tileWatchTimer) { clearInterval(tileWatchTimer); tileWatchTimer = null; } }
+
   function startHunt() {
     if (!("geolocation" in navigator)) { bigFail("This phone isn't offering its location, so the hunt can't run here. Open this page in Chrome, and it can.", "hunt-nolocation.mp3", "📷 OPEN IN CHROME", openInChrome); return; }
     if (!window.L) { bigFail("The map didn't load, so the game can't draw your world yet. Tap the button and we'll load the game again.", "hunt-nomap.mp3", "↻ LOAD THE GAME AGAIN", function () { window.location.reload(); }); return; }
@@ -1900,9 +1925,14 @@
         DeviceOrientationEvent.requestPermission().then(function (r) { if (r === "granted") window.addEventListener("deviceorientation", onOrient, true); }).catch(function () {});
       } else { window.addEventListener("deviceorientation", onOrient, true); }
     } catch (e) {}
+    /* the map box must be VISIBLE before Leaflet measures it: a map born
+       inside a display:none box measures 0x0, and on the owner's phone
+       that is how the hunt opened on a black square (Jan 1 2027). Show
+       the box first, then build the map inside it. */
+    $("huntMapBox").style.display = "block";
     if (!map) {
       map = L.map("huntmap").setView([36.2140, -83.2950], 13);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+      tileLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
       signLayer = L.layerGroup().addTo(map);
       map.on("dragstart", function () {
         if (followMode) { followMode = false; $("followBtn").style.display = "block"; }
@@ -1910,8 +1940,8 @@
     }
     camDoorWait(false); camDoorBtn(false);
     var pn0 = $("camPreNote"); if (pn0) pn0.style.display = "none";
-    $("huntMapBox").style.display = "block";
-    setTimeout(function () { map.invalidateSize(); }, 60);
+    pokeMapSoon();
+    armTileWatch();
     setTimeout(function () { var wv = $("worldView"); if (wv && wv.scrollIntoView) wv.scrollIntoView({ behavior: "smooth", block: "start" }); }, 140);
     stageCast();
     $("ddCompanion").style.display = "flex";
@@ -1933,6 +1963,7 @@
   function stopHunt() {
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
     window.removeEventListener("deviceorientation", onOrient, true);
+    stopTileWatch();
     hunting = false;
     $("worldView").classList.remove("hunting");
     clearFail();
@@ -1958,6 +1989,9 @@
     this.textContent = voiceOn ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
     if (!voiceOn) { if (clipAudio) clipAudio.pause(); }
   });
+
+  window.addEventListener("resize", function () { if (hunting) pokeMap(); });
+  window.addEventListener("orientationchange", function () { if (hunting) setTimeout(pokeMap, 300); });
 
   renderRoost(); renderFinds(); renderEggs(); renderYourHawk(); renderTrail();
   parkCast();
