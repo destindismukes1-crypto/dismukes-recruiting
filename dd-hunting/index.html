@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="description" content="DD Hunting — Dismukes Recruiting's real hunting game. Watch the treeline, read the deer, wait for the clean shot behind the shoulder. Free to play.">
+<title>DD Hunting — Dismukes Recruiting</title>
+<style>
+ *{box-sizing:border-box} body{margin:0;background:#050505;color:#eef3f6;font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:10px}
+ h1.logo{text-align:center;color:#39FF14;margin:6px 0 2px;font-size:27px} .sub{text-align:center;color:#9ccc9c;margin:0 0 10px}
+ #wrap{position:relative;width:100%;max-width:880px;margin:0 auto}
+ canvas{display:block;width:100%;height:auto;background:#87a96b;border:3px solid #39FF14;border-radius:10px;touch-action:none}
+ .overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(4,12,6,.88);border-radius:10px;padding:16px;z-index:8;overflow:auto}
+ .overlay h2{color:#39FF14;margin:0 0 8px} .overlay p{max-width:470px;line-height:1.45;margin:4px 0}
+ .bigbtn{background:#39FF14;color:#04150a;border:0;border-radius:12px;font:900 19px Arial,sans-serif;padding:14px 26px;cursor:pointer;min-height:56px;margin-top:10px}
+ .ghostbtn{background:transparent;color:#39FF14;border:2px solid #39FF14;border-radius:12px;font:900 16px Arial,sans-serif;padding:11px 22px;cursor:pointer;min-height:50px;margin-top:10px}
+ .hud{position:absolute;top:8px;left:10px;right:52px;display:flex;justify-content:space-between;font:900 13px Arial,sans-serif;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none;white-space:nowrap}
+ .ctl{position:absolute;z-index:6;left:0;right:0;bottom:12px;display:none;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
+ .ctl button{pointer-events:auto}
+ .cbtn{border:2px solid #FFD21F;background:rgba(10,24,10,.80);color:#fff;font:900 15px Arial,sans-serif;padding:10px 18px;border-radius:12px;min-height:50px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;white-space:nowrap}
+ .cbtn:active{background:#39FF14;color:#04150a}
+ .cbtn.fire{background:rgba(120,20,10,.85);border-color:#ffb3a0;min-width:118px}
+ .cbtn.fire:active{background:#e53935;color:#fff}
+ .cbtn:disabled{opacity:.45}
+ .underrow{display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+ .underbtn{background:#0d2410;color:#39FF14;border:2px solid #39FF14;border-radius:10px;font:900 15px Arial,sans-serif;padding:10px 18px;cursor:pointer;min-height:48px}
+ #logList{text-align:left;max-width:470px;width:100%;font-size:15px;line-height:1.5}
+ #logList table{width:100%;border-collapse:collapse;margin:6px 0}
+ #logList td,#logList th{padding:3px 6px;border-bottom:1px solid #2c4a2c;text-align:left}
+ #logList th{color:#FFD21F}
+ .links{text-align:center;margin-top:12px} .links a{color:#39FF14}
+</style>
+</head>
+<body>
+<h1 class="logo">DD HUNTING</h1>
+<p class="sub">Real hunting. Read the deer, mind your movement &mdash; and only take the clean shot.</p>
+<div id="wrap">
+<canvas id="game" width="960" height="600"></canvas>
+<div class="hud"><span id="hudLeft">SCORE 0 &middot; TAGS 3</span><span id="hudRight">DAY 1</span></div>
+<div class="ctl" id="ctl">
+ <button class="cbtn" id="scopeBtn">&#128301; SCOPE</button>
+ <button class="cbtn fire" id="fireBtn">&#128165; FIRE</button>
+</div>
+<div class="overlay" id="menu">
+ <h2>DD HUNTING</h2>
+ <p><b>Drag on the field</b> to move your crosshair. <b>Slow is steady</b> &mdash; whip it around and your aim sways <i>and</i> the deer see it. Sit still and your shot settles true.</p>
+ <p>Deer walk, graze, and look up. When one <b>stares</b>, freeze &mdash; push it and the whole field <b>spooks and runs</b>.</p>
+ <p>Tap <b>SCOPE</b> to zoom. Aim <b>right behind the front shoulder</b> &mdash; that&rsquo;s the vitals. A clean hit fills a tag. A sloppy body hit gets away and still punches your tag. You get <b>3 tags a day</b>, dawn to dusk.</p>
+ <button class="bigbtn" id="startBtn">&#9654; START THE HUNT</button>
+ <button class="ghostbtn" id="menuLogBtn">&#128214; HARVEST LOG</button>
+</div>
+<div class="overlay" id="dayend">
+ <h2 id="dayTitle">DAY 1 IN THE BOOKS</h2>
+ <p id="dayText"></p>
+ <button class="bigbtn" id="nextDayBtn">&#9654; HUNT DAY 2</button>
+ <button class="ghostbtn" id="dayLogBtn">&#128214; HARVEST LOG</button>
+</div>
+<div class="overlay" id="logbook">
+ <h2>&#128214; HARVEST LOG</h2>
+ <div id="logList"></div>
+ <button class="bigbtn" id="logClose">CLOSE</button>
+</div>
+</div>
+<div class="underrow">
+ <button class="underbtn" id="logBtn">&#128214; HARVEST LOG</button>
+ <button class="underbtn" id="againBtn2">&#127807; NEW SEASON (RESET SESSION)</button>
+</div>
+<p class="links"><a href="../games.html">&larr; Back to the Game Room</a> &nbsp;&bull;&nbsp; <a href="../">dismukesrecruiting.com</a></p>
+<script>
+(function(){"use strict";
+if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRect){
+ CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(r,w/2,h/2);
+  this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);
+  this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath();return this;};
+}
+var cv=document.getElementById("game"),ctx=cv.getContext("2d");
+var off=document.createElement("canvas");off.width=960;off.height=600;var octx=off.getContext("2d");
+var W=960,H=600,HORIZON=298;
+var LANES=[ // far to near: ground line, deer scale, point multiplier
+ {gy:378,s:0.55,mult:1.6,name:"FAR"},
+ {gy:452,s:0.82,mult:1.25,name:"MID"},
+ {gy:522,s:1.12,mult:1.0,name:"NEAR"}
+];
+var DAY_LEN=150, TAGS_PER_DAY=3;
+/* ---------- animal classes ---------- */
+var CLASSES=[
+ {key:"doe",   name:"Doe",          w:0.44, pts:40,  lb:[85,135],  antlers:0},
+ {key:"spike", name:"Spike Buck",   w:0.18, pts:60,  lb:[110,150], antlers:1},
+ {key:"six",   name:"6-Point Buck", w:0.17, pts:90,  lb:[140,185], antlers:2},
+ {key:"eight", name:"8-Point Buck", w:0.12, pts:130, lb:[165,215], antlers:3},
+ {key:"ten",   name:"10-Point Trophy",w:0.065,pts:200, lb:[190,240], antlers:4},
+ {key:"gold",  name:"Golden Buck",  w:0.025,pts:400, lb:[175,225], antlers:3}
+];
+function pickClass(lane){
+ var r=Math.random(),acc=0;
+ for(var i=0;i<CLASSES.length;i++){
+   if(CLASSES[i].key==="gold"&&lane!==0)continue; // the golden one only shows far off
+   acc+=CLASSES[i].w; if(r<=acc)return CLASSES[i];
+ }
+ return CLASSES[0];
+}
+/* ---------- persistent harvest log ---------- */
+var LSKEY="ddHunting.v1";
+var log={total:0,score:0,days:0,entries:[],best:{}};
+try{var raw=localStorage.getItem(LSKEY);if(raw){var p=JSON.parse(raw);if(p&&typeof p.total==="number")log=p;}}catch(e){}
+function saveLog(){try{localStorage.setItem(LSKEY,JSON.stringify(log));}catch(e){}}
+/* ---------- state ---------- */
+var state="menu"; // menu, hunt, dayend
+var day=1,dayT=0,tags=TAGS_PER_DAY,score=0,dayScore=0,dayHarvests=0,shotsFired=0;
+var deer=[],parts=[],floaters=[],birds=[];
+var aim={x:W/2,y:400},aimVel=0,sway=10,swayPh=0,scopeOn=false;
+var reloadUntil=0,flashT=0,lastTs=0,spawnT=2.5,birdT=4;
+var msg="",msgT=0,msgCol="#fff";
+function say(m,c,ms){msg=m;msgCol=c||"#fff";msgT=performance.now()+(ms||1700);}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function lerp(a,b,t){return a+(b-a)*t;}
+function lc(c1,c2,t){return [Math.round(lerp(c1[0],c2[0],t)),Math.round(lerp(c1[1],c2[1],t)),Math.round(lerp(c1[2],c2[2],t))];}
+function rgb(c){return "rgb("+c[0]+","+c[1]+","+c[2]+")";}
+function skyPalette(t){
+ // keyframes: 0 dawn, .35 morning, .72 midday, 1 last light
+ var keys=[
+  {t:0,   top:[46,66,102],  hor:[232,144,90],  fld:[86,104,58],  tree:[38,54,38]},
+  {t:0.35,top:[110,164,214],hor:[246,219,166], fld:[110,134,66], tree:[44,66,42]},
+  {t:0.72,top:[126,182,232],hor:[238,240,206], fld:[118,142,70], tree:[48,70,44]},
+  {t:1,   top:[64,70,110],  hor:[240,145,90],  fld:[88,104,60],  tree:[36,50,36]}
+ ];
+ var a=keys[0],b=keys[keys.length-1];
+ for(var i=0;i<keys.length-1;i++){if(t>=keys[i].t&&t<=keys[i+1].t){a=keys[i];b=keys[i+1];break;}}
+ var f=(t-a.t)/Math.max(0.0001,(b.t-a.t));
+ return {top:lc(a.top,b.top,f),hor:lc(a.hor,b.hor,f),fld:lc(a.fld,b.fld,f),tree:lc(a.tree,b.tree,f)};
+}
+/* ---------- deer ---------- */
+var deerId=0;
+function spawnDeer(){
+ var lane=Math.random()<0.4?0:(Math.random()<0.55?1:2);
+ var fromLeft=Math.random()<0.5;
+ var cls=pickClass(lane);
+ var L=LANES[lane];
+ // half the time the deer is already working the field — the hunt starts alive
+ var inField=Math.random()<0.45;
+ deer.push({id:++deerId,lane:lane,cls:cls,
+   x:inField?(140+Math.random()*(W-280)):(fromLeft?-70:W+70), dir:fromLeft?1:-1,
+   speed:(22+Math.random()*10)*(0.8+L.s*0.3),
+   mode:"walk", modeT:1.5+Math.random()*2.5,
+   alert:0, legPh:Math.random()*6, earT:Math.random()*3, earFlick:0,
+   headDown:0, downT:0, seed:Math.random()*1000});
+}
+function deerBox(d){
+ var s=LANES[d.lane].s;
+ return {x0:d.x-46*s,x1:d.x+44*s,y0:LANES[d.lane].gy-64*s,y1:LANES[d.lane].gy-2};
+}
+function vitals(d){
+ var s=LANES[d.lane].s;
+ return {x:d.x+d.dir*20*s, y:LANES[d.lane].gy-42*s, r:16*s};
+}
+function spook(d){
+ if(d.mode==="flee"||d.mode==="down")return;
+ d.mode="flee"; d.modeT=99; d.alert=1;
+}
+function updateDeer(d,dt){
+ var L=LANES[d.lane];
+ if(d.mode==="down"){d.downT+=dt;return;}
+ if(d.mode==="flee"){
+   d.x+=d.dir*150*L.s*dt*2.2; d.legPh+=dt*16;
+   return;
+ }
+ // player noise: fast crosshair work near a deer makes it nervous
+ var adx=Math.abs(aim.x-d.x), ady=Math.abs(aim.y-(L.gy-40*L.s));
+ var near=(adx<170&&ady<120);
+ if(near) d.alert+= (aimVel/900) * dt * (scopeOn?0.45:1) * 1.4;
+ else d.alert-=dt*0.05;
+ if(d.mode==="alert") d.alert+=dt*0.05; // staring builds its nerve to bolt
+ d.alert=clamp(d.alert,0,1);
+ if(d.alert>=1){spook(d);say("SPOOKED! It caught your movement.","#ffb3a0",1400);return;}
+ d.modeT-=dt;
+ if(d.mode==="walk"){
+   d.x+=d.dir*d.speed*dt; d.legPh+=dt*(d.speed*0.16);
+   d.headDown=Math.max(0,d.headDown-dt*3);
+   if(d.modeT<=0){
+     var r=Math.random();
+     if(d.alert>0.45||r<0.3){d.mode="alert";d.modeT=1.1+Math.random()*1.3;}
+     else{d.mode="graze";d.modeT=2.0+Math.random()*2.4;}
+   }
+ }else if(d.mode==="graze"){
+   d.headDown=Math.min(1,d.headDown+dt*3);
+   if(d.modeT<=0){d.mode="alert";d.modeT=0.9+Math.random()*1.1;}
+ }else if(d.mode==="alert"){
+   d.headDown=Math.max(0,d.headDown-dt*4);
+   if(d.modeT<=0){
+     if(d.alert>0.62){spook(d);say("It had enough — gone!","#ffb3a0",1300);return;}
+     d.mode="walk"; d.modeT=2+Math.random()*3;
+     if(Math.random()<0.25)d.dir*=-1;
+   }
+ }
+ d.earT-=dt; if(d.earT<=0){d.earFlick=0.25;d.earT=1.5+Math.random()*3.5;}
+ if(d.earFlick>0)d.earFlick-=dt;
+ // wander off the far edge = gone
+ if(d.x<-90||d.x>W+90)d.gone=true;
+}
+/* ---------- drawing the world ---------- */
+var grassPts=[];
+(function(){for(var i=0;i<340;i++)grassPts.push({x:Math.random()*W,y:HORIZON+18+Math.random()*(H-HORIZON-24),p:Math.random()*6});})();
+var treePts=[];
+(function(){var x=0;while(x<W){treePts.push({x:x,w:26+Math.random()*36,h:44+Math.random()*40});x+=20+Math.random()*22;}})();
+function drawTreeline(c,baseY,col,scale,seed){
+ c.fillStyle=col;
+ c.fillRect(0,baseY-4,W,10);
+ for(var i=0;i<treePts.length;i++){
+   var tp=treePts[i],cx=tp.x+tp.w/2,th=tp.h*scale,tw=tp.w*scale;
+   c.fillRect(cx-1.6,baseY-th*0.34,3.2,th*0.36); // trunk
+   c.beginPath();
+   c.arc(cx,baseY-th*0.62,tw*0.52,0,7);
+   c.arc(cx-tw*0.36,baseY-th*0.44,tw*0.36,0,7);
+   c.arc(cx+tw*0.36,baseY-th*0.44,tw*0.38,0,7);
+   c.arc(cx,baseY-th*0.86,tw*0.34,0,7);
+   c.fill();
+ }
+}
+function drawWorld(c,t){
+ var pal=skyPalette(t);
+ var sky=c.createLinearGradient(0,0,0,HORIZON+30);
+ sky.addColorStop(0,rgb(pal.top)); sky.addColorStop(1,rgb(pal.hor));
+ c.fillStyle=sky; c.fillRect(0,0,W,HORIZON+30);
+ // sun on its arc
+ var sx=lerp(110,W-110,t), sy=(HORIZON-36)-Math.sin(Math.PI*clamp(t,0.02,0.98))*185;
+ var sg=c.createRadialGradient(sx,sy,4,sx,sy,90);
+ sg.addColorStop(0,"rgba(255,236,170,0.95)"); sg.addColorStop(0.25,"rgba(255,214,120,0.55)"); sg.addColorStop(1,"rgba(255,214,120,0)");
+ c.fillStyle=sg; c.fillRect(sx-95,sy-95,190,190);
+ c.fillStyle="#fff3c4"; c.beginPath(); c.arc(sx,sy,17,0,7); c.fill();
+ // treelines: clustered canopies on trunks — far layer lighter, near layer darker
+ drawTreeline(c,HORIZON+8,rgb(lc(pal.tree,[215,224,208],0.5)),0.66,3);
+ drawTreeline(c,HORIZON+16,rgb(pal.tree),1,7);
+ // dawn mist that burns off
+ if(t<0.4){c.fillStyle="rgba(240,244,240,"+(0.20*(1-t/0.4)).toFixed(3)+")";c.fillRect(0,HORIZON-8,W,52);}
+ // field
+ var fg=c.createLinearGradient(0,HORIZON,0,H);
+ fg.addColorStop(0,rgb(lc(pal.fld,[240,230,180],0.18))); fg.addColorStop(0.5,rgb(pal.fld)); fg.addColorStop(1,rgb(lc(pal.fld,[10,16,8],0.35)));
+ c.fillStyle=fg; c.fillRect(0,HORIZON+14,W,H-HORIZON-14);
+ // mowed strip + grass strokes
+ c.strokeStyle="rgba(30,44,20,0.35)"; c.lineWidth=1;
+ for(var k=0;k<grassPts.length;k++){var g=grassPts[k];var sw=Math.sin(performance.now()/900+g.p)*1.6;
+   c.beginPath(); c.moveTo(g.x,g.y); c.lineTo(g.x+sw,g.y-5-((g.y-HORIZON)/60)); c.stroke();}
+ // the big oak + treestand with DD, left side
+ drawStand(c);
+ // birds
+ c.strokeStyle="rgba(30,36,30,0.7)"; c.lineWidth=2;
+ for(var b=0;b<birds.length;b++){var bd=birds[b];var f=Math.sin(bd.ph)*4;
+   c.beginPath(); c.moveTo(bd.x-9,bd.y+f); c.quadraticCurveTo(bd.x-3,bd.y-4,bd.x,bd.y);
+   c.quadraticCurveTo(bd.x+3,bd.y-4,bd.x+9,bd.y+f); c.stroke();}
+ c.lineWidth=1;
+}
+function drawStand(c){
+ // oak trunk + canopy at far left, platform, DD sitting in green with his cap
+ c.fillStyle="#4a3826"; c.fillRect(26,196,20,168);
+ c.fillStyle="#3c5a30";
+ c.beginPath(); c.arc(36,168,66,0,7); c.arc(80,190,44,0,7); c.arc(6,196,40,0,7); c.fill();
+ c.fillStyle="#5d4630"; c.fillRect(40,286,86,8); // platform
+ c.strokeStyle="#5d4630"; c.lineWidth=4;
+ c.beginPath(); c.moveTo(44,294); c.lineTo(112,356); c.moveTo(112,294); c.lineTo(52,356); c.stroke(); c.lineWidth=1;
+ // DD: legs, green jacket, head, green cap, rifle resting across
+ c.strokeStyle="#2c2c34"; c.lineWidth=6;
+ c.beginPath(); c.moveTo(84,282); c.lineTo(96,304); c.moveTo(84,282); c.lineTo(74,304); c.stroke(); c.lineWidth=1;
+ c.fillStyle="#1d7a1d"; c.beginPath(); c.roundRect(70,244,26,40,8); c.fill(); // jacket
+ c.fillStyle="#c9a179"; c.beginPath(); c.arc(83,234,11,0,7); c.fill(); // head
+ c.fillStyle="#39FF14"; c.beginPath(); c.arc(83,229,11.5,Math.PI,0); c.fill(); // cap
+ c.fillRect(83,226,20,4);
+ c.strokeStyle="#222"; c.lineWidth=4;
+ c.beginPath(); c.moveTo(90,262); c.lineTo(126,276); c.stroke(); c.lineWidth=1; // rifle
+}
+/* ---------- drawing a deer ---------- */
+function drawDeer(c,d){
+ var L=LANES[d.lane],s=L.s,gy=L.gy;
+ var gold=d.cls.key==="gold";
+ var bodyTop=gold?"#d9a83f":(d.lane===0?"#7d5f40":"#8a6a46");
+ var bodyBot=gold?"#f2cd7a":(d.lane===0?"#a08059":"#b28e5f");
+ var dark=gold?"#a87c26":"#5f4630";
+ c.save(); c.translate(d.x,gy);
+ // shadow
+ c.fillStyle="rgba(20,26,14,0.30)";
+ c.beginPath(); c.ellipse(0,2,52*s,7*s,0,0,7); c.fill();
+ if(d.mode==="down"){
+   // harvested: lying in the grass, clean and still — legs tucked, head resting
+   c.save(); c.scale(d.dir,1);
+   var bg=c.createLinearGradient(0,-30*s,0,0); bg.addColorStop(0,bodyTop); bg.addColorStop(1,bodyBot);
+   c.fillStyle=bg;
+   c.beginPath(); c.ellipse(0,-13*s,50*s,15*s,0,0,7); c.fill();
+   c.beginPath(); c.ellipse(46*s,-10*s,20*s,8*s,-0.25,0,7); c.fill(); // neck/head resting forward
+   c.fillStyle="#e8e2d2"; c.beginPath(); c.ellipse(58*s,-8*s,4.5*s,3*s,0,0,7); c.fill();
+   if(d.cls.antlers)drawAntlers(c,52*s,-16*s,s,d.cls.antlers,dark,true);
+   c.restore();
+   c.restore(); return;
+ }
+ var fleeing=d.mode==="flee";
+ var bob=(d.mode==="walk"||fleeing)?Math.abs(Math.sin(d.legPh))*2.2*s:0;
+ c.save(); c.scale(d.dir,1); c.translate(0,-bob);
+ // legs (behind pair darker)
+ var swing=(d.mode==="walk")?Math.sin(d.legPh)*7*s:(fleeing?Math.sin(d.legPh)*11*s:0);
+ var swing2=(d.mode==="walk")?Math.sin(d.legPh+Math.PI)*7*s:(fleeing?Math.sin(d.legPh+Math.PI)*11*s:0);
+ drawLeg(c, 26*s,-30*s, swing, s, dark);
+ drawLeg(c,-27*s,-30*s, swing2, s, dark);
+ // tail
+ if(fleeing||d.mode==="alert"){
+   c.fillStyle="#f2ede0"; // flagged white tail
+   c.beginPath(); c.moveTo(-40*s,-52*s); c.lineTo(-50*s,-76*s); c.lineTo(-42*s,-44*s); c.closePath(); c.fill();
+   c.fillStyle=bodyTop; c.beginPath(); c.moveTo(-40*s,-52*s); c.lineTo(-47*s,-72*s); c.lineTo(-41*s,-46*s); c.closePath(); c.fill();
+ }else{
+   c.fillStyle=bodyTop;
+   c.beginPath(); c.moveTo(-40*s,-52*s); c.lineTo(-45*s,-28*s); c.lineTo(-37*s,-30*s); c.closePath(); c.fill();
+   c.fillStyle="#efe9da"; c.beginPath(); c.moveTo(-43.5*s,-34*s); c.lineTo(-45*s,-28*s); c.lineTo(-38.5*s,-30*s); c.closePath(); c.fill();
+ }
+ // body
+ var grd=c.createLinearGradient(0,-64*s,0,-24*s);
+ grd.addColorStop(0,bodyTop); grd.addColorStop(0.75,bodyBot); grd.addColorStop(1,"#d8c49c");
+ if(gold){grd.addColorStop(0,"#e9bc55");grd.addColorStop(1,"#f7dd96");}
+ c.fillStyle=grd;
+ c.beginPath();
+ c.moveTo(-40*s,-46*s);
+ c.bezierCurveTo(-41*s,-59*s,-12*s,-63*s,10*s,-61*s);
+ c.bezierCurveTo(28*s,-59*s,39*s,-53*s,39*s,-44*s);
+ c.bezierCurveTo(39*s,-33*s,30*s,-27*s,15*s,-26*s);
+ c.lineTo(-18*s,-25*s);
+ c.bezierCurveTo(-33*s,-26*s,-40*s,-34*s,-40*s,-46*s);
+ c.fill();
+ // white belly hint + throat patch
+ c.fillStyle="rgba(240,236,222,0.5)";
+ c.beginPath(); c.ellipse(-2*s,-27.5*s,26*s,3.4*s,0,0,7); c.fill();
+ // front legs (near pair)
+ drawLeg(c, 31*s,-30*s, swing2, s, lc2(dark));
+ drawLeg(c,-32*s,-30*s, swing, s, lc2(dark));
+ // neck + head, pivot at the shoulder; graze lowers it
+ var gz=d.headDown*(fleeing?0:1);
+ c.save(); c.translate(32*s,-50*s); c.rotate(gz*0.95);
+ var ng=c.createLinearGradient(0,-30*s,0,6*s); ng.addColorStop(0,bodyTop); ng.addColorStop(1,bodyBot);
+ c.fillStyle=ng;
+ c.beginPath();
+ c.moveTo(-7*s,4*s); c.lineTo(9*s,-24*s); c.lineTo(19*s,-22*s); c.lineTo(12*s,6*s); c.closePath(); c.fill();
+ // head
+ c.save(); c.translate(15*s,-26*s); c.rotate(0.5+gz*0.35);
+ c.fillStyle=bodyBot;
+ c.beginPath(); c.ellipse(6*s,-2*s,15*s,6.5*s,0.15,0,7); c.fill(); // muzzle/skull
+ c.fillStyle="#3a2c1e"; c.beginPath(); c.ellipse(19*s,0.5*s,3.2*s,2.4*s,0,0,7); c.fill(); // nose
+ c.fillStyle="#17110b"; c.beginPath(); c.arc(4*s,-4.5*s,1.9*s,0,7); c.fill(); // eye
+ c.fillStyle="rgba(245,242,230,0.85)"; c.beginPath(); c.ellipse(8*s,3.4*s,7*s,2.6*s,0.1,0,7); c.fill(); // jaw/throat white
+ // ear — flicks now and then
+ var ef=d.earFlick>0?0.5:0;
+ c.fillStyle=bodyTop;
+ c.save(); c.translate(-3*s,-7*s); c.rotate(-0.5-ef);
+ c.beginPath(); c.ellipse(-6*s,0,8*s,3.4*s,0,0,7); c.fill(); c.restore();
+ if(d.cls.antlers)drawAntlers(c,-2*s,-8*s,s,d.cls.antlers,"#d6c9ac",false);
+ c.restore(); // head
+ c.restore(); // neck
+ c.restore(); // dir flip
+ c.restore(); // translate
+}
+function lc2(hex){return hex;} // near legs use same dark tone (kept simple, shaded by order)
+function drawLeg(c,hx,hy,swing,s,col){
+ c.strokeStyle=col; c.lineWidth=5.2*s; c.lineCap="round";
+ c.beginPath(); c.moveTo(hx,hy);
+ c.lineTo(hx+swing*0.35,hy+17*s);
+ c.lineTo(hx+swing,0);
+ c.stroke(); c.lineCap="butt";
+ c.strokeStyle="#2e2119"; c.lineWidth=3*s;
+ c.beginPath(); c.moveTo(hx+swing,0); c.lineTo(hx+swing+3.4*s,0); c.stroke();
+ c.lineWidth=1;
+}
+function drawAntlers(c,x,y,s,cls,bone,resting){
+ c.strokeStyle=bone; c.lineCap="round";
+ if(cls===1){ // spikes
+   c.lineWidth=2.6*s;
+   c.beginPath(); c.moveTo(x,y); c.lineTo(x-2*s,y-13*s); c.moveTo(x+5*s,y); c.lineTo(x+4*s,y-11*s); c.stroke();
+ }else{
+   var beams=cls===2?1:2, tineN=cls===2?2:(cls===3?3:4), reach=cls===4?26:21;
+   for(var bIdx=0;bIdx<beams;bIdx++){
+     var off=bIdx*5*s, droop=resting?6*s:0;
+     c.lineWidth=(3.4-bIdx*0.7)*s;
+     c.beginPath(); c.moveTo(x+off,y+droop*0.4);
+     c.quadraticCurveTo(x-8*s+off,y-reach*s*0.7,x-13*s+off,y-reach*s+droop); c.stroke();
+     c.lineWidth=2.2*s;
+     for(var tI=1;tI<=tineN;tI++){
+       var tx=x-(4+tI*3.2)*s+off, ty=y-reach*s*(0.35+tI*0.17)+droop*(tI/tineN);
+       c.beginPath(); c.moveTo(tx,ty); c.lineTo(tx-1.5*s,ty-9*s); c.stroke();
+     }
+   }
+ }
+ c.lineCap="butt"; c.lineWidth=1;
+}
+/* ---------- fx ---------- */
+function dirtPuff(x,y){for(var i=0;i<14;i++)parts.push({x:x,y:y,vx:(Math.random()-0.5)*90,vy:-Math.random()*90-20,l:0.5+Math.random()*0.4,t:0,col:"#9a825e"});}
+/* ---------- shooting ---------- */
+function fire(now){
+ if(state!=="hunt")return;
+ if(now<reloadUntil)return;
+ shotsFired++;
+ reloadUntil=now+900; flashT=now+70;
+ var hx=aim.x+Math.sin(swayPh)*sway, hy=aim.y+Math.cos(swayPh*1.3)*sway*0.8;
+ // find the front-most deer whose body holds the shot (nearest lane wins ties)
+ var hit=null,hitKind=null;
+ for(var li=LANES.length-1;li>=0;li--){
+   for(var i=0;i<deer.length;i++){
+     var d=deer[i]; if(d.lane!==li||d.mode==="down")continue;
+     var v=vitals(d);
+     var dv=Math.hypot(hx-v.x,hy-v.y);
+     if(dv<=v.r){hit=d;hitKind="clean";li=-9;break;}
+     var b=deerBox(d);
+     if(hx>=b.x0&&hx<=b.x1&&hy>=b.y0&&hy<=b.y1){hit=d;hitKind="body";li=-9;break;}
+   }
+ }
+ // every deer hears the shot
+ for(var j=0;j<deer.length;j++){var o=deer[j]; if(o!==hit&&o.mode!=="down"){o.alert+=0.55; if(o.alert>=0.85)spook(o);}}
+ if(hit&&hitKind==="clean"){
+   hit.mode="down"; hit.downT=0;
+   var pts=Math.round(hit.cls.pts*LANES[hit.lane].mult);
+   var lb=Math.round(hit.cls.lb[0]+Math.random()*(hit.cls.lb[1]-hit.cls.lb[0]));
+   score+=pts; dayScore+=pts; dayHarvests++;
+   tags--;
+   floaters.push({x:hit.x,y:LANES[hit.lane].gy-90*LANES[hit.lane].s,t:0,text:"+"+pts+"  "+hit.cls.name.toUpperCase()});
+   log.total++; log.score+=pts;
+   log.entries.unshift({day:day,name:hit.cls.name,lb:lb,pts:pts,lane:LANES[hit.lane].name});
+   if(log.entries.length>14)log.entries.length=14;
+   var prev=log.best[hit.cls.key];
+   var isBest=!prev||lb>prev.lb;
+   if(isBest)log.best[hit.cls.key]={lb:lb,pts:pts};
+   saveLog();
+   say("CLEAN HARVEST — "+hit.cls.name+", "+lb+" lb. +"+pts+" pts"+(isBest?" — NEW RECORD!":""),"#39FF14",2300);
+   if(tags<=0){setTimeout(function(){if(state==="hunt")endDay("tags");},1600);}
+ }else if(hit&&hitKind==="body"){
+   spook(hit);
+   tags--;
+   say("Hit — but not in the vitals. It got away, and that tag is punched.","#FFD21F",2400);
+   if(tags<=0){setTimeout(function(){if(state==="hunt")endDay("tags");},1200);}
+ }else{
+   dirtPuff(hx,hy+6);
+   say("Miss — clean air. The field heard that one.","#cfe8ff",1300);
+ }
+ updateHud();
+}
+function endDay(why){
+ state="dayend";
+ log.days++; saveLog();
+ document.getElementById("dayTitle").textContent="DAY "+day+" IN THE BOOKS";
+ document.getElementById("dayText").innerHTML=
+   (why==="tags"?"All 3 tags punched. ":"Last light — the day is done. ")+
+   "Harvests today: <b>"+dayHarvests+"</b> &middot; Points today: <b>"+dayScore+"</b><br>"+
+   "Lifetime: <b>"+log.total+"</b> harvests &middot; <b>"+log.score+"</b> pts over <b>"+log.days+"</b> days in the stand.";
+ document.getElementById("nextDayBtn").textContent="▶ HUNT DAY "+(day+1);
+ document.getElementById("dayend").style.display="flex";
+ document.getElementById("ctl").style.display="none";
+}
+function startDay(){
+ dayT=0; tags=TAGS_PER_DAY; dayScore=0; dayHarvests=0; shotsFired=0;
+ deer=[]; parts=[]; floaters=[]; spawnT=1.2;
+ state="hunt";
+ document.getElementById("menu").style.display="none";
+ document.getElementById("dayend").style.display="none";
+ document.getElementById("ctl").style.display="flex";
+ updateHud();
+ say("Day "+day+" — first light. Watch the treeline.","#cfe8ff",2200);
+}
+function updateHud(){
+ document.getElementById("hudLeft").textContent="SCORE "+score+" · TAGS "+tags;
+ var phase=dayT<0.3?"DAWN":(dayT<0.65?"MORN":(dayT<0.9?"AFTN":"DUSK"));
+ var worst=0; for(var i=0;i<deer.length;i++)if(deer[i].mode!=="down"&&deer[i].mode!=="flee")worst=Math.max(worst,deer[i].alert);
+ var mood=worst>0.66?" · ALERT!":(worst>0.35?" · WARY":"");
+ document.getElementById("hudRight").textContent="DAY "+day+" · "+phase+mood;
+}
+/* ---------- logbook ---------- */
+function showLog(){
+ var h="";
+ if(!log.total)h="<p>No harvests yet. Your first deer is still out there, walking the treeline.</p>";
+ else{
+   h+="<p><b>"+log.total+"</b> lifetime harvests &middot; <b>"+log.score+"</b> pts &middot; <b>"+log.days+"</b> days hunted</p>";
+   h+="<table><tr><th>Class records</th><th>Best</th></tr>";
+   for(var i=0;i<CLASSES.length;i++){var b=log.best[CLASSES[i].key];
+     h+="<tr><td>"+CLASSES[i].name+"</td><td>"+(b?b.lb+" lb · "+b.pts+" pts":"—")+"</td></tr>";}
+   h+="</table><table><tr><th>Recent harvests</th><th></th></tr>";
+   for(var j=0;j<log.entries.length;j++){var e=log.entries[j];
+     h+="<tr><td>Day "+e.day+" · "+e.name+" ("+e.lane+")</td><td>"+e.lb+" lb · "+e.pts+" pts</td></tr>";}
+   h+="</table>";
+ }
+ document.getElementById("logList").innerHTML=h;
+ document.getElementById("logbook").style.display="flex";
+}
+function hideLog(){document.getElementById("logbook").style.display="none";}
+/* ---------- input ---------- */
+var dragging=false,lastAimT=0;
+function setAimFromEvent(e){
+ var r=cv.getBoundingClientRect();
+ var cx=(e.clientX-r.left)*W/r.width, cy=(e.clientY-r.top)*H/r.height;
+ var nx=clamp(cx,110,W-110), ny=clamp(cy,110,H-30);
+ var now=performance.now(),dt=Math.max(1,now-lastAimT); lastAimT=now;
+ var v=Math.hypot(nx-aim.x,ny-aim.y)/(dt/1000);
+ aimVel=aimVel*0.6+v*0.4;
+ aim.x=nx; aim.y=ny;
+}
+cv.addEventListener("pointerdown",function(e){dragging=true;cv.setPointerCapture(e.pointerId);setAimFromEvent(e);});
+cv.addEventListener("pointermove",function(e){if(dragging||e.pointerType==="mouse")setAimFromEvent(e);});
+cv.addEventListener("pointerup",function(){dragging=false;});
+cv.addEventListener("pointercancel",function(){dragging=false;});
+document.getElementById("fireBtn").addEventListener("pointerdown",function(e){e.preventDefault();fire(performance.now());});
+document.getElementById("scopeBtn").addEventListener("click",function(){
+ scopeOn=!scopeOn;
+ this.textContent=scopeOn?"🔭 SCOPE ON":"🔭 SCOPE";
+ say(scopeOn?"Scoped in — finer, slower, quieter.":"Scope off.","#cfe8ff",900);
+});
+document.getElementById("startBtn").addEventListener("click",function(){day=1;score=0;startDay();});
+document.getElementById("nextDayBtn").addEventListener("click",function(){day++;startDay();});
+document.getElementById("logBtn").addEventListener("click",showLog);
+document.getElementById("menuLogBtn").addEventListener("click",showLog);
+document.getElementById("dayLogBtn").addEventListener("click",showLog);
+document.getElementById("logClose").addEventListener("click",hideLog);
+document.getElementById("againBtn2").addEventListener("click",function(){
+ if(state==="menu")return;
+ day=1;score=0;startDay();
+ say("New season. Session score reset — your harvest log stays.","#cfe8ff",1800);
+});
+/* ---------- main loop ---------- */
+function update(dt,now){
+ dayT+=dt/DAY_LEN;
+ if(dayT>=1){dayT=1;endDay("light");return;}
+ spawnT-=dt;
+ if(spawnT<=0){ if(deer.length<4)spawnDeer(); spawnT=3.2+Math.random()*3.4; }
+ birdT-=dt;
+ if(birdT<=0){birds.push({x:-20,y:60+Math.random()*110,ph:Math.random()*6});birdT=6+Math.random()*9;}
+ for(var i=birds.length-1;i>=0;i--){birds[i].x+=dt*46;birds[i].ph+=dt*7;if(birds[i].x>W+24)birds.splice(i,1);}
+ // sway: grows with crosshair speed, settles when you sit still
+ aimVel*=Math.pow(0.25,dt); // decay per second
+ var target=clamp(2.2+aimVel*0.012,2.2,17)*(scopeOn?0.5:1);
+ sway+=(target-sway)*Math.min(1,dt*5);
+ swayPh+=dt*(2.1+aimVel*0.004);
+ for(var j=deer.length-1;j>=0;j--){updateDeer(deer[j],dt);if(deer[j].gone)deer.splice(j,1);}
+ for(var k=parts.length-1;k>=0;k--){var p=parts[k];p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;if(p.t>p.l)parts.splice(k,1);}
+ for(var f=floaters.length-1;f>=0;f--){floaters[f].t+=dt;floaters[f].y-=dt*26;if(floaters[f].t>1.8)floaters.splice(f,1);}
+ if(Math.floor(now/500)!==Math.floor((now-dt*1000)/500))updateHud();
+}
+function draw(now){
+ drawWorld(ctx,dayT);
+ var order=[0,1,2];
+ for(var li=0;li<3;li++)for(var i=0;i<deer.length;i++)if(deer[i].lane===order[li])drawDeer(ctx,deer[i]);
+ for(var k=0;k<parts.length;k++){var p=parts[k];ctx.fillStyle=p.col;ctx.globalAlpha=1-p.t/p.l;ctx.fillRect(p.x,p.y,3.4,3.4);}
+ ctx.globalAlpha=1;
+ // scope view: magnified circle riding the crosshair
+ if(scopeOn&&state==="hunt"){
+   octx.clearRect(0,0,W,H); octx.drawImage(cv,0,0);
+   var R=205,z=2.3,half=R/z;
+   ctx.save();
+   ctx.fillStyle="rgba(2,6,3,0.88)";
+   ctx.beginPath(); ctx.rect(0,0,W,H); ctx.arc(aim.x,aim.y,R,0,7,true); ctx.fill();
+   ctx.beginPath(); ctx.arc(aim.x,aim.y,R,0,7); ctx.clip();
+   ctx.drawImage(off,aim.x-half,aim.y-half,half*2,half*2,aim.x-R,aim.y-R,R*2,R*2);
+   ctx.restore();
+   ctx.strokeStyle="#0a0f0a"; ctx.lineWidth=10;
+   ctx.beginPath(); ctx.arc(aim.x,aim.y,R+4,0,7); ctx.stroke(); ctx.lineWidth=1;
+   ctx.strokeStyle="rgba(10,15,10,0.9)"; ctx.lineWidth=1.6;
+   ctx.beginPath();
+   ctx.moveTo(aim.x-R,aim.y); ctx.lineTo(aim.x+R,aim.y);
+   ctx.moveTo(aim.x,aim.y-R); ctx.lineTo(aim.x,aim.y+R);
+   for(var mI=1;mI<=3;mI++){ctx.moveTo(aim.x+mI*46,aim.y-7);ctx.lineTo(aim.x+mI*46,aim.y+7);ctx.moveTo(aim.x-mI*46,aim.y-7);ctx.lineTo(aim.x-mI*46,aim.y+7);}
+   ctx.stroke(); ctx.lineWidth=1;
+ }
+ // crosshair (unscoped) rides aim + sway
+ if(state==="hunt"&&!scopeOn){
+   var hx=aim.x+Math.sin(swayPh)*sway, hy=aim.y+Math.cos(swayPh*1.3)*sway*0.8;
+   ctx.strokeStyle="rgba(255,60,40,0.95)"; ctx.lineWidth=2;
+   ctx.beginPath(); ctx.arc(hx,hy,15,0,7);
+   ctx.moveTo(hx-24,hy); ctx.lineTo(hx-7,hy); ctx.moveTo(hx+7,hy); ctx.lineTo(hx+24,hy);
+   ctx.moveTo(hx,hy-24); ctx.lineTo(hx,hy-7); ctx.moveTo(hx,hy+7); ctx.lineTo(hx,hy+24); ctx.stroke();
+   ctx.lineWidth=1;
+   // steady meter under the crosshair
+   var st=clamp(1-(sway-2.2)/15,0,1);
+   ctx.fillStyle="rgba(0,0,0,0.45)"; ctx.fillRect(hx-26,hy+30,52,6);
+   ctx.fillStyle=st>0.75?"#39FF14":(st>0.4?"#FFD21F":"#FF5252"); ctx.fillRect(hx-26,hy+30,52*st,6);
+ }
+ if(now<flashT){ctx.fillStyle="rgba(255,240,200,0.85)";ctx.fillRect(0,0,W,H);}
+ ctx.font="900 21px Arial"; ctx.textAlign="center";
+ for(var f2=0;f2<floaters.length;f2++){var fl=floaters[f2];
+   ctx.globalAlpha=clamp(1.4-fl.t/1.4,0,1); ctx.fillStyle="#FFD21F";
+   ctx.fillText(fl.text,fl.x,fl.y);}
+ ctx.globalAlpha=1;
+ if(msg&&now<msgT){ctx.font="900 19px Arial";ctx.fillStyle=msgCol;ctx.shadowColor="#000";ctx.shadowBlur=4;
+   ctx.fillText(msg,W/2,H-14);ctx.shadowBlur=0;}
+ ctx.textAlign="left";
+}
+function loop(ts){
+ var now=ts||performance.now();
+ var dt=Math.min(0.05,(now-(lastTs||now))/1000); lastTs=now;
+ if(state==="hunt")update(dt,now);
+ else{ // idle field life behind the menus: birds drift, light holds at dawn
+   birdT-=dt;
+   if(birdT<=0){birds.push({x:-20,y:60+Math.random()*110,ph:Math.random()*6});birdT=7+Math.random()*9;}
+   for(var i=birds.length-1;i>=0;i--){birds[i].x+=dt*46;birds[i].ph+=dt*7;if(birds[i].x>W+24)birds.splice(i,1);}
+   for(var j=deer.length-1;j>=0;j--){var d=deer[j];
+     if(d.mode==="walk"){d.x+=d.dir*d.speed*dt;d.legPh+=dt*2;if(d.x<-90||d.x>W+90)deer.splice(j,1);}}
+ }
+ draw(now);
+ requestAnimationFrame(loop);
+}
+spawnDeer(); spawnDeer(); spawnDeer();
+document.getElementById("menu").style.display="flex";
+updateHud();
+requestAnimationFrame(loop);
+})();
+</script>
+<script type="module" data-dd-game="dd-hunting" data-dd-title="DD Hunting" src="../assets/dd-game-server.js?v=2026122922"></script>
+</body>
+</html>
