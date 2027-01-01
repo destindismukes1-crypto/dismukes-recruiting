@@ -14,6 +14,7 @@
   if (window.DDFullscreen) return;
 
   var CSS = [
+    "*,*::before,*::after{-webkit-tap-highlight-color:transparent!important}",
     "#ddFsExit{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;z-index:100001;width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(0,0,0,.55);color:#fff;font-size:19px;font-weight:900;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;opacity:.6;padding:0}",
     "#ddFsExit:active{opacity:1}",
     ".dd-fs-stage{position:relative}",
@@ -168,5 +169,6 @@
     return { engage: function () { engage(stage, orientation); } };
   }
 
+  injectStyle();
   window.DDFullscreen = { init: init, engage: function (o) { engage(null, o || "portrait"); } };
 })();
