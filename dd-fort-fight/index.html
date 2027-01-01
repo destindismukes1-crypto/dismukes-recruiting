@@ -73,11 +73,25 @@
      top invented seconds of song nobody heard (the takeover
      landed ~4.6 s past the true place). */
   var est=s.pos||0; if(s.at&&s.hb&&(Date.now()-s.hb)<=4000)est+=(Date.now()-s.at)/1000;
+  /* \u00a711.5 BOOT SEEK FIX (Jan 1, 2027): the seek used to live
+     INSIDE the one-shot go() \u2014 when the 1,500 ms timer beat the
+     file's metadata (the normal case with a slow song on a phone),
+     duration was still NaN, the seek was silently skipped, the done
+     flag ate the later loadedmetadata, and the song sounded from
+     position 0 (owner, live: "Music played. Back to the same place
+     it was."). The seek is now its own idempotent step: it lands
+     the moment the duration is known \u2014 from go, from
+     loadedmetadata, from canplay \u2014 before any audible data can
+     flow, and never twice. */
+  var sought=false;
+  var doSeek=function(){ if(sought)return;
+    try{ if(a.duration&&isFinite(a.duration)&&est<a.duration-0.5){ a.currentTime=Math.max(0,est); sought=true; } }catch(e){} };
   var done=false;
-  var go=function(){ if(done)return; done=true;
-    try{ if(a.duration&&est<a.duration-0.5)a.currentTime=Math.max(0,est); }catch(e){}
+  var go=function(){ doSeek(); if(done)return; done=true;
     var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); };
   a.addEventListener("loadedmetadata",go);
+  a.addEventListener("loadedmetadata",doSeek);
+  a.addEventListener("canplay",doSeek);
   setTimeout(go,1500);
 }catch(e){}})();
 </script><meta charset="utf-8">

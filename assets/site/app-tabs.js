@@ -1091,7 +1091,14 @@
        loading or sounding on this element, do NOT re-set src (that
        restarts the fetch — the stutter) and do not re-seek a song
        that is already sounding at the right place. */
-    var bootedSame = !!(mrBooted && a.getAttribute("src") === mrState.track.url);
+    /* §11.5 (Jan 1, 2027): resolved-URL comparison, exactly as
+       mrAudioEl makes it above — the raw src ATTRIBUTE keeps the
+       spelling the boot set, so a strict === against the note's
+       spelling could call the same song "different" and re-set src
+       on the adopted boot element: a reload that restarts the
+       stream at 0. a.src (the property) is the resolved URL. */
+    var bootedSame = false;
+    if (mrBooted) { try { bootedSame = new URL(a.src || "", location.href).href === new URL(mrState.track.url, location.href).href; } catch (e) { bootedSame = a.getAttribute("src") === mrState.track.url; } }
     if (!bootedSame) a.src = mrState.track.url;
     var seek = function () {
       if (bootedSame && !a.paused) {

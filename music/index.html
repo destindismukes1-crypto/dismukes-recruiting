@@ -75,11 +75,25 @@
      top invented seconds of song nobody heard (the takeover
      landed ~4.6 s past the true place). */
   var est=s.pos||0; if(s.at&&s.hb&&(Date.now()-s.hb)<=4000)est+=(Date.now()-s.at)/1000;
+  /* \u00a711.5 BOOT SEEK FIX (Jan 1, 2027): the seek used to live
+     INSIDE the one-shot go() \u2014 when the 1,500 ms timer beat the
+     file's metadata (the normal case with a slow song on a phone),
+     duration was still NaN, the seek was silently skipped, the done
+     flag ate the later loadedmetadata, and the song sounded from
+     position 0 (owner, live: "Music played. Back to the same place
+     it was."). The seek is now its own idempotent step: it lands
+     the moment the duration is known \u2014 from go, from
+     loadedmetadata, from canplay \u2014 before any audible data can
+     flow, and never twice. */
+  var sought=false;
+  var doSeek=function(){ if(sought)return;
+    try{ if(a.duration&&isFinite(a.duration)&&est<a.duration-0.5){ a.currentTime=Math.max(0,est); sought=true; } }catch(e){} };
   var done=false;
-  var go=function(){ if(done)return; done=true;
-    try{ if(a.duration&&est<a.duration-0.5)a.currentTime=Math.max(0,est); }catch(e){}
+  var go=function(){ doSeek(); if(done)return; done=true;
     var p=a.play(); if(p&&p.catch)p.catch(function(){ B.blocked=true; }); };
   a.addEventListener("loadedmetadata",go);
+  a.addEventListener("loadedmetadata",doSeek);
+  a.addEventListener("canplay",doSeek);
   setTimeout(go,1500);
 }catch(e){}})();
 </script>
@@ -482,6 +496,12 @@ footer{margin-top:36px;color:#d9d9d9}footer a{color:#39FF14}
 <button type="button" class="btn" id="btnOfflineSave">⬇ SAVE WHAT'S PLAYING TO THIS PHONE</button>
 <p class="small" id="offlineStatus"></p>
 <div id="offlineList"></div>
+<h3 class="grp">📱 Songs on this phone</h3>
+<p class="small" style="margin-top:0">Songs already downloaded on this phone can live right here in the room. Tap ADD SONGS and your phone's own music picker opens — pick the songs and they move in here for good: listed by name, playable, removable, no signal needed, and no trip to the Files app, ever. Straight talk, printed on purpose: a phone song plays <strong>here on the music door</strong>. It can't ride to the other pages the way a streamed song does — the phone gives a web page no road to the file that works anywhere else. Leave the door and come back, and your song is waiting right where you left it.</p>
+<button type="button" class="btn" id="btnPhoneAdd">➕ ADD SONGS FROM THIS PHONE</button>
+<input type="file" id="phoneFile" accept="audio/*" multiple hidden>
+<p class="small" id="phoneStatus"></p>
+<div id="phoneList"></div>
 </div>
 
 <h2>Crew playlists</h2>
@@ -1428,13 +1448,15 @@ renderRadio();
 var idb=null;
 function idbOpen(){ return new Promise(function(res,rej){
  if(!("indexedDB" in window)) return rej(new Error("This browser can't keep an offline shelf."));
- var r=indexedDB.open("dd-music-offline",1);
- r.onupgradeneeded=function(){ r.result.createObjectStore("files",{keyPath:"key"}); };
+ var r=indexedDB.open("dd-music-offline",2);
+ r.onupgradeneeded=function(){ var db=r.result;
+   if(!db.objectStoreNames.contains("files"))db.createObjectStore("files",{keyPath:"key"});
+   if(!db.objectStoreNames.contains("phone"))db.createObjectStore("phone",{keyPath:"key"}); };
  r.onsuccess=function(){ idb=r.result; res(idb); };
  r.onerror=function(){ rej(r.error||new Error("Offline shelf wouldn't open.")); }; }); }
-function idbTx(mode,fn){ return new Promise(function(res,rej){
- var tx=idb.transaction("files",mode); var out;
- var req=fn(tx.objectStore("files"));
+function idbTx(mode,fn,store){ return new Promise(function(res,rej){
+ var tx=idb.transaction(store||"files",mode); var out;
+ var req=fn(tx.objectStore(store||"files"));
  if(req) req.onsuccess=function(){ out=req.result; };
  tx.oncomplete=function(){ res(out); };
  tx.onerror=function(){ rej(tx.error||new Error("Offline shelf hiccup.")); }; }); }
@@ -1465,7 +1487,11 @@ function playOffline(rec){
    var t={engine:rec.engine, id:rec.key.split(":").slice(1).join(":"), title:rec.title, artist:rec.artist, url:"", art:""};
    audioEl.pause(); current=t; queue=[t]; qIndex=0;
    audioEl.src=URL.createObjectURL(got.blob);
-   showStage(false);
+   /* §11.5 repair, found by this pass: this line called showStage(),
+      a helper that exists nowhere in the repo — every Offline-shelf
+      tap died here on a ReferenceError and reported "wouldn't open".
+      The stage swap playCurrent does inline takes its place. */
+   $("ytStage").style.display="none"; $("artStage").style.display="block";
    $("npTitle").textContent=t.title;
    $("npArtist").textContent=(t.artist||"")+" · 📴 OFFLINE — saved on this phone";
    $("npSource").textContent="📴 OFFLINE SHELF";
@@ -1499,6 +1525,134 @@ $("btnOfflineSave").addEventListener("click",function(){
  st.textContent="This one can't be saved from here.";
 });
 idbOpen().then(renderOffline).catch(function(){ $("offlineStatus").textContent="This browser can't keep an offline shelf — the music still plays with signal."; });
+
+/* ----- §11.5 (Jan 1, 2027): SONGS ON THIS PHONE — the picker rule.
+   The rule (owner, Jan 1 ~1:57 AM): the pick-songs flow brings up
+   the songs already downloaded on his phone right in the room; it
+   does NOT send him out to the Files app. Platform truth: no web
+   page can list a phone's Downloads folder — so ADD opens the
+   phone's own AUDIO picker (accept="audio/*": the phone answers
+   with its media picker over his downloaded songs, not the Files
+   documents tree), and the chosen songs are stored as blobs in
+   this room's own IndexedDB (dd-music-offline, the "phone" store).
+   From that tap on they live in the room: listed by name, playable,
+   removable, resumable. Playback rides this door's own player as a
+   native-style track via an object URL, mirroring the Offline
+   shelf. One honest limit, printed in the room copy above: an
+   object URL can't ride to other pages, so phone songs are
+   door-only — starting one clears the streamed ride note (other
+   pages then have no ride, as when nothing is playing), and the
+   door keeps its own on-device note (ddPhoneRide: key + position +
+   intent) so leaving and returning resumes the phone song at its
+   place through the held face and the door's first-tap rescue.
+   The streamed library's ride is untouched. */
+var PHONE_KEY="ddPhoneRide";
+function phoneNoteSave(){ if(!current||current.engine!=="phone")return;
+ try{ localStorage.setItem(PHONE_KEY,JSON.stringify({key:current.phoneKey,pos:audioEl.currentTime||0,playing:!!doorWant,at:Date.now()})); }catch(e){} }
+function phoneNotePeek(){ try{ return JSON.parse(localStorage.getItem(PHONE_KEY)||"null"); }catch(e){ return null; } }
+audioEl.addEventListener("playing",phoneNoteSave);
+audioEl.addEventListener("pause",phoneNoteSave);
+audioEl.addEventListener("timeupdate",function(){ var n=Date.now(); if(n-(window.__ddPhoneTick||0)>2000){ window.__ddPhoneTick=n; phoneNoteSave(); } });
+window.addEventListener("pagehide",phoneNoteSave);
+function renderPhone(){
+ if(!idb){ $("phoneList").innerHTML=""; return; }
+ idbTx("readonly",function(st){ return st.getAll(); },"phone").then(function(all){
+   var box=$("phoneList"); box.innerHTML="";
+   if(!all||!all.length){ box.innerHTML='<p class="small">No phone songs yet. Tap ADD SONGS above and pick the songs already on this phone.</p>'; return; }
+   all.sort(function(a,b){ return (b.at||0)-(a.at||0); });
+   all.forEach(function(rec){
+     var row=document.createElement("div"); row.className="trow";
+     row.innerHTML='<span class="tt"></span><span class="go">▶</span>';
+     row.querySelector(".tt").innerHTML="<strong></strong><small></small>";
+     row.querySelector(".tt strong").textContent=rec.title;
+     row.querySelector(".tt small").textContent="📱 on this phone · plays on this door";
+     row.addEventListener("click",function(){ playPhone(rec); });
+     var del=document.createElement("button"); del.type="button"; del.className="heart"; del.textContent="✕";
+     del.setAttribute("aria-label","Take this song out of the room");
+     del.addEventListener("click",function(ev){ ev.stopPropagation();
+       idbTx("readwrite",function(st){ return st.delete(rec.key); },"phone").then(function(){
+         var n=phoneNotePeek(); if(n&&n.key===rec.key){ try{ localStorage.removeItem(PHONE_KEY); }catch(e){} }
+         renderPhone(); }); });
+     row.appendChild(del); box.appendChild(row); });
+ }).catch(function(){});
+}
+function phoneTrackOf(rec){ return {engine:"phone",id:rec.key,phoneKey:rec.key,title:rec.title,artist:rec.artist||"",url:"",art:""}; }
+function playPhone(rec){
+ idbTx("readonly",function(st){ return st.get(rec.key); },"phone").then(function(got){
+   if(!got||!got.blob){ setStatus("That phone song is gone — add it again from the picker."); renderPhone(); return; }
+   if(ytPlayer&&ytReady){ try{ ytPlayer.stopVideo(); }catch(e){} }
+   if(typeof rideClear==="function")rideClear(); /* a door-only song: other pages have no ride while it plays */
+   var t=phoneTrackOf(got);
+   audioEl.pause(); current=t; queue=[t]; qIndex=0;
+   audioEl.src=URL.createObjectURL(got.blob);
+   $("ytStage").style.display="none"; $("artStage").style.display="block";
+   $("artImg").style.display="none"; var em=$("artEmoji"); em.style.display="block"; em.textContent="📱";
+   $("npTitle").textContent=t.title;
+   $("npArtist").textContent="📱 ON THIS PHONE — plays on this door";
+   $("npSource").textContent="📱 SONGS ON THIS PHONE";
+   updatePlayMeta(t); $("dlRow").style.display="none";
+   recordPlay(t);
+   doorWant=true;
+   var p=audioEl.play(); playing=true; $("btnPlay").textContent="⏸ PAUSE"; startProg();
+   if(p&&p.catch)p.catch(function(){ if(current!==t)return; playing=false; $("btnPlay").textContent="▶ PLAY"; });
+   phoneNoteSave();
+   setStatus("Playing from this phone — right here on the music door.");
+ }).catch(function(){ setStatus("That phone song wouldn't open."); });
+}
+$("btnPhoneAdd").addEventListener("click",function(){ $("phoneFile").click(); });
+$("phoneFile").addEventListener("change",function(){
+ var files=Array.prototype.slice.call($("phoneFile").files||[]);
+ $("phoneFile").value="";
+ if(!files.length)return;
+ var st=$("phoneStatus"); st.textContent="Bringing them into the room…";
+ idbOpen().then(function(){
+   var chain=Promise.resolve(), added=0;
+   files.forEach(function(f){
+     chain=chain.then(function(){
+       var key="phone:"+f.name+":"+f.size+":"+(f.lastModified||0);
+       var title=f.name.replace(/\.[^.]+$/,"");
+       return idbTx("readwrite",function(s){ return s.put({key:key,title:title,artist:"",engine:"phone",blob:f,at:Date.now()}); },"phone")
+         .then(function(){ added++; });
+     });
+   });
+   return chain.then(function(){ return added; });
+ }).then(function(added){
+   st.textContent=(added===1)?"One song moved in. It's yours, right here in the room.":(added+" songs moved in. They're yours, right here in the room.");
+   renderPhone();
+ }).catch(function(){ st.textContent="That didn't land — try once more."; });
+});
+/* Leaving and returning: if a phone song was the last thing on this
+   door, set it back on the face at its place, held — the door's
+   first-tap rescue (or the ▶ button) brings it in, the same road a
+   streamed song rides. A streamed ride that restored on this load
+   outranks it: never stomp a live current. */
+window.addEventListener("load",function(){
+ idbOpen().then(function(){ renderPhone();
+   var n=phoneNotePeek(); if(!n||!n.key||current)return;
+   if(n.at&&(Date.now()-n.at)>7*24*60*60*1000)return; /* a week-old place is a memory, not a ride */
+   idbTx("readonly",function(st){ return st.get(n.key); },"phone").then(function(got){
+     if(!got||!got.blob||current)return;
+     var t=phoneTrackOf(got);
+     current=t; queue=[t]; qIndex=0;
+     audioEl.src=URL.createObjectURL(got.blob);
+     $("ytStage").style.display="none"; $("artStage").style.display="block";
+     $("npTitle").textContent=t.title;
+     $("npArtist").textContent="📱 ON THIS PHONE — plays on this door";
+     $("npSource").textContent="📱 SONGS ON THIS PHONE";
+     updatePlayMeta(t); $("dlRow").style.display="none";
+     doorWant=!!n.playing; playing=false; $("btnPlay").textContent="▶ PLAY";
+     var target=n.pos||0;
+     audioEl.addEventListener("loadedmetadata",function h(){
+       audioEl.removeEventListener("loadedmetadata",h);
+       var d=audioEl.duration||0;
+       try{ audioEl.currentTime=Math.max(0,(d&&target>=d-1)?0:target); }catch(e){}
+       npFace();
+     });
+     try{ audioEl.load(); }catch(e){}
+     setStatus(n.playing?"Your phone song is where you left it — tap anywhere and it picks back up.":"Your phone song is where you left it — tap ▶ when you want it.");
+   }).catch(function(){});
+ }).catch(function(){ $("phoneStatus").textContent="This browser can't keep phone songs — the streamed shelves still play."; });
+});
 
 /* ----- Song requests: the Authors' Shelf email lane, to Destin's inbox ----- */
 $("btnReq").addEventListener("click",function(){
