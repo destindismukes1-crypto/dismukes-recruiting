@@ -2190,6 +2190,28 @@ document.addEventListener("resume",function(){ doorRescue(); });
 document.addEventListener("visibilitychange",function(){ if(!document.hidden)doorRescue(); });
 window.addEventListener("focus",function(){ doorRescue(); });
 
+/* The watchdog (same cut, added after the rig proved the events
+   alone are not a road a test can stand on): every 2.5 s, while
+   this page is on screen, re-read the note fresh — if the intent
+   still says this door's song should be sounding, no live foreign
+   tab owns the ride, and the element is sitting paused, try the
+   rescue. It needs no event, no tap and no thaw signal, so it is
+   the floor under all the handlers above: whichever way the phone
+   brings this page back, the song is retried within one tick. The
+   discipline is the claim's own: a deliberate pause lives in the
+   note as playing:false and is never touched, a live foreign
+   owner's ride is never stolen, and a note that has moved on to
+   another track is left alone. The YouTube engine stays out — its
+   iframe takes the event rescues above, not a timer. */
+setInterval(function(){
+ if(document.hidden)return;
+ var n=ridePeek();
+ if(!n||!n.playing||rideForeign(n))return;
+ if(!current||current.engine==="yt"||rideSounding())return;
+ if(!doorTrackKey||doorTrackKey(n)!==doorTrackKey())return;
+ doorRescue();
+},2500);
+
 /* Share to Feed, from the full player. */
 $("btnShareFeed").addEventListener("click",function(){ if(current)shareSong(current); });
 
