@@ -900,6 +900,14 @@ body.dd-sun .action-bar button{background:#fff;color:#000;border-color:#000}
 .profile-circle .avatar-wrap.big,.profile-circle .avatar-wrap.big .avatar,.profile-circle .avatar-wrap.big .avatar-img{width:84px;height:84px;flex-basis:84px}
 .profile-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
 .profile-counts span{background:var(--dd-raise);border:1px solid var(--dd-line);border-radius:14px;text-align:center}
+.profile-counts button.count-tile{background:var(--dd-raise);border:1px solid var(--dd-line);border-radius:14px;text-align:center;padding:10px 14px;font-size:17px;color:inherit;font-family:inherit;cursor:pointer}
+.profile-counts button.count-tile:active{filter:brightness(1.7)}
+.follow-panel{margin:0 0 14px;border:1px solid var(--dd-line);border-radius:14px;padding:10px 12px;background:var(--dd-raise)}
+.follow-row{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid var(--dd-line);padding:8px 2px;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.follow-row:last-of-type{border-bottom:0}
+.dd-code-strip{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:14px;padding:8px 6px;border-radius:12px;box-sizing:border-box;font:800 13.5px/1.15 Arial,sans-serif;letter-spacing:.04em;border:2px solid #39FF14;background:#04140a;color:#39FF14;box-shadow:0 0 12px rgba(57,255,20,.40);text-shadow:0 0 8px rgba(57,255,20,.85);cursor:pointer}
+.dd-code-strip:active{filter:brightness(1.8)}
+.dd-code-strip img{height:30px;width:30px;object-fit:contain}
 .profile-tabs{background:#242424;border-radius:16px;padding:4px;gap:4px}
 .profile-tabs button{border:0;background:transparent;border-radius:12px;min-height:58px}
 .profile-tabs button[aria-pressed="true"]{background:var(--dd-green);color:#000}
@@ -3210,6 +3218,43 @@ function paintFollowButtons(id){
   b.disabled=false;
   b.setAttribute("aria-pressed",f.mine?"true":"false");
   b.textContent=f.mine?"✓ FOLLOWING — TAP TO UNFOLLOW":"➕ FOLLOW";});}
+/* Jan 1, 2027 (Destin): "It keeps your followers up there like it
+   does fucking Facebook… and don't show you the followers until
+   you click on [it]." The follower COUNT stays up top on the
+   profile; the LIST stays hidden until the count is tapped. The
+   counts are the network's real counts (network_follow_counts).
+   A name list is only shown where a real source exists on this
+   page: your own Following list is your real follows — the same
+   i_follow flags behind the FOLLOWING feed — met with the public
+   directory. No source names a profile's followers yet, so that
+   panel says so plain. Never a made-up name or number. */
+function followListHtml(kind,p,own){
+ var f=followOf(p.profile_id);
+ if(!f)return '<p><strong>Follow counts could not load.</strong></p>';
+ if(kind==="following"&&own){
+  var ids=Object.keys(followingIdMap());
+  var rows=ids.map(function(id){return anyProfile(id);}).filter(Boolean);
+  var h='<p style="margin:0 0 6px"><strong>Following — '+esc(f.following)+'</strong></p>';
+  if(!rows.length)return h+'<p><strong>You are not following anybody yet.</strong> Tap ➕ FOLLOW on a real person and they land here.</p>';
+  h+=rows.map(function(x){
+   return '<button class="follow-row" type="button" data-go-profile="'+esc(x.profile_id)+'">'
+   +avatar(x.display_name,x.avatar_path)
+   +'<span><strong>'+esc(x.display_name)+'</strong><br><span class="small">'+esc(x.trade)+'</span></span></button>';}).join("");
+  if(rows.length<ids.length)h+='<p class="small">'+(ids.length-rows.length)+' more you follow are not in the public directory right now.</p>';
+  return h;}
+ return '<p style="margin:0 0 6px"><strong>'+(kind==="followers"?"Followers":"Following")+' — '+esc(kind==="followers"?f.followers:f.following)+'</strong></p>'
+ +'<p>The count up top is the real count from the network. The names list is not wired to this page yet — no names are made up here.</p>';}
+function bindProfileCounts(p,own){
+ var panel=el("followPanel");if(!panel)return;
+ [].forEach.call(el("profilePage").querySelectorAll("[data-count-list]"),function(b){
+  b.onclick=function(){
+   var kind=b.dataset.countList;
+   var open=panel.hidden||panel.dataset.kind!==kind;
+   panel.hidden=!open;
+   panel.dataset.kind=open?kind:"";
+   [].forEach.call(el("profilePage").querySelectorAll("[data-count-list]"),function(x){
+    x.setAttribute("aria-expanded",String(open&&x.dataset.countList===kind));});
+   if(open){panel.innerHTML=followListHtml(kind,p,own);hydrateImages(panel);}};});}
 function endorsementOf(id){return endorsementCounts?(endorsementCounts[id]||{count:0,mine:false}):null;}
 async function loadEndorsements(){var r=await db.rpc("network_endorsement_counts");
  endorsementCounts=r.error?null:{};
@@ -3326,13 +3371,14 @@ function renderProfilePage(p){
   '<button class="profile-back" type="button" id="profileBack">‹ BACK</button>'
   +'<div class="card">'+profileTop(p,false,true)
   +'<div class="profile-counts">'
-  +(f?'<span><strong>'+esc(f.followers)+'</strong>Followers</span><span><strong>'+esc(f.following)+'</strong>Following</span>'
+  +(f?'<button class="count-tile" type="button" data-count-list="followers" aria-expanded="false"><strong>'+esc(f.followers)+'</strong>Followers</button>'
+     +'<button class="count-tile" type="button" data-count-list="following" aria-expanded="false"><strong>'+esc(f.following)+'</strong>Following</button>'
      :'<span>👥 Follow counts could not load</span>')
   +(c?'<span><strong>🔥 '+esc(c.super)+'</strong>Super Likes</span><span><strong>👍 '+esc(c.like)+'</strong>Likes</span>'
      :'<span>🔥 Respect could not load</span>')
   +(d?'<span><strong>🏅 '+esc(d.count)+'</strong>Endorsements</span>'
      :'<span>🏅 Endorsements could not load</span>')
-  +'</div>'+workCardHtml(p)+certWalletHtml(p)
+  +'</div><div class="follow-panel" id="followPanel" hidden></div>'+workCardHtml(p)+certWalletHtml(p)
   +(own?'<button class="bigbtn" type="button" id="profileMyControls">🤠 EDIT / MY CONTROLS</button>'
        +'<p class="small">This is your page the way people see it. Your picture, wallpaper, Ready light, and every Me control are still under Me.</p>'
       :followBtn(p,true)
@@ -3369,7 +3415,7 @@ function renderProfilePage(p){
   try{localStorage.setItem("dd-network-hidden",JSON.stringify(hidden));}catch(e){}
   currentProfileId=null;render();showTab("people");};
  bindPosts(el("profilePage"));bindCrew(el("profilePage"));bindOwnerResumes(el("profilePage"));
- bindGalleries(el("profilePage"));hydrateImages(el("profilePage"));}
+ bindProfileCounts(p,own);bindGalleries(el("profilePage"));hydrateImages(el("profilePage"));}
 document.addEventListener("click",async function(e){
  var t=e.target.closest?e.target.closest("[data-friend-add],[data-friend-accept],[data-friend-decline],[data-friend-remove]"):null;
  if(!t)return;
@@ -4720,18 +4766,33 @@ function ddChatCodeWords(code){
 function ddChatCodeCardHtml(p){
  var code="";
  try{ code=(localStorage.getItem("ddchat_code")||"").trim().toUpperCase(); }catch(e){}
+ /* Jan 1, 2027 (Destin): "I'm referring to the fucking CHAT CODE
+    on the profile. … It belongs on their profile. Just in a
+    motherfucking neon strip. Like a neon button. Like the rest of
+    the neon fucking buttons we got. In the column. Except it's on
+    your profile." The code's seat on the profile is now ONE neon
+    strip — same dress as the homepage door buttons (.top-doors
+    .td-btn, green), Cowboy DD on it — and tapping the strip opens
+    the full code view under it. The code and its rules did not
+    change: own profile only, only the owner sees it, same-side
+    sending only. */
+ var strip='<button class="dd-code-strip" type="button" id="ddCodeStrip" aria-expanded="false">'
+  +'<img src="../assets/site/outfit-cowboy.webp" alt="Cowboy DD">'
+  +'<span>💬 MY DD CHAT CODE</span><span id="ddCodeStripCaret">▾</span></button>';
  if(!/^DD-[A-Z0-9]+$/.test(code)){
-  return '<div style="margin-top:14px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
+  return strip
+   +'<div id="ddCodeFull" hidden><div style="margin-top:8px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
    +'<h3 style="margin:0 0 8px">💬 MY DD CHAT CODE</h3>'
    +'<p style="margin-top:0"><strong>Your DD Chat code lives in DD Chat on this phone.</strong> Open DD Chat once here and your code will sit on this page, only for you.</p>'
    +'<a class="bigbtn" href="../ddchat/" style="display:block;text-align:center;text-decoration:none">💬 OPEN DD CHAT</a>'
    +'<p class="small">Your code is only on YOUR profile, and only you see it. Codes are for your own side — workers with workers, companies with companies. To reach the other side, go through Destin — the Match Board is the road.</p>'
-   +'</div>';
+   +'</div></div>';
  }
  var linked=false;
  try{ var lk=JSON.parse(localStorage.getItem("ddchat_kind_link")||"null");
   linked=!!(lk&&lk.code===code&&lk.profile_id===p.profile_id); }catch(e){}
- return '<div style="margin-top:14px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
+ return strip
+  +'<div id="ddCodeFull" hidden><div style="margin-top:8px;border:2px solid #39FF14;border-radius:12px;padding:10px">'
   +'<h3 style="margin:0 0 8px">💬 MY DD CHAT CODE</h3>'
   +'<p style="margin:6px 0;font-size:20px;font-weight:800;letter-spacing:1px;text-align:center">'+esc(code)+'</p>'
   +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'
@@ -4742,9 +4803,14 @@ function ddChatCodeCardHtml(p){
   +'</div>'
   +'<p class="status" id="ddCodeStatus" role="status" aria-live="polite" style="margin:6px 0 0"></p>'
   +'<p class="small" style="margin:10px 0 0">Your code is only on YOUR profile, and only you see it. Codes are for your own side — workers with workers, companies with companies. To reach the other side, go through Destin — the Match Board is the road.</p>'
-  +'</div>';
+  +'</div></div>';
 }
 function bindDdChatCodeCard(p){
+ var strip=el("ddCodeStrip"),full=el("ddCodeFull");
+ if(strip&&full)strip.onclick=function(){
+  full.hidden=!full.hidden;
+  strip.setAttribute("aria-expanded",String(!full.hidden));
+  var caret=el("ddCodeStripCaret");if(caret)caret.textContent=full.hidden?"▾":"▴";};
  var sh=el("ddCodeShare"),sm=el("ddCodeSms"),cp=el("ddCodeCopy"),lk=el("ddCodeLink"),st=el("ddCodeStatus");
  if(!sh&&!sm&&!cp&&!lk)return;
  var code="";
