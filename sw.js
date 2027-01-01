@@ -1,4 +1,9 @@
-// Dismukes Recruiting — install helper + music file cache. Build 2026-12-31-latency1
+// Dismukes Recruiting — install helper + music file cache. Build 2026-12-31-jobgo4
+// (rolled 2026-12-31 Job Go fix 4: a byte-changed worker so every phone
+// picks up the fresh-page worker on its next visit — the worker update
+// check is byte-for-byte, and this roll is how a phone holding any
+// older worker is forced onto the current one. Pages are STILL never
+// cached — the latency pass below stands word for word.)
 // (rolled 2026-12-31 latency pass: pages are STILL never cached —
 // every page, sign-in, and API call goes to the network fresh, so
 // nothing stale can ever be served, and a navigation answered by
@@ -12,7 +17,7 @@
 // no network at all. Only requests the player itself makes are
 // stored (nothing is pre-downloaded), and a failed cache write
 // never blocks the song: it falls through to the network.)
-var DD_AUDIO_CACHE = "dd-audio-v20261231-latency1";
+var DD_AUDIO_CACHE = "dd-audio-v20261231-jobgo4";
 self.addEventListener("install", function () { self.skipWaiting(); });
 self.addEventListener("activate", function (e) {
   e.waitUntil(

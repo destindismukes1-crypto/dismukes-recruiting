@@ -910,6 +910,7 @@
     busy: "📷 Your <strong>camera is busy</strong> — another app is holding it (a call can do that), so the <strong>map is your game screen</strong> for now. Close the other camera app, then tap below. The hunt works the same — DD still calls you in.",
     nocam: "📷 This phone <strong>didn't offer a camera</strong> the game can use, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in.",
     noapi: "📷 <strong>This browser can't open a camera</strong> for a web page — that happens inside some apps — so the <strong>map is your game screen</strong>. Open this same page in Chrome and the camera can be the game. The hunt works the same right here.",
+    slow: "📷 The camera ask <strong>didn't answer</strong> — your phone never said yes or no, so nothing could open. That happens when another app is holding the camera (a call can do that), or when this page is open inside another app's own browser. The <strong>map is your game screen</strong> for now — the hunt works the same. For the camera: end any call, open this page in <strong>Chrome</strong> itself, then tap the big camera button.",
     error: "📷 Your camera didn't open, so the <strong>map is your game screen</strong> — the hunt works the same, DD still calls you in."
   };
   var CAM_SAYS = {
@@ -917,12 +918,42 @@
     busy: "Your camera is busy — another app is holding it. The map is your game screen for now.",
     nocam: "This phone didn't offer a camera the game can use. The map is your game screen.",
     noapi: "This browser can't open a camera for a web page. Open this page in Chrome and the camera can be the game. The map is your game screen here.",
+    slow: "The camera ask didn't answer — your phone never said yes or no. The map is your game screen for now.",
     error: "Your camera didn't open, so the map is your game screen. The hunt works the same."
   };
   /* camPreArm marks an ask that started on page load, before the hunt: its
      stream is KEPT and the world view revealed (the hunt adopts it at
      START) instead of being stopped for "not hunting yet". */
   var camAsking = false, camPreArm = false;
+  /* ---- fix 4: the ask watchdog ---------------------------------------
+     On the owner's phone (Dec 31, live call) the camera ask NEVER
+     answered: no prompt, no yes, no no — the page sat on "Opening your
+     camera…" forever, and the access card's combined ask hung the same
+     way minutes later. A getUserMedia promise that never settles is a
+     real handset behaviour (an in-app browser that can't hand the ask
+     to the system, a call holding the camera, an OS-level block that
+     never surfaces). Fix 3 had no defence: camAsking stayed true
+     forever, which also silently disabled the TAP door and START.
+     Now every ask carries a sequence number and a 6-second watchdog.
+     If the ask hasn't answered in 6 s it is abandoned (its sequence is
+     invalidated, so a late answer is stopped and ignored), and the
+     player gets the honest "slow" note plus the big TAP door — a fresh
+     ask inside a real tap, which is the ask browsers honour most. */
+  var camAskSeq = 0, camWatchdog = null;
+  function armCamWatchdog(mySeq) {
+    if (camWatchdog) clearTimeout(camWatchdog);
+    camWatchdog = setTimeout(function () {
+      camWatchdog = null;
+      if (mySeq !== camAskSeq || !camAsking || camOn) return;
+      camAskSeq++; /* the hung ask is dead; a late stream gets stopped */
+      camAsking = false;
+      if (camPreArm && !hunting) { camPreArm = false; preNote("slow"); return; }
+      camPreArm = false;
+      if (hunting) camFail("slow");
+      else { camDoorWait(false); camDoorBtn(true, "📷 TAP — GO IN THE CAMERA"); }
+    }, 6000);
+  }
+  function clearCamWatchdog() { if (camWatchdog) { clearTimeout(camWatchdog); camWatchdog = null; } }
   function startCamera() {
     if (camOn || camAsking) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -933,8 +964,15 @@
   }
   function tryCamera(constraints, isPlainRetry) {
     camAsking = true;
+    var mySeq = ++camAskSeq;
+    armCamWatchdog(mySeq);
     navigator.mediaDevices.getUserMedia(constraints)
       .then(function (stream) {
+        if (mySeq !== camAskSeq) { /* a dead ask answering late: never use it */
+          try { stream.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {}
+          return;
+        }
+        clearCamWatchdog();
         camAsking = false;
         var preArm = camPreArm; camPreArm = false;
         if (!hunting && !preArm) { stream.getTracks().forEach(function (x) { x.stop(); }); return; }
@@ -957,6 +995,8 @@
         updateGuidance();
       })
       .catch(function (err) {
+        if (mySeq !== camAskSeq) return; /* a dead ask failing late: ignore */
+        clearCamWatchdog();
         camAsking = false;
         var name = (err && err.name) || "";
         if (!isPlainRetry && name !== "NotAllowedError" && name !== "SecurityError") {
@@ -1015,7 +1055,13 @@
   function camDoorTap() {
     camDoorBtn(false); camDoorWait(true);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camDoorWait(false); preNote("noapi"); return; }
-    if (!camOn && !camAsking && !hunting) { camPreArm = true; startCamera(); }
+    if (!camOn && !hunting) {
+      /* fix 4: a tap must ALWAYS be able to ask — if an earlier ask is
+         still hanging (never answered), kill it and ask fresh inside
+         this tap instead of silently doing nothing. */
+      if (camAsking) { camAskSeq++; camAsking = false; clearCamWatchdog(); }
+      camPreArm = true; startCamera();
+    }
   }
   function preCamFail(kind, name) {
     if (name === "NotAllowedError" || name === "SecurityError") {
@@ -1048,6 +1094,13 @@
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camDoorWait(false); preNote("noapi"); return; }
     var ask = function () { if (!camOn && !camAsking && !hunting) { camPreArm = true; startCamera(); } };
     if (navigator.permissions && navigator.permissions.query) {
+      /* fix 4: race the permission question. On the owner's phone the
+         question itself can be the thing that never answers — and while
+         fix 3 waited on it, no ask ever fired and no note ever showed.
+         If query hasn't settled in 1.2 s, fire the real ask anyway
+         (ask() is idempotent, and a denied phone still rejects the ask
+         and lands on the denied note through preCamFail). */
+      setTimeout(ask, 1200);
       navigator.permissions.query({ name: "camera" }).then(function (st) {
         try {
           st.onchange = function () {
@@ -1602,5 +1655,6 @@
   cameraOnLoad();
 })();
 </script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){});</script>
 </body>
 </html>
