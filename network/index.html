@@ -1498,6 +1498,7 @@ body #appTabs{height:86px}
   #appTabs a.dd-tab-riding>span:first-child{font-weight:900;color:#39FF14}
   #appTabs a.dd-tab-riding.held>span:first-child{color:#FF6A00}
   #appTabs a.dd-tab-riding{-webkit-tap-highlight-color:transparent}
+  #appTabs a.dd-music-seat{touch-action:none} /* the seat takes the slide-up itself — the browser must not turn it into a scroll first */
 </style>
 <script>
 (function () {
@@ -1510,9 +1511,68 @@ body #appTabs{height:86px}
     for (var i = 0; i < as.length; i++) { try { if (new URL(as[i].href, location.href).pathname === "/music/") { tab = as[i]; break; } } catch (e) {} }
     if (!tab) return;
     ico = tab.querySelector("span"); homeLabel = tab.getAttribute("aria-label");
+    tab.classList.add("dd-music-seat"); /* the seat takes the slide-up itself (see the style above) */
     function read() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { return null; } }
     function isYt(t) { return !!(t && t.engine === "yt" && t.id); }
     function riding(s) { return !!(s && s.track && (s.track.url || isYt(s.track)) && !(s.at && (Date.now() - s.at) > 30 * 60 * 1000)); /* a song is on the ride, playing OR paused — the ride's own 30-minute rule */ }
+    /* Jan 1, 2027 ~4:35 PM — THE DOOR CAN'T BE HELD HOSTAGE (owner,
+       live phone): "not letting me in music door at all." Same fix
+       as the shell's copy in app-tabs.js: the tab used to trust the
+       NOTE alone, and the note's stamps are refreshed by every
+       engine save (pagehide, freeze, watchdog retries, the tap
+       itself), so a dead song's note stays forever-fresh and every
+       tap poked a corpse instead of opening the room. GENUINE is
+       judged off the living engine: a live foreign tab's fresh
+       heartbeat (this tab's own id rides in sessionStorage, the
+       key the engine itself uses), the shade anchor carrying a
+       YouTube song, or this page's audio element standing with no
+       error, a real source, not ended, sounding or loaded enough
+       to play. A still-fetching element gets a few seconds' grace. */
+    function myTab() { try { return sessionStorage.getItem("ddRideTab"); } catch (e) { return null; } }
+    function foreign(s) { var mt = myTab(); return !!(s && s.tab && mt && s.tab !== mt && s.hb && (Date.now() - s.hb) < 10000); }
+    var loadKey = null, loadSince = 0;
+    function loadingGrace(k) {
+      if (loadKey !== k) { loadKey = k; loadSince = Date.now(); }
+      return (Date.now() - loadSince) < 6000; /* a few seconds to prove itself */
+    }
+    function genuine(s) {
+      if (!riding(s)) return false;
+      if (foreign(s)) return true; /* a live tab owns this ride — its heartbeat is proof of life */
+      if (isYt(s.track)) {
+        var an = document.getElementById("ddMusicRideAnchor");
+        if (an && !an.error && an.networkState !== 3 && !an.ended && (!an.paused || an.readyState >= 2)) return true; /* the shade anchor is carrying the song */
+        if (document.getElementById("ddMusicRideYtHolder")) return loadingGrace("yt:" + (s.track.id || "")); /* the streamer is standing up */
+        return false; /* no living YouTube engine here: the note is a claim, not a ride */
+      }
+      var a = document.getElementById("ddMusicRideAudio");
+      if (!a) return false; /* no element on this page: nothing is riding here */
+      if (a.error || a.networkState === 3 || a.ended) return false; /* dead file, no source, or the song is over and the note outlived it */
+      if (!a.paused || a.readyState >= 2) { loadKey = null; return true; } /* sounding, or loaded and playable */
+      return loadingGrace(a.currentSrc || a.src || ""); /* paused and still fetching */
+    }
+    /* Bury a corpse: emptying the element drops an error into the
+       engine's own ear, and the engine itself steps or clears its
+       note (its state goes with it, so the note can't resurrect
+       from its saves on the way out). The note is cleared here
+       too, the card hidden — and the tap that found the corpse is
+       left alone to walk through the door like any plain tab tap. */
+    function killCorpse() {
+      var a = document.getElementById("ddMusicRideAudio");
+      if (a) { try { a.pause(); } catch (e) {} try { a.removeAttribute("src"); a.load(); } catch (e) {} }
+      var an = document.getElementById("ddMusicRideAnchor"); if (an) { try { an.pause(); } catch (e) {} }
+      try { if (window.__ddRideBoot && window.__ddRideBoot.kill) window.__ddRideBoot.kill(); } catch (e) {}
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      /* this page's engine keeps its own state in another room of
+         the house and saves on the way out (pagehide/freeze) — those
+         saves were registered at its mount, BEFORE this moment, so
+         a burial registered NOW runs after them and the corpse
+         stays buried. */
+      var bury = function () { try { localStorage.removeItem(KEY); } catch (e) {} };
+      window.addEventListener("pagehide", bury);
+      document.addEventListener("freeze", bury);
+      document.addEventListener("visibilitychange", function () { if (document.hidden) bury(); });
+      var card = document.getElementById("ddMusicCard"); if (card) card.hidden = true;
+    }
     function sounding() {
       var a = document.getElementById("ddMusicRideAudio");
       if (a) return !a.paused && !a.ended;
@@ -1522,7 +1582,7 @@ body #appTabs{height:86px}
     }
     function sync() {
       var s = read();
-      if (!riding(s)) {
+      if (!genuine(s)) {
         if (tab.classList.contains("dd-tab-riding")) { tab.classList.remove("dd-tab-riding"); tab.classList.remove("held"); if (ico) ico.textContent = "🎵"; if (homeLabel) tab.setAttribute("aria-label", homeLabel); }
         return;
       }
@@ -1548,10 +1608,14 @@ body #appTabs{height:86px}
       if (nx) { nx.click(); setTimeout(sync, 150); setTimeout(sync, 700); }
     }
     var tapTimer = null;
+    var slideAt = 0;
     document.addEventListener("click", function (e) {
       var t = e.target;
       if (t !== tab && !(tab.contains && tab.contains(t))) return;
-      if (!riding(read())) return; /* no song on the ride: the tab is just the Music tab — let it walk */
+      if (Date.now() - slideAt < 700) { e.preventDefault(); e.stopPropagation(); return; } /* the click a slide-up leaves behind — the door is already opening */
+      var s = read();
+      if (!riding(s)) return; /* no song on the ride: the tab is just the Music tab — let it walk */
+      if (!genuine(s)) { killCorpse(); sync(); return; } /* a corpse never holds the door: bury it and let this tap walk */
       e.preventDefault();
       if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; skipNext(); return; }
       tapTimer = setTimeout(function () { tapTimer = null; togglePlay(); }, 280);
@@ -1559,10 +1623,42 @@ body #appTabs{height:86px}
     document.addEventListener("keydown", function (e) {
       if (document.activeElement !== tab) return;
       if (e.key !== "Enter" && e.key !== " ") return;
-      if (!riding(read())) return;
+      var s = read();
+      if (!riding(s)) return;
+      if (!genuine(s)) { killCorpse(); sync(); return; } /* let the key walk through the door */
       e.preventDefault();
       togglePlay();
     }, true);
+    /* Jan 1, 2027 ~4:37 PM — SLIDE UP ON THE SEAT OPENS THE ROOM
+       (owner, live call): "Slide up on it and it takes you to the
+       music room — and one tap pauses, two tap skips." The slide
+       lives ONLY on the Music seat (his correction minutes later:
+       the other seats keep their own rooms, even mid-ride). It
+       works in EVERY state — riding, held, corpse note, no note
+       at all — and is never swallowed by the tap timers: the
+       moment the finger has clearly slid up, any pending toggle
+       is cancelled, a corpse (if that's what's standing) is
+       buried, and the door opens. */
+    var pStart = null;
+    document.addEventListener("pointerdown", function (e) {
+      var t = e.target;
+      if (t !== tab && !(tab.contains && tab.contains(t))) return;
+      pStart = { x: e.clientX, y: e.clientY, fired: false };
+    }, true);
+    document.addEventListener("pointermove", function (e) {
+      if (!pStart || pStart.fired) return;
+      var dy = e.clientY - pStart.y, dx = e.clientX - pStart.x;
+      if (dy <= -36 && Math.abs(dx) <= 60) {
+        pStart.fired = true;
+        slideAt = Date.now();
+        if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+        var s = read();
+        if (riding(s) && !genuine(s)) { killCorpse(); sync(); }
+        location.href = "/music/";
+      }
+    }, true);
+    document.addEventListener("pointerup", function () { pStart = null; }, true);
+    document.addEventListener("pointercancel", function () { pStart = null; }, true);
     window.addEventListener("storage", function (e) { if (e.key === KEY) sync(); });
     setInterval(sync, 1000);
     sync();
