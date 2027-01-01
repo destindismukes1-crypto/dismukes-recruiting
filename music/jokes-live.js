@@ -38,7 +38,16 @@
      folks who read. No robot voice, no fake audio, ever.
    - This module never touches the music player, the ride
      note, or the continuity engine. It only adds its own
-     section under the shelves. */
+     section under the shelves.
+   - THE SHADE WIRE (Jan 1, 2027): every sound this module
+     makes — seeded album clips, crew recordings on the
+     shared shelf, on-this-phone mic recordings — publishes
+     MediaSession through the one jkPublish road (joke title,
+     album as artist, the cast picture as artwork), and the
+     shade's play/pause/next/prev buttons drive the joke
+     that's live. No second-class playback roads: a joke
+     rides to the shade and keeps playing off-page exactly
+     like a library track does. */
 (function(){
 "use strict";
 var box=document.getElementById("jokeAlbums");
@@ -153,24 +162,116 @@ function jkBtnFace(btn,state){
  if(state==="playing"){ btn.textContent="⏸ PAUSE THE JOKE"; btn.classList.add("playing"); }
  else{ btn.textContent="▶ PLAY THE JOKE"; btn.classList.remove("playing"); }
 }
+
+/* ---------- THE SHADE WIRE — one publish road for every joke ----------
+   jkMS is the single session descriptor for whichever joke is live
+   right now; the MediaSession handlers are registered once per
+   publish and always read jkMS, so a finished joke's buttons can
+   never drive the next one. Artwork is the cast picture (him + DD
+   + the dog) — the same default the library publishes. */
+var JK_CAST_ART="https://dismukesrecruiting.com/assets/site/dd-cast-1024.jpg";
+var jkMS=null;
+var jkSharedPlayers=[]; /* {r,au} — crew recordings, render order */
+function jkPublish(o){
+ jkMS=o;
+ if(!("mediaSession" in navigator))return;
+ try{
+  navigator.mediaSession.metadata=new MediaMetadata({
+   title:o.title||"Untitled joke",
+   artist:o.artist||"DD Joke Albums",
+   album:o.album||"DD Joke Albums",
+   artwork:[{src:JK_CAST_ART,sizes:"1024x1024",type:"image/jpeg"}]
+  });
+ }catch(e){}
+ var ms=navigator.mediaSession;
+ function setH(action,fn){ try{ ms.setActionHandler(action,fn); }catch(e){} }
+ setH("play",function(){ if(jkMS&&jkMS.play)jkMS.play(); });
+ setH("pause",function(){ if(jkMS&&jkMS.pause)jkMS.pause(); });
+ setH("previoustrack",o.prev?function(){ if(jkMS&&jkMS.prev)jkMS.prev(); }:null);
+ setH("nexttrack",o.next?function(){ if(jkMS&&jkMS.next)jkMS.next(); }:null);
+ jkSyncState();
+}
+function jkSyncState(){
+ if(!jkMS||!("mediaSession" in navigator))return;
+ try{ navigator.mediaSession.playbackState=jkMS.isPlaying()?"playing":"paused"; }catch(e){}
+ var au=jkMS.el;
+ if(au&&("setPositionState" in navigator.mediaSession)){
+  var d=au.duration;
+  if(isFinite(d)&&d>0){
+   try{ navigator.mediaSession.setPositionState({duration:d,position:Math.min(au.currentTime||0,d),playbackRate:au.playbackRate||1}); }catch(e){}
+  }
+ }
+}
+/* Loose <audio> players (crew + mic recordings) report their state
+   through the same sync — jkMS.isPlaying() is the only truth read. */
+function jkWatch(au){
+ au.addEventListener("pause",function(){ jkSyncState(); });
+ au.addEventListener("ended",function(){ jkSyncState(); });
+ au.addEventListener("timeupdate",function(){ if(jkMS&&jkMS.el===au)jkSyncState(); });
+}
+function jkPauseShared(){
+ for(var i=0;i<jkSharedPlayers.length;i++){
+  var p=jkSharedPlayers[i];
+  if(p&&p.au&&!p.au.paused)p.au.pause();
+ }
+}
+
+/* ---------- seeded album clips on the shade ---------- */
+var jkCur=null; /* {albumKey,idx,btn} — the clip context that's live */
+function jkPublishClip(){
+ if(!jkCur||!jkAudio)return;
+ var a=ALBUM_BY_KEY[jkCur.albumKey]; if(!a)return;
+ var j=a.jokes[jkCur.idx]; if(!j)return;
+ jkPublish({
+  title:j.t||"Untitled joke",
+  artist:a.icon+" "+a.name+" — DD Joke Albums",
+  album:"DD Joke Albums",
+  el:jkAudio,
+  isPlaying:function(){ return !!jkAudio&&!jkAudio.paused&&!jkAudio.ended; },
+  play:function(){ if(!jkAudio)return; var pr=jkAudio.play(); if(pr&&pr.catch)pr.catch(function(){}); if(jkCur)jkBtnFace(jkCur.btn,"playing"); },
+  pause:function(){ if(jkAudio)jkAudio.pause(); },
+  next:function(){ jkStepClip(1); },
+  prev:function(){ jkStepClip(-1); }
+ });
+}
+function jkStepClip(dir){
+ if(!jkCur)return;
+ var a=ALBUM_BY_KEY[jkCur.albumKey]; if(!a||!a.jokes.length)return;
+ var n=(jkCur.idx+dir+a.jokes.length)%a.jokes.length;
+ showJoke(a,n,false);
+ jkStartClip(jkCur.albumKey,n,btnPlay2);
+}
+function jkEnsureAudio(){
+ if(jkAudio)return;
+ jkAudio=new Audio(); jkAudio.preload="auto";
+ jkAudio.addEventListener("ended",function(){ if(jkCurBtn)jkBtnFace(jkCurBtn,""); jkCurBtn=null; jkCurSrc=null; jkSyncState(); });
+ jkAudio.addEventListener("pause",function(){ if(jkCurBtn&&jkAudio&&jkAudio.currentTime>0&&!jkAudio.ended)jkBtnFace(jkCurBtn,""); jkSyncState(); });
+ jkAudio.addEventListener("play",function(){ jkPublishClip(); });
+ jkAudio.addEventListener("timeupdate",function(){ if(jkMS&&jkMS.el===jkAudio)jkSyncState(); });
+}
+function jkStartClip(albumKey,idx,btn){
+ var a=ALBUM_BY_KEY[albumKey]; if(!a)return;
+ var j=a.jokes[idx]; if(!j||!j.a)return;
+ var src="/assets/audio/"+j.a;
+ jkEnsureAudio();
+ if(jkCurBtn&&jkCurBtn!==btn)jkBtnFace(jkCurBtn,"");
+ if(jkCurSrc!==src){ jkAudio.src=src; jkCurSrc=src; }
+ jkCur={albumKey:albumKey,idx:idx,btn:btn};
+ jkCurBtn=btn; jkBtnFace(btn,"playing");
+ jkPauseShared();
+ var pr=jkAudio.play();
+ if(pr&&pr.catch)pr.catch(function(){ jkBtnFace(btn,""); });
+}
 function jkPlayClip(albumKey,idx,btn){
  var a=ALBUM_BY_KEY[albumKey]; if(!a)return;
  var j=a.jokes[idx]; if(!j||!j.a)return;
  var src="/assets/audio/"+j.a;
- if(!jkAudio){
-  jkAudio=new Audio(); jkAudio.preload="auto";
-  jkAudio.addEventListener("ended",function(){ if(jkCurBtn)jkBtnFace(jkCurBtn,""); jkCurBtn=null; jkCurSrc=null; });
-  jkAudio.addEventListener("pause",function(){ if(jkCurBtn&&jkAudio&&jkAudio.currentTime>0&&!jkAudio.ended)jkBtnFace(jkCurBtn,""); });
- }
+ jkEnsureAudio();
  if(jkCurSrc===src&&!jkAudio.paused){
   if(jkCurBtn&&jkCurBtn!==btn)jkBtnFace(jkCurBtn,"");
   jkAudio.pause(); jkBtnFace(btn,""); jkCurBtn=btn; return;
  }
- if(jkCurBtn&&jkCurBtn!==btn)jkBtnFace(jkCurBtn,"");
- if(jkCurSrc!==src){ jkAudio.src=src; jkCurSrc=src; }
- jkCurBtn=btn; jkBtnFace(btn,"playing");
- var pr=jkAudio.play();
- if(pr&&pr.catch)pr.catch(function(){ jkBtnFace(btn,""); });
+ jkStartClip(albumKey,idx,btn);
 }
 window.__jkPlayClip=jkPlayClip;
 window.__jkAudioState=function(){ return jkAudio?{src:jkCurSrc,ct:jkAudio.currentTime,dur:jkAudio.duration,paused:jkAudio.paused,rs:jkAudio.readyState}:null; };
@@ -457,6 +558,22 @@ function renderMic(){
     var au=document.createElement("audio");
     au.controls=true; au.style.width="100%"; au.preload="metadata";
     au.src=URL.createObjectURL(it.blob);
+    jkWatch(au);
+    au.addEventListener("play",function(){
+     if(jkAudio&&!jkAudio.paused)jkAudio.pause();
+     jkPauseShared();
+     jkPublish({
+      title:it.name||"Untitled joke",
+      artist:"🎤 OPEN MIC — saved on this phone",
+      album:"DD Joke Albums",
+      el:au,
+      isPlaying:function(){ return !au.paused&&!au.ended; },
+      play:function(){ var pr=au.play(); if(pr&&pr.catch)pr.catch(function(){}); },
+      pause:function(){ au.pause(); },
+      next:null,
+      prev:null
+     });
+    });
     card.appendChild(au);
     var del=el("button","jkdel","🗑 TAKE IT OUT"); del.type="button";
     del.addEventListener("click",function(){
@@ -598,6 +715,29 @@ function jkDeleteShared(r){
   jkLoadShared();
  }).catch(function(){});
 }
+function jkPublishShared(r,au){
+ var a=ALBUM_BY_KEY[r.album]||ALBUM_BY_KEY.openmic;
+ var idx=-1,i;
+ for(i=0;i<jkSharedPlayers.length;i++){ if(jkSharedPlayers[i].au===au){ idx=i; break; } }
+ function step(dir){
+  if(idx<0||jkSharedPlayers.length<2)return;
+  var nx=jkSharedPlayers[(idx+dir+jkSharedPlayers.length)%jkSharedPlayers.length];
+  if(!nx||nx.au===au)return;
+  au.pause();
+  var pr=nx.au.play(); if(pr&&pr.catch)pr.catch(function(){});
+ }
+ jkPublish({
+  title:r.title||"Untitled joke",
+  artist:a.icon+" "+a.name+" · FROM THE CREW",
+  album:"DD Joke Albums",
+  el:au,
+  isPlaying:function(){ return !au.paused&&!au.ended; },
+  play:function(){ var pr=au.play(); if(pr&&pr.catch)pr.catch(function(){}); },
+  pause:function(){ au.pause(); },
+  next:jkSharedPlayers.length>1?function(){ step(1); }:null,
+  prev:jkSharedPlayers.length>1?function(){ step(-1); }:null
+ });
+}
 function jkAudioItem(r){
  var a=ALBUM_BY_KEY[r.album]||ALBUM_BY_KEY.openmic;
  var card=el("div","jkrecitem");
@@ -606,6 +746,13 @@ function jkAudioItem(r){
  var au=document.createElement("audio");
  au.controls=true; au.style.width="100%"; au.preload="metadata";
  au.src=jkPublicUrl(r.audio_path);
+ jkSharedPlayers.push({r:r,au:au});
+ jkWatch(au);
+ au.addEventListener("play",function(){
+  if(jkAudio&&!jkAudio.paused)jkAudio.pause();
+  for(var i=0;i<jkSharedPlayers.length;i++){ var p=jkSharedPlayers[i]; if(p&&p.au&&p.au!==au&&!p.au.paused)p.au.pause(); }
+  jkPublishShared(r,au);
+ });
  card.appendChild(au);
  if(jkMine(r)){
   var del=el("button","jkdel","🗑 TAKE IT OUT"); del.type="button";
@@ -615,6 +762,7 @@ function jkAudioItem(r){
  return card;
 }
 function jkRenderShared(){
+ jkSharedPlayers=[];
  ALBUMS.forEach(function(a){
   var v=albumViews[a.key];
   var old=v.row.querySelectorAll(".jkshared-card");
