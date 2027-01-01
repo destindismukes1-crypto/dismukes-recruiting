@@ -1676,16 +1676,121 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
         </div>
         <div class="sub" style="text-align:left;margin-top:8px">One honest limit: your carrier's radio strength — the dBm number behind the phone's own bars — can't be read by ANY web page. No page can show it, so this one doesn't pretend. Everything above is your phone's own report or a timing this page really just made.</div>
       </div>
-      <div style="margin-top:12px;border-top:1px solid var(--line,#2a332c);padding-top:10px">
-        <div style="font-weight:900;font-size:17px">📡 THE SIGNALS AROUND YOU</div>
-        <div class="sub" style="text-align:left;margin-top:4px">Every signal near you this page can honestly speak for — and the ones it can't, named plain:</div>
-        <div id="sigAround" style="margin-top:6px;text-align:left">
-          <div style="margin:5px 0">🌐 <b>THE INTERNET</b> — <span id="sigAroundNet">this page is timing it right now…</span></div>
-          <div style="margin:5px 0">📶 <b>YOUR CARRIER'S RADIO</b> — CAN'T TELL: the dBm strength behind the phone's own bars is locked away from every web page. No page can show it; this one won't fake it.</div>
-          <div style="margin:5px 0">📡 <b>NEARBY PHONES (BLUETOOTH + WI-FI DIRECT)</b> — CAN'T TELL on a web page: the mesh's radios live in the app. This page shows no fake nearby phones — the mesh card below tells that story straight.</div>
-          <div style="margin:5px 0">🛰 <b>THE SATELLITES (YOUR PLACE)</b> — read in the SENSES: WHERE I STAND shows your ground and how sure it is (± metres), when location is allowed.</div>
+            <div style="margin-top:12px;border-top:1px solid var(--line,#2a332c);padding-top:10px">
+        <div style="font-weight:900;font-size:17px">📡 EVERY WAVE AROUND YOU — FOR WHAT IT IS</div>
+        <div class="sub" style="text-align:left;margin-top:4px">Every wave this phone swims in, shown for what it is: what it is, what it reads right now where a reading is honest, and what you can do with it. What a page can't read says CAN'T TELL, with the reason and the door that can — never a fake.</div>
+        <div class="sub" style="text-align:left;margin:6px 0">🌐 <b>THE INTERNET</b> between you and this site — <span id="sigAroundNet">this page is timing it right now…</span></div>
+        <div class="tiles2" style="margin-top:8px">
+          <div class="wtile"><span class="wic">🌐</span><span class="wname">WI-FI</span>
+            <span class="wsub">The wireless internet from a box near you — a home, a store, the yard office.</span>
+            <span class="wsub" id="fwWifiState" style="color:var(--light);font-weight:700">Reading…</span>
+            <span class="wsub">Ride it and you spend no phone data. Its NAME, and the list of Wi-Fis around you, no web page can read — your phone's Wi-Fi settings can.</span>
+          </div>
+          <div class="wtile"><span class="wic">📱</span><span class="wname">PHONE DATA</span>
+            <span class="wsub">Your carrier's towers — the signal your plan rides when there is no Wi-Fi.</span>
+            <span class="wsub" id="fwCellState" style="color:var(--light);font-weight:700">Reading…</span>
+            <span class="wsub">The dBm strength behind the phone's own bars is locked from every web page. The DD Chat app reads more of the radio than a page can.</span>
+          </div>
+          <div class="wtile"><span class="wic">🔵</span><span class="wname">BLUETOOTH</span>
+            <span class="wsub">Short waves, tens of feet — headsets, speakers, and phones right near you.</span>
+            <span class="wsub" id="fwBtState" style="color:var(--light);font-weight:700">Reading…</span>
+            <button class="btn" id="fwBtBtn" type="button">🔍 LOOK FOR A BLUETOOTH THING</button>
+            <span class="wsub">You pick the thing yourself, from the phone's own list — a headset, a speaker. This page never scans in secret.</span>
+          </div>
+          <div class="wtile"><span class="wic">🔥</span><span class="wname">HOTSPOT</span>
+            <span class="wsub">Your phone lending its internet to other phones and laptops, as their Wi-Fi.</span>
+            <span class="wsub" style="color:var(--light);font-weight:700">CAN'T TELL — no web page can see if your hotspot is on, or who is riding it. That's the phone's own business.</span>
+            <span class="wsub">The door that knows: the phone's Settings, or pull down its top shade. Turn it on there and your people join your Wi-Fi name.</span>
+          </div>
+          <div class="wtile"><span class="wic">📡</span><span class="wname">THE NEARBY MESH</span>
+            <span class="wsub">Phone-to-phone notes with no carrier and no internet — Bluetooth and Wi-Fi Direct, hand to hand.</span>
+            <span class="wsub" style="color:var(--light);font-weight:700">CAN'T TELL on this web page — a page can't reach those radios, so no fake nearby phones are shown here.</span>
+            <span class="wsub">The DD Chat app carries the mesh. The cards right below tell the whole story straight.</span>
+          </div>
+          <div class="wtile"><span class="wic">🛰</span><span class="wname">SATELLITES</span>
+            <span class="wsub">Sky waves that tell the phone where it stands on the ground.</span>
+            <span class="wsub" style="color:var(--light);font-weight:700">Read live in the SENSES — WHERE I STAND shows your ground and how sure it is (± metres), when location is allowed.</span>
+            <button class="btn" id="fwSatBtn" type="button">🛰 OPEN THE SENSES</button>
+          </div>
         </div>
       </div>
+    <script>
+    /* Jan 1, 2027 (Destin, live call): "I want everything to
+       show you what it is. And I want in the Free Waves to
+       show you all the services. All the waves you get."
+       The wall above: every wave family, labeled for what it
+       is. Two tiles read live off the phone's own connection
+       report (navigator.connection — the same honest source
+       the signal face up top rides). Bluetooth gets its real
+       web road: a tap opens the phone's own picker
+       (navigator.bluetooth.requestDevice); the page only ever
+       sees the one thing the person picks. Hotspot and the
+       mesh have no web road at all — they say CAN'T TELL with
+       the reason and the door that can, and nothing is faked. */
+    (function(){
+      function el(id){ return document.getElementById(id); }
+      var wifi = el("fwWifiState"), cell = el("fwCellState"), bt = el("fwBtState");
+      function paint(){
+        var c = navigator.connection || null;
+        var on = navigator.onLine;
+        var t = c ? (c.type || "").toLowerCase() : "";
+        var cls = c && c.effectiveType ? c.effectiveType.toUpperCase() : "";
+        var dl = c && typeof c.downlink === "number" && c.downlink > 0 ? "about " + c.downlink + " Mb/s down" : "";
+        var rt = c && typeof c.rtt === "number" && c.rtt > 0 ? "answers in ~" + c.rtt + " ms" : "";
+        if (wifi) {
+          if (!on) wifi.textContent = "NO SIGNAL — this phone is offline right now.";
+          else if (t === "wifi") wifi.textContent = "YOU'RE ON WI-FI RIGHT NOW" + (cls ? " · " + cls + " speed" : "") + (dl ? " · " + dl : "") + ".";
+          else if (t === "cellular") wifi.textContent = "Not the wave you're riding — you're on PHONE DATA right now.";
+          else if (t === "ethernet") wifi.textContent = "You're on a WIRED line right now, not Wi-Fi.";
+          else wifi.textContent = "CAN'T TELL which wave you're on — this browser won't name it. The live timings up top are real either way.";
+        }
+        if (cell) {
+          if (!on) cell.textContent = "NO SIGNAL — this phone is offline right now.";
+          else if (t === "cellular") cell.textContent = "YOU'RE ON PHONE DATA RIGHT NOW" + (cls ? " · " + cls + " class" : "") + (dl ? " · " + dl : "") + (rt ? " · " + rt : "") + (c && typeof c.saveData === "boolean" ? (c.saveData ? " · DATA SAVER IS ON — the phone is sipping, not gulping." : " · Data saver is off.") : "") + ".";
+          else if (t === "wifi") cell.textContent = "Not the wave you're riding — you're on WI-FI right now. Phone data waits for when Wi-Fi isn't there.";
+          else if (t === "ethernet") cell.textContent = "You're on a WIRED line right now — phone data isn't carrying this.";
+          else cell.textContent = "CAN'T TELL — this browser won't share its phone-data report (iPhone Safari shares none of it). The live timings up top still tell the truth.";
+        }
+      }
+      paint();
+      if (navigator.connection && navigator.connection.addEventListener) navigator.connection.addEventListener("change", paint);
+      window.addEventListener("online", paint);
+      window.addEventListener("offline", paint);
+      document.addEventListener("visibilitychange", function(){ if (!document.hidden) paint(); });
+      function btSay(s){ if (bt) bt.textContent = s; }
+      if (!("bluetooth" in navigator)) {
+        btSay("CAN'T TELL on this browser — it won't open Bluetooth to a web page (iPhone Safari and Firefox today). Chrome on Android can — and the DD Chat app scans on its own.");
+      } else {
+        btSay("This browser CAN open Bluetooth. Tap the button and pick a thing from the phone's own list — the page only ever sees the one thing you pick. It can't scan in secret.");
+      }
+      var btBtn = el("fwBtBtn");
+      if (btBtn) btBtn.addEventListener("click", function(){
+        if (!navigator.bluetooth || !navigator.bluetooth.requestDevice) {
+          btSay("CAN'T TELL — this browser has no Bluetooth door for a web page. Chrome on Android does; the DD Chat app scans on its own.");
+          return;
+        }
+        btSay("Opening the phone's Bluetooth list…");
+        navigator.bluetooth.requestDevice({ acceptAllDevices: true }).then(function(dev){
+          var nm = dev && dev.name ? dev.name : "a thing with no name showing";
+          if (dev && dev.gatt) {
+            return dev.gatt.connect().then(function(){
+              btSay("You picked: " + nm + " — and it answered. It's awake and talking to this page.");
+              try { dev.gatt.disconnect(); } catch (e) {}
+            }).catch(function(){
+              btSay("You picked: " + nm + " — it answered the pick, but wouldn't open a talk line. That's the thing's choice, not a broken page.");
+            });
+          }
+          btSay("You picked: " + nm + " — it answered the pick.");
+        }).catch(function(err){
+          if (err && err.name === "NotFoundError") btSay("You closed the list without picking — nothing was touched.");
+          else if (err && err.name === "SecurityError") btSay("Bluetooth is blocked for this page right now — the phone said no. It has to be allowed, and the tap has to come from you.");
+          else btSay("That didn't land (" + (err && err.name ? err.name : "something stopped it") + "). Nothing was touched — try again.");
+        });
+      });
+      var satBtn = el("fwSatBtn");
+      if (satBtn) satBtn.addEventListener("click", function(){ if (typeof show === "function") show("senses"); window.scrollTo(0, 0); });
+    })();
+    </script>
     </div>
     <script>
     (function(){
