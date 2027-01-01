@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>DD CRAFT — Dismukes Recruiting</title>
 <meta name="description" content="DD CRAFT — a blocky sandbox world by Dismukes Recruiting. Walk it, break blocks, build something of your own.">
 <style>
@@ -42,6 +42,36 @@
   #topbtns { position: fixed; top: 10px; right: 10px; z-index: 9; display: none; gap: 8px; }
   #topbtns button { background: rgba(10,25,12,.7); color: #e8f5e9; border: 2px solid #39d353; border-radius: 8px; padding: 8px 14px; font-size: 14px; font-family: inherit; cursor: pointer; }
   @media (max-width: 640px) { .overlay h1 { font-size: 40px; } .slot { width: 38px; height: 38px; } #hotbar { gap: 4px; } }
+  /* ---------- rotate prompt (touch, portrait, mid-game) ---------- */
+  #rotatePrompt { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4,12,5,.72); color: #fff; font-size: 24px; font-weight: bold; letter-spacing: 1px; text-align: center; line-height: 1.5; padding: 24px; z-index: 25; pointer-events: none; }
+  /* ---------- notch safe areas ---------- */
+  #stick { left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  #btnJump { right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  #btnDown { right: calc(92px + env(safe-area-inset-right, 0px)); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  #btnFly { right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(162px + env(safe-area-inset-bottom, 0px)); }
+  #btnBreak { right: calc(92px + env(safe-area-inset-right, 0px)); bottom: calc(162px + env(safe-area-inset-bottom, 0px)); }
+  #btnPlace { right: calc(18px + env(safe-area-inset-right, 0px)); bottom: calc(240px + env(safe-area-inset-bottom, 0px)); }
+  #hotbar { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  #topbtns { top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); }
+  /* ---------- landscape: short viewports play full-bleed ---------- */
+  @media (orientation: landscape) and (max-height: 480px) {
+    #stick { width: 104px; height: 104px; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+    #knob { width: 46px; height: 46px; }
+    .tbtn { width: 54px; height: 54px; font-size: 11px; }
+    #btnJump { bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+    #btnDown { right: calc(80px + env(safe-area-inset-right, 0px)); bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+    #btnFly { bottom: calc(122px + env(safe-area-inset-bottom, 0px)); }
+    #btnBreak { right: calc(80px + env(safe-area-inset-right, 0px)); bottom: calc(122px + env(safe-area-inset-bottom, 0px)); font-size: 17px; }
+    #btnPlace { bottom: calc(188px + env(safe-area-inset-bottom, 0px)); font-size: 17px; }
+    #hotbar { bottom: calc(6px + env(safe-area-inset-bottom, 0px)); padding: 4px; }
+    .overlay { gap: 8px; padding: 10px 18px; overflow-y: auto; }
+    .overlay h1 { font-size: 32px; }
+    .overlay .sub { font-size: 14px; }
+    .overlay .help { font-size: 12px; line-height: 1.45; }
+    .bigbtn { font-size: 18px; padding: 11px 32px; }
+    .dangerbtn { font-size: 13px; padding: 8px 20px; }
+    #mpRow { margin-top: 6px; }
+  }
 </style>
 </head>
 <body>
@@ -61,6 +91,7 @@
 <div id="topbtns">
   <button id="menuBtn" type="button">MENU</button>
 </div>
+<div id="rotatePrompt">TURN YOUR PHONE SIDEWAYS<br>FOR THE FULL SCREEN</div>
 
 <div class="overlay" id="menu">
   <h1>DD CRAFT</h1>
@@ -579,7 +610,12 @@ document.addEventListener("mousemove",function(e){
   player.pitch=Math.max(-1.5,Math.min(1.5,player.pitch));
 });
 
-/* ---- touch: stick + look drag + tap ---- */
+/* ---- touch on the canvas: look drag + tap ----
+   The stick is NOT claimed here: the stick element owns its touches
+   (below). This handler used to also claim any touch landing within
+   the stick's rect + 24px while measuring from the stick's centre —
+   a finger up to ~86px off-centre read as a hard push, and small
+   drifts across the centre reversed direction mid-push. Gone. */
 var stickId=null, stickCX=0, stickCY=0;
 var lookId=null, lookLX=0, lookLY=0, lookT=0, lookMoved=0;
 var stickEl=document.getElementById("stick"), knobEl=document.getElementById("knob");
@@ -587,10 +623,7 @@ cvs.addEventListener("touchstart",function(e){
   if(!started) return;
   for(var i=0;i<e.changedTouches.length;i++){
     var t=e.changedTouches[i];
-    var r=stickEl.getBoundingClientRect();
-    if(t.clientX>r.left-24&&t.clientX<r.right+24&&t.clientY>r.top-24&&t.clientY<r.bottom+24&&stickId===null){
-      stickId=t.identifier; stickCX=r.left+r.width/2; stickCY=r.top+r.height/2;
-    } else if(lookId===null){
+    if(lookId===null){
       lookId=t.identifier; lookLX=t.clientX; lookLY=t.clientY; lookT=performance.now(); lookMoved=0;
     }
   }
@@ -599,13 +632,7 @@ cvs.addEventListener("touchstart",function(e){
 cvs.addEventListener("touchmove",function(e){
   for(var i=0;i<e.changedTouches.length;i++){
     var t=e.changedTouches[i];
-    if(t.identifier===stickId){
-      var dx=t.clientX-stickCX, dy=t.clientY-stickCY;
-      var len=Math.sqrt(dx*dx+dy*dy), max=44;
-      if(len>max){ dx*=max/len; dy*=max/len; }
-      knobEl.style.transform="translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px))";
-      moveVec.x=dx/max; moveVec.z=dy/max;
-    } else if(t.identifier===lookId){
+    if(t.identifier===lookId){
       var mx=t.clientX-lookLX, my=t.clientY-lookLY;
       lookMoved+=Math.abs(mx)+Math.abs(my);
       player.yaw-=mx*0.0052;
@@ -619,7 +646,6 @@ cvs.addEventListener("touchmove",function(e){
 function touchEnd(e){
   for(var i=0;i<e.changedTouches.length;i++){
     var t=e.changedTouches[i];
-    if(t.identifier===stickId){ stickId=null; moveVec.x=0; moveVec.z=0; knobEl.style.transform="translate(-50%,-50%)"; }
     if(t.identifier===lookId){
       if(performance.now()-lookT<260&&lookMoved<14) doBreak();
       lookId=null;
@@ -629,18 +655,25 @@ function touchEnd(e){
 cvs.addEventListener("touchend",touchEnd);
 cvs.addEventListener("touchcancel",touchEnd);
 
-/* ---- the stick handles its OWN touches ----
-   Bug fix: the stick element sits ON TOP of the canvas, so a finger
-   that lands on it targets the stick/knob and the canvas touchstart
-   above never fires — the rect check there could never claim it.
-   The stick now listens for itself; touch capture keeps its move/end
-   events flowing here even when the finger slides off the circle. */
+/* ---- the stick handles its OWN touches — the ONLY stick path ----
+   The stick element sits ON TOP of the canvas, so a finger that lands
+   on it targets the stick/knob and the canvas touchstart above never
+   fires for it. This element is the single source of stick input;
+   touch capture keeps its move/end events flowing here even when the
+   finger slides off the circle. */
 function stickPoint(t){
   var dx=t.clientX-stickCX, dy=t.clientY-stickCY;
   var len=Math.sqrt(dx*dx+dy*dy), max=44;
-  if(len>max){ dx*=max/len; dy*=max/len; }
-  knobEl.style.transform="translate(calc(-50% + "+dx+"px), calc(-50% + "+dy+"px))";
-  moveVec.x=dx/max; moveVec.z=dy/max;
+  var kx=dx, ky=dy;
+  if(len>max){ kx*=max/len; ky*=max/len; }
+  knobEl.style.transform="translate(calc(-50% + "+kx+"px), calc(-50% + "+ky+"px))";
+  /* radial deadzone of 0.12 with the magnitude rescaled past it, so a
+     held push is steady and resting jitter near the centre cannot
+     chatter or reverse the direction */
+  var mag=len/max;
+  if(mag<=0.12){ moveVec.x=0; moveVec.z=0; return; }
+  var scaled=Math.min(1,(mag-0.12)/(1-0.12)), inv=1/(len||1);
+  moveVec.x=dx*inv*scaled; moveVec.z=dy*inv*scaled;
 }
 stickEl.addEventListener("touchstart",function(e){
   if(!started||stickId!==null) return;
@@ -718,6 +751,7 @@ var startBtn=document.getElementById("startBtn");
 function showMenu(label){
   startBtn.textContent=label||"START BUILDING";
   menuEl.style.display="flex";
+  updateRotatePrompt();
 }
 function hideMenu(){
   menuEl.style.display="none";
@@ -725,12 +759,44 @@ function hideMenu(){
   document.getElementById("hotbar").style.display="flex";
   document.getElementById("topbtns").style.display="flex";
   if(isTouch) document.getElementById("touchUI").style.display="block";
+  updateRotatePrompt();
 }
 startBtn.addEventListener("click",function(){
   started=true;
   hideMenu();
   if(!isTouch) cvs.requestPointerLock();
+  else goFullSideways();
 });
+/* Touch play goes TRUE FULL SCREEN sideways: fullscreen on the page,
+   landscape lock where the browser allows it (Android Chrome), and a
+   turn-sideways prompt as the fallback (e.g. iPhone Safari, which
+   cannot lock orientation — the game still fills the screen there). */
+function lockLandscape(){
+  try{
+    if(screen.orientation&&screen.orientation.lock){
+      var lp=screen.orientation.lock("landscape");
+      if(lp&&lp.catch) lp.catch(function(){});
+    }
+  }catch(e){}
+}
+function goFullSideways(){
+  try{
+    var el=document.documentElement;
+    if(el.requestFullscreen&&!document.fullscreenElement){
+      var fp=el.requestFullscreen();
+      if(fp&&fp.then) fp.then(lockLandscape,function(){});
+      else lockLandscape();
+    } else lockLandscape();
+  }catch(e){}
+  updateRotatePrompt();
+}
+var rotateEl=document.getElementById("rotatePrompt");
+function updateRotatePrompt(){
+  if(!rotateEl) return;
+  var portrait=window.matchMedia("(orientation: portrait)").matches;
+  rotateEl.style.display=(isTouch&&started&&menuEl.style.display!=="flex"&&portrait)?"flex":"none";
+}
+addEventListener("orientationchange",updateRotatePrompt);
 document.getElementById("menuBtn").addEventListener("click",function(){
   if(document.exitPointerLock) document.exitPointerLock();
   showMenu("RESUME");
@@ -797,7 +863,11 @@ function step(now){
     ix+=moveVec.x; iz+=moveVec.z;
     var il=Math.sqrt(ix*ix+iz*iz); if(il>1){ ix/=il; iz/=il; }
     var sin=Math.sin(player.yaw), cos=Math.cos(player.yaw);
-    var wx=ix*cos-iz*sin, wz=ix*sin+iz*cos;
+    /* camera-true rotation: stick-up moves exactly where the camera
+       faces — forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw).
+       The old form had both sine signs flipped (a mirrored transform):
+       ~79 deg off at spawn yaw and a full 180 deg reversal at yaw +-90. */
+    var wx=ix*cos+iz*sin, wz=-ix*sin+iz*cos;
     var speed=player.fly?11:5.2;
     player.vel.x=wx*speed;
     player.vel.z=wz*speed;
@@ -835,6 +905,7 @@ addEventListener("resize",function(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
+  updateRotatePrompt();
 });
 
 /* ---- multiplayer bridge (shared-world layer, migration 068) ----
