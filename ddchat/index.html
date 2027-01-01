@@ -170,17 +170,23 @@ input,textarea{font-family:inherit;}
 .hidden{display:none !important;}
 
 /* ---------- header ---------- */
-header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:5px;
-  padding:10px 8px calc(10px + 0px);background:linear-gradient(135deg,var(--green-deep),var(--green));
+/* Jan 1, 2027 — AUDIT FIX (leg 1d): the bar's contents measured
+   375px in a 360px bar and the bell hung 15px off the right edge.
+   The trims below (bar padding/gaps, wrench padding, name size,
+   call-button and bell padding) bring the whole row inside the
+   phone width — same pieces, same layout, nothing shrunk below
+   a full tap target. */
+header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:4px;
+  padding:10px 6px calc(10px + 0px);background:linear-gradient(135deg,var(--green-deep),var(--green));
   box-shadow:0 2px 14px rgba(0,0,0,.45);}
-.brand{display:flex;align-items:center;gap:5px;min-width:0;flex:0 0 auto;}
+.brand{display:flex;align-items:center;gap:4px;min-width:0;flex:0 0 auto;}
 .ddface{flex:0 0 auto;width:46px;height:46px;border-radius:50%;object-fit:cover;
   background:#fff;border:3px solid #fff;box-sizing:border-box;
   box-shadow:inset 0 0 0 3px rgba(22,140,60,.25);}
 .mark{flex:0 0 auto;width:46px;height:46px;border-radius:50%;background:#fff;
   display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 3px rgba(22,140,60,.25);}
 .mark svg{width:34px;height:34px;}
-.brand .bname{font-size:17px;font-weight:800;letter-spacing:.4px;line-height:1;color:#fff;flex:0 0 auto;white-space:nowrap;}
+.brand .bname{font-size:16px;font-weight:800;letter-spacing:.2px;line-height:1;color:#fff;flex:0 0 auto;white-space:nowrap;}
 .brand .bsub{font-size:12.5px;color:rgba(255,255,255,.85);margin-top:3px;}
 .topbtn{margin-left:auto;background:rgba(0,0,0,.28);color:#fff;font-size:16px;font-weight:700;
   padding:11px 14px;border-radius:999px;white-space:nowrap;}
@@ -194,7 +200,7 @@ header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;g
    TOOLS panel (scr-tools), where every tool in the house
    is gathered on picture tiles. */
 .toolsbtn{margin-left:2px;background:rgba(0,0,0,.28);color:#fff;border-radius:16px;
-  padding:5px 6px 6px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1;}
+  padding:5px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:0;line-height:1;}
 /* Jan 1, 2027 ~2:22 AM (Destin): the tools button is the
    wrench emoji alone now — no word, no drawn mark. This
    size is the emoji's; the old svg/span rules are gone
@@ -214,7 +220,7 @@ header.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;g
    .chatbackbar .cname) so the bell fits with the name
    still reading — measured in the rig, not guessed. */
 .barcall{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:3px;
-  min-height:44px;padding:8px 6px;font-size:12px;font-weight:800;letter-spacing:0;line-height:1.15;
+  min-height:44px;padding:8px 5px;font-size:12px;font-weight:800;letter-spacing:0;line-height:1.15;
   border-radius:16px;border:1px solid rgba(255,255,255,.35);cursor:pointer;white-space:nowrap;color:#fff;}
 #topCallBtn{margin-left:auto;background:linear-gradient(135deg,#0B3D1E,#14532D);}
 #topVideoBtn{background:rgba(0,0,0,.28);}
@@ -330,7 +336,7 @@ label.flabel{display:block;font-size:15px;font-weight:700;color:var(--muted);mar
    messages — the same math as the dots on the people
    list (refreshBell, in the chat bindings) — and hides
    at zero. No number is ever invented. */
-#chatBellBtn{position:relative;flex:0 0 auto;margin-left:0;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:16px;padding:8px 8px;font-size:20px;line-height:1;cursor:pointer;color:#fff;}
+#chatBellBtn{position:relative;flex:0 0 auto;margin-left:0;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:16px;padding:8px 7px;font-size:20px;line-height:1;cursor:pointer;color:#fff;}
 .bellbadge{position:absolute;top:3px;right:3px;min-width:19px;height:19px;border-radius:10px;background:var(--red);color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;}
 /* Jan 1, 2027 ~2:05 AM (Destin, live call, HIS PHONE'S
    VERDICT): the build before this one put the person's
@@ -959,6 +965,64 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
 </head>
 <body>
 
+<!-- Jan 1, 2027 — AUDIT FIX (legs 1d/8): the top bar now sits
+     FIRST in the body, above the now-playing pill, so the pill
+     can park UNDER it (see the pill style below). The bar itself
+     is unchanged by the move — same markup, same handlers. -->
+<header class="topbar">
+  <div class="brand">
+    <!-- Jan 1, 2027 ~10:21 AM (Destin, live call) — THE BAR,
+         his exact layout, outranking the Dec 29 "nothing
+         else up there" word below: LEFT — his profile circle
+         with the 🔧 WRENCH right beside it (the wrench moved
+         in here, off its old seat past the name). RIGHT —
+         📞 CALL, 🎥 VIDEO CALL and the 🔔 BELL together
+         (the two .barcall buttons after this brand block).
+         Same buttons, same handlers: the wrench is still
+         #toolsBtn / bindTools, the bell is still
+         #chatBellBtn / refreshBell. -->
+    <!-- Dec 29, 2026 (Destin): the top is ONE simple bar — your own
+         profile picture as an icon on the left, DD CHAT right
+         beside it, nothing else up there. The big banner (DD's
+         face, the hat, the taglines) is gone. Long-press still
+         shows your code big (the .brand hook below). -->
+    <div class="avatar" id="topMe" style="width:44px;height:44px"><span class="ainitial">?</span><img class="apic" alt=""></div>
+    <button class="toolsbtn" id="toolsBtn" type="button" aria-label="Open all the tools">🔧</button>
+    <div class="bname">DD CHAT</div>
+  </div>
+  <button class="barcall" id="topCallBtn" type="button" aria-label="Voice call">📞 CALL</button>
+  <button class="barcall" id="topVideoBtn" type="button" aria-label="Video call">🎥 VIDEO</button>
+  <!-- Dec 29, 2026 (Destin): "Put a tool there for all the
+       tools — like a tool at the top corner, next to the
+       profile icon." The mark is HIS design, settled in
+       conversation: a single screwdriver, clean and big,
+       drawn in the same stroke style as the senses mark
+       in the bottom bar. Picture first, one short word
+       under it. The bar stays clean: profile icon,
+       DD CHAT, TOOLS — nothing else. -->
+  <!-- Jan 1, 2027 ~2:22 AM (Destin, live call) SUPERSEDES
+       the screwdriver-and-word design above: "It should
+       just be the fucking emoji... Put this one as a
+       wrench emoji." The button is now the wrench emoji
+       alone — no word on it. Same button, same panel. The
+       conversation bar's tools button matches it exactly. -->
+  <!-- Jan 1, 2027 ~10:21 AM: the wrench that used to sit
+       here moved up beside the profile circle (see the brand
+       note) — one wrench, one door, no double. -->
+  <!-- Jan 1, 2027 ~2:29 AM (Destin): "Fucking put a
+       notification button in." The bell was first built
+       into the conversation bar's right end — and the rig
+       PROVED the width cannot carry it there: at 390px
+       the conversation bar with the bell in it crushed
+       BACK to 29px and starved the name to 19px (report
+       has the numbers). So the bell sits here, at the
+       right end of the main top bar — the bar that never
+       leaves the screen on ANY DD Chat screen, this chat
+       included — with its real waiting-message badge
+       (refreshBell). One bell, one door. -->
+  <button id="chatBellBtn" type="button" aria-label="Notifications">🔔<span class="bellbadge hidden" id="chatBellBadge"></span></button>
+</header>
+
 <!-- Jan 1, 2027 MUSIC HUNT FIX 2 — THE RIDE REACHES DD CHAT.
      This page carried no part of the music ride at all: a song
      playing anywhere else on the site died the moment he came
@@ -977,8 +1041,15 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
      The claim discipline is the ride's own: a live foreign
      tab's ride is never written over or sounded over. -->
 <style>
-  :root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px))}
-  #ddNowPlaying{position:sticky;top:0;z-index:9002;height:var(--ddnp-h);box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;box-shadow:0 2px 0 rgba(57,255,20,.55);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:flex-end}
+  :root{--ddnp-h:calc(34px + env(safe-area-inset-top,0px));--ddtopbar-h:64px}
+  /* Jan 1, 2027 — AUDIT FIX (leg 8): this pill used to stick at
+     top:0 and paint over the top bar's top 34px whenever a song
+     rode and the page scrolled. The bar now sits ABOVE the pill
+     in the body, and the pill sticks at the bar's real height
+     (measured live by syncTop in the script below — fonts,
+     insets, and the conversation bar can move it), so it parks
+     fully under the bar in every state and never covers it. */
+  #ddNowPlaying{position:sticky;top:var(--ddtopbar-h);z-index:9002;height:var(--ddnp-h);box-sizing:border-box;background:rgba(0,0,0,.96);border-bottom:1px solid #2e2e2e;box-shadow:0 2px 0 rgba(57,255,20,.55);font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:flex-end}
   #ddNowPlaying[hidden]{display:none}
   #ddNowPlaying .ddnp-pill{display:flex;align-items:center;gap:7px;height:100%;max-width:92vw;padding:env(safe-area-inset-top,0px) 8px 0 12px;box-sizing:border-box;cursor:pointer}
   #ddNowPlaying .ddnp-note{font-size:14px;line-height:1}
@@ -999,6 +1070,23 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
 (function () {
   var bar = document.getElementById("ddNowPlaying");
   if (!bar) return;
+  /* AUDIT FIX (leg 8): keep the pill parked under the top bar.
+     The bar's height is measured live, never guessed: on the
+     conversation screen the second bar rides under the top bar,
+     so the pill parks under BOTH. Runs inside sync() (every
+     second), on resize, and once right now. */
+  function syncTop() {
+    var h = 0;
+    var tb = document.querySelector("header.topbar");
+    if (tb) h = tb.getBoundingClientRect().height || tb.offsetHeight || 0;
+    var cb = document.querySelector(".chatbackbar");
+    if (cb && cb.offsetParent !== null) {
+      var ct = parseFloat(window.getComputedStyle(cb).top) || h;
+      h = Math.max(h, ct + cb.offsetHeight);
+    }
+    if (h > 0) bar.style.top = h + "px";
+  }
+  window.addEventListener("resize", syncTop);
   var title = document.getElementById("ddnpTitle");
   var btn = document.getElementById("ddnpToggle");
   var KEY = "ddMusicRide";
@@ -1082,6 +1170,7 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
   window.addEventListener("pageshow", rescue);
   window.addEventListener("focus", rescue);
   function sync() {
+    syncTop();
     var s = read();
     var show = !!(s && s.track && (s.track.url || (s.track.engine === "yt" && s.track.id)) && s.playing);
     if (show && s.at && (Date.now() - s.at) > 30 * 60 * 1000) show = false; /* the ride's own 30-minute rule */
@@ -1111,60 +1200,6 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
 <div id="bgLayer"></div>
 <div id="hawkFly" aria-hidden="true" style="position:fixed;top:64px;left:-70px;font-size:34px;z-index:60;pointer-events:none;">🦅</div>
 <div id="banner"><div id="bannerTitle">New message</div><div class="bsub" id="bannerSub">Tap to open it</div></div>
-
-<header class="topbar">
-  <div class="brand">
-    <!-- Jan 1, 2027 ~10:21 AM (Destin, live call) — THE BAR,
-         his exact layout, outranking the Dec 29 "nothing
-         else up there" word below: LEFT — his profile circle
-         with the 🔧 WRENCH right beside it (the wrench moved
-         in here, off its old seat past the name). RIGHT —
-         📞 CALL, 🎥 VIDEO CALL and the 🔔 BELL together
-         (the two .barcall buttons after this brand block).
-         Same buttons, same handlers: the wrench is still
-         #toolsBtn / bindTools, the bell is still
-         #chatBellBtn / refreshBell. -->
-    <!-- Dec 29, 2026 (Destin): the top is ONE simple bar — your own
-         profile picture as an icon on the left, DD CHAT right
-         beside it, nothing else up there. The big banner (DD's
-         face, the hat, the taglines) is gone. Long-press still
-         shows your code big (the .brand hook below). -->
-    <div class="avatar" id="topMe" style="width:44px;height:44px"><span class="ainitial">?</span><img class="apic" alt=""></div>
-    <button class="toolsbtn" id="toolsBtn" type="button" aria-label="Open all the tools">🔧</button>
-    <div class="bname">DD CHAT</div>
-  </div>
-  <button class="barcall" id="topCallBtn" type="button" aria-label="Voice call">📞 CALL</button>
-  <button class="barcall" id="topVideoBtn" type="button" aria-label="Video call">🎥 VIDEO</button>
-  <!-- Dec 29, 2026 (Destin): "Put a tool there for all the
-       tools — like a tool at the top corner, next to the
-       profile icon." The mark is HIS design, settled in
-       conversation: a single screwdriver, clean and big,
-       drawn in the same stroke style as the senses mark
-       in the bottom bar. Picture first, one short word
-       under it. The bar stays clean: profile icon,
-       DD CHAT, TOOLS — nothing else. -->
-  <!-- Jan 1, 2027 ~2:22 AM (Destin, live call) SUPERSEDES
-       the screwdriver-and-word design above: "It should
-       just be the fucking emoji... Put this one as a
-       wrench emoji." The button is now the wrench emoji
-       alone — no word on it. Same button, same panel. The
-       conversation bar's tools button matches it exactly. -->
-  <!-- Jan 1, 2027 ~10:21 AM: the wrench that used to sit
-       here moved up beside the profile circle (see the brand
-       note) — one wrench, one door, no double. -->
-  <!-- Jan 1, 2027 ~2:29 AM (Destin): "Fucking put a
-       notification button in." The bell was first built
-       into the conversation bar's right end — and the rig
-       PROVED the width cannot carry it there: at 390px
-       the conversation bar with the bell in it crushed
-       BACK to 29px and starved the name to 19px (report
-       has the numbers). So the bell sits here, at the
-       right end of the main top bar — the bar that never
-       leaves the screen on ANY DD Chat screen, this chat
-       included — with its real waiting-message badge
-       (refreshBell). One bell, one door. -->
-  <button id="chatBellBtn" type="button" aria-label="Notifications">🔔<span class="bellbadge hidden" id="chatBellBadge"></span></button>
-</header>
 
 <main>
   <!-- ============ NAME SCREEN (first open, nothing else) ============ -->
@@ -2319,14 +2354,24 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <div class="msgline" id="pushMsg"></div>
     </div>
     <div class="card"><div class="howtext">
-      <h3>🔑 MY CODE IS MY KEY</h3>
-      <p>Your share code alone brings your chat back. If this phone or
-      browser is ever wiped, type your code on the first screen — RECOVERY —
-      and your same code, name, picture and chats come back. No word to
-      remember, nothing else to type.</p>
-      <p>So keep your code close: anybody holding your code can bring
-      your chat up on their phone, the same as you. Your code sits at the
-      top of this Profile — show it only to people you mean to chat with.</p>
+      <h3>🔑 MY PHONE IS MY KEY</h3>
+      <p>Your phone is the key to your chat. When you first came in,
+      this phone made a key and kept it — it is never typed, never
+      shown, and never shared. If this phone holds your key, one tap
+      on the first screen brings your chat back: your code, your
+      name, your picture and your chats.</p>
+      <p>Your share code is for ADDING people — it can never open
+      anybody's chats, not yours, not anyone's. Your code sits at the
+      top of this Profile: show it to people you mean to chat with.
+      It finds you, nothing more.</p>
+      <p>Got a new phone? Your old phone lets it in. On the new
+      phone, tap MAKE A CODE FOR MY OLD PHONE and it shows a short
+      one-time code; on THIS phone, type that code into NEW PHONE
+      up above and tap LET THIS PHONE IN. The code dies in 10
+      minutes and does nothing without your tap here. If both
+      phones are ever gone, Destin himself can bind your chat to a
+      new phone — ask him, and he will check it is really you
+      first.</p>
     </div></div>
     <div class="card"><div class="howtext">
       <h3>🔔 MY SOUNDS</h3>
@@ -2364,7 +2409,7 @@ header.topbar .bname,header.topbar .bsub{color:var(--onaccent);}
       <p>DD Chat rides the internet — Wi-Fi or data has to be there. No internet, no messages travel — words you type wait in line and send themselves when the internet comes back.</p>
       <p>It is not a phone company. It does not text or call phone numbers — it chats with people inside DD Chat, on Destin's own platform.</p>
       <p>Yard Mode lives on Android phones. This web DD Chat talks over the internet.</p>
-      <p>There is no sign-in and no account. This browser holds your DD Chat. Your share code never changes on you: even a wiped browser cannot take your code, your name, your picture or your chats away — your code alone brings them all back. Keep it close: anybody holding your code can bring your chat up on their phone.</p>
+      <p>There is no sign-in and no account. Your phone holds your DD Chat: when you first came in, this phone made a key and kept it, and that key is the only way back in — no code, no password, nothing to type. Your share code never changes on you, and it is for ADDING people only: it can find you, but it can never open your chats — not yours, not anyone's. Got a new phone? Your old phone can let it in with a one-time code the old phone approves. If both phones are ever gone, Destin himself can bind your chat to a new phone — he will check it is really you first.</p>
       <h3>NO WALLS HERE</h3>
       <p>No phone number. The big chat apps demand one, plus a text code — DD Chat never does.</p>
       <p>No email, no password — nothing to remember.</p>
