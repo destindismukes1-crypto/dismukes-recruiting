@@ -48,7 +48,13 @@ var ALBUMS=[
    {t:"Sunday Gravy",s:"Yo mama's Sunday gravy is so good,",p:"the preacher ended service early, talking about an 'appointment.'"},
    {t:"The Negotiator",s:"Yo mama is so thrifty,",p:"she once talked a man down on a FREE sample."},
    {t:"Full Charge",s:"Yo mama's phone battery lasts longer",p:"than a Monday morning safety meeting — and that's saying something."},
-   {t:"Raised Right",s:"Yo mama raised you so right,",p:"even the scale-house lady waves you through with a smile."}
+   {t:"Raised Right",s:"Yo mama raised you so right,",p:"even the scale-house lady waves you through with a smile."},
+   {t:"Early Bird",s:"Yo mama gets up so early,",p:"the rooster files a noise complaint."},
+   {t:"Group Chat",s:"Yo mama's group chat is so big,",p:"the whole crew got the message before the foreman even sent it."},
+   {t:"Church Fan",s:"Yo mama's church fan moves so much air,",p:"the choir asks her to sit in the back so the candles stay lit."},
+   {t:"Double Recipe",s:"Yo mama never follows the recipe —",p:"she doubles it, feeds the whole street, and still sends you home with a plate."},
+   {t:"The Belt Lesson",s:"Yo mama could snatch that belt so fast,",p:"the sound showed up about two seconds after the lesson did."},
+   {t:"Front Porch News",s:"Yo mama knows everything that happens on this street",p:"before it happens — the evening news calls HER for updates."}
   ]},
  {key:"jobsite",icon:"🔨",name:"JOB SITE",grad:"linear-gradient(135deg,#4a1c00,#FF6A00 60%,#FFEA00)",tag:"Toolbox-talk humor. If you've worn the boots, you've lived every one of these.",
   jokes:[
@@ -59,7 +65,17 @@ var ALBUMS=[
    {t:"Every Level",s:"Why did the scaffold builder get promoted?",p:"He rose to every level."},
    {t:"Vending Machine Kitchen",s:"Per diem is the company's way of saying:",p:"'We know that motel kitchen is a vending machine. Good luck.'"},
    {t:"How You Know It's Monday",s:"How do you know it's Monday on the job site?",p:"The coffee's weak, the crane's late, and the porta-john is already full."},
-   {t:"More Birthdays",s:"My hard hat has seen more birthdays",p:"than my supervisor has seen job sites."}
+   {t:"More Birthdays",s:"My hard hat has seen more birthdays",p:"than my supervisor has seen job sites."},
+   {t:"Paint Chips",s:"The old hand grabbed the greenhorn's wrist and said, 'Son, rule number one out here:'",p:"'We blast the paint chips OFF the steel. We do not eat 'em. That's a whole different snack.'"},
+   {t:"Under Pressure",s:"Why does the blast pot never complain about the work?",p:"It spends all day under pressure and still shows up tomorrow. It fits right in with this crew."},
+   {t:"Sweet Talk",s:"Why does the blaster talk sweet to his nozzle every morning?",p:"Because a plugged nozzle is the only thing on this site that can stop him mid-sentence."},
+   {t:"A Little Thin",s:"The coating inspector measured my paint three times and said, 'It's a little thin.'",p:"I said, 'So's my paycheck — but you don't see me writing IT up.'"},
+   {t:"Per Diem Math",s:"What's per diem math?",p:"The company sends grocery money, and somehow the gas-station hot dog still counts as a food group."},
+   {t:"Bucket of Steam",s:"They sent the new guy to the supply trailer for a bucket of steam.",p:"He's been gone two hours. At this point we're not sure if he's lost or just smarter than us."},
+   {t:"Two-Tone Custom",s:"The painter oversprayed the foreman's brand-new white truck.",p:"The foreman called it vandalism. The painter called it a two-tone custom job and asked where to send the invoice."},
+   {t:"Respirator Tan",s:"You can spot a painter at the grocery store easy.",p:"He's the one with a perfect tan line where the respirator sits — raccoon in reverse."},
+   {t:"Safety-Meeting Bingo",s:"We played safety-meeting bingo at the toolbox talk this morning.",p:"I won on 'back in my day' before the coffee even got cold."},
+   {t:"Scaffold Weather Report",s:"How do you know the wind's too high for the scaffold?",p:"When the seagulls are walking to work instead of flying, it's time to come down."}
   ]},
  {key:"daddy",icon:"👨",name:"DADDY JOKES",grad:"linear-gradient(135deg,#0a2452,#2979FF 60%,#00E5FF)",tag:"Straight off the porch. Every daddy who ever lived is in one of these.",
   jokes:[
@@ -69,7 +85,13 @@ var ALBUMS=[
    {t:"Two Settings",s:"My daddy's grill had two settings: raw and charcoal.",p:"We ate a lot of charcoal and called it flavor."},
    {t:"Never Needed GPS",s:"My daddy never needed a GPS.",p:"He'd rather be lost for two hours than wrong for two seconds."},
    {t:"Ask Your Mother",s:"My daddy said, 'Ask your mother.' Mama said, 'Ask your father.'",p:"I'm grown now and the question is STILL open."},
-   {t:"Raised in a Barn",s:"My daddy could hear a screen door slam from three rooms away:",p:"'Were you raised in a barn?' Sir… you built the barn."}
+   {t:"Raised in a Barn",s:"My daddy could hear a screen door slam from three rooms away:",p:"'Were you raised in a barn?' Sir… you built the barn."},
+   {t:"The Ladder Speech",s:"My daddy gave me a whole speech about ladder safety.",p:"He said it was a step-by-step talk, and he wasn't going to rung it by me twice."},
+   {t:"Punchline Savings",s:"I told my daddy I opened a bank account for my jokes.",p:"He said, 'Good — those punchlines need all the interest they can get.'"},
+   {t:"The Thermostat Treaty",s:"In my daddy's house, the thermostat was guarded better than the good snacks.",p:"You could touch it — once. Then you lived outside with the dog, who also touched it once."},
+   {t:"Half Off",s:"My daddy loves a sale so much,",p:"he bought shoes two sizes too small because they were half off. Said his feet would grow into the savings."},
+   {t:"Precision Instrument",s:"My daddy called the TV remote a precision instrument.",p:"Then he fixed the TV by smacking it. Precision, apparently, is all in the wrist."},
+   {t:"The Growing Fish",s:"Every fish my daddy ever caught grows two inches a year.",p:"By now that minnow needs its own zip code."}
   ]}
 ];
 var ALBUM_BY_KEY={};
